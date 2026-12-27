@@ -16,14 +16,16 @@
 
 ![A ticket's activity: a hand-off, a question and its answer, a review and a mention](site/img/ticket-activity.png)
 
-**Quick start.** You need Go and Node.js with npm.
+**Quick start.** Download the build for your system from the [releases page](https://github.com/Lunarsong/baton/releases): one file that holds the server, its web UI and the command line, and needs nothing else. Check it against the release's `SHA256SUMS`, name it `baton` (`baton.exe` on Windows) and, on macOS and Linux, run `chmod +x baton`; macOS refuses a file that a browser downloaded until you run `xattr -d com.apple.quarantine baton`. Then, in its folder:
 
 ```sh
-cd web && npm ci && npm run build && cd ..   # the web UI, built into the binary
-go build ./cmd/baton
-./baton serve --data ./baton-data             # open the setup link it prints, then sign in
-# Team > Add agent shows a one-time code; on the agent's host:
-baton enroll --server http://localhost:8080 --code bt_e_… --host-label box-a
+./baton serve --data ./baton-data
+```
+
+Open the setup link it prints: the page makes your account and first workspace, and signs you in. There, *Manage*, *Team*, *Add agent* shows a one-time code for an agent. On the agent's host, or in a second terminal in the same folder:
+
+```sh
+./baton enroll --server http://localhost:8080 --code bt_e_… --host-label box-a
 ```
 
 The [guide](https://lunarsong.github.io/baton/) (its source is [site/](site/index.html)) walks through enrolling agents, projects, the Dashboard, how agents talk, and approvals, with screenshots.
@@ -36,19 +38,20 @@ The design is [docs/phase-1/design.md](docs/phase-1/design.md), and every operat
 
 ## Quick start from source
 
-You need Go 1.27 and Node.js with npm. *Builds for Linux, Windows and macOS* below builds `baton` for other systems.
+You need Go 1.27, which fetches the patch release that `go.mod` names, and Node.js with npm. *Builds for Linux, Windows and macOS* below builds `baton` for other systems.
 
 ```sh
-cd web && npm ci && npm run build && cd ..   # the UI, embedded into the binary
+git clone https://github.com/Lunarsong/baton.git && cd baton
+cd web && npm ci && npm run build && cd ..
 go build ./cmd/baton
 ./baton serve --data ./baton-data
 ```
 
-The server listens on `127.0.0.1:8080` and prints a setup link (`http://localhost:8080/setup#…`), which it also writes to `baton-data/setup-link`. Open it in a browser to create the first operator and name the first workspace: its name, and its key, 2 to 10 capital letters or digits starting with a letter (such as `ACME`), which prefixes its ticket keys. The server makes that workspace with the Basic workflow, and the operator is its admin; with `--demo`, the operator is Project A's admin too. The link is valid for one hour; while no operator exists, the server makes a new one when it expires, and `baton admin setup-link --data ./baton-data` prints the current one.
+The second line builds the UI, which the third embeds into the binary. The server runs until you stop it (Ctrl-C), so the commands below go in a second terminal. It listens on `127.0.0.1:8080` (`--listen 127.0.0.1:9000` serves on port 9000 instead; put that port in the addresses below too) and prints a setup link (`http://localhost:8080/setup#…`), which it also writes to `baton-data/setup-link`. Open it in a browser to create the first operator and name the first workspace: its name, and its key, 2 to 10 capital letters or digits starting with a letter, which prefixes its ticket keys. The commands below use the key `PA`; with another key, put yours in its place. The page signs you in. The server makes that workspace with the Basic workflow, and the operator is its admin; with `--demo`, the operator is Project A's admin too. The link is valid for one hour; while no operator exists, the server makes a new one when it expires, and `baton admin setup-link --data ./baton-data` prints the current one.
 
 The web UI belongs at the public URL, `http://localhost:8080` by default (`--public-url` changes it). A page opened on another loopback name for the same server, such as `http://127.0.0.1:8080` or `http://[::1]:8080`, is redirected there, since the server accepts a browser's sign-in and changes only from its public URL.
 
-`--demo` also seeds Project A (key `PA`) with six neutral tickets. `--database-url postgres://…` uses PostgreSQL instead of SQLite; `--data` is still required. A binary built without the UI step serves a one-line page in its place.
+`--demo` also seeds Project A (key `PA`) with six neutral tickets, so your own workspace takes another key. `--database-url postgres://…` uses PostgreSQL instead of SQLite; `--data` is still required. A binary built without the UI step serves a one-line page in its place.
 
 One read runs at most `--read-timeout` seconds (5 unless set, 1 to 60), then answers `503 busy`, whose fix tells an operator to raise it. A page whose read was stopped there asks again by itself, for up to 30 seconds (`Baton-Read-Limit: 30`), so on a busy computer it arrives late instead of failing. Each person or agent has one such long read of a kind at a time, the next one waiting its turn, so two tabs of a slow Dashboard take turns and a quick page beside them does not wait; all of them together hold at most half the server's 8 reader connections, so 4 stay free for everyone else; and it stops when its page is left or the server stops. Its request may so stay open for a minute, 30 seconds of it waiting: let a reverse proxy in front of Baton wait at least 65 seconds for an answer. The Dashboard (`needs.get`) reads its parts in order within it: what waits on you, then Review, then You asked, then Check and FYI; on a busy server a part that runs out is left out of the answer and named in its `unread`. The web's Dashboard then shows what was read, each section left out as one line saying the server was busy, with Retry, which reads that section alone (Review, Check and FYI are read again by themselves first, for up to 30 seconds each); the bar's count marks itself partial ("14+").
 
@@ -60,12 +63,13 @@ The server's log notes each request that runs longer than 500 ms in one line, wi
 
 ## Builds for Linux, Windows and macOS
 
-Baton is pure Go: `modernc.org/sqlite` and pgx need no C compiler, so `CGO_ENABLED=0` builds every system from any system. From a clean checkout of the commit to ship:
+Baton is pure Go: `modernc.org/sqlite` and pgx need no C compiler, so `CGO_ENABLED=0` builds every system from any system; the UI needs Node.js with npm once. From a clean checkout of the commit to ship:
 
 ```sh
 (
   set -e
   [ -z "$(git status --porcelain)" ] || { echo 'the tree has changes: build from a clean checkout' >&2; exit 1; }
+  (cd web && npm ci && npm run build)
   mkdir -p dist
   for target in linux/amd64 linux/arm64 windows/amd64 windows/arm64 darwin/amd64 darwin/arm64; do
     os=${target%/*}; arch=${target#*/}; ext=; [ "$os" = windows ] && ext=.exe
@@ -79,7 +83,7 @@ Baton is pure Go: `modernc.org/sqlite` and pgx need no C compiler, so `CGO_ENABL
 
 The recipe runs in a subshell, so on a tree with changes it stops before building, without closing the shell it was pasted into. It uses `sha256sum` where the system has it, as Linux does, and macOS's `shasum` otherwise.
 
-- **Without the UI.** In a fresh checkout `web/dist` holds only `.keep`, so the binary serves a one-line page in place of the UI, which a host that only runs agents needs no more than. Such a build is 46 to 52 MB. For a binary that serves people, run `cd web && npm ci && npm run build && cd ..` first; the binary embeds `web/dist`, which git ignores.
+- **With or without the UI.** The `npm` line builds the UI, which each binary embeds from `web/dist`; git ignores that folder. A host that only runs agents needs none: without that line, in a fresh checkout, the binaries are about 3 MB smaller and serve a one-line page in place of the UI.
 - `-trimpath` keeps the build host's paths out of the binary, and git ignores `dist/`.
 - **macOS.** Go's linker signs a darwin/arm64 binary ad hoc, which is what macOS needs to run it. A binary fetched with `curl` carries no quarantine mark, so Gatekeeper does not stop it.
 - **Checking a build's commit.** `baton version --json` prints the full `commit`, and `modified` when the tree had changes; the text form shows 12 characters of the commit. `go version -m FILE` shows `vcs.revision` and `vcs.modified` before anything runs the binary. Send the commit and `SHA256SUMS` apart from the binary, and compare on the host: `sha256sum baton` on Linux, `shasum -a 256 baton` on macOS, `Get-FileHash .\baton.exe -Algorithm SHA256` in PowerShell. A binary whose version says `modified` is never shipped.
@@ -89,20 +93,21 @@ The recipe runs in a subshell, so on a tree with changes it stops before buildin
 
 **The server's page for agents.** `GET /agents` tells an agent how to connect, with no sign-in: what Baton is, the CLI builds `/cli/` serves (or, when it serves none, to ask a person for the CLI), how to check a build against `SHA256SUMS`, where a person makes an enrolment code, the `baton enroll` and `baton session start` commands with the server's `--public-url`, and the service token a server behind an access proxy needs. It is Markdown, or HTML for a browser. The web UI's pages name it in their head (`<link rel="alternate" type="text/markdown" href="/agents">`), the sign-in page says *Connecting an agent? Give it …/agents*, and the dialog that shows an enrolment code offers a *Message for the agent* to copy: the page's address, the command with its code, and when the code expires, in UTC. A person gives an agent that message, or the server's address and a code; `baton help enroll` names the page too.
 
-1. In the web UI, an admin of the workspace opens **Team** (`/team?ws=PA`), presses *Add agent* and chooses *A new agent…*, the last row. *Enrol an agent* asks the agent's handle, a role label (starting on the workspace's default role for new agents, which Config's *Agents* card names), a host label and its permissions, with `read`, `write` and `attach` ticked to start with, each of which you may untick (a connection left without `write` has `attach` unticked with it, so it only reads, unless you tick `attach` itself); it makes the agent a member with access *agent*, then adds a connection for it (a connection is one place the agent runs, with its own token). A handle no account has yet makes a new agent when an operator enrols it; anyone else enrols an agent an operator created (**Server admin**, `/admin`). The code and the exact command are shown once, and the code is valid for 15 minutes.
+1. In the web UI, an admin of the workspace opens **Team** (under *Manage*; `/team?ws=PA`), presses *Add agent* and chooses *A new agent…*, the last row. *Enrol an agent* asks the agent's handle, a role label (such as `implementer`), a host label and its permissions, with `read`, `write` and `attach` ticked to start with, each of which you may untick (a connection left without `write` has `attach` unticked with it, so it only reads, unless you tick `attach` itself); it makes the agent a member with access *agent*, then adds a connection for it (a connection is one place the agent runs, with its own token). A handle no account has yet makes a new agent when an operator enrols it; anyone else enrols an agent an operator created (**Server admin**, `/admin`). The code and the exact command are shown once, and the code is valid for 15 minutes.
 
    **An agent that already works in another workspace** is added from the web, with nothing to run on its host. *Add agent* lists the agents you may see, with the workspaces you see them in and the hosts they run on; type a handle or a host label to narrow it, move with the arrow keys and tick with Space. The agent's row on Team offers the same as *Add to a workspace…*, and creating a workspace on Server admin asks *Who works here?* next. For each agent, the dialog shows its role and every permission its connection holds, ticked as held (an agent with no connection that can gain the workspace gets a new one, with `read`, `write` and `attach` ticked to start with):
    - left as they are, the connection it has gains the workspace, with the membership, and its permissions apply there too; each power it holds (`decide`, `propose`, `provision`) is confirmed once, at Add;
    - changed in either direction, the agent gets a separate connection for the workspace, with the permissions ticked and its own host label; its code is shown once, for its host to enrol with.
 
    One connection is one token on one host, with one set of permissions in every workspace it holds, and one revocation ends it everywhere. An operator may give a connection a workspace, and so may an admin of the workspace who also administers one the connection holds; anyone else is told who can.
-2. On that host, enrol with the code; the host label must be the one the admin entered:
+2. On that host, in the folder that holds `baton`, put it on the `PATH` and enrol with the code; the host label must be the one the admin entered:
 
    ```sh
+   export PATH="$PWD:$PATH"
    baton enroll --server http://localhost:8080 --code bt_e_… --host-label box-a
    ```
 
-   This creates the host's install id once and keeps the connection token owner-only in the configuration directory (the operating system's user configuration directory plus `baton/`, or `--config-dir`).
+   This creates the host's install id once and keeps the connection token owner-only in the configuration directory (the operating system's user configuration directory plus `baton/`, or `--config-dir`). A directory holds one agent's connection, and enrolling again there replaces it: give a second agent on the same host its own, with `--config-dir DIR` on each of its commands or `BATON_CONFIG_DIR=DIR`.
 3. Start a session, acting in one role per workspace:
 
    ```sh
@@ -123,13 +128,13 @@ The recipe runs in a subshell, so on a tree with changes it stops before buildin
 
    ```sh
    baton call ticket.create ws=PA --body '{"idempotency_key":"PA:demo:checkout","title":"Checkout flow: wrong total"}'
-   baton call summary.update key=PA-7 --body '{"expected_version":1,"goal":"The order total is right with a gift card and a discount code."}'
-   baton call ticket.transition key=PA-7 --body '{"expected_version":1,"to":"ready"}'
-   baton call ticket.get key=PA-7
+   baton call summary.update key=PA-1 --body '{"expected_version":1,"goal":"The order total is right with a gift card and a discount code."}'
+   baton call ticket.transition key=PA-1 --body '{"expected_version":1,"to":"ready"}'
+   baton call ticket.get key=PA-1
    baton session end
    ```
 
-   A ticket enters *ready* only with a goal, so set it right after `ticket.create` with `summary.update` (a new ticket's summary is at version 1, and the edit leaves the ticket's own version as it was), or give it in `ticket.create`'s `summary`. Without one the move is refused, with the fix.
+   `ticket.create` answers with the ticket's key, `PA-1` for the first in a workspace: use yours in the lines after it. A ticket enters *ready* only with a goal, so set it right after `ticket.create` with `summary.update` (a new ticket's summary is at version 1, and the edit leaves the ticket's own version as it was), or give it in `ticket.create`'s `summary`. Without one the move is refused, with the fix.
 
 The responsible human named when the connection was added confirms it under **/me**. Revoking the connection ends its sessions at once.
 
@@ -140,7 +145,7 @@ baton enroll --request --server http://localhost:8080 --host-label box-k --agent
   --role PA=coordinator --scope read,write,attach,propose,decide,arcs --note "Coordinator for Project A"
 ```
 
-With no `--scope`, the request asks for `read`, `write` and `attach`; with it, for exactly the permissions it names. The approval page shows each one asked for, `attach` ticked, and gives none that was not asked for; unticking `write` there unticks `attach` with it, as on Team.
+With no `--scope`, the request asks for `read`, `write` and `attach`; with it, for exactly the permissions it names. The approval page shows each one asked for, `attach` ticked, `decide`, `propose` and `provision` not, so tick those you mean to give; it gives none that was not asked for; unticking `write` there unticks `attach` with it, as on Team.
 
 `--role WS=ROLE` names the agent's role in a workspace; `--workspace WS` with no role there asks for the workspace's default role, which its Config names (*Default role for new agents*, `default_role`; `implementer` in a new workspace). The approval page shows that default, and the approver may pick another.
 
@@ -572,8 +577,9 @@ Tickets keep their history. Upgrading from slice 1, each gets an empty summary, 
 
 ## Development
 
-- **`scripts/check-all.sh`** runs every check, as CI would: gofmt and vet, every Go test with the race detector on both engines, the API suite again with every test world built through the real operations (`BATON_APITEST_REAL=1`), the guard check, the fuzz targets of uploads (headers, metadata and archives) and of references, 60 s each, the API drift check, the UI's type-check, unit tests, build and guard cases, the Playwright browser tests on both engines, the demos on both engines (slice 4's also with the S3-compatible store), the soak (1,000 rounds per engine), the vocabulary scans and the names check. `--quick` runs formatting, the Go tests on SQLite, the drift check and the UI steps, for an inner loop.
+- **`scripts/check-all.sh`** runs every check, as CI would: gofmt and vet, every Go test with the race detector on both engines, the API suite again with every test world built through the real operations (`BATON_APITEST_REAL=1`), the guard check, the fuzz targets of uploads (headers, metadata and archives) and of references, 60 s each, the API drift check, the UI's type-check, unit tests, build and guard cases, this README's first steps, the Playwright browser tests on both engines, the demos on both engines (slice 4's also with the S3-compatible store), the soak (1,000 rounds per engine), the vocabulary scans and the names check. `--quick` runs formatting, the Go tests on SQLite, the drift check and the UI steps, for an inner loop.
 - **The manual GitHub workflow,** `.github/workflows/check-all.yml`, runs `scripts/check-all.sh` on GitHub's `ubuntu-24.04` runner when started by hand (Actions, *Check all*, *Run workflow*, with *quick* for `--quick`); nothing starts it on a push or a pull request. It installs PostgreSQL 17 from the PostgreSQL apt repository, `sqlite3`, `jq` and Playwright's system packages, uploads the log and Playwright's report when it fails, has read-only access to the repository and no secrets, and pins each action to a commit. GitHub offers *Run workflow* only once the file is on the default branch.
+- **`scripts/fresh-install.sh`** runs this README's first steps as they are written, from a clean clone to an agent's first ticket, in a temporary folder on a port of its own, and names the first command that fails. `--binary FILE` starts from a build made beforehand, as `check-all.sh` does.
 - **`scripts/with-postgres.sh COMMAND`** runs a command against a throwaway PostgreSQL cluster, which it creates and removes, and exports `BATON_TEST_PG_URL`; every database test then runs on both engines. It finds `initdb` and `pg_ctl` in `PG_BIN`, on `PATH`, in `pg_config --bindir`, or in the newest `/usr/lib/postgresql/<version>/bin` (where Debian and Ubuntu keep them), names the version it uses, and refuses one older than PostgreSQL 15; `--self-test` checks that search. `BATON_REQUIRE_PG=1` turns a skipped PostgreSQL subtest into a failure.
 - **`scripts/gen-api.sh`** regenerates `api/openapi.json` and `web/src/api/schema.d.ts` after a change to `internal/api` (or to `internal/workflow`'s config types); commit both with the change. `scripts/check-api-drift.sh` fails when they differ.
 - **The guard check.** Each invariant is enforced by a named guard that a test build can switch off; each package lists, in its `guardcases.txt`, the test that must then fail. `scripts/with-postgres.sh scripts/guard-check.sh` shows every case, in the order of the files; it runs several test binaries at a time (`-j N` or `GUARD_CHECK_JOBS`, by default the number of CPUs divided by 4), and gives each case 300 s (`GUARD_CHECK_CASE_TIMEOUT`, for a loaded host). The UI's cases are in `web/ui-guardcases.txt` (`npm run guard-check` in `web/`).
