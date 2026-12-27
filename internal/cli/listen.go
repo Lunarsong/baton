@@ -9,13 +9,18 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"time"
 
 	"github.com/spf13/cobra"
 
 	"baton/internal/client"
+	"baton/internal/guard"
 )
+
+var guardListenGone = guard.Declare("listen_gone",
+	"baton listen whose --role names a workspace archived, or no longer the agent's, has every session start refused, so the agent hears nothing of its other workspaces")
 
 // The listener's defaults (BAT-D110 A).
 const (
@@ -75,7 +80,9 @@ token_revoked or unauthenticated), it writes that as the inbox's last line
 and parks: it stays running and makes no calls until credentials.json changes
 (baton enroll --replace). Any other refusal of its authentication, an Access
 sign-in among them, it writes to the log and tries again after 10 minutes,
-doubling to an hour; any other refusal after 10 minutes. When the server's
+doubling to an hour; any other refusal after 10 minutes. A --role whose
+workspace is archived, or no longer the agent's, it leaves out at once and
+starts in the others; each later start tries every --role again. When the server's
 data was put back from an older backup, so that the listener's place is not in
 its history, it writes a gap line that names the workspaces, since events
 before it may be missing, and goes on from their heads. It never exits on its
@@ -146,6 +153,8 @@ type listener struct {
 	// state and since are what its state file says, and since when.
 	state string
 	since int64
+	// without names the workspaces its last session started without.
+	without string
 }
 
 func runListen(cmd *cobra.Command, g *Globals, o *listenOptions) error {
@@ -261,6 +270,12 @@ func (l *listener) run(ctx context.Context) error {
 		if rotate > 0 && rotate < w.timeout {
 			w.timeout = rotate
 		}
+		w.told = func(line string) {
+			if err := l.inbox.add(inboxLine{Kind: "gap", Line: line}); err != nil {
+				l.say("writing the inbox: %v", err)
+			}
+			l.writeState(l.state)
+		}
 		w.self = l.d.selfHandle(cred.kind)
 		l.writeState("listening")
 		err = w.run(ctx)
@@ -331,16 +346,47 @@ func (l *listener) start(ctx context.Context) bool {
 	}
 }
 
-// startSession runs baton session start --replace for the listener's
-// session, in its roles. A refusal's code is its problem document's, which
-// session start prints under --json; "" when it printed none (an Access
-// sign-in page).
+// startSession starts the listener's session in its roles. A role whose
+// workspace is archived, or no longer the agent's, is left out and the start
+// tried again at once, while any role is left, so that the others are still
+// heard (BAT-303); the next start tries them all again. It returns the last
+// refusal's code.
 func (l *listener) startSession(ctx context.Context) (string, error) {
+	roles, gone := l.o.roles, []string(nil)
+	for {
+		r, err := l.tryStart(ctx, roles)
+		key := goneKey(r.Code, r.Detail, r.Workspace)
+		left := slices.DeleteFunc(slices.Clone(roles), func(role string) bool { return strings.HasPrefix(role, key+"=") })
+		if len(left) > 0 && len(left) < len(roles) && !guardListenGone.Off() {
+			roles, gone = left, append(gone, key)
+			continue
+		}
+		if names := strings.Join(gone, ", "); err == nil && names != l.without {
+			if l.without = names; names != "" {
+				l.say("its session starts without %s: archived, or no longer yours. Each later start tries every --role again", names)
+			}
+		}
+		return r.Code, err
+	}
+}
+
+// startRefusal is what the listener reads of a refused start's problem
+// document, which session start prints under --json; empty when it printed
+// none (an Access sign-in page).
+type startRefusal struct {
+	Code      string `json:"code"`
+	Detail    string `json:"detail"`
+	Workspace any    `json:"workspace"`
+}
+
+// tryStart runs baton session start --replace for the listener's session,
+// in roles.
+func (l *listener) tryStart(ctx context.Context, roles []string) (startRefusal, error) {
 	sg := *l.g
 	sg.JSON = true
 	cmd := newSessionStart(&sg)
 	args := []string{"--harness", listenHarness, "--replace"}
-	for _, r := range l.o.roles {
+	for _, r := range roles {
 		args = append(args, "--role", r)
 	}
 	cmd.SetArgs(args)
@@ -349,13 +395,11 @@ func (l *listener) startSession(ctx context.Context) (string, error) {
 	cmd.SetErr(l.stderr)
 	cmd.SilenceUsage, cmd.SilenceErrors = true, true
 	err := cmd.ExecuteContext(ctx)
-	var p struct {
-		Code string `json:"code"`
-	}
+	var r startRefusal
 	if err != nil {
-		_ = json.Unmarshal(out.Bytes(), &p)
+		_ = json.Unmarshal(out.Bytes(), &r)
 	}
-	return p.Code, err
+	return r, err
 }
 
 // park writes why it stopped as the inbox's last line, then makes no

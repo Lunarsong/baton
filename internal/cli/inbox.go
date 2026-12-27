@@ -31,8 +31,8 @@ type inboxLine struct {
 	// offset holds when old lines are dropped.
 	N int64 `json:"n"`
 	// Kind is event, revoked (the listener parked), gap (the listener's
-	// place is not in the server's history, so events may be missing before
-	// it) or dropped.
+	// place is not in the server's history, or a workspace is gone, new or
+	// back, so events may be missing before it) or dropped.
 	Kind   string          `json:"kind"`
 	Seq    int64           `json:"seq,omitempty"`
 	WS     string          `json:"ws,omitempty"`

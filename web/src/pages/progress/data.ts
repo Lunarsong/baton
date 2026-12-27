@@ -59,6 +59,7 @@ export function useProgressFeed(ws: string, asOf: number | undefined, onEvents: 
     let news: FeedEvent[] = []
     const f = new ListFeed({
       after: `${ws}:${asOf}`,
+      ws,
       read: (after, signal, short) => readEventList(after, short, MOVES, signal),
       open: (after, resume, signal) => openEventStream(after, resume, MOVES, signal),
       onEvents: (all: FeedEvent[]) => {

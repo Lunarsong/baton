@@ -402,6 +402,10 @@ fail postgres workspace_not_in_session ./internal/identity TestWorkspaceNotInSes
 fail sqlite session_ended_way_back ./internal/identity TestSessionEndedWayBack
 fail postgres session_ended_way_back ./internal/identity TestSessionEndedWayBack
 
+# BAT-303: session.start's refusal of a workspace gone says which it is.
+fail sqlite session_start_gone ./internal/identity TestSessionStartNamesTheWorkspaceGone
+fail postgres session_start_gone ./internal/identity TestSessionStartNamesTheWorkspaceGone
+
 # R224: session.get names the connection's other workspaces.
 fail sqlite session_get_other_workspaces ./internal/identity TestWorkspaceNotInSession
 fail postgres session_get_other_workspaces ./internal/identity TestWorkspaceNotInSession
