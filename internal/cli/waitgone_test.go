@@ -105,8 +105,10 @@ func TestWaitGoesOnWithoutALostWorkspace(t *testing.T) {
 // TestWaitLeavesOutGoneWorkspaces: what the wait does with each 404 of its
 // saved place PA:40,PB:7,PC:9: several workspaces gone are left out one
 // after another, also by an older server's, which names them in its detail
-// alone; a place with nothing left, or a 404 of what the place does not
-// name, ends the wait as any refusal does, its place kept. Guard wait_gone.
+// alone; a place with nothing left ends the wait and is forgotten, so the
+// next starts from the heads; a 404 of what the place does not name ends it
+// as any refusal does, its place kept.
+// Guards wait_gone, wait_gone_place.
 func TestWaitLeavesOutGoneWorkspaces(t *testing.T) {
 	for _, c := range []struct {
 		name  string
@@ -117,7 +119,8 @@ func TestWaitLeavesOutGoneWorkspaces(t *testing.T) {
 	}{
 		{"two gone", true, []string{"PB", "PC"}, 0, "PA:41"},
 		{"two gone, an older server", false, []string{"PC", "PA"}, 0, "PB:41"},
-		{"all gone", true, []string{"PC", "PB", "PA"}, cli.ExitRefused, "PA:40"},
+		{"all gone", true, []string{"PC", "PB", "PA"}, cli.ExitRefused, ""},
+		{"all gone, an older server", false, []string{"PC", "PB", "PA"}, cli.ExitRefused, ""},
 		{"one the place does not name", true, []string{"P"}, cli.ExitRefused, "PA:40,PB:7,PC:9"},
 	} {
 		t.Run(c.name, func(t *testing.T) {
@@ -125,18 +128,17 @@ func TestWaitLeavesOutGoneWorkspaces(t *testing.T) {
 			f.answer = func(w http.ResponseWriter, r *http.Request, n int) bool {
 				if n > len(c.gone) {
 					key, _, _ := strings.Cut(r.URL.Query().Get("after"), ":")
+					if key == "" { // from the heads, in a workspace joined since
+						key = "PD"
+					}
 					writeWaitJSON(w, http.StatusOK, map[string]any{"epoch": "ep1", "next_after": key + ":41", "has_more": false,
 						"events": []any{map[string]any{"workspace": key, "seq": 41, "at": 1700000000041, "type": "ticket.updated",
 							"object_type": "ticket", "object": key + "-7", "actor": map[string]any{"handle": "lead", "kind": "human"}}}})
 					return true
 				}
-				doc := map[string]any{"status": 404, "code": "not_found", "retryable": false, "detail": "Workspace " + c.gone[n-1] + " was not found.", "fix": "Check the key or id."}
-				if c.field {
-					doc["workspace"], doc["detail"] = c.gone[n-1], "Not here."
-				}
 				w.Header().Set("Content-Type", "application/problem+json")
 				w.WriteHeader(http.StatusNotFound)
-				_ = json.NewEncoder(w).Encode(doc)
+				_ = json.NewEncoder(w).Encode(goneDoc(c.gone[n-1], false, !c.field))
 				return true
 			}
 			cfg := waitConfig(t, f.URL, "bt_s_fake", "")
@@ -146,38 +148,140 @@ func TestWaitLeavesOutGoneWorkspaces(t *testing.T) {
 			if c.code == 0 {
 				calls++
 			}
-			if got := cursors(t, cfg)["addressed-to-me"]["after"]; r.code != c.code || len(f.seen()) != calls || got != c.after {
+			if got, _ := cursors(t, cfg)["addressed-to-me"]["after"].(string); r.code != c.code || len(f.seen()) != calls || got != c.after {
 				t.Fatalf("exit %d after %d calls, place %v; want %d after %d, %s\nstderr: %s", r.code, len(f.seen()), got, c.code, calls, c.after, r.stderr)
+			}
+			if c.after == "" {
+				r = run(t, "--config-dir", cfg, "wait", "--timeout", "10s")
+				if got := cursors(t, cfg)["addressed-to-me"]["after"]; r.code != 0 || got != "PD:41" {
+					t.Fatalf("the next wait: exit %d, place %v; want the event in PD: %s", r.code, got, r.stderr)
+				}
 			}
 		})
 	}
 }
 
-// TestListenGoesOnWithoutALostWorkspace: a listener's agent is taken out of
-// PB; the listener keeps what happens in PA after it. Guard wait_gone.
+// goneDoc is a start's refusal of key, archived (409) or not the agent's
+// (404); an older server's names it in the detail alone.
+func goneDoc(key string, archived, older bool) map[string]any {
+	doc := map[string]any{"status": 404, "code": "not_found", "detail": "Workspace " + key + " was not found.", "fix": "Check the key or id.", "retryable": false}
+	if archived {
+		doc["status"], doc["code"], doc["detail"] = 409, "workspace_archived", "The workspace "+key+" is archived."
+	}
+	if !older {
+		doc["workspace"], doc["detail"] = key, "Not here."
+	}
+	return doc
+}
+
+// TestListenStartsWithoutGoneRoles: a listener whose roles name workspaces
+// that are gone starts at once in the others, one try for each gone, with
+// no --restart-every between them; with none left, or refused for anything
+// else, it waits as ever. Guard listen_gone.
+func TestListenStartsWithoutGoneRoles(t *testing.T) {
+	for _, c := range []struct {
+		name  string
+		deny  map[string]map[string]any // the refusal of a start that names this workspace
+		tries int                       // refused
+		in    string                    // where the session acts, "" when none started
+	}{
+		{"two gone", map[string]map[string]any{"PB": goneDoc("PB", true, false), "PC": goneDoc("PC", false, false)}, 2, "PA"},
+		{"two gone, an older server", map[string]map[string]any{"PA": goneDoc("PA", false, true), "PB": goneDoc("PB", true, true)}, 2, "PC"},
+		{"all gone", map[string]map[string]any{"PA": goneDoc("PA", true, false), "PB": goneDoc("PB", true, false), "PC": goneDoc("PC", false, false)}, 3, ""},
+		{"a role not held", map[string]map[string]any{"PB": {"status": 403, "code": "role_not_held", "detail": "Not held.", "workspace": "PB"}}, 1, ""},
+		{"a workspace no role names", map[string]map[string]any{"PB": goneDoc("P", false, false)}, 1, ""},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			f := newListenFake(t)
+			f.deny = func(roles map[string]string) map[string]any {
+				for _, key := range []string{"PA", "PB", "PC"} {
+					if roles[key] != "" && c.deny[key] != nil {
+						return c.deny[key]
+					}
+				}
+				return nil
+			}
+			l := startListen(t, "--config-dir", enrolledConfig(t, f.URL), "listen", "--role", "PA=implementer", "--role", "PB=implementer", "--role", "PC=reviewer", "--restart-every", "1h", "--slice", "2s")
+			until(t, "a poll, or a wait for the next start", func() bool {
+				_, polls := f.snapshot()
+				return len(polls) > 0 || strings.Contains(l.stderr.String(), "starting its session failed")
+			})
+			r := l.end(t)
+			in := ""
+			starts, _ := f.snapshot()
+			for _, s := range starts {
+				for key := range s.body.ActingRoles {
+					in += key
+				}
+			}
+			if len(f.refusals) != c.tries || in != c.in || strings.Contains(r.stderr, "starts without") != (c.in != "") {
+				t.Fatalf("%d refused, started in %q; want %d and %q\n%s", len(f.refusals), in, c.tries, c.in, r.stderr)
+			}
+		})
+	}
+}
+
+// TestListenGoesOnWithoutALostWorkspace: a listener in PA and PB loses PB.
+// It keeps what happens in PA after it, in the session it has and in the
+// ones it starts, and says once that they leave PB out. Each start tries PB
+// again, so once PB is restored it is heard again. Guards wait_gone,
+// listen_gone.
 func TestListenGoesOnWithoutALostWorkspace(t *testing.T) {
-	testenv.ForEach(t, func(t *testing.T, eng store.Engine) {
-		w := apitest.New(t, eng)
-		a := w.Agent("impl-1", "box-a", "implementer", apitest.WithBinding("off"), apitest.OnWorkspaces(apitest.PA, apitest.PB))
-		key := raiseFor(t, a, 1)
-		cfg := agentConfig(t, w, a)
-		b, err := os.ReadFile(filepath.Join(cfg, "session.json"))
-		if err != nil {
-			t.Fatal(err)
-		}
-		writePrivate(t, filepath.Join(cfg, "session-listen.json"), string(b))
-		l := startListen(t, append([]string{"--config-dir", cfg, "listen"}, fast...)...)
-		until(t, "a slice that saved its place", func() bool {
-			files, _ := filepath.Glob(filepath.Join(cfg, "wait-cursors*.json"))
-			return len(files) > 0
+	for name, lose := range loseWorkspace {
+		t.Run(name, func(t *testing.T) {
+			testenv.ForEach(t, func(t *testing.T, eng store.Engine) {
+				w := apitest.New(t, eng)
+				a := w.Agent("impl-1", "box-a", "implementer", apitest.WithBinding("off"), apitest.OnWorkspaces(apitest.PA, apitest.PB))
+				key := raiseFor(t, a, 1)
+				cfg := enrolledConfig(t, w.URL)
+				creds, _ := json.Marshal(map[string]any{"server": w.URL, "install_id": a.InstallID, "connection_token": a.Connection().Secret(),
+					"connection": map[string]any{"id": a.ConnectionID, "agent": a.Handle, "host_label": a.HostLabel}})
+				writePrivate(t, filepath.Join(cfg, "credentials.json"), string(creds))
+				var id, token string
+				starts := func(workspaces int) {
+					t.Helper()
+					var held struct {
+						Session api.SessionView `json:"session"`
+						Token   string          `json:"session_token"`
+					}
+					until(t, "the listener's next session", func() bool {
+						held.Session.ActingRoles = nil
+						b, _ := os.ReadFile(filepath.Join(cfg, "session-listen.json"))
+						return json.Unmarshal(b, &held) == nil && held.Session.ID != id
+					})
+					if r := held.Session.ActingRoles; r[apitest.PA] == "" || len(r) != workspaces {
+						t.Fatalf("its session acts in %v; want PA, and %d in all", r, workspaces)
+					}
+					id, token = held.Session.ID, held.Token
+				}
+				end := func() {
+					a.WithToken(token).Call("session.end", apitest.P{"id": id}, map[string]any{"reason": "Test"}).WantStatus(t, http.StatusOK)
+				}
+				l := startListen(t, append([]string{"--config-dir", cfg, "listen", "--role", "PA=implementer", "--role", "PB=implementer"}, fast...)...)
+				starts(2)
+				until(t, "a slice that saved its place", func() bool {
+					files, _ := filepath.Glob(filepath.Join(cfg, "wait-cursors*.json"))
+					return len(files) > 0
+				})
+				lose(t, w, a)
+				if name == "archived" { // which ended its session
+					starts(1)
+				}
+				answer(t, w, key, answerWords)
+				until(t, "the answer in the inbox", func() bool {
+					return slices.ContainsFunc(eventLines(t, cfg, "listen"), func(e map[string]any) bool { return e["type"] == "decision.answered" })
+				})
+				end()
+				starts(1)
+				if name == "archived" {
+					w.Lead().Call("workspace.restore", apitest.P{"ws": apitest.PB}, map[string]any{}).WantStatus(t, http.StatusOK)
+					end()
+					starts(2)
+				}
+				if r := l.end(t); r.code != 0 || strings.Count(r.stderr, "PB was not found") != 1 || strings.Count(r.stderr, "starts without PB") != 1 {
+					t.Fatalf("exit %d: %s", r.code, r.stderr)
+				}
+			})
 		})
-		loseWorkspace["taken out"](t, w, a)
-		answer(t, w, key, answerWords)
-		until(t, "the answer in the inbox", func() bool {
-			return slices.ContainsFunc(eventLines(t, cfg, "listen"), func(e map[string]any) bool { return e["type"] == "decision.answered" })
-		})
-		if r := l.end(t); r.code != 0 || strings.Count(r.stderr, "PB was not found") != 1 {
-			t.Fatalf("exit %d: %s", r.code, r.stderr)
-		}
-	})
+	}
 }

@@ -124,6 +124,12 @@ fail sqlite wait_gone ./internal/cli TestWaitGoesOnWithoutALostWorkspace
 fail postgres wait_gone ./internal/cli TestWaitGoesOnWithoutALostWorkspace
 fail sqlite wait_gone ./internal/cli TestListenGoesOnWithoutALostWorkspace
 fail postgres wait_gone ./internal/cli TestListenGoesOnWithoutALostWorkspace
+# A place that names only such workspaces is forgotten, and a listener
+# starts its session without the roles in them.
+fail none wait_gone_place ./internal/cli TestWaitLeavesOutGoneWorkspaces
+fail none listen_gone ./internal/cli TestListenStartsWithoutGoneRoles
+fail sqlite listen_gone ./internal/cli TestListenGoesOnWithoutALostWorkspace
+fail postgres listen_gone ./internal/cli TestListenGoesOnWithoutALostWorkspace
 fail none wait_first_run ./internal/cli TestWaitFirstRun
 # A first --decision or --ticket wait reads its object, so an answer or
 # another's move made before it began is reported at once.
