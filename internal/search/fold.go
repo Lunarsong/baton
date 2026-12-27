@@ -23,8 +23,9 @@ import (
 
 // Fold is a text as a search compares it, and so are the words typed:
 // without case, accents and width, ß as ss, ς as σ, a sign such as ™ as its
-// letters, and every run of blanks and line ends as one space, none at
-// either end. Folding a folded text changes nothing. No line end is left,
+// letters, a curly apostrophe as ', a hyphen of its own as -, no soft hyphen
+// or blank of no width, and every run of blanks and line ends as one space,
+// none at either end. Folding a folded text changes nothing. No line end is left,
 // so one can stand between two texts kept in one row.
 func Fold(s string) string {
 	if guardSearchFold.Off() {
@@ -42,8 +43,12 @@ func Fold(s string) string {
 		case unicode.IsSpace(r):
 			blank = b.Len() > 0
 			continue
-		case !ascii && unicode.Is(unicode.Mn, r):
+		case !ascii && (unicode.Is(unicode.Mn, r) || r == '\u00ad' || r == '\u200b'):
 			continue
+		case r == '‘' || r == '’' || r == 'ʼ':
+			r = '\''
+		case r == '\u2010': // U+2011, which breaks no line, is this by now
+			r = '-'
 		case 'A' <= r && r <= 'Z':
 			r += 'a' - 'A'
 		case !ascii && unicode.Is(unicode.Cherokee, r):

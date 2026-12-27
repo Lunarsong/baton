@@ -2,6 +2,7 @@ package search
 
 import (
 	"regexp"
+	"slices"
 	"strings"
 	"unicode"
 	"unicode/utf8"
@@ -28,16 +29,26 @@ type word struct {
 
 var keyForm = regexp.MustCompile(`^[a-z][a-z0-9]{1,9}-[1-9][0-9]{0,17}$`)
 
-// marks are the signs that end or open a phrase: around a word they are the
-// sentence's it was typed in, or copied from, and no part of the word.
-const marks = `"'“”‘’«»„,;:.!?()[]{}<>、。「」`
+// marks are the signs that end or open a phrase, or that Markdown sets a
+// word off by: around a word they are the sentence's it was typed in, or
+// copied from, and no part of the word.
+const marks = "`*" + `"'“”«»„,;:.!?()[]{}<>、。「」`
 
-// wordsOf are the words typed, in the order of Words, each once.
+// signs reports whether a word has only signs, as a dash between two words.
+func signs(w word) bool {
+	return !strings.ContainsFunc(w.folded, func(r rune) bool { return unicode.IsLetter(r) || unicode.IsNumber(r) || unicode.Is(unicode.So, r) })
+}
+
+// wordsOf are the words typed, in the order of Words, each once. One of
+// signs alone counts only where nothing else is typed.
 func wordsOf(typed string) []word {
 	var out []word
 	seen := map[string]bool{}
 	for _, w := range Words(typed) {
 		if bare := strings.Trim(w, marks); bare != "" {
+			if bare[0] == '/' && strings.Contains(w, "."+bare) {
+				bare = bare[1:] // of ./app/run.go, which is app/run.go elsewhere
+			}
 			w = bare
 		}
 		if seen[w] {
@@ -51,6 +62,9 @@ func wordsOf(typed string) []word {
 			key, short = false, false
 		}
 		out = append(out, word{w, short || key, key})
+	}
+	if slices.ContainsFunc(out, func(w word) bool { return !signs(w) }) {
+		out = slices.DeleteFunc(out, signs)
 	}
 	return out
 }
@@ -74,13 +88,13 @@ func (w word) in(folded string) int {
 }
 
 // startsWord reports whether a word starts at i: after no letter or digit,
-// or in a script that puts no blanks between its words, anywhere.
+// or in a script that joins words with no blank between them, anywhere.
 func startsWord(s string, i int) bool {
 	before, _ := utf8.DecodeLastRuneInString(s[:i])
 	at, _ := utf8.DecodeRuneInString(s[i:])
 	part := func(r rune) bool { return unicode.IsLetter(r) || unicode.IsNumber(r) }
 	noBlanks := func(r rune) bool {
-		return unicode.In(r, unicode.Han, unicode.Hiragana, unicode.Katakana, unicode.Thai, unicode.Lao, unicode.Khmer, unicode.Myanmar)
+		return unicode.In(r, unicode.Han, unicode.Hiragana, unicode.Katakana, unicode.Hangul, unicode.Thai, unicode.Lao, unicode.Khmer, unicode.Myanmar)
 	}
 	return i == 0 || !part(before) || !part(at) || noBlanks(before) || noBlanks(at)
 }
@@ -186,7 +200,8 @@ func cutAround(text string, i, max int) string {
 		if b := strings.IndexByte(tail, ' '); b >= 0 && b < len(tail)-1 {
 			tail = tail[b+1:]
 		}
-		before = core.Ellipsis + tail
+		// What joins onto the character cut off goes with it.
+		before = core.Ellipsis + strings.TrimLeftFunc(tail, func(r rune) bool { return unicode.IsMark(r) || r == '\u200d' })
 	}
 	out, _ := core.CutText(before+rest, max)
 	return out

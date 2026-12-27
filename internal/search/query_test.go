@@ -74,6 +74,11 @@ func TestQuery(t *testing.T) {
 		x.keys(x.lead, body{"words": "xpo"})
 		x.keys(x.lead, body{"words": "ab"}) // it is in "table"
 		x.keys(x.lead, body{"words": "plum nowhere"})
+		joined := ticket("기프트카드", "It has a note of itself.")
+		x.call("entry.append", joined, body{"type": "note", "body": "This is " + joined + "."})
+		x.keys(x.lead, body{"words": "카드"}, joined+":title")
+		x.keys(x.lead, body{"words": joined}, joined+":key")
+		x.keys(x.lead, body{"words": "**kernels** — `./app/run_export.go`"}, fig+":entry")
 		if r := x.keys(x.lead, body{"words": "quiet kettle boil"}, fig+":title"); len(r) == 1 && r[0].Text != "" {
 			t.Errorf("a row shows its title twice: %+v", r[0])
 		}
@@ -347,6 +352,7 @@ func TestSentence(t *testing.T) {
 		{"# Head\n- a gift card\n- a total", "gift", "- a gift card"},
 		{"合計が違う。割引の前にカードを使う。以上", "カード", "割引の前にカードを使う。"},
 		{"A card. The gift card is lost.", "card gift", "The gift card is lost."},
+		{strings.Repeat("e\u0301", 200) + "needle", "needle", "…" + strings.Repeat("e\u0301", 25) + "needle"},
 		{"Nothing.", "word", ""},
 	} {
 		if got := search.Sentence(c.text, c.typed); got != c.want {

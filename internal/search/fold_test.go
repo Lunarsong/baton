@@ -23,6 +23,7 @@ func TestFold(t *testing.T) {
 		{"Größe ™ ℃ ﬁn", "grosse tm °c fin"},
 		{"  a\tb\r\n\r\nc\u00a0d\u2028e\u0085f \n", "a b c d e f"},
 		{"app/export_run.go", "app/export_run.go"},
+		{"It doesn’t co\u2011op Zusam\u00admen\u200bhang", "it doesn't co-op zusammenhang"},
 		{" \n", ""},
 	} {
 		got := Fold(c.text)
