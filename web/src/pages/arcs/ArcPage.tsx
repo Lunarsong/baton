@@ -36,11 +36,10 @@ import { Badge } from '../../ui/Badge'
 import { Key } from '../../ui/Key'
 import { LiveMark } from '../../ui/LiveMark'
 import { Panel } from '../../ui/Panel'
-import { ProblemNotice } from '../../components/ProblemNotice'
 import { ErrorState } from '../../ui/ErrorState'
 import { ArcHintTag, ChangedDot, Hill, Progress, SinceList } from '../Arcs'
 import { itemsKey, readItems, wholeItem } from '../ticket/ItemsBlock'
-import { arcKeys, inBatches, mayNotRead, readArcChildren, readHold, useAgentsNow, useArcAsk, useArcsFeed, useArcWalk, useFocus, type ArcApprovalRead } from './data'
+import { arcKeys, inBatches, readArcChildren, readHold, unlessRefused, useAgentsNow, useArcAsk, useArcsFeed, useArcWalk, useFocus, type ArcApprovalRead } from './data'
 import { FoldedPanels, type Folded } from '../ticket/SidePanels'
 import { ArcDesignRow, useArcDocs } from './ArcDesignRow'
 import { MakeAllDialog, MakeOneDialog, type StepRef } from './MakeTickets'
@@ -53,9 +52,9 @@ import s from './ArcPage.module.css'
 type S = components['schemas']
 type T = S['TicketView']
 
-/** The project's tickets, under the one key that every block of the page reads them by (readArcChildren). */
+/** The project's tickets, under the one key that every block of the page reads them by (readArcChildren); none once they are not this person's to see (unlessRefused). */
 export function useArcChildren(ws: string, key: string) {
-  return useApi(`arc.children:${key}`, () => readArcChildren(ws, key))
+  return unlessRefused(useApi(`arc.children:${key}`, () => readArcChildren(ws, key)))
 }
 
 /**
@@ -73,9 +72,9 @@ export function useHillReason(ws: string, key: string, rollup: Rollup | undefine
   })
 }
 
-/** The arc's items, every state, each whole; none read while the key is undefined. */
+/** The arc's items, every state, each whole; none read while the key is undefined, and none kept once they are not this person's to see (unlessRefused). */
 export function useArcItems(key: string | undefined) {
-  return useApi(key ? itemsKey(key) : null, () => readItems(key!))
+  return unlessRefused(useApi(key ? itemsKey(key) : null, () => readItems(key!)))
 }
 
 /**
@@ -756,8 +755,8 @@ export function ArcPlan({ t, ws, rollup, me, roles, now, stateLabel, approved, p
   const children = kids.data
   const items = list.data
   const error = kids.error ?? list.error
-  // A read again that failed leaves the plan as it was read before (ArcReadAgain says so); one that says the project is no longer this person's to see leaves none.
-  if (error && (!children || !items || [kids.error, list.error].some(mayNotRead))) return <ProblemNotice error={error} />
+  // A read again that failed leaves the plan as it was read before (ArcReadAgain says so); a first one that failed, or one that says the project is no longer this person's to see, leaves none.
+  if (error && (!children || !items)) return <ErrorState error={error} what="The plan" onRetry={() => arcReadAgain(kids, list)} />
   if (!children || !items) return null
   const smaller = children.filter((c) => c.type === t.type)
   const all = (items.items ?? []).map((i) => ({ ...i, ...whole.data?.get(i.id) }))
@@ -1330,13 +1329,15 @@ function ArcSettled({ t, now }: { t: T; now: number }) {
   )
 }
 
+/** Try again on the project's tickets and steps: what failed of the two is read again. */
+const arcReadAgain = (...reads: { error?: unknown; reload: () => Promise<void> }[]) => Promise.all(reads.map((r) => (r.error ? r.reload() : undefined)))
+
 /** Over How it is going and the plan: that a read again of the tickets or the steps failed, while the page keeps those read before (BAT-293). */
 export function ArcReadAgain({ t, ws }: Pick<ArcProps, 't' | 'ws'>) {
   const kids = useArcChildren(ws, t.key)
   const list = useArcItems(t.key)
-  if (!kids.data || !list.data || [kids.error, list.error].some(mayNotRead)) return null
-  const again = () => Promise.all([kids, list].map((r) => (r.error ? r.reload() : undefined)))
-  return <ErrorState error={kids.error ?? list.error} what="the plan" title="The plan and its tickets could not be read again. The page shows what was read before." onRetry={again} />
+  if (!kids.data || !list.data) return null
+  return <ErrorState error={kids.error ?? list.error} what="the plan" title="The plan and its tickets could not be read again. The page shows what was read before." onRetry={() => arcReadAgain(kids, list)} />
 }
 
 /** Size in Plan review: the tickets under the arc so far. Effort and a budget have no field yet. */
