@@ -128,7 +128,8 @@ export function WorkspaceMade({ p }: { p: ProposalView }): ReactNode {
       >
         <WsKey>{w.key}</WsKey> is made.{members && <> {whole(inIt ? `${agent} is in it.` : `${agent} isn’t in it.`, agent)}</>}
       </Alert>
-      {!members && <ErrorState inline error={joined ? read.error : unread} what={`${w.key}’s member list`} onRetry={joined ? read.reload : ask} />}
+      {/* One sentence for both reads: the session's says that the workspace is there, the members' who is in it. */}
+      {!members && <ErrorState inline error={joined ? read.error : unread} what={`${w.key}’s member list`} title={`Could not check whether ${agent} is in ${w.key}.`} onRetry={joined ? read.reload : ask} />}
       {adding && (
         <AddAgentDialog
           ws={w.key}

@@ -46,7 +46,7 @@ test('a proposed workspace is approved on its page, and its proposer is added fr
   const made = page.getByTestId('workspace-made')
   await expect(made).toHaveText('PORT is made.')
   const unread = page.getByTestId('error-state')
-  await expect(unread).toContainText('PORT’s member list could not be read.')
+  await expect(unread).toContainText('Could not check whether coord-1 is in PORT.')
   await page.unroute(membersOf('PORT'))
   await unread.getByTestId('try-again').click()
   await expect(made).toContainText('PORT is made. coord-1 isn’t in it.')

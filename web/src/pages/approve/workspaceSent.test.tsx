@@ -114,7 +114,7 @@ it.each([
   await m.pass(0)
   expect(m.one('workspace-made')?.textContent).toBe('PB is made.')
   expect(m.one('workspace-add-agent')).toBeUndefined()
-  expect(m.one('error-state')?.textContent).toContain('PB’s member list could not be read.')
+  expect(m.one('error-state')?.textContent).toContain('Could not check whether coord-1 is in PB.')
   mend()
   await m.click(m.one('try-again'))
   await m.draw()
@@ -147,4 +147,46 @@ it.each([
   // Its answer, which can't be sent again, holds up no other card's.
   await m.click(approve(second))
   expect((m.one('send') as HTMLButtonElement).disabled).toBe(false)
+})
+
+it('together, a refusal takes no choice made on another card, and what was done is not sent again', async () => {
+  const at = (n: number) => `PA-P${n}`
+  reads = Object.fromEntries([1, 2, 3, 4].map((n) => [at(n), proposal({ key: at(n), body: { key: `W${n}`, name: `Shop ${n}`, admin: 'lead' } as never })]))
+  const sent: string[] = []
+  // The first two go: the first's key was taken since, the second is made.
+  vi.mocked(api.POST).mockImplementation((async (_: string, o: { params?: { path?: { key?: string } }; body: { proposal?: string; reason?: string } }) => {
+    const key = o.body.proposal ?? o.params!.path!.key!
+    sent.push(o.body.reason ? `${key} denied: ${o.body.reason}` : `${key} approved`)
+    if (key !== at(1)) return ok({})
+    reads[key] = proposal({ ...reads[key], workspace_facts: { key_in_use: true } })
+    throw refusal(400, 'validation_failed', 'The workspace key W1 is already used.')
+  }) as never)
+  // The refused card is read again after both; that read is held until the others have been chosen on.
+  let land = () => {}
+  const held = new Promise<void>((r) => (land = r))
+  const get = vi.mocked(api.GET).getMockImplementation() as unknown as (path: string, o: unknown) => Promise<unknown>
+  const items = [1, 2, 3, 4].map((n) => ({ kind: 'proposal', id: at(n) }))
+  const m = await mount(() => <ApproveTab {...({ queue: { items: [] }, source: { loading: false } } as object as Parameters<typeof ApproveTab>[0])} now={2} batch={items as never} onBatchDone={() => {}} />)
+  const card = (n: number) => m.all('proposal-card')[n - 1]
+  const press = (n: number, id: string) => m.click(m.all(id, card(n))[0])
+  vi.mocked(api.GET).mockImplementation((async (path: string, o: unknown) => (sent.length === 2 && (await held), get(path, o))) as never)
+  await press(1, 'choose-approve')
+  await press(2, 'choose-approve')
+  await m.click(m.one('send'))
+  await m.pass(10_000)
+  expect(sent).toEqual(['PA-P1 approved', 'PA-P2 approved'])
+  expect(m.all('proposal-key-used', card(1))).toHaveLength(0)
+  await press(3, 'choose-approve')
+  await press(4, 'choose-deny')
+  const why = m.all('deny-reason', card(4))[0] as HTMLTextAreaElement
+  await act(async () => {
+    Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')!.set!.call(why, 'Not now.')
+    why.dispatchEvent(new Event('input', { bubbles: true }))
+  })
+  await act(async () => land())
+  await m.pass(0)
+  expect(m.all('proposal-key-used', card(1))).toHaveLength(1)
+  await m.click(m.one('send'))
+  await m.pass(10_000)
+  expect(sent.slice(2)).toEqual(['PA-P3 approved', 'PA-P4 denied: Not now.'])
 })
