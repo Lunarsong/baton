@@ -12,7 +12,7 @@ import { api, call } from '../../api/client'
 import { useConfig, useMembers } from '../../api/queries'
 import type { components } from '../../api/schema'
 import { invalidate } from '../../api/useApi'
-import { ProblemNotice } from '../../components/ProblemNotice'
+import { problemOf, ProblemNotice } from '../../components/ProblemNotice'
 import { ArcMark, Calendar, Check, Close, Fork, Handoff, Note, Shield, Undo } from '../../icons'
 import { approveFootLine, arcActions, builtMove, builtWords, dropMove, firstPlace, placeChoice, placeLine, shapeMove, type ArcMove, type BuiltMove } from '../../lib/arcActions'
 import { arcAskHead, arcAskWords, arcShareChoices, mayShareArc, type ArcAsk } from '../../lib/arcApproval'
@@ -747,10 +747,13 @@ export function MoveDialog({ t, open, planner = UNREAD_PLANNER, onClose, onDone 
       onDone()
     } catch (e) {
       dropLanding(t.key)
+      // The place was refused, so the focus this page read is old: a dialog opened next says the place there is now.
+      if (open.place) invalidate((k) => k.startsWith(arcKeys.focus('')))
       setError(e)
       setBusy(false)
     }
   }
+  const filled = open.place !== undefined && error !== undefined && problemOf(error).violations?.some((v) => v.code === 'too_many_in_now')
   return (
     <Dialog
       title={open.title}
@@ -779,7 +782,7 @@ export function MoveDialog({ t, open, planner = UNREAD_PLANNER, onClose, onDone 
         ))}
       </ul>
       {open.human && <p className={s.dlgNote}>{open.human}</p>}
-      {error !== undefined && <ProblemNotice error={error} />}
+      {error !== undefined && <ProblemNotice error={error} brief={filled ? `${t.key} did not move: Now filled while this was open. Cancel, then approve again to see where it goes now.` : undefined} />}
     </Dialog>
   )
 }
