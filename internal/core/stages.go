@@ -399,7 +399,7 @@ func kindRefusal(spec *registry.Spec, k registry.Cred) *problem.Problem {
 			break
 		}
 	}
-	fix := "Use " + article(credLabel(pass)) + "."
+	fix := "Use " + Article(credLabel(pass)) + "."
 	switch {
 	case pass == registry.Link:
 		fix = "Send the token of the setup, invitation or reset link you were given as Authorization: Bearer; the web UI's link page does this."
@@ -418,18 +418,19 @@ func kindRefusal(spec *registry.Spec, k registry.Cred) *problem.Problem {
 	case pass == registry.AgentSession || pass == registry.CLISession:
 		fix = "Send the session's own token as Authorization: Bearer."
 	}
-	p := problem.AccessRequired(fmt.Sprintf("%s does not accept %s.", spec.Name, article(credLabel(k))),
+	p := problem.AccessRequired(fmt.Sprintf("%s does not accept %s.", spec.Name, Article(credLabel(k))),
 		problem.WhoCan{Credential: credName(pass), Actors: []string{}})
 	p.Fix = fix
 	return p
 }
 
-// article puts "a" or "an" before a credential's label.
-func article(label string) string {
-	if label != "" && strings.ContainsRune("aeiou", rune(label[0])) {
-		return "an " + label
+// Article puts "a" or "an" before a word a refusal names: a credential's
+// label, an entry's type or state.
+func Article(word string) string {
+	if word != "" && strings.ContainsRune("aeiou", rune(word[0])) {
+		return "an " + word
 	}
-	return "a " + label
+	return "a " + word
 }
 
 // validate is stage 2: every string the request carries, in its path, query

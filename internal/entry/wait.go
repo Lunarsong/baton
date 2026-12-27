@@ -52,7 +52,7 @@ func questionTarget(c *core.Cmd, id string) (string, error) {
 	}
 	switch {
 	case e.Type != api.EntryQuestion:
-		return "", problem.InvalidReference(fmt.Sprintf("%s is a %s entry; a question wait waits on a question.", id, e.Type),
+		return "", problem.InvalidReference(fmt.Sprintf("%s is %s entry; a question wait waits on a question.", id, core.Article(e.Type)),
 			"Name an open question by its entry id.")
 	case e.State != api.EntryOpen:
 		return "", problem.InvalidReference(fmt.Sprintf("Question %s is %s already; only an open question can be waited on.", id, e.State),
