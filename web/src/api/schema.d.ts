@@ -4182,6 +4182,9 @@ export interface components {
             summary_behind?: boolean;
             /** @example Checkout flow: wrong total when a discount code and a gift card are combined */
             title: string;
+            /** @description With truncated: the title is whole, and what was cut is something else */
+            title_whole?: boolean;
+            /** @description Something was cut or left out to fit; ticket.get returns the ticket whole */
             truncated?: boolean;
             /** @example bug */
             type: string;

@@ -250,6 +250,42 @@ func TestHoldsStartCostsACardNothing(t *testing.T) {
 	}
 }
 
+// TestCutCardSaysItsTitleIsWhole (BAT-293): a card says title_whole when
+// something else was cut and its title was not, and never otherwise, at every
+// length of title and of host label, those the mark's own bytes push over
+// the budget among them; it stays within the budget.
+func TestCutCardSaysItsTitleIsWhole(t *testing.T) {
+	const at = 1791715443733
+	x := func(n int) string { return strings.Repeat("x", n) }
+	whole, cut, uncut := 0, 0, 0
+	for host := 1; host <= 40; host++ {
+		for title := 1; title <= 700; title += 3 {
+			c := api.Card{Key: "PA-7", Title: x(title), Type: "task", Priority: "normal", Labels: []string{x(40), x(40), x(40)}, Assignees: []string{x(40), x(40)},
+				Version: 7, Changed: api.Changed{At: at, Seq: 99, By: api.Actor{Handle: x(40), Kind: "agent", Role: x(40), HostLabel: x(host)}},
+				Wait:   &api.CardWait{Kind: "external", Target: x(200)},
+				Holder: &api.CardHolder{Actor: x(40), HostLabel: x(host), Responsible: x(40), ExpiresAt: at, LeaseS: 7200}}
+			fitCard(&c)
+			if isWhole := len(c.Title) == title; c.TitleWhole != (c.Truncated && isWhole) || !c.Truncated && !isWhole {
+				t.Fatalf("a title of %d, a host label of %d: title_whole %v, truncated %v, %d characters kept", title, host, c.TitleWhole, c.Truncated, len(c.Title))
+			}
+			if n := encodedLen(&c); n > CardBudget {
+				t.Fatalf("a title of %d, a host label of %d: %d bytes, over %d", title, host, n, CardBudget)
+			}
+			switch {
+			case c.TitleWhole:
+				whole++
+			case c.Truncated:
+				cut++
+			default:
+				uncut++
+			}
+		}
+	}
+	if whole == 0 || cut == 0 || uncut == 0 {
+		t.Fatalf("%d cards say their title is whole, %d were cut in it, %d not cut; the lengths must reach all three", whole, cut, uncut)
+	}
+}
+
 // TestNeverCutCountsAutoAssigned: the view's auto_assigned, which no cut
 // reaches, is measured with the never-cut set.
 func TestNeverCutCountsAutoAssigned(t *testing.T) {

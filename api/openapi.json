@@ -2911,7 +2911,12 @@
             ],
             "type": "string"
           },
+          "title_whole": {
+            "description": "With truncated: the title is whole, and what was cut is something else",
+            "type": "boolean"
+          },
           "truncated": {
+            "description": "Something was cut or left out to fit; ticket.get returns the ticket whole",
             "type": "boolean"
           },
           "type": {
