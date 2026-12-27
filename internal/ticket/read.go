@@ -36,21 +36,27 @@ const (
 
 // listRow is a ticket's list row, cut to RowBudget.
 func listRow(wsKey string, r *row) api.TicketRow {
+	out := wholeRow(wsKey, r)
+	fitRow(&out)
+	return out
+}
+
+// wholeRow is listRow uncut.
+func wholeRow(wsKey string, r *row) api.TicketRow {
 	out := api.TicketRow{Key: r.key(wsKey), Title: r.Title, Type: r.Type, State: r.State, Priority: r.Priority,
 		Labels: r.Labels, Assignees: r.assigneeHandles(), Version: r.Version, UpdatedSeq: r.UpdatedSeq}
 	if len(out.Assignees) == 0 {
 		out.Assignees = nil
 	}
-	fitRow(&out)
 	return out
 }
 
 // rowCreators reads who filed each ticket among list, by handle and kind,
 // from its ticket.created event, as ticket.get's created_by reads it: the
 // Arcs page lists an agent's ideas apart (BAT-D14; R224), and a person's
-// tickets say "Filed" (BAT-244). With guard row_creator off, only arcs
-// carry one.
-func rowCreators(ctx context.Context, q store.Queryer, ws int64, arcType string, list []*row) (map[string]*api.Actor, error) {
+// tickets say "Filed" (BAT-244). With hosts it gives the host label too. With
+// guard row_creator off, only arcs carry one.
+func rowCreators(ctx context.Context, q store.Queryer, ws int64, arcType string, list []*row, hosts bool) (map[string]*api.Actor, error) {
 	var ids []any
 	for _, r := range list {
 		if r.Type == arcType || !guardRowCreator.Off() {
@@ -76,6 +82,9 @@ func rowCreators(ctx context.Context, q store.Queryer, ws int64, arcType string,
 		}
 		a := eventActor(actor, true)
 		out[id] = &api.Actor{Handle: a.Handle, Kind: a.Kind}
+		if hosts {
+			out[id].HostLabel, out[id].HostLabelReported = a.HostLabel, a.HostLabelReported
+		}
 	}
 	return out, rows.Err()
 }
@@ -690,7 +699,8 @@ func listThrough(ctx context.Context, c *core.ReadCmd, in *api.TicketListIn,
 				return err
 			}
 		}
-		creators, err := rowCreators(ctx, q, c.WS, sp.Config.ArcType(), list)
+		whole := in.With == WithChild // its rows are not cut
+		creators, err := rowCreators(ctx, q, c.WS, sp.Config.ArcType(), list, whole)
 		if err != nil {
 			return err
 		}
@@ -708,7 +718,10 @@ func listThrough(ctx context.Context, c *core.ReadCmd, in *api.TicketListIn,
 		}
 		listed := make([]api.TicketRow, 0, len(list))
 		for _, r := range list {
-			row := listRow(sp.Key, r)
+			row := wholeRow(sp.Key, r)
+			if !whole {
+				fitRow(&row)
+			}
 			row.CreatedBy = creators[r.ID]
 			row.Category, row.UpdatedAt = stateCategory(sp, r.Type, r.State), r.UpdatedAt
 			if by, ok := finishers[r.ID]; ok && !guardArcFinisher.Off() {
@@ -725,7 +738,9 @@ func listThrough(ctx context.Context, c *core.ReadCmd, in *api.TicketListIn,
 			row.DuplicateOf = dups[r.ID]
 			at := arcs[r.ID]
 			row.Arc, row.Step, row.Item = at.arc, at.step, at.item
-			fitRow(&row)
+			if !whole {
+				fitRow(&row)
+			}
 			listed = append(listed, row)
 		}
 		// The page stops at core.PageBudget bytes as well as at limit
@@ -740,6 +755,12 @@ func listThrough(ctx context.Context, c *core.ReadCmd, in *api.TicketListIn,
 			}
 			more = more || n < len(listed)
 			list, listed = list[:n], listed[:n]
+		}
+		if whole {
+			budget = projectPageBudget
+			if err := rowChildren(ctx, q, c, sp, list, listed); err != nil {
+				return err
+			}
 		}
 		page := func(p *api.TicketListOut, k int) {
 			p.Tickets, p.NextCursor = listed[:k], ""

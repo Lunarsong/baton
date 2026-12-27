@@ -32,15 +32,15 @@ import { useSession } from '../../session'
 import { arcAskBadge } from '../../lib/arcApproval'
 import { arcHint, arcsLevel, arcWorkflowOf, changedWords, dayDate, dueWords, heldForWords, lastChangeAt, placeOf, placeWords, quietWords, releaseLine, sinceWords, type ArcInfo, type Rollup, type SinceSeen } from '../../lib/arcs'
 import { actorShort, plural } from '../../lib/format'
-import { allPages } from '../../lib/pages'
 import { Badge } from '../../ui/Badge'
 import { Key } from '../../ui/Key'
 import { LiveMark } from '../../ui/LiveMark'
 import { Panel } from '../../ui/Panel'
 import { ProblemNotice } from '../../components/ProblemNotice'
+import { ErrorState } from '../../ui/ErrorState'
 import { ArcHintTag, ChangedDot, Hill, Progress, SinceList } from '../Arcs'
 import { itemsKey, readItems, wholeItem } from '../ticket/ItemsBlock'
-import { arcKeys, inBatches, readHold, useAgentsNow, useArcAsk, useArcsFeed, useArcWalk, useFocus, type ArcApprovalRead } from './data'
+import { arcKeys, inBatches, mayNotRead, readArcChildren, readHold, useAgentsNow, useArcAsk, useArcsFeed, useArcWalk, useFocus, type ArcApprovalRead } from './data'
 import { FoldedPanels, type Folded } from '../ticket/SidePanels'
 import { ArcDesignRow, useArcDocs } from './ArcDesignRow'
 import { MakeAllDialog, MakeOneDialog, type StepRef } from './MakeTickets'
@@ -53,32 +53,9 @@ import s from './ArcPage.module.css'
 type S = components['schemas']
 type T = S['TicketView']
 
-/** The arc's tickets, each from its own ticket.get for its category and the plan item it was made from. */
+/** The project's tickets, under the one key that every block of the page reads them by (readArcChildren). */
 export function useArcChildren(ws: string, key: string) {
-  return useApi(`arc.children:${key}`, async (): Promise<ArcChild[]> => {
-    const list = await allPages((cursor?: string) => call(() => api.GET('/v1/workspaces/{ws}/tickets', { params: { path: { ws }, query: { parent: key, limit: 200, cursor } } })), 'tickets')
-    const rows = list.tickets ?? []
-    const got = await inBatches(rows, 6, (r) => call(() => api.GET('/v1/tickets/{key}', { params: { path: { key: r.key } } })).catch(() => undefined))
-    return rows.map((r, i) => {
-      const g = got[i]?.ticket
-      const from = (g?.fields as Record<string, unknown> | undefined)?.from_item
-      const states = got[i]?.rollup?.states
-      return {
-        key: r.key,
-        title: g?.title ?? r.title,
-        state: r.state,
-        category: g?.category ?? 'backlog',
-        fromItem: typeof from === 'string' ? from : undefined,
-        createdBy: g?.created_by ? actorShort(g.created_by) : undefined,
-        createdAt: g?.created_at,
-        type: g?.type,
-        tickets: states ? Object.values(states).reduce((n, x) => n + x, 0) : undefined,
-        assignees: g?.assignees ?? undefined,
-        assigneeHumans: got[i]?.assignee_responsible ?? undefined,
-        closedFields: g?.category === 'closed' ? (g.fields as Record<string, unknown> | undefined) : undefined,
-      }
-    })
-  })
+  return useApi(`arc.children:${key}`, () => readArcChildren(ws, key))
 }
 
 /**
@@ -779,7 +756,8 @@ export function ArcPlan({ t, ws, rollup, me, roles, now, stateLabel, approved, p
   const children = kids.data
   const items = list.data
   const error = kids.error ?? list.error
-  if (error) return <ProblemNotice error={error} />
+  // A read again that failed leaves the plan as it was read before (ArcReadAgain says so); one that says the project is no longer this person's to see leaves none.
+  if (error && (!children || !items || [kids.error, list.error].some(mayNotRead))) return <ProblemNotice error={error} />
   if (!children || !items) return null
   const smaller = children.filter((c) => c.type === t.type)
   const all = (items.items ?? []).map((i) => ({ ...i, ...whole.data?.get(i.id) }))
@@ -1350,6 +1328,15 @@ function ArcSettled({ t, now }: { t: T; now: number }) {
       </ul>
     </Panel>
   )
+}
+
+/** Over How it is going and the plan: that a read again of the tickets or the steps failed, while the page keeps those read before (BAT-293). */
+export function ArcReadAgain({ t, ws }: Pick<ArcProps, 't' | 'ws'>) {
+  const kids = useArcChildren(ws, t.key)
+  const list = useArcItems(t.key)
+  if (!kids.data || !list.data || [kids.error, list.error].some(mayNotRead)) return null
+  const again = () => Promise.all([kids, list].map((r) => (r.error ? r.reload() : undefined)))
+  return <ErrorState error={kids.error ?? list.error} what="the plan" title="The plan and its tickets could not be read again. The page shows what was read before." onRetry={again} />
 }
 
 /** Size in Plan review: the tickets under the arc so far. Effort and a budget have no field yet. */

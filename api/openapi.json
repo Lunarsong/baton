@@ -21840,6 +21840,50 @@
         ],
         "type": "object"
       },
+      "RowChild": {
+        "additionalProperties": false,
+        "properties": {
+          "assignee_responsible": {
+            "additionalProperties": {
+              "items": {
+                "type": "string"
+              },
+              "type": [
+                "array",
+                "null"
+              ]
+            },
+            "description": "As ticket.get's assignee_responsible: by agent assignee, the responsible humans its live connections to this workspace name",
+            "examples": [
+              {
+                "impl-1": [
+                  "lead"
+                ]
+              }
+            ],
+            "type": "object"
+          },
+          "created_at": {
+            "description": "When it was filed, in UTC milliseconds",
+            "format": "int64",
+            "type": "integer"
+          },
+          "fields": {
+            "additionalProperties": {},
+            "description": "In a closed state: those of its fields the state requires, each cut as ticket.get cuts it",
+            "type": "object"
+          },
+          "tickets": {
+            "description": "On an arc's row only: how many tickets are directly under it, the sum of its rollup's states",
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "created_at"
+        ],
+        "type": "object"
+      },
       "RowPlan": {
         "additionalProperties": false,
         "properties": {
@@ -25867,6 +25911,10 @@
               "closed"
             ],
             "type": "string"
+          },
+          "child": {
+            "$ref": "#/components/schemas/RowChild",
+            "description": "With with=child: what ticket.get reads of it that a row leaves out"
           },
           "created_by": {
             "$ref": "#/components/schemas/Actor",
@@ -65605,14 +65653,15 @@
             }
           },
           {
-            "description": "project: each arc's row carries project, what ticket.get reads of it as the caller, for a page that shows many arcs; a page then stops at 64 KB instead of 8. Send it with type, the workspace's arc type: other rows carry none",
+            "description": "For a page that shows many tickets whole; a page then stops at 64 KB instead of 8. project: each arc's row carries project, what ticket.get reads of it as the caller; send it with type, the workspace's arc type: other rows carry none. child: no row is cut, its created_by has the host label, and it carries child, what else ticket.get reads of a ticket that its project's page shows; send it with parent",
             "explode": false,
             "in": "query",
             "name": "with",
             "schema": {
-              "description": "project: each arc's row carries project, what ticket.get reads of it as the caller, for a page that shows many arcs; a page then stops at 64 KB instead of 8. Send it with type, the workspace's arc type: other rows carry none",
+              "description": "For a page that shows many tickets whole; a page then stops at 64 KB instead of 8. project: each arc's row carries project, what ticket.get reads of it as the caller; send it with type, the workspace's arc type: other rows carry none. child: no row is cut, its created_by has the host label, and it carries child, what else ticket.get reads of a ticket that its project's page shows; send it with parent",
               "enum": [
-                "project"
+                "project",
+                "child"
               ],
               "type": "string"
             }
@@ -65629,13 +65678,13 @@
             }
           },
           {
-            "description": "At most this many rows; a page also stops at 8 KB (with=project: 64 KB), keeping at least one row, and then carries next_cursor",
+            "description": "At most this many rows; a page also stops at 8 KB (64 KB when with is sent), keeping at least one row, and then carries next_cursor",
             "explode": false,
             "in": "query",
             "name": "limit",
             "schema": {
               "default": 20,
-              "description": "At most this many rows; a page also stops at 8 KB (with=project: 64 KB), keeping at least one row, and then carries next_cursor",
+              "description": "At most this many rows; a page also stops at 8 KB (64 KB when with is sent), keeping at least one row, and then carries next_cursor",
               "format": "int64",
               "maximum": 200,
               "minimum": 1,

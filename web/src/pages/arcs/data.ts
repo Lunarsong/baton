@@ -11,7 +11,7 @@ import { stopOnPageHide, watchNetwork, type FeedStatus } from '../../lib/feed'
 import { ListFeed } from '../../lib/listFeed'
 import { openEventStream, readEventList } from '../../lib/stream'
 import { ARC_ASK_UNREAD, arcAsk, onePerson, type ArcAsk } from '../../lib/arcApproval'
-import { hasNone, type PlanTally } from '../../lib/arcPage'
+import { hasNone, type ArcChild, type PlanTally } from '../../lib/arcPage'
 import { approvalOf, arcsLevel, arcWalk, arcWorkflowOf, listedLane, type ArcInfo, type ArcLook, type ArcsLevel, type Focus, type SinceSeen } from '../../lib/arcs'
 import { keys as queryKeys } from '../../api/queries'
 import { actorShort } from '../../lib/format'
@@ -145,6 +145,30 @@ export async function readArcs(ws: string): Promise<ArcsRead> {
     }
   })
   return { arcs, labels, type, asOf: list.as_of_seq }
+}
+
+/**
+ * A project's tickets, however many, in one list: its rows are whole and
+ * carry what each ticket's own read says of it (with=child), so the page
+ * asks for no ticket by itself, and a read that fails brings none of them
+ * (BAT-293).
+ */
+export async function readArcChildren(ws: string, key: string): Promise<ArcChild[]> {
+  const list = await allPages((cursor?: string) => call(() => api.GET('/v1/workspaces/{ws}/tickets', { params: { path: { ws }, query: { parent: key, with: 'child', limit: 200, cursor } } })), 'tickets')
+  return (list.tickets ?? []).map((r) => ({
+    key: r.key,
+    title: r.title,
+    state: r.state,
+    category: r.category ?? '',
+    fromItem: r.item,
+    createdBy: actorShort(r.created_by),
+    createdAt: r.child?.created_at,
+    type: r.type,
+    tickets: r.child?.tickets,
+    assignees: r.assignees ?? undefined,
+    assigneeHumans: r.child?.assignee_responsible,
+    closedFields: r.child?.fields,
+  }))
 }
 
 /** An arc's tickets' states, by key, for the tip of what changed since the viewer looked (R410); under the arcs list's key, so its feed reads them again. */

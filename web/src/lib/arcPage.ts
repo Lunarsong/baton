@@ -29,7 +29,7 @@ export interface ArcChild {
   /** Its assignees, and by agent assignee the responsible humans its live connections name (ticket.get's assignee_responsible). */
   assignees?: string[]
   assigneeHumans?: Record<string, string[] | null>
-  /** A closed ticket's fields, for its reason on the step's closed line (BAT-241). */
+  /** The fields a closed ticket's state requires, for its reason on the step's closed line (BAT-241). */
   closedFields?: Record<string, unknown>
 }
 

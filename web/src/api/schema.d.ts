@@ -12051,6 +12051,33 @@ export interface components {
             /** @description What was kept but is worth a look: unknown_mention, on body or on a finding's findings[N].text, names the @handles that text writes that name no member of the workspace, which stay text */
             warnings?: components["schemas"]["Violation"][] | null;
         };
+        RowChild: {
+            /**
+             * @description As ticket.get's assignee_responsible: by agent assignee, the responsible humans its live connections to this workspace name
+             * @example {
+             *       "impl-1": [
+             *         "lead"
+             *       ]
+             *     }
+             */
+            assignee_responsible?: {
+                [key: string]: string[] | null;
+            };
+            /**
+             * Format: int64
+             * @description When it was filed, in UTC milliseconds
+             */
+            created_at: number;
+            /** @description In a closed state: those of its fields the state requires, each cut as ticket.get cuts it */
+            fields?: {
+                [key: string]: unknown;
+            };
+            /**
+             * Format: int64
+             * @description On an arc's row only: how many tickets are directly under it, the sum of its rollup's states
+             */
+            tickets?: number;
+        };
         RowPlan: {
             /**
              * @description Who holds the arc, or held it last, by handle
@@ -13873,6 +13900,8 @@ export interface components {
              * @enum {string}
              */
             category?: "backlog" | "ready" | "active" | "review" | "done" | "closed";
+            /** @description With with=child: what ticket.get reads of it that a row leaves out */
+            child?: components["schemas"]["RowChild"];
             /** @description Who filed it, by handle and kind, as ticket.get's created_by reads it */
             created_by?: components["schemas"]["Actor"];
             /**
@@ -36913,11 +36942,11 @@ export interface operations {
                 changed_since?: string;
                 /** @description Only the tickets whose nearest arc is this one; none: those with no arc above them, arcs themselves left out */
                 arc?: string;
-                /** @description project: each arc's row carries project, what ticket.get reads of it as the caller, for a page that shows many arcs; a page then stops at 64 KB instead of 8. Send it with type, the workspace's arc type: other rows carry none */
-                with?: "project";
+                /** @description For a page that shows many tickets whole; a page then stops at 64 KB instead of 8. project: each arc's row carries project, what ticket.get reads of it as the caller; send it with type, the workspace's arc type: other rows carry none. child: no row is cut, its created_by has the host label, and it carries child, what else ticket.get reads of a ticket that its project's page shows; send it with parent */
+                with?: "project" | "child";
                 /** @description The next_cursor of the previous page */
                 cursor?: string;
-                /** @description At most this many rows; a page also stops at 8 KB (with=project: 64 KB), keeping at least one row, and then carries next_cursor */
+                /** @description At most this many rows; a page also stops at 8 KB (64 KB when with is sent), keeping at least one row, and then carries next_cursor */
                 limit?: number;
             };
             header?: never;

@@ -109,38 +109,58 @@ func cardHolder(l *liveClaim, now int64) *api.CardHolder {
 // their workspaces as JSON, so the workspace is matched here, as the
 // arcs approvers' read matches it.
 func assigneeResponsible(ctx context.Context, q store.Queryer, ws, now int64, r *row) (map[string][]string, error) {
-	if len(r.Assignees) == 0 || guardResponsible.Off() {
-		return nil, nil
+	by, err := assigneesResponsible(ctx, q, ws, now, []*row{r})
+	return by[r.ID], err
+}
+
+// assigneesResponsible is assigneeResponsible for each ticket of list, by
+// its id, in one read for all of them.
+func assigneesResponsible(ctx context.Context, q store.Queryer, ws, now int64, list []*row) (map[string]map[string][]string, error) {
+	var ids []string
+	seen := map[string]bool{}
+	for _, r := range list {
+		for _, a := range r.Assignees {
+			if !seen[a.ID] {
+				seen[a.ID] = true
+				ids = append(ids, a.ID)
+			}
+		}
 	}
-	ids := r.assigneeIDs()
-	args := append([]any{now}, make([]any, len(ids))...)
-	for i, id := range ids {
-		args[i+1] = id
+	if len(ids) == 0 || guardResponsible.Off() {
+		return nil, nil
 	}
 	rows, err := q.QueryContext(ctx, `SELECT a.handle, n.workspaces, rh.handle FROM connection n JOIN actor a ON a.id = n.agent_id
 		JOIN actor rh ON rh.id = n.responsible_human
-		WHERE n.revoked_at IS NULL AND (n.expires_at IS NULL OR n.expires_at > ?) AND n.agent_id IN (`+placeholders(len(ids))+`)`, args...)
+		WHERE n.revoked_at IS NULL AND (n.expires_at IS NULL OR n.expires_at > ?) AND n.agent_id IN (`+placeholders(len(ids))+`)`, append([]any{now}, toAny(ids)...)...)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	out := map[string][]string{}
+	humans := map[string][]string{}
 	for rows.Next() {
 		var agent, spaces, human string
 		if err := rows.Scan(&agent, &spaces, &human); err != nil {
 			return nil, err
 		}
 		var in []int64
-		if json.Unmarshal([]byte(spaces), &in) != nil || !slices.Contains(in, ws) || slices.Contains(out[agent], human) {
+		if json.Unmarshal([]byte(spaces), &in) != nil || !slices.Contains(in, ws) || slices.Contains(humans[agent], human) {
 			continue
 		}
-		out[agent] = append(out[agent], human)
+		humans[agent] = append(humans[agent], human)
 	}
-	if len(out) == 0 {
-		return nil, rows.Err()
+	for _, of := range humans {
+		sort.Strings(of)
 	}
-	for _, humans := range out {
-		sort.Strings(humans)
+	out := map[string]map[string][]string{}
+	for _, r := range list {
+		for _, a := range r.Assignees {
+			if of := humans[a.Handle]; of != nil {
+				if out[r.ID] == nil {
+					out[r.ID] = map[string][]string{}
+				}
+				out[r.ID][a.Handle] = of
+			}
+		}
 	}
 	return out, rows.Err()
 }

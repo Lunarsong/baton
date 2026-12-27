@@ -164,14 +164,6 @@ func (r *row) assigneeHandles() []string {
 	return out
 }
 
-func (r *row) assigneeIDs() []string {
-	out := make([]string, 0, len(r.Assignees))
-	for _, a := range r.Assignees {
-		out = append(out, a.ID)
-	}
-	return out
-}
-
 const rowColumns = `t.id, t.workspace_id, t.number, t.type, t.title, t.state, t.priority, t.fields, t.state_entered_at,
 	t.updated_seq, t.version, t.created_at, t.updated_at, t.state_entered_seq, COALESCE(t.unsummarised_since, 0),
 	COALESCE(t.unsummarised_seq, 0), COALESCE(t.parent_id, ''), t.self_reviewed_seq`
