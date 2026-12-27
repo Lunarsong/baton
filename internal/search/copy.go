@@ -5,6 +5,8 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
+	"slices"
 	"strings"
 
 	"baton/internal/api"
@@ -21,32 +23,41 @@ const (
 	PlaceStatus     = "status"
 	PlaceNextStep   = "next_step"
 	PlaceNotes      = "notes"
+	PlaceFields     = "fields"
 	PlaceEntry      = "entry"
 	PlaceEntryField = "entry_field"
 	PlaceStep       = "step"
 )
 
 // At is where a text is on its ticket: its place, and the entry's or the
-// step's id, empty for the title and the summary.
+// step's id, empty for the title, the summary and the ticket's own fields.
 type At struct{ Place, ID string }
 
 // Source reads the texts of one object of a ticket as they are written,
-// each with where it is: the title and the summary (ticket.TextTicket), an
-// entry or a step (ticket.TextEntry, ticket.TextItem) by its id, or with no
-// id the ticket's every one. An entry's body is one text and those of its
-// fields that hold words are another, in several parts, as a step's text,
-// done when and detail are. A place with no text is left out, and so is a
-// part a redaction made its marker: every text redacted alike has its words.
+// each with where it is: the title, the summary and the ticket's own fields
+// (ticket.TextTicket), an entry or a step (ticket.TextEntry,
+// ticket.TextItem) by its id, or with no id the ticket's every one. An
+// entry's body is one text; those of its fields that hold words and why it
+// was declined or withdrawn are another, in several parts, as the ticket's
+// fields are and a step's text, done when, detail and why it was dropped.
+// A reason the server gives by itself is no one's text and is left out: the
+// state a question closed with, and "ticket done" or "ticket closed" on a
+// step. So are a place with no text, and a part a redaction made its
+// marker: every text redacted alike has its words.
 func Source(ctx context.Context, q store.Queryer, ws int64, object, ticketID, id string) (map[At][]string, error) {
 	query, args := "", []any{ws, ticketID}
 	switch object {
 	case ticket.TextTicket:
-		query = `SELECT '', t.title, COALESCE(s.goal, ''), COALESCE(s.status, ''), COALESCE(s.next_step, ''), COALESCE(s.notes, '')
+		query = `SELECT '', t.title, COALESCE(s.goal, ''), COALESCE(s.status, ''), COALESCE(s.next_step, ''), COALESCE(s.notes, ''), t.fields
 			FROM ticket t LEFT JOIN summary s ON s.workspace_id = t.workspace_id AND s.ticket_id = t.id WHERE t.workspace_id = ? AND t.id = ?`
 	case ticket.TextEntry:
-		query = "SELECT id, type, body, fields, '', '' FROM entry WHERE workspace_id = ? AND ticket_id = ?"
+		query = `SELECT id, type, body, fields, CASE WHEN state IN ('declined', 'withdrawn') THEN COALESCE(reason, '') ELSE '' END, '', ''
+			FROM entry WHERE workspace_id = ? AND ticket_id = ?`
 	case ticket.TextItem:
-		query = "SELECT id, text, COALESCE(done_when, ''), COALESCE(detail, ''), '', '' FROM item WHERE workspace_id = ? AND ticket_id = ?"
+		// The two reasons are item.ReasonTicketDone and ReasonTicketClosed.
+		query = `SELECT id, text, COALESCE(done_when, ''), COALESCE(detail, ''),
+			CASE WHEN drop_reason IN ('ticket done', 'ticket closed') THEN '' ELSE COALESCE(drop_reason, '') END, '', ''
+			FROM item WHERE workspace_id = ? AND ticket_id = ?`
 	default:
 		return nil, fmt.Errorf("search: no texts of a %q", object)
 	}
@@ -68,8 +79,8 @@ func Source(ctx context.Context, q store.Queryer, ws int64, object, ticketID, id
 	}
 	for rows.Next() {
 		var of string
-		var v [5]string
-		if err := rows.Scan(&of, &v[0], &v[1], &v[2], &v[3], &v[4]); err != nil {
+		var v [6]string
+		if err := rows.Scan(&of, &v[0], &v[1], &v[2], &v[3], &v[4], &v[5]); err != nil {
 			return nil, err
 		}
 		switch object {
@@ -77,27 +88,69 @@ func Source(ctx context.Context, q store.Queryer, ws int64, object, ticketID, id
 			for i, place := range []string{PlaceTitle, PlaceGoal, PlaceStatus, PlaceNextStep, PlaceNotes} {
 				put(place, "", v[i])
 			}
+			texts, err := ticketTexts(v[5])
+			if err != nil {
+				return nil, fmt.Errorf("search: ticket %s's fields: %w", ticketID, err)
+			}
+			put(PlaceFields, "", texts...)
 		case ticket.TextEntry:
 			put(PlaceEntry, of, v[1])
-			texts, err := fieldTexts(v[0], v[2])
+			texts, err := fieldTexts(v[0], v[2], v[3])
 			if err != nil {
 				return nil, fmt.Errorf("search: entry %s's fields: %w", of, err)
 			}
 			put(PlaceEntryField, of, texts...)
 		case ticket.TextItem:
-			put(PlaceStep, of, v[0], v[1], v[2])
+			put(PlaceStep, of, v[0], v[1], v[2], v[3])
 		}
 	}
 	return out, rows.Err()
 }
 
+// ticketTexts are the texts in a ticket's own fields: every string there, in
+// a table's cells and a picture's caption and callouts too, whatever type
+// the workspace's config gives its field, since a change of the config
+// writes no copy. The ids the server keeps there are left out: the step a
+// ticket is made from, and a picture's image.
+func ticketTexts(fields string) (out []string, err error) {
+	var all map[string]any
+	if err := json.Unmarshal([]byte(fields), &all); err != nil {
+		return nil, err
+	}
+	delete(all, ticket.FieldFromItem)
+	pictures, _ := all[ticket.FieldPictures].([]any)
+	for _, p := range pictures {
+		if p, ok := p.(map[string]any); ok {
+			delete(p, "image")
+		}
+	}
+	var walk func(v any)
+	walk = func(v any) {
+		switch v := v.(type) {
+		case string:
+			out = append(out, v)
+		case []any:
+			for _, e := range v {
+				walk(e)
+			}
+		case map[string]any:
+			for _, k := range slices.Sorted(maps.Keys(v)) {
+				walk(v[k])
+			}
+		}
+	}
+	walk(all)
+	return out, nil
+}
+
 // fieldTexts are the texts among an entry's fields that a person would
 // look for: where a hand-off stopped, its next steps, its branch and paths,
-// where a finding is, and a decision's comment, why and pictures' words.
-// The rest are ids, hashes, handles and codes.
-func fieldTexts(typ, fields string) ([]string, error) {
+// where a finding is, and a decision's comment, why and pictures' words;
+// and its reason, unless it is the server's on a request to assign the
+// ticket. The rest are ids, hashes, handles and codes.
+func fieldTexts(typ, fields, reason string) ([]string, error) {
 	if fields == "" || fields == "{}" {
-		return nil, nil
+		return []string{reason}, nil
 	}
 	if typ == api.EntryDecision {
 		var f api.DecisionEntryFields
@@ -118,7 +171,10 @@ func fieldTexts(typ, fields string) ([]string, error) {
 	if f.Work != nil {
 		out = append(append(out, f.Work.Branch), f.Work.Paths...)
 	}
-	return append(out, f.At), nil
+	if f.AssignRequest && strings.HasPrefix(reason, ticket.RequestAssigned) {
+		reason = ""
+	}
+	return append(out, f.At, reason), nil
 }
 
 // redacted reports whether a text is a redaction's marker (redact.Marker),
@@ -139,9 +195,10 @@ func fold(texts []string) string {
 
 // Copy writes the folded copy of one object's texts, in the command that
 // wrote them: ticket.CopyText's, which app wires. Only a row that differs
-// is written, so an edit of a status writes one. An entry's texts are
-// written once, so it has no rows to compare; a step that has left the
-// ticket loses its row there.
+// is written, so an edit of a status writes one. An entry's are written
+// without comparing, at its append and when it gains the reason it was
+// declined or withdrawn for: no text of it goes but by a redaction. A step
+// that has left the ticket loses its row there.
 func Copy(c *core.Cmd, object, ticketID, id string) error {
 	if guardSearchCopy.Off() {
 		return nil

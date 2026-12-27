@@ -349,6 +349,11 @@ func setStateHandler() core.Write[api.EntrySetStateIn, setTarget, api.EntrySetSt
 			if err := oneRow(r, err, e.ID); err != nil {
 				return nil, err
 			}
+			if pl.Reason != "" {
+				if err := ticket.CopyText(c, ticket.TextEntry, t.ref.ID, e.ID); err != nil {
+					return nil, err
+				}
+			}
 			if b.State == api.EntryOpen && reopens(e) && by == e.AuthorID && !guardReopenAside.Off() {
 				if err := setAnswerAside(c, e); err != nil {
 					return nil, err

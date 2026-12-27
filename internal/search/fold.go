@@ -1,10 +1,15 @@
 // Package search keeps a folded copy of every text a ticket holds, so that
 // a ticket is found by any word in it (BAT-296): its title, its summary's
-// goal, status, next step and notes, its entries in every state with the
-// texts in their fields, and its steps. The copy is derived. Each command
-// that writes a text writes its copy (Copy, which app wires into ticket),
-// a redaction makes its ticket's copy anew (Redact), the first start after
-// the upgrade fills it (Fill), and Consistent holds it to the texts.
+// goal, status, next step and notes, its own fields, its entries in every
+// state with the texts in their fields and why each was declined or
+// withdrawn, and its steps with why each was dropped. What resolved an entry
+// is not copied: it is an address, a revision or an entry's id, and an
+// answer is an entry of its own.
+//
+// The copy is derived. Each command that writes a text writes its copy
+// (Copy, which app wires into ticket), a redaction makes its ticket's copy
+// anew (Redact), a start fills it after the upgrade and after a build that
+// kept none (Anew, Fill), and Consistent holds it to the texts.
 package search
 
 import (
