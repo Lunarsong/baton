@@ -217,11 +217,13 @@ func TestSharedRuleCountsOnce(t *testing.T) {
 	}
 }
 
-// TestDiffNamesEveryChange: over random pairs of workflows, Diff names each
-// move added or removed and each member of a kept move's rule that differs,
-// with its values, exactly once, in a change of its own or among another's
-// moves, and counts one edit to one stored rule once. What differs is read
-// from the edges here, without Diff's helpers. It stops after two seconds.
+// TestDiffNamesEveryChange: over random pairs of configs, Diff names each
+// value that differs exactly once, with what it was and is: a state added,
+// removed or edited, the columns' order, the initial state, a section, a
+// move added or removed, and each member of a kept move's rule, in a change
+// of its own or among another's moves. One edit to one stored rule counts
+// once. What differs is read from the configs here, without Diff's helpers.
+// It stops after two seconds.
 func TestDiffNamesEveryChange(t *testing.T) {
 	const seed = 41
 	stop, pairs, grouped, under := time.Now().Add(2*time.Second), 0, 0, 0
@@ -232,8 +234,35 @@ func TestDiffNamesEveryChange(t *testing.T) {
 		if r.IntN(4) > 0 {
 			next = mutated(r, old)
 		}
-		// What differs: a removed state is what its moves are listed under.
 		want := map[string]int{}
+		differs := func(path, a, b string) {
+			if a != b {
+				want[fmt.Sprintf("%s: %s -> %s", path, a, b)]++
+			}
+		}
+		var order [2][]string
+		for _, o := range old.Workflow.States {
+			at := slices.IndexFunc(next.Workflow.States, func(s State) bool { return s.Name == o.Name })
+			if at < 0 {
+				differs("states."+o.Name, o.Name, "")
+				continue
+			}
+			n, p := next.Workflow.States[at], "states."+o.Name
+			order[0] = append(order[0], o.Name)
+			differs(p+".label", o.Label, n.Label)
+			differs(p+".awaits_human", fmt.Sprint(o.AwaitsHuman), fmt.Sprint(n.AwaitsHuman))
+			differs(p+".wip", fmt.Sprint(old.Columns[o.Name].WIP), fmt.Sprint(next.Columns[o.Name].WIP))
+		}
+		for _, n := range next.Workflow.States {
+			if slices.ContainsFunc(old.Workflow.States, func(s State) bool { return s.Name == n.Name }) {
+				order[1] = append(order[1], n.Name)
+			} else {
+				differs("states."+n.Name, "", n.Name)
+			}
+		}
+		differs("states.order", strings.Join(order[0], ", "), strings.Join(order[1], ", "))
+		differs("workflow.initial", old.Workflow.Initial, next.Workflow.Initial)
+		differs("labels", `["`+old.Labels[0]+`"]`, `["`+next.Labels[0]+`"]`)
 		was, is := byMove(old), byMove(next)
 		for k, o := range was {
 			n, kept := is[k]
@@ -260,6 +289,7 @@ func TestDiffNamesEveryChange(t *testing.T) {
 			seen[c.Path] = true
 			rest, ok := strings.CutPrefix(c.Path, "moves.")
 			if !ok {
+				got[fmt.Sprintf("%s: %s -> %s", c.Path, c.Before, c.After)]++
 				for _, k := range c.Moves {
 					got[k+" removed"]++
 					under++
@@ -351,10 +381,14 @@ func randomRule(r *rand.Rand, e *Transition) {
 func randomConfig(r *rand.Rand) Config {
 	var c Config
 	names := []string{"a", "b", "c", "d", "e", "f"}[:3+r.IntN(4)]
+	r.Shuffle(len(names), func(i, j int) { names[i], names[j] = names[j], names[i] })
+	c.Columns = map[string]Column{}
 	for _, n := range names {
 		c.Workflow.States = append(c.Workflow.States, State{Name: n, Category: CategoryActive})
+		c.Columns[n] = Column{WIP: 1 + r.IntN(3)}
 	}
 	c.Workflow.Initial = names[0]
+	c.Labels = []string{"checkout"}
 	for _, to := range names {
 		edges := make([]Transition, 1+r.IntN(2))
 		for i := range edges {
@@ -377,7 +411,8 @@ func randomConfig(r *rand.Rand) Config {
 }
 
 // mutated is old after one to four edits: a rule changed, a move split off
-// its rule and changed, a move removed, a state removed.
+// its rule and changed, a move removed, a state removed or edited, the
+// initial state or the labels changed.
 func mutated(r *rand.Rand, old Config) Config {
 	c := old
 	c.Workflow.States = slices.Clone(old.Workflow.States)
@@ -388,7 +423,7 @@ func mutated(r *rand.Rand, old Config) Config {
 	for n := 1 + r.IntN(4); n > 0 && len(c.Workflow.Transitions) > 0; n-- {
 		i := r.IntN(len(c.Workflow.Transitions))
 		e := &c.Workflow.Transitions[i]
-		switch r.IntN(5) {
+		switch r.IntN(7) {
 		case 0, 1:
 			randomRule(r, e)
 		case 2:
@@ -398,6 +433,16 @@ func mutated(r *rand.Rand, old Config) Config {
 			c.Workflow.Transitions = append(c.Workflow.Transitions, own)
 		case 3:
 			e.From = e.From[1:]
+		case 4:
+			s := &c.Workflow.States[r.IntN(len(c.Workflow.States))]
+			s.Label, s.AwaitsHuman = []string{"", "Named"}[r.IntN(2)], r.IntN(2) == 0
+			c.Columns = map[string]Column{}
+			for _, s := range c.Workflow.States {
+				c.Columns[s.Name] = Column{WIP: 1 + r.IntN(3)}
+			}
+		case 5:
+			c.Workflow.Initial = c.Workflow.States[r.IntN(len(c.Workflow.States))].Name
+			c.Labels = []string{[]string{"checkout", "returns"}[r.IntN(2)]}
 		default:
 			if len(c.Workflow.States) > 2 {
 				drop(&c, c.Workflow.States[len(c.Workflow.States)-1].Name)
