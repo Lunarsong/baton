@@ -18,6 +18,7 @@ import (
 	"baton/internal/api"
 	"baton/internal/apitest"
 	"baton/internal/core"
+	"baton/internal/problem"
 	"baton/internal/search"
 	"baton/internal/store"
 	"baton/internal/testenv"
@@ -69,7 +70,7 @@ func TestQuery(t *testing.T) {
 		x.keys(x.lead, body{"words": strings.ToLower(plum) + " jam"}, plum+":key")
 		x.keys(x.lead, body{"words": plum + " quince"})
 		x.keys(x.lead, body{"words": plum + "9"}, tenth+":goal")
-		x.keys(x.lead, body{"words": "SHA-2"}, hash+":goal") // no workspace of the lead's is SHA
+		x.keys(x.lead, body{"words": "SHA-2"}, hash+":goal")       // no workspace of the lead's is SHA
 		x.keys(x.lead, body{"words": "quince PLUM"}, pear+":goal") // the steps have one, the goal the other
 		x.keys(x.lead, body{"words": "ubersicht"}, fig+":entry")
 		x.keys(x.lead, body{"words": "“kernels,”"}, fig+":entry")
@@ -193,7 +194,7 @@ func TestQuerySeveral(t *testing.T) {
 // a word nobody has, and so do its key and its name; the statement itself
 // finds nothing for one who is no member; a connection limited to some
 // workspaces finds nothing in the others; an archived workspace is not
-// looked in; and while the copy is filled the answer says so. Guard
+// looked in, and says so only to those who are in it; and while the copy is filled the answer says so. Guard
 // search_member.
 func TestQueryAccess(t *testing.T) {
 	testenv.ForEach(t, func(t *testing.T, engine store.Engine) {
@@ -244,6 +245,22 @@ func TestQueryAccess(t *testing.T) {
 		x.exec("DELETE FROM search_fill")
 		x.exec("UPDATE workspace SET archived_at = 1 WHERE key = 'PA'")
 		x.keys(x.lead, body{"words": "zebra"})
+		// Named, it says that it is archived to those who are in it, as
+		// ticket.get does, and to nobody else that it is there.
+		reader := x.w.Human("reader", apitest.Viewer, apitest.PA)
+		said := reader.Call("ticket.get", apitest.P{"key": k}, nil).WantProblem(t, http.StatusConflict, problem.CodeWorkspaceArchived).Detail
+		for who, c := range map[string]*apitest.Client{"a viewer": reader, "an operator in it": x.lead} {
+			if p := c.Call("search.query", nil, body{"words": "zebra", "ws": "PA"}).WantProblem(t, http.StatusConflict, problem.CodeWorkspaceArchived); p.Detail != said {
+				t.Errorf("a search of an archived workspace tells %s %q; ticket.get says %q", who, p.Detail, said)
+			}
+		}
+		x.exec("UPDATE actor SET operator = 1 WHERE handle = 'other'")
+		for who, c := range map[string]*apitest.Client{"PB's member, an operator": other, "a connection to PB alone": limited} {
+			gone := c.Call("search.query", nil, body{"words": "zebra", "ws": "PA"}).WantProblem(t, http.StatusNotFound, problem.CodeNotFound)
+			if none := c.Call("search.query", nil, body{"words": "zebra", "ws": "PZ"}).WantProblem(t, http.StatusNotFound, problem.CodeNotFound); strings.ReplaceAll(gone.Detail+gone.Fix, "PA", "PZ") != none.Detail+none.Fix {
+				t.Errorf("an archived workspace answers %s %+v; one that is not there %+v", who, gone, none)
+			}
+		}
 		x.exec("UPDATE workspace SET archived_at = NULL WHERE key = 'PA'")
 	})
 }

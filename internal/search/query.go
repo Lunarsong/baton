@@ -231,7 +231,9 @@ func (s *query) page(in *api.SearchBody, offset int) (*api.SearchQueryOut, error
 
 // spaces are the workspaces the search looks in: the one named, or every
 // one of the caller's that its credential reaches and nobody archived. One
-// the caller is not in answers as one that is not there.
+// the caller is not in answers as one that is not there, archived or not; an
+// archived one of the caller's says so, to an operator too: nobody's search
+// looks in one.
 func (s *query) spaces(key string) ([]*space, error) {
 	rows, err := s.q.QueryContext(s.ctx, `SELECT w.id, w.key, w.config, CASE WHEN `+core.LiveWorkspace("w")+` THEN 1 ELSE 0 END
 		FROM membership m JOIN workspace w ON w.id = m.workspace_id WHERE m.actor_id = ? ORDER BY w.id`, s.actor.ID)
@@ -241,6 +243,7 @@ func (s *query) spaces(key string) ([]*space, error) {
 	defer rows.Close()
 	s.mine = map[string]bool{}
 	var out []*space
+	archived := false
 	for rows.Next() {
 		var sp space
 		var cfg string
@@ -252,7 +255,11 @@ func (s *query) spaces(key string) ([]*space, error) {
 			continue
 		}
 		s.mine[sp.key] = true
-		if key != "" && key != sp.key || live == 0 {
+		if key != "" && key != sp.key {
+			continue
+		}
+		if live == 0 {
+			archived = true
 			continue
 		}
 		if err := json.Unmarshal([]byte(cfg), &sp.cfg); err != nil {
@@ -262,6 +269,9 @@ func (s *query) spaces(key string) ([]*space, error) {
 	}
 	if err := rows.Err(); err != nil {
 		return nil, err
+	}
+	if key != "" && archived {
+		return nil, problem.WorkspaceArchived(key)
 	}
 	if key != "" && len(out) == 0 {
 		return nil, problem.NotFound("Workspace " + key)

@@ -41060,6 +41060,16 @@
             },
             "description": "Not Found: not_found"
           },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDocument"
+                }
+              }
+            },
+            "description": "Conflict: workspace_archived"
+          },
           "413": {
             "content": {
               "application/problem+json": {
@@ -41146,7 +41156,8 @@
             "too_large",
             "unauthenticated",
             "unsupported_media_type",
-            "validation_failed"
+            "validation_failed",
+            "workspace_archived"
           ]
         }
       }
