@@ -461,7 +461,7 @@ func appendRules(c *core.Cmd, in *api.EntryAppendIn, t *appendTarget, v *core.Vi
 		v.Add(p)
 	}
 	if b.Type != api.EntryHandoff && workflow.Blank(b.Body) {
-		missing("body", fmt.Sprintf("%s entry needs a body.", capital(core.Article(b.Type))))
+		missing("body", fmt.Sprintf("%s entry needs a body.", core.CapitalArticle(b.Type)))
 	}
 	tf := typeFields[b.Type]
 	// assign_reason is the server's: only a client's own counts here.
@@ -479,9 +479,9 @@ func appendRules(c *core.Cmd, in *api.EntryAppendIn, t *appendTarget, v *core.Vi
 	for _, name := range tf.needs {
 		switch {
 		case !contains(set, name):
-			missing("fields."+name, fmt.Sprintf("%s entry needs fields.%s.", capital(core.Article(b.Type)), name))
+			missing("fields."+name, fmt.Sprintf("%s entry needs fields.%s.", core.CapitalArticle(b.Type), name))
 		case !contains(filled, name):
-			missing("fields."+name, fmt.Sprintf("%s entry needs fields.%s with something in it; white space and invisible characters are not enough.", capital(core.Article(b.Type)), name))
+			missing("fields."+name, fmt.Sprintf("%s entry needs fields.%s with something in it; white space and invisible characters are not enough.", core.CapitalArticle(b.Type), name))
 		}
 	}
 	if w := t.fields.Work; w != nil && b.Type == api.EntryHandoff {

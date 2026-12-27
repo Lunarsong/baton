@@ -417,7 +417,7 @@ func setRules(in *api.EntrySetStateIn, t *setTarget, v *core.Violations) {
 		moves, from = []string{api.EntryOpen}, true
 	}
 	if !contains(moves, b.State) || !from {
-		detail := fmt.Sprintf("%s entry moves from %s to %s.", capital(core.Article(e.Type)), firstState(e.Type), strings.Join(moves, ", "))
+		detail := fmt.Sprintf("%s entry moves from %s to %s.", core.CapitalArticle(e.Type), firstState(e.Type), strings.Join(moves, ", "))
 		switch {
 		case !from:
 			detail = fmt.Sprintf("%s is %s already; %s entry moves only from %s.", e.ID, e.State, core.Article(e.Type), firstState(e.Type))
@@ -426,7 +426,7 @@ func setRules(in *api.EntrySetStateIn, t *setTarget, v *core.Violations) {
 		case b.State == e.State:
 			detail = fmt.Sprintf("%s is %s already.", e.ID, e.State)
 		case !contains(moves, b.State):
-			detail = fmt.Sprintf("%s entry cannot move to %s; it moves to %s.", capital(core.Article(e.Type)), b.State, strings.Join(moves, ", "))
+			detail = fmt.Sprintf("%s entry cannot move to %s; it moves to %s.", core.CapitalArticle(e.Type), b.State, strings.Join(moves, ", "))
 		}
 		p := problem.TransitionNotAllowed(detail, e.State, b.State, moves)
 		p.Fix = "Make one of the moves listed in allowed; entry.get names who may make each."
@@ -530,11 +530,6 @@ func closeOtherwise(typ string) string {
 		return "have it answered, or withdraw it if you asked it"
 	}
 	return "resolve it, naming what resolved it, or decline it with a reason"
-}
-
-// capital is s with its first letter a capital: "An answer", where a sentence starts.
-func capital(s string) string {
-	return strings.ToUpper(s[:1]) + s[1:]
 }
 
 // firstState is the state a type's entries start in.

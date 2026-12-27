@@ -272,7 +272,7 @@ func (e *Engine) admit(ctx context.Context, spec *registry.Spec, shape *registry
 		if spec.Creds.Has(k) {
 			return nil
 		}
-		return problem.Unauthenticated(fmt.Sprintf("A %s is a credential only for its own operation, not for %s.", credLabel(k), spec.Name))
+		return problem.Unauthenticated(fmt.Sprintf("%s is a credential only for its own operation, not for %s.", CapitalArticle(credLabel(k)), spec.Name))
 	}
 	if needsWeb(spec) && (k != registry.Web || a.Kind != KindHuman) && !guardFloorOp.Off() {
 		if adminAgentOpens(spec, a, k) {
@@ -425,12 +425,19 @@ func kindRefusal(spec *registry.Spec, k registry.Cred) *problem.Problem {
 }
 
 // Article puts "a" or "an" before a word a refusal names: a credential's
-// label, an entry's type or state.
+// label, an entry's type or state, the kind of a wait or of an answer. It
+// goes by the first letter, which is right for the server's own words; a
+// workspace's (a ticket type "user story", "hourly") it may get wrong.
 func Article(word string) string {
 	if word != "" && strings.ContainsRune("aeiou", rune(word[0])) {
 		return "an " + word
 	}
 	return "a " + word
+}
+
+// CapitalArticle is Article where a sentence starts: "An evidence".
+func CapitalArticle(word string) string {
+	return "A" + Article(word)[1:]
 }
 
 // validate is stage 2: every string the request carries, in its path, query

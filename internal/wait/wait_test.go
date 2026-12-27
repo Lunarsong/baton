@@ -311,8 +311,10 @@ func TestApprovalWaitLifecycle(t *testing.T) {
 		id := open[0].ID
 		w.lead.Call("wait.cancel", apitest.P{"key": tk, "id": id}, body{"expected_version": 1, "reason": "Not needed"}).
 			WantProblem(t, http.StatusUnprocessableEntity, problem.CodeReservedWaitKind)
-		w.lead.Call("wait.close", apitest.P{"key": tk, "id": id}, body{"expected_version": 1}).
-			WantProblem(t, http.StatusUnprocessableEntity, problem.CodeReservedWaitKind)
+		if p := w.lead.Call("wait.close", apitest.P{"key": tk, "id": id}, body{"expected_version": 1}).
+			WantProblem(t, http.StatusUnprocessableEntity, problem.CodeReservedWaitKind); !strings.HasPrefix(p.Detail, "An approval wait closes itself: ") {
+			t.Errorf("closing an approval wait: %q", p.Detail)
+		}
 		w.addWait(w.impl, tk, body{"kind": "approval", "target": "awaiting-approval"}).
 			WantProblem(t, http.StatusUnprocessableEntity, problem.CodeReservedWaitKind)
 		// An agent cannot approve; lead's approval satisfies it.
@@ -516,8 +518,19 @@ func TestReservedWaitKinds(t *testing.T) {
 		ack := w.added(w.impl, tk, body{"kind": "ticket", "target": other})
 		p := w.impl.Call("wait.close", apitest.P{"key": tk, "id": ack.Wait.ID}, body{"expected_version": 1}).
 			WantProblem(t, http.StatusUnprocessableEntity, problem.CodeReservedWaitKind)
-		if !strings.Contains(p.Detail, "closes when "+other+" is done") {
+		if !strings.HasPrefix(p.Detail, "A ticket wait closes itself: it closes when "+other+" is done") {
 			t.Errorf("the refusal: %s", p.Detail)
+		}
+		for _, c := range []struct {
+			b    body
+			want string
+		}{
+			{body{"kind": "actor"}, "An actor wait names its target."},
+			{body{"kind": "actor", "target": "rev-1", "condition": body{"ref": "9c41e7a", "event": "run.completed", "status": "success"}}, "Only an external wait takes a condition; an actor wait names its target."},
+		} {
+			if p := w.addWait(w.impl, tk, c.b).WantProblem(t, http.StatusBadRequest, problem.CodeValidationFailed); p.Detail != c.want {
+				t.Errorf("wait.add of %v: %q, want %q", c.b, p.Detail, c.want)
+			}
 		}
 		w.Check(t)
 	})
