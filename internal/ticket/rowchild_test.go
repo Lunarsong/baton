@@ -82,6 +82,8 @@ func TestListWithChild(t *testing.T) {
 		effort := w.create(w.lead, apitest.PA, body{"type": "arc", "title": "Gift cards", "parent": arc})
 		w.setState(w.child(effort, "Balance check"), "done")
 		w.child(effort, "Balance in the basket")
+		w.setState(w.child(effort, "Balance by fax"), "wont-fix")
+		w.create(w.lead, apitest.PA, body{"type": "arc", "title": "Cards for staff", "parent": effort}) // its count takes closed tickets and efforts too
 		empty := w.create(w.lead, apitest.PA, body{"type": "arc", "title": "Vouchers", "parent": arc})
 		closed := w.create(w.lead, apitest.PA, body{"title": "Fax the receipt", "parent": arc, "fields": body{"head_revision": "4f2c9ab"}})
 		why := strings.Repeat("Nobody owns a fax. ", 30)
@@ -127,7 +129,7 @@ func TestListWithChild(t *testing.T) {
 					t.Errorf("%s: %s names its assignees' people %v; want %v", who, key, got, want)
 				}
 			}
-			for key, want := range map[string]string{effort: "2", empty: "0", plain: "null", closed: "null"} {
+			for key, want := range map[string]string{effort: "4", empty: "0", plain: "null", closed: "null"} {
 				if got := jsonOf(t, rows[key].Child.Tickets); got != want {
 					t.Errorf("%s: %s counts %s tickets; want %s", who, key, got, want)
 				}
