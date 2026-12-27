@@ -42,8 +42,8 @@ type SearchRow struct {
 	State      string `json:"state" example:"done"`
 	ClosedAs   string `json:"closed_as,omitempty" doc:"For a ticket in a done or closed state: its state's category" example:"done"`
 	UpdatedAt  int64  `json:"updated_at" doc:"When the ticket last changed (UTC milliseconds): the order of the rows, after the key and the titles that have every word"`
-	In         string `json:"in" enum:"key,title,goal,status,next_step,notes,entry,step" doc:"Where the words are: the place that has the most of them" example:"entry"`
-	ID         string `json:"id,omitempty" doc:"The entry's or the step's id" example:"e_01JA6Z3E4M7Q8R2S5T6V7W8X9Y"`
+	In         string `json:"in" enum:"key,title,goal,status,next step,notes,field,entry,step,dropped step" doc:"Where the words are, in words: the place that has the most of them; field is one of the ticket's own fields" example:"entry"`
+	ID         string `json:"id,omitempty" doc:"The entry's or the step's id; absent for a place the ticket's page has no line for, such as a dropped step or a field: link to the ticket alone" example:"e_01JA6Z3E4M7Q8R2S5T6V7W8X9Y"`
 	Type       string `json:"type,omitempty" doc:"The entry's type" example:"finding"`
 	EntryState string `json:"entry_state,omitempty" doc:"The entry's state when it is neither current nor open: what a superseded entry says may not hold any more" example:"superseded"`
 	By         string `json:"by,omitempty" doc:"Who wrote the entry" example:"impl-1"`

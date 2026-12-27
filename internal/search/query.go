@@ -452,14 +452,20 @@ func (s *query) keyed(spaces []*space) ([]*hit, error) {
 // place is one text of a ticket and how many of the words it has.
 type place struct {
 	at  At
+	in  string // SearchRow.In
 	n   int
 	seq int64 // when an entry or a step was written
 }
 
+const inDroppedStep = "dropped step"
+
+// inWords is a place as SearchRow.In says it, where that is another word.
+var inWords = map[string]string{PlaceNextStep: "next step", PlaceEntryField: PlaceEntry, PlaceFields: "field"}
+
 // order is which place a row shows among those with as many of the words:
 // what the ticket says of itself now, then its newest entry; its title, which
 // the row has anyway, last.
-var order = []string{PlaceGoal, PlaceStatus, PlaceNextStep, PlaceNotes, PlaceEntry, PlaceEntryField, PlaceStep, PlaceTitle}
+var order = []string{PlaceGoal, PlaceStatus, "next step", PlaceNotes, "field", PlaceEntry, PlaceStep, inDroppedStep, PlaceTitle}
 
 // row shows a hit: the place that has the most of the words, and its
 // sentence from the ticket's own text, read now. It reports false when that
@@ -489,9 +495,12 @@ func (s *query) row(h *hit) (*api.SearchRow, bool, error) {
 		if most == 0 {
 			return nil, false, nil
 		}
-		r.In, r.ID = strings.TrimSuffix(best.at.Place, "_field"), best.at.ID
-		if r.In == api.SearchInTitle {
+		r.In, r.ID = best.in, best.at.ID
+		switch r.In {
+		case api.SearchInTitle:
 			r.Text = "" // the row has it
+		case inDroppedStep:
+			r.ID = "" // no page of a ticket lists it, so there is no line to link to
 		}
 		if object == ticket.TextEntry {
 			if err := s.q.QueryRowContext(s.ctx, `SELECT e.type, e.state, COALESCE(a.handle, ''), e.created_at FROM entry e LEFT JOIN actor a ON a.id = e.author_id
@@ -517,7 +526,8 @@ func (s *query) row(h *hit) (*api.SearchRow, bool, error) {
 // best is the place of a ticket that has the most of the words.
 func (s *query) best(h *hit) (*place, error) {
 	cond, args := likes(s.words)
-	rows, err := s.q.QueryContext(s.ctx, `SELECT s.place, s.source_id, s.folded, COALESCE(e.created_seq, i.created_seq, 0) FROM search_text s
+	rows, err := s.q.QueryContext(s.ctx, `SELECT s.place, s.source_id, s.folded, COALESCE(e.created_seq, i.created_seq, 0), COALESCE(i.state, '')
+		FROM search_text s
 		LEFT JOIN entry e ON e.workspace_id = s.workspace_id AND e.id = s.source_id
 		LEFT JOIN item i ON i.workspace_id = s.workspace_id AND i.id = s.source_id
 		WHERE s.workspace_id = ? AND s.ticket_id = ? AND `+cond, append([]any{h.sp.id, h.id}, args...)...)
@@ -528,9 +538,14 @@ func (s *query) best(h *hit) (*place, error) {
 	var best *place
 	for rows.Next() {
 		var p place
-		var folded string
-		if err := rows.Scan(&p.at.Place, &p.at.ID, &folded, &p.seq); err != nil {
+		var folded, step string
+		if err := rows.Scan(&p.at.Place, &p.at.ID, &folded, &p.seq, &step); err != nil {
 			return nil, err
+		}
+		if p.in = p.at.Place; inWords[p.in] != "" {
+			p.in = inWords[p.in]
+		} else if step == api.ItemDropped {
+			p.in = inDroppedStep
 		}
 		if p.n = has(folded, s.words); p.n > 0 && (best == nil || p.before(best)) {
 			best = &p
@@ -543,7 +558,7 @@ func (p *place) before(o *place) bool {
 	if p.n != o.n {
 		return p.n > o.n
 	}
-	if a, b := slices.Index(order, p.at.Place), slices.Index(order, o.at.Place); a != b {
+	if a, b := slices.Index(order, p.in), slices.Index(order, o.in); a != b {
 		return a < b
 	}
 	return p.seq > o.seq || p.seq == o.seq && p.at.ID > o.at.ID

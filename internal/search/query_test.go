@@ -95,11 +95,17 @@ func TestQuery(t *testing.T) {
 		}
 		x.exec("UPDATE entry SET state = 'open' WHERE id = ?", note)
 
-		// Open and closed.
-		x.exec("UPDATE ticket SET state = 'done' WHERE workspace_id = ? AND number = ?", x.w.WS(apitest.PA), pear[3:])
-		if r := x.keys(x.lead, body{"words": "plum", "status": "closed"}, pear+":goal")[0]; r.ClosedAs != "done" {
-			t.Errorf("a closed ticket's row: %+v", r)
+		// A dropped step is found, and said in words with nothing to link to
+		// but the ticket, and so is a field of a closed one.
+		x.call("item.update", pear, body{"id": step, "expected_version": 1, "state": "dropped", "reason": "The medlar does it"})
+		x.call("ticket.transition", pear, body{"expected_version": x.version("ticket", pear), "to": "wont-fix", "fields": body{"wont_fix_reason": "Sorbet won"}})
+		if r := x.keys(x.lead, body{"words": "medlar"}, pear+":dropped step")[0]; r.ID != "" || r.Text != "The medlar does it" {
+			t.Errorf("a dropped step's row: %+v", r)
 		}
+		if r := x.keys(x.lead, body{"words": "sorbet", "status": "closed"}, pear+":field")[0]; r.ID != "" || r.Text != "Sorbet won" || r.ClosedAs != "closed" {
+			t.Errorf("a closed ticket's row, found by a field: %+v", r)
+		}
+		x.keys(x.lead, body{"words": "plum", "status": "closed"}, pear+":goal")
 		x.keys(x.lead, body{"words": "plum", "status": "open"}, plum+":title", fig+":entry")
 
 		// Pages: no count, and each ticket once.
