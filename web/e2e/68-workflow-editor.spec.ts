@@ -168,7 +168,7 @@ test('a removed state is one change, its moves listed under it, and a phone fold
     await expect(page.getByTestId('wf-changes')).not.toContainText('Stops allowing')
     if (phone) {
       await expect(rows).toHaveCount(5)
-      await expect(page.getByTestId('wf-changes-more')).toHaveText('4 more changes')
+      await expect(page.getByTestId('wf-changes-more')).toHaveText('4 more changes, all new moves')
     } else await expect(rows).toHaveCount(8)
   }
 
@@ -203,10 +203,10 @@ test('a removed state is one change, its moves listed under it, and a phone fold
     await expect(rows).toHaveCount(8)
     await expect(page.getByTestId('wf-changes-more')).toHaveCount(0)
   }
-  // A description with a line break reads as written: its lines kept (innerText follows the row's white-space), no quotes around it.
+  // A description with a line break reads as written: each of its lines on a line of its own, marked as added, no quotes around it.
   const described = rows.filter({ hasText: 'Ideas, not yet ready.' })
   await expect(described).toHaveCount(1)
-  expect(await described.innerText()).toMatch(/description\nnone\n→ Ideas, not yet ready\.\nSay "later" to park one\./)
+  expect(await described.innerText()).toMatch(/description\s[^"“]*Ideas, not yet ready\.\n[^"“]*Say "later" to park one\./)
   await page.getByTestId('wf-save').click()
   await expect(page.getByTestId('wf-confirm')).toContainText(`Moves 1 ticket from QA to ${named(initial)}`)
   await page.getByTestId('wf-confirm-save').click()

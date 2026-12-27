@@ -59,8 +59,13 @@ export function textWords(v: string | undefined): string {
   return /^(none|".*")$|^[^\n]*→[^\n]*$/s.test(v) ? JSON.stringify(v) : v
 }
 
-/** A text with the page's own words after it, in quotes when it has a mark that would end it there, so it never reads as one of them (BAT-298). */
-export const bounded = (v: string) => (/[.:;,→“”"\n]|^\s|\s$/.test(v) ? JSON.stringify(v) : v)
+const ENDS = /[.:;,→“”"\n]|^\s|\s$/
+
+/** A name with the page's own words after it, in quotes when it has a mark that would end it there, so it never reads as one of them (BAT-298). */
+export const bounded = (v: string) => (ENDS.test(v) ? JSON.stringify(v) : v)
+
+/** The same for a text of sentences: its lines and quotes as written, no quote in it one that would close it. */
+const prose = (v: string) => (ENDS.test(v) ? `“${v.replace(/[“”]/g, '"')}”` : v)
 
 /**
  * A text with each character a reader does not see, or that turns the line
@@ -184,7 +189,10 @@ export function moveRules(made: readonly Setting[] | null | undefined, from: str
     const v = read(x.value)
     return v === undefined ? [`${plain(x.name.slice(7))}: ${x.value}`] : lines(x.name.slice(7), v, from, project)
   })
-  const said = [who.filter(Boolean).join('; '), before.length ? `Before it moves: ${before.join('; ')}` : ''].filter(Boolean)
+  const whom = who.filter(Boolean)
+  // A move that asks something first and limits no one says so: what it needs is not who may make it.
+  if (!whom.length && before.length) whom.push(project ? 'The projects permission decides who makes it' : 'Anyone who may move tickets can make it')
+  const said = [whom.join('; '), before.length ? `Before it moves: ${before.join('; ')}` : ''].filter(Boolean)
   if (!said.length) said.push(project ? 'No rules of its own: the projects permission decides who makes it' : 'No rules: anyone who may move tickets can make it')
   return [label, ...said.map((x) => `${x}.`)].filter(Boolean).join(' ')
 }
@@ -223,7 +231,7 @@ export function stateMade(made: readonly Setting[] | null | undefined, shown: st
       if (n === 'approvers') return [`Approved by ${approvers(v)}`]
       if (n === 'required_fields') return [`Required fields: ${names(fields(v))}`]
       const what = STATE_SETTING[n] ?? plain(n)
-      return [`${what[0].toUpperCase()}${what.slice(1)}: ${n === 'required_one_of' ? v : bounded(v)}`]
+      return [`${what[0].toUpperCase()}${what.slice(1)}: ${n === 'required_one_of' ? v : n === 'description' ? prose(v) : bounded(v)}`]
     })
     .map((x) => `${x}.`)
     .join(' ')

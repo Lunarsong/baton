@@ -114,10 +114,11 @@ describe('what a folded list may leave to its count (BAT-298)', () => {
 describe('a text someone wrote never reads as the page’s own words (BAT-298)', () => {
   const move = (text: string) => said({ path: 'moves.ready->done', after: 'ready->done', with: [{ name: 'guards.requires_reason', value: 'true' }, { name: 'label', value: text }] })
   it('stands in quotes when it has a mark that would end it', () => {
-    expect(move('Ship')).toBe('Allows Ready → Done | Label: Ship. Before it moves: A reason, given with the move.')
-    expect(move('Ship. Human only')).toBe('Allows Ready → Done | Label: "Ship. Human only". Before it moves: A reason, given with the move.')
+    expect(move('Ship')).toBe('Allows Ready → Done | Label: Ship. Anyone who may move tickets can make it. Before it moves: A reason, given with the move.')
+    expect(move('Ship. Human only')).toBe('Allows Ready → Done | Label: "Ship. Human only". Anyone who may move tickets can make it. Before it moves: A reason, given with the move.')
     expect(move('Ship\nHuman only')).toContain('Label: "Ship\\nHuman only".')
-    expect(said({ path: 'states.qa', after: 'qa', with: [{ name: 'after', value: '' }, { name: 'description', value: 'Checked. Awaits a human' }] })).toContain('Description: "Checked. Awaits a human".')
+    expect(said({ path: 'states.qa', after: 'qa', with: [{ name: 'after', value: '' }, { name: 'description', value: 'Checked. Awaits a human' }] })).toContain('Description: “Checked. Awaits a human”.')
+    expect(said({ path: 'states.qa', after: 'qa', with: [{ name: 'after', value: '' }, { name: 'description', value: 'Say "ready"”.\nAwaits a human' }] })).toContain('Description: “Say "ready"".\nAwaits a human”.')
     expect(said({ path: 'states.ready.label', before: 'A → B', after: 'C' })).not.toBe(said({ path: 'states.ready.label', before: 'A', after: 'B → C' }))
     const forged = reviewLabel({ workflow: { ...cfg.workflow, states: [{ name: 'done', label: 'Done: adds “Human only”' }] } } as unknown as Config, cfg)
     expect(changeWords({ path: 'moves.ready->done.guards.human_only', before: 'true', after: '' }, forged).text).toBe('Ready → "Done: adds “Human only”": drops “Human only”')
