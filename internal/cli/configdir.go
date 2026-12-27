@@ -58,24 +58,27 @@ var guardDirLock = guard.Declare("cli_dir_lock",
 // configuration directory: longer than the two requests a start makes.
 var lockWait = 3 * requestTimeout
 
-// lockNote is why the lock's holder keeps it long, a sentence, and when the
-// request it waits for expires, in Unix milliseconds. A command that is
-// killed leaves its note, which says nothing true of a later holder past
-// that time.
-type lockNote struct {
-	ExpiresAt int64  `json:"expires_at"`
-	Why       string `json:"why"`
+// lockNote is the note of a holder that keeps the lock until a time: that
+// time, in RFC 3339, then why, one sentence, which reads as it stands too. A
+// command that is killed leaves its note, which says nothing true of a
+// later holder past that time.
+func lockNote(until time.Time, why string) []byte {
+	return fmt.Appendf(nil, "until %s, %s", until.Local().Format(time.RFC3339), why)
 }
 
-// lockWhy is what the lock's note says at now: "" without a note, and for
-// one past its expiry or with none.
+// lockWhy is what the lock's note says at now, its time as the clock here
+// shows it: "" without a note, and for one past its time or with none.
 func (d *configDir) lockWhy(now time.Time) string {
-	var n lockNote
 	b, err := os.ReadFile(d.file(lockNoteFile))
-	if err != nil || json.Unmarshal(b, &n) != nil || now.UnixMilli() >= n.ExpiresAt {
+	if err != nil {
 		return ""
 	}
-	return n.Why
+	at, why, _ := strings.Cut(strings.TrimPrefix(string(b), "until "), ", ")
+	until, err := time.Parse(time.RFC3339, at)
+	if err != nil || !now.Before(until) {
+		return ""
+	}
+	return "until " + until.Local().Format("15:04:05") + ", " + why
 }
 
 // lock takes the configuration directory's lock, waiting up to lockWait

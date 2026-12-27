@@ -28,11 +28,12 @@ type requestServer struct {
 	status []func(w http.ResponseWriter)
 	polls  []time.Time
 	asked  api.EnrolmentRequestBody
+	lives  time.Duration // until a request expires, as this machine's clock counts it
 }
 
 func newRequestServer(t *testing.T, status ...func(w http.ResponseWriter)) *requestServer {
 	t.Helper()
-	rs := &requestServer{fakeServer: newFake(t), status: status}
+	rs := &requestServer{fakeServer: newFake(t), status: status, lives: 10 * time.Minute}
 	rs.answer = func(w http.ResponseWriter, r seen) {
 		switch {
 		case r.Method == http.MethodPost && r.Path == "/v1/enrolment-requests":
@@ -41,7 +42,7 @@ func newRequestServer(t *testing.T, status ...func(w http.ResponseWriter)) *requ
 			rs.mu.Unlock()
 			writeJSON(w, 201, api.EnrolmentRequestOut{Request: api.EnrolmentRequestRef{ID: "er_01JA6Z3E4M7Q8R2S5T6V7W8X9Y", Version: 1},
 				UserCode: "WDJB-MJHT", VerificationURI: rs.URL + "/approve", VerificationURIComplete: rs.URL + "/approve?code=WDJB-MJHT",
-				RequestCode: fakeRequestCode, ExpiresAt: time.Now().Add(10 * time.Minute).UnixMilli(), Interval: 5, EventSeq: 1})
+				RequestCode: fakeRequestCode, ExpiresAt: time.Now().Add(rs.lives).UnixMilli(), Interval: 5, EventSeq: 1})
 		case r.Method == http.MethodGet && r.Path == "/v1/enrolment-requests/self":
 			rs.mu.Lock()
 			rs.polls = append(rs.polls, time.Now())

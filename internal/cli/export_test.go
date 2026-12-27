@@ -126,6 +126,11 @@ func SetLockWait(t testing.TB, d time.Duration) {
 	t.Cleanup(func() { lockWait = old })
 }
 
+// WaitsUntil is waitsUntil, and RequestWaitMax the longest it waits.
+var WaitsUntil = waitsUntil
+
+const RequestWaitMax = requestWaitMax
+
 // HoldLock holds the configuration directory's lock until the test ends, as
 // a command that writes no note does.
 func HoldLock(t testing.TB, dir string) {
