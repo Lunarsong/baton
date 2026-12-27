@@ -232,13 +232,15 @@ forgotten.`,
 				return fmt.Errorf("storing the connection token failed (%v): the enrolment code is spent and connection %s (%s) is enrolled with a token nothing holds; ask its responsible human or an admin to revoke it (connection.revoke), and to add the connection again for a new code",
 					err, out.Connection.ID, out.Connection.HostLabel)
 			}
-			if before != nil && before.Connection.ID != out.Connection.ID {
-				was, now := before.Connection, out.Connection
-				fmt.Fprintf(cmd.ErrOrStderr(), "This directory was %s's, as %s in %s. It is now %s's, as %s, and the token %s had here is gone.\n",
-					was.Agent, was.HostLabel, andMore(was.Workspaces, was.WorkspacesCount), now.Agent, now.HostLabel, was.HostLabel)
-				if was.Agent != now.Agent {
-					fmt.Fprintf(cmd.ErrOrStderr(), "To run %s here too, enrol it again with --config-dir DIR, a directory of its own.\n", was.Agent)
+			// The same agent's earlier connection on this server was revoked
+			// before this one could be enrolled here: no word is owed.
+			if before != nil && (before.Connection.Agent != out.Connection.Agent || !sameServer(before.Server, srv)) {
+				was, at := before.Connection, ""
+				if !sameServer(before.Server, srv) {
+					at = " at " + before.Server
 				}
+				fmt.Fprintf(cmd.ErrOrStderr(), "This directory was %s's, as %s in %s%s. It is now %s's, as %s, and the token it held for the first is gone.\nTo run both here, enrol the first again with --config-dir DIR, a directory of its own.\n",
+					was.Agent, was.HostLabel, andMore(was.Workspaces, was.WorkspacesCount), at, out.Connection.Agent, out.Connection.HostLabel)
 			}
 			e := enrolled{Connection: out.Connection, Server: srv, InstallID: installID, ConfigDir: d.path, EventSeq: out.EventSeq, EndedSession: ended,
 				Extended: out.Extended}

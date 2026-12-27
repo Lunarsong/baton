@@ -322,8 +322,18 @@ func TestEnrollBesideAnotherAgent(t *testing.T) {
 		}
 		mustRun(t, "--config-dir", cfg, "session", "end")
 		r = enrolByRequest(t, w, cfg, second...)
-		if want := "This directory was coord-1's, as box-k in PA. It is now coord-2's, as box-m, and the token box-k had here is gone.\nTo run coord-1 here too,"; r.code != 0 || !strings.HasPrefix(r.stderr, want) || secretRe.MatchString(r.stderr) {
+		if want := "This directory was coord-1's, as box-k in PA. It is now coord-2's, as box-m, and the token it held for the first is gone.\nTo run both here,"; r.code != 0 || !strings.HasPrefix(r.stderr, want) || secretRe.MatchString(r.stderr) {
 			t.Errorf("the second enrolment: exit %d: %s\nwant %q", r.code, r.stderr, want)
+		}
+		// Its connection revoked, coord-2 is enrolled here anew: its own old
+		// token was dead already. Another server's enrolment says whose.
+		w.Lead().Call("connection.revoke", apitest.P{"handle": "coord-2", "id": storedCredentials(t, cfg).Connection.ID}, map[string]any{"reason": "Again"}).WantStatus(t, http.StatusOK)
+		if r = enrolByRequest(t, w, cfg, "--host-label", "box-m", "--agent", "coord-2", "--role", "PA=coordinator"); r.code != 0 || r.stderr != "" {
+			t.Errorf("coord-2 enrolled anew: exit %d: %s", r.code, r.stderr)
+		}
+		r = run(t, "--config-dir", cfg, "enroll", "--server", newFake(t).URL, "--code", "bt_e_x_CODE", "--host-label", "box-m")
+		if want := "This directory was coord-2's, as box-m in PA at " + w.URL + ". It is now "; r.code != 0 || !strings.HasPrefix(r.stderr, want) {
+			t.Errorf("an enrolment at another server: exit %d: %s\nwant %q", r.code, r.stderr, want)
 		}
 	})
 }
