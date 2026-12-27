@@ -112,6 +112,9 @@ fail postgres poll_wait_cap ./internal/feed TestPollWaitCapped
 # caller's workspaces, reading a workspace its after leaves out from its head.
 fail sqlite event_list ./internal/feed TestEventListAcrossWorkspaces
 fail postgres event_list ./internal/feed TestEventListAcrossWorkspaces
+# BAT-303: the 404 of a workspace after names says which one it is.
+fail sqlite event_list_gone ./internal/feed TestEventListNamesTheWorkspaceGone
+fail postgres event_list_gone ./internal/feed TestEventListNamesTheWorkspaceGone
 
 # event.list with wait=0 answers at once and is not one of the four held
 # reads (BAT-280).

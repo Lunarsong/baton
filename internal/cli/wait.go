@@ -38,6 +38,8 @@ var (
 		"baton wait retries a 401 as it retries a server that is down, so a wait whose session ended spins")
 	guardWaitNotInSession = guard.Declare("wait_not_in_session",
 		"baton wait whose saved cursor names a workspace the session no longer acts in exits on event.list's 403 every time, so an agent that narrowed its session cannot wait")
+	guardWaitGone = guard.Declare("wait_gone",
+		"baton wait whose saved cursor names a workspace archived, or no longer the agent's, exits on event.list's 404 every time, so the agent hears nothing of its other workspaces")
 	guardWaitFirstRun = guard.Declare("wait_first_run",
 		"baton wait with no saved cursor reads each workspace from its first event, reporting old history")
 	guardWaitBackoff = guard.Declare("wait_backoff",
@@ -431,6 +433,17 @@ func (w *waiter) run(ctx context.Context) error {
 				}
 				continue
 			}
+			if after, key := w.withoutGone(cur.After, res); key != "" {
+				// Each turn leaves one workspace out, so these end (BAT-303).
+				cur.After = after
+				fmt.Fprintf(w.stderr, "baton wait: %s was not found: it was archived, or it is no longer yours. The wait goes on without it\n", key)
+				if found {
+					if err := w.saveCursor(cur); err != nil {
+						return err
+					}
+				}
+				continue
+			}
 			if p := res.Problem; found && p != nil && p.Code == "validation_failed" && p.Field == "after" {
 				// A server that knows no restarted refuses a place past its
 				// head, and would refuse this one at every wait.
@@ -796,6 +809,28 @@ func (w *waiter) inSession(after string, res *client.Response) (string, []string
 		}
 	}
 	return strings.Join(kept, ","), left, len(left) > 0
+}
+
+// withoutGone reads event.list's 404 of a workspace that the cursor after
+// names, archived or no longer the caller's: it returns the cursor less that
+// workspace, and the workspace's key. An older server names it in the
+// detail alone. The key is "" for every other answer, and for a cursor that
+// names no other workspace: that 404 ends the wait.
+func (w *waiter) withoutGone(after string, res *client.Response) (string, string) {
+	p := res.Problem
+	if guardWaitGone.Off() || w.mode.op != "event.list" || p == nil || p.Code != "not_found" {
+		return "", ""
+	}
+	key, ok := p.Extra["workspace"].(string)
+	if !ok {
+		key = strings.TrimSuffix(strings.TrimPrefix(p.Detail, "Workspace "), " was not found.")
+	}
+	places := strings.Split(after, ",")
+	kept := slices.DeleteFunc(slices.Clone(places), func(c string) bool { return strings.HasPrefix(c, key+":") })
+	if len(kept) == 0 || len(kept) == len(places) {
+		return "", ""
+	}
+	return strings.Join(kept, ","), key
 }
 
 // retryable reports whether an answer that is not a page is the server, or

@@ -118,6 +118,12 @@ fail none wait_fatal ./internal/cli TestWaitEndsOnWorkspaceNotInSession
 # R224: a saved cursor naming a workspace the session no longer acts in
 # drops it, says so in one line, and goes on waiting on the rest.
 fail none wait_not_in_session ./internal/cli TestWaitLeavesOutWorkspacesNotInSession
+# BAT-303: so does one naming a workspace archived, or no longer the agent's.
+fail none wait_gone ./internal/cli TestWaitLeavesOutGoneWorkspaces
+fail sqlite wait_gone ./internal/cli TestWaitGoesOnWithoutALostWorkspace
+fail postgres wait_gone ./internal/cli TestWaitGoesOnWithoutALostWorkspace
+fail sqlite wait_gone ./internal/cli TestListenGoesOnWithoutALostWorkspace
+fail postgres wait_gone ./internal/cli TestListenGoesOnWithoutALostWorkspace
 fail none wait_first_run ./internal/cli TestWaitFirstRun
 # A first --decision or --ticket wait reads its object, so an answer or
 # another's move made before it began is reported at once.
