@@ -150,7 +150,7 @@ export function WorkspaceSwitcher({ choices, value, placeholder, archived: archi
         data-testid="workspace-switcher"
         data-value={value}
       >
-        <WorkspaceTile ws={chosen && !chosen.all ? chosen.value : archived?.value} all={chosen ? chosen.all : !archived} />
+        <WorkspaceTile ws={chosen && !chosen.all ? chosen.value : archived?.value} all={chosen ? chosen.all : !archived} className={(chosen ? !chosen.all : archived) ? s.key : undefined} />
         {/* The chip sits in the name, so it gives way with it: a phone's
             switcher shows the tile alone (R397's drawing). Cut short, the
             name is whole on hover and in the button's name. */}

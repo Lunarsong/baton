@@ -157,6 +157,18 @@
     padding: 0 var(--space-2);
   }
 
+  /* The key is all the phone's switcher shows: whole while the bar has room
+     for it, the Dashboard's word gone first (AppBar.tsx's useFit), then cut
+     short with an ellipsis. The button's name and its list say it whole. */
+  .button .key {
+    display: block;
+    flex: 0 1 auto;
+    overflow: hidden;
+    line-height: 24px;
+    text-align: center;
+    text-overflow: ellipsis;
+  }
+
   .name {
     position: absolute;
     width: 1px;
