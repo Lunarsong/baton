@@ -682,7 +682,7 @@ func specs() []registry.Spec {
 			Creds:   web | registry.Session, Access: registry.Self, Scope: registry.Read,
 			In: ProposalListIn{}, Out: ProposalListOut{}},
 		{Name: "proposal.get", Method: get, Path: "/v1/proposals/{key}",
-			Summary: "Read a proposal's card: what it does, its body as approval sends it, its hash and, for a config, a diff; on the web one the caller may approve, or the person's own focus change in any state; for an agent its own, or one it may approve, as a coordinator too",
+			Summary: "Read a proposal's card: what it does, its body as approval sends it, its hash and, for a config, its changes and a diff; on the web one the caller may approve, or the person's own focus change in any state; for an agent its own, or one it may approve, as a coordinator too",
 			Creds:   web | registry.Session, Access: registry.Viewer, Scope: registry.Read, Stream: inProposal, OperatorReach: true,
 			In: ProposalGetIn{}, Out: ProposalGetOut{}},
 		{Name: "proposal.withdraw", Method: post, Path: "/v1/proposals/{key}/withdraw",

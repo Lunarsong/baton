@@ -1,8 +1,8 @@
 // Playwright test 44 (slice 2b follow-up plan, sections 6 and 7): an
 // enrolled agent proposes an admin operation, and a human approves exactly
 // what it does. The proposal is listed under Approve on /decide; its card
-// gives the operation in words, the config diff marked + and − (one column
-// on a phone), the body as fields and JSON; Approve sends the stored body,
+// gives the operation in words, a config's changes in the words of its
+// review (spec 319), the body as fields and JSON; Approve sends the stored body,
 // and the server's record names the proposal and its proposer. A stale
 // proposal says so and cannot be approved; Deny tells the proposer why.
 // Batch mode approves a request and a proposal together, each its own
@@ -13,7 +13,7 @@ import { undoWindow } from './support/decision'
 import { expect, test } from './support/fixtures'
 import { scrollsSideways } from './support/ticket'
 
-test('a proposed config change, listed under Approve, shows its diff and applies exactly as proposed', async ({ leadPage: page, lead }) => {
+test('a proposed config change, listed under Approve, shows its changes and applies exactly as proposed', async ({ leadPage: page, lead }) => {
   test.setTimeout(90_000)
   await undoWindow(page, 1_000)
   const coord = await agentOn(lead.web, 'PA', 'coord-1', 'box-k', 'coordinator', ['read', 'write', 'propose'])
@@ -35,10 +35,8 @@ test('a proposed config change, listed under Approve, shows its diff and applies
   const card = page.getByTestId('proposal-card')
   await expect(card).toHaveAttribute('data-state', 'pending')
   await expect(card.getByTestId('proposal-reason')).toHaveText('Tickets about the web UI need a label of their own.')
-  const diff = card.getByTestId('proposal-diff')
   // The label as written, not as JSON (BAT-176).
-  await expect(diff.locator('[data-sign="+"]').filter({ hasText: 'web-ui' })).toHaveCount(1)
-  await expect(diff).not.toContainText('"web-ui"')
+  await expect(card.getByTestId('wf-changes').locator(':scope > li')).toHaveText([/Labels: adds web-ui$/])
   // The version it was made against is a technical detail, with the body as JSON.
   await expect(card.getByTestId('proposal-fields')).toHaveCount(0)
   await card.getByTestId('proposal-json').getByText('Technical details').click()
@@ -52,6 +50,8 @@ test('a proposed config change, listed under Approve, shows its diff and applies
   await expect(bar.getByTestId('send-summary')).toContainText('Approve: ')
   await bar.getByTestId('send').click()
   await expect(card.getByTestId('proposal-approved')).toContainText('Approved by lead', { timeout: 10_000 })
+  // What it changed stays on the page through the send.
+  await expect(card.getByTestId('wf-changes')).toContainText('Labels: adds web-ui')
 
   // The config is exactly the proposed one; the record names the proposal and its proposer.
   const after = await config(lead.web)
@@ -86,6 +86,9 @@ test('a stale proposal says so and cannot be approved; Deny tells the proposer w
   await page.goto(`/p/${key}`)
   const card = page.getByTestId('proposal-card')
   await expect(card.getByTestId('proposal-stale')).toContainText('approving it would apply nothing')
+  // Its list is against the config in force, and says so: what was saved since would be undone (BAT-298).
+  await expect(card.getByTestId('proposal-against')).toHaveText(`Compared with version ${before.config_version + 1}, in force now. It was made against version ${before.config_version}, so what was saved since shows here as undone.`)
+  await expect(card.getByTestId('wf-changes')).toContainText('Labels: adds handbook; takes away hosting')
   // A stale proposal starts at Deny (ruling R92): no Approve on the card or the bar.
   await expect(card.getByTestId('choose-approve')).toHaveCount(0)
   await expect(page.getByTestId('proposal-send-bar').getByTestId('send')).toHaveText('Deny')
@@ -99,14 +102,12 @@ test('a stale proposal says so and cannot be approved; Deny tells the proposer w
   expect((await config(lead.web)).config.labels).not.toContain('handbook')
 })
 
-test('on a phone the diff is one column, with nothing sideways @phone', async ({ leadPage: page, lead }) => {
+test('on a phone the changes fit, with nothing sideways @phone', async ({ leadPage: page, lead }) => {
   const coord = await agentOn(lead.web, 'PA', 'coord-1', 'box-k', 'coordinator', ['read', 'write', 'propose'])
   const before = await config(lead.web)
   const key = await propose(coord.session, 'PA', 'config.change', { expected_version: before.config_version, config: { ...before.config, labels: [...(before.config.labels ?? []), 'a-rather-long-label-for-the-phone-check'] } }, { ws: 'PA' })
   await page.goto(`/p/${key}`)
-  const diff = page.getByTestId('proposal-diff')
-  await expect(diff).toHaveAttribute('data-layout', 'one-column')
-  await expect(diff.locator('[data-sign="+"]')).toContainText('a-rather-long-label-for-the-phone-check')
+  await expect(page.getByTestId('wf-changes')).toContainText('Labels: adds a-rather-long-label-for-the-phone-check')
   expect(await scrollsSideways(page)).toBe(false)
 })
 

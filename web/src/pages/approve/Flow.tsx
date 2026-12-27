@@ -290,15 +290,16 @@ export function useProposalSend({ p, setP, draft, onActed, now, edit, page, as }
   useEffect(() => tookDraft(id), [id])
   // The proposal read again after its Send: the bar stays busy till then.
   const [reading, setReading] = useState(false)
-  // The diff on screen when Approve was pressed stays through the send:
-  // the server sends none for an approved proposal (round 1, R1-29).
-  const readAgain = (shown?: ProposalView['diff']) => getProposal(p.key, true).then((r) => setP(r.proposal.diff?.length || !shown?.length ? r.proposal : { ...r.proposal, diff: shown }))
+  // The changes on screen when Approve was pressed stay through the send:
+  // the server lists none for an approved proposal (round 1, R1-29).
+  const readAgain = (shown?: Pick<ProposalView, 'changes' | 'diff'>) =>
+    getProposal(p.key, true).then((r) => setP(r.proposal.changes?.length || !shown?.changes?.length ? r.proposal : { ...r.proposal, changes: shown.changes, diff: shown.diff }))
   const pressed = useRef<Hold>(undefined)
   const undo = useUndoSend(id, {
     sent: (h) => {
       if (h !== pressed.current) onActed()
       setReading(true)
-      void readAgain(p.diff)
+      void readAgain(p)
         .catch(setError)
         .finally(() => setReading(false))
     },

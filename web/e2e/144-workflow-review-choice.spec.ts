@@ -71,7 +71,7 @@ test('an admin ticks a move’s review rule and sees another session chosen; unt
     await rules.screenshot({ path: join(shots, '04-review-rule-after.png') })
     await page.screenshot({ path: join(shots, '04-review-rule-page.png') })
   }
-  await applyAndSave(page, new RegExp(`${esc}: review by other none → "?session"?`))
+  await applyAndSave(page, new RegExp(`${esc}: adds “${BOX}: by another session”`))
   expect((await config(lead.web)).config.workflow.transitions[i].guards?.review_by_other).toBe('session')
 
   rules = await openRules(page, phone, move)
@@ -79,6 +79,6 @@ test('an admin ticks a move’s review rule and sees another session chosen; unt
   await expect(rules.getByRole('radio', { name: /^By another session/ })).toBeChecked()
   await rules.getByRole('checkbox', { name: BOX }).uncheck()
   await expect(rules.getByTestId('wf-review-by')).toHaveCount(0)
-  await applyAndSave(page, new RegExp(`${esc}: review by other "?session"? → none`))
+  await applyAndSave(page, new RegExp(`${esc}: drops “${BOX}: by another session”`))
   expect((await config(lead.web)).config.workflow.transitions[i].guards?.review_by_other).toBeUndefined()
 })

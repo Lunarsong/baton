@@ -124,7 +124,7 @@ describe('editing the draft', () => {
     // A description as written: no quotes around it, its line breaks kept, and with line breaks each side starts a line.
     expect(changeWords({ path: 'states.in-progress.description', before: 'Line one.\nLine two.', after: 'Line one.\nSay "ready".' }, l).text).toBe('Doing: description\nLine one.\nLine two.\n→ Line one.\nSay "ready".')
     expect(changeWords({ path: 'states.in-progress.description', before: '', after: 'One.\nTwo.' }, l).text).toBe('Doing: description\nnone\n→ One.\nTwo.')
-    expect(changeWords({ path: 'moves.in-progress->awaiting-approval', before: '', after: 'x' }, l)).toEqual({ mark: '+', text: 'Allows Doing → awaiting-approval' })
+    expect(changeWords({ path: 'moves.in-progress->awaiting-approval', before: '', after: 'x' }, l)).toEqual({ mark: '+', text: 'Allows Doing → awaiting-approval', sub: 'No rules: anyone who may move tickets can make it.' })
     expect(changeWords({ path: 'states.in-review', before: 'in-review', after: '' }, l)).toEqual({ mark: '−', text: 'State in-review removed' })
     // A removed state with a display name is named by it, as its moves are.
     expect(changeWords({ path: 'states.in-progress', before: 'in-progress', after: '' }, l)).toEqual({ mark: '−', text: 'State Doing removed' })
@@ -149,11 +149,11 @@ describe('editing the draft', () => {
     const change = { path: 'moves.backlog->wont-fix.guards.allowed_roles', before: '', after: '["lead"]' }
     expect(changeWords({ ...change, moves: ['backlog->wont-fix', 'in-progress->wont-fix'] }, l)).toEqual({
       mark: '~',
-      text: '2 moves that share a rule: allowed roles none → ["lead"]',
+      text: '2 moves that share a rule: roles that may make it: any → lead',
       sub: 'On Backlog → Won’t fix and Doing → Won’t fix',
     })
     // A rule that changed on one move names the move.
-    expect(changeWords(change, l)).toEqual({ mark: '~', text: 'Backlog → Won’t fix: allowed roles none → ["lead"]' })
+    expect(changeWords(change, l)).toEqual({ mark: '~', text: 'Backlog → Won’t fix: roles that may make it: any → lead' })
   })
 })
 
@@ -199,8 +199,8 @@ describe('theirChanges, what another session saved (R196)', () => {
     ])
     expect(theirs).toEqual([
       { path: 'states.triage', before: '', after: 'triage' },
-      { path: 'moves.backlog->triage', before: '', after: 'backlog->triage' },
-      { path: 'moves.triage->backlog', before: '', after: 'triage->backlog' },
+      { path: 'moves.backlog->triage', before: '', after: 'backlog->triage', untold: true },
+      { path: 'moves.triage->backlog', before: '', after: 'triage->backlog', untold: true },
       { path: 'states.done.description', before: 'Shipped', after: 'Shipped and checked' },
     ])
     expect(meanwhileWords({ saves: [pat], version: 13, changes: theirs, label, clock }).what).toBe(
@@ -243,7 +243,7 @@ describe('theirChanges, what another session saved (R196)', () => {
     const theirs = theirChanges([{ path: 'moves.backlog->done.guards.human_only', before: 'true', after: '', moves }])
     expect(theirs).toEqual([{ path: 'moves.backlog->done.guards.human_only', before: '', after: 'true', moves }])
     expect(meanwhileWords({ saves: [pat], version: 13, changes: theirs, label, clock }).what).toBe(
-      ' (version 13, 10:42): 2 moves that share a rule: human only none → true, on Backlog → Done and Triage → Done.',
+      ' (version 13, 10:42): 2 moves that share a rule: adds “Human only”, on Backlog → Done and Triage → Done.',
     )
   })
 })

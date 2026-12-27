@@ -31,6 +31,27 @@ export function stateLabel(cfg: Pick<Config, 'workflow'> | undefined, key: strin
   return states(cfg).find((s) => s.name === key)?.label || key
 }
 
+/**
+ * Names the states of a review by their keys, and with project set the
+ * project workflow's steps: as proposed, else as stored for one the change
+ * removes. steps is the project workflow in force, for a config that writes
+ * none. Two states of one workflow with the same name add their keys.
+ */
+export function reviewLabel(next: Pick<Config, 'workflow' | 'arc_workflow'>, stored: Pick<Config, 'workflow' | 'arc_workflow'>, steps?: Config['workflow']): (key: string, project?: boolean) => string {
+  const read = (...from: (Config['workflow'] | undefined)[]) => {
+    const names = new Map<string, string>()
+    for (const wf of from) for (const s of wf?.states ?? []) if (!names.has(s.name)) names.set(s.name, s.label || s.name)
+    const all = [...names.values()]
+    return (key: string) => {
+      const shown = names.get(key) ?? key
+      return all.filter((x) => x === shown).length > 1 ? `${shown} (${key})` : shown
+    }
+  }
+  const tickets = read(next.workflow, stored.workflow)
+  const projects = read(next.arc_workflow, stored.arc_workflow, steps)
+  return (key, project) => (project ? projects : tickets)(key)
+}
+
 /** A state's display name where the ticket's type is not known: the tickets' workflow's, else the projects'. */
 export function eitherStateLabel(cfg: { config: Pick<Config, 'workflow'>; arc_workflow_effective?: Config['workflow'] } | undefined, key: string): string {
   const projects = cfg?.arc_workflow_effective
