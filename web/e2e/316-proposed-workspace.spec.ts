@@ -115,7 +115,7 @@ test('once the person named no longer runs the server, the page says no one can 
   await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight))
   const count = page.getByText(/ of 300 characters/)
   await expect.poll(async () => (await count.boundingBox())!.y + (await count.boundingBox())!.height <= (await page.getByTestId('proposal-send-bar').boundingBox())!.y + 1).toBe(true)
-  await expect(page.getByTestId('deny-reason')).toHaveValue('ops no longer runs this server or has left PA. Propose it again, naming as admin someone who runs this server and is in PA.')
+  await expect(page.getByTestId('deny-reason')).toHaveValue('ops no longer runs this server or has left PA. Propose it again, naming someone in PA who runs it.')
   expect((await proposal(coord, key)).approver_gone).toBe(true)
 })
 

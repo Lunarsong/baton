@@ -21,7 +21,7 @@ const left = (p: Of) => `no longer runs this server or has left ${home(p)}`
 export function workspaceStop(p: Of): string {
   const w = newWorkspace(p)
   if (!w) return ''
-  if (p.approver_gone) return `${w.admin}, whom it names as admin, ${left(p)}, so no one can approve it. Deny it, and ${asker(p)} can propose it again with someone who runs this server and is in ${home(p)}.`
+  if (p.approver_gone) return `${w.admin}, whom it names as admin, ${left(p)}, so no one can approve it. Deny it, and ${asker(p)} can propose it again with someone in ${home(p)} who runs this server.`
   if (p.workspace_facts?.key_in_use) return `Another workspace has the key ${w.key}, so this can’t be approved. Deny it, and ${asker(p)} can propose another key.`
   return ''
 }
@@ -36,7 +36,7 @@ export function workspaceOthers(p: Of): string {
 export function workspaceDenial(p: Of): string {
   const w = newWorkspace(p)
   if (!w) return ''
-  if (p.approver_gone) return `${w.admin} ${left(p)}. Propose it again, naming as admin someone who runs this server and is in ${home(p)}.`
+  if (p.approver_gone) return `${w.admin} ${left(p)}. Propose it again, naming someone in ${home(p)} who runs it.`
   if (p.workspace_facts?.key_in_use) return `The key ${w.key} is already used. Propose it again with another key.`
   return ''
 }

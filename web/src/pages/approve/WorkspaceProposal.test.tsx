@@ -80,7 +80,7 @@ it('names the workspace it could be taken for, by key or by name', () => {
 
 it.each([
   ['a used key', used, 'proposal-key-used', 'Another workspace has the key PB, so this can’t be approved.', 'The key PB is already used. Propose it again with another key.'],
-  ['an admin gone', gone, 'proposal-cannot-approve', 'lead, whom it names as admin, no longer runs this server or has left PA, so no one can approve it.', 'lead no longer runs this server or has left PA. Propose it again, naming as admin someone who runs this server and is in PA.'],
+  ['an admin gone', gone, 'proposal-cannot-approve', 'lead, whom it names as admin, no longer runs this server or has left PA, so no one can approve it.', 'lead no longer runs this server or has left PA. Propose it again, naming someone in PA who runs it.'],
 ])('%s: Approve is off, the card says why, and Deny has its reason ready', (_, x, where, why, reason) => {
   const p = proposed(x)
   const draft = vi.fn()
