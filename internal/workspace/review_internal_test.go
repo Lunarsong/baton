@@ -229,6 +229,9 @@ func readChanges(t *testing.T, m map[string]string, changes []workflow.Change) {
 				on = append(on, at+"moves."+k+"."+member)
 			}
 		}
+		if strings.HasSuffix(path, ".approve_to") {
+			continue // It follows from the moves' order, which meaning leaves out.
+		}
 		for _, k := range on {
 			if v := told(t, k, m[k], c.Before, c.After); v == "" || v == "false" && strings.HasSuffix(k, ".awaits_human") {
 				delete(m, k)

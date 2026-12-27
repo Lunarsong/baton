@@ -41,6 +41,10 @@ const (
 	CardChanges     = 40
 	cardLongChanges = 2 * 1024
 	WholeChanges    = 64 * 1024
+	// CardKeptChanges is how many rows of the changes and the diff together
+	// the card keeps before its body: a card with none would read as
+	// changing nothing.
+	CardKeptChanges = 10
 	// DefaultLimit and MaxLimit bound a list page's rows.
 	DefaultLimit = 20
 	MaxLimit     = 200
@@ -716,8 +720,8 @@ func fitChanges(v *api.ProposalView, most, long, room int) {
 // differs; the diff to CardDiffChanges changes with values cut to
 // DiffValueChars characters; and the body to CardBodyBytes, each counted
 // under omitted; then, while over budget, the last of the changes or of the
-// diff, whichever takes more, the body, the reason and the actors' reported
-// names.
+// diff, whichever takes more, but for CardKeptChanges of them; the body, and
+// then those; the reason and the actors' reported names.
 func fitCard(out *api.ProposalGetOut) {
 	if guardProposalFit.Off() {
 		return
@@ -773,21 +777,25 @@ func fitCard(out *api.ProposalGetOut) {
 		return
 	}
 	v.Truncated = true
-	for len(v.Diff)+len(v.Changes) > 0 && size() > CardBudget {
-		if len(v.Changes) > 0 && core.EncodedLen(v.Changes) > core.EncodedLen(v.Diff) {
-			v.Changes = v.Changes[:len(v.Changes)-1]
-			omit("changes", 1)
-			continue
+	drop := func(keep int) {
+		for len(v.Diff)+len(v.Changes) > keep && size() > CardBudget {
+			if len(v.Changes) > 0 && core.EncodedLen(v.Changes) > core.EncodedLen(v.Diff) {
+				v.Changes = v.Changes[:len(v.Changes)-1]
+				omit("changes", 1)
+				continue
+			}
+			v.Diff = v.Diff[:len(v.Diff)-1]
+			omit("diff_changes", 1)
 		}
-		v.Diff = v.Diff[:len(v.Diff)-1]
-		omit("diff_changes", 1)
 	}
+	drop(CardKeptChanges)
 	if size() > CardBudget && v.Body != nil {
 		if b, ok := v.Body.(json.RawMessage); ok {
 			omit("body_bytes", len(b))
 		}
 		v.Body = nil
 	}
+	drop(0)
 	if size() > CardBudget {
 		core.Cut(&v.Reason, max(0, len(v.Reason)-(size()-CardBudget)))
 	}

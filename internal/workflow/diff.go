@@ -27,7 +27,7 @@ type StateMap map[string]string
 // are counted"). A path of the arc workflow has arc_workflow. before the
 // ticket workflow's own (arc_workflow.moves.idea->to-shape.label).
 type Change struct {
-	Path   string `json:"path" example:"states.in-review.label" doc:"What changed: a state or a move by key, or a section of the config by name; an arc workflow's under arc_workflow. (arc_workflow.states.<name>, arc_workflow.moves.<from>-><to>); arc_workflow itself, default or own, when the config starts or stops writing that workflow out"`
+	Path   string `json:"path" example:"states.in-review.label" doc:"What changed: a state or a move by key, or a section of the config by name; an arc workflow's under arc_workflow. (arc_workflow.states.<name>, arc_workflow.moves.<from>-><to>); a state's approve_to, the state its Approve leads to, when that changed though both moves keep their label and who may make them, as the moves' order can; arc_workflow itself, default or own, when the config starts or stops writing that workflow out"`
 	Before string `json:"before" doc:"The stored value, empty for none: a text or a number as it is, a rule's list or object and a section as JSON. In a change over 200 characters only what differs: a text or a list leaves out what both sides share at its start and end, each marked with an ellipsis, and an object the members that are the same"`
 	After  string `json:"after" doc:"The proposed value, as before is written"`
 	// With is what an added or removed state or move is made with, each
@@ -109,7 +109,8 @@ func terminal(category string) bool {
 // every other section as its JSON, then the arc workflow's in force, keyed
 // as the ticket workflow's are under arc_workflow. A workflow's changes are
 // the states added and removed, with their settings, each kept state's
-// members, the order of the kept states, the initial state, and each move
+// members, the order of the kept states, the initial state, where Approve
+// leads when the moves' order changed it, and each move
 // added or removed, with its rule, or changed, by from and to (a move
 // removed with a state listed in that state's change, not as its own, and
 // the same edit to a rule that several moves share listed once, with its
@@ -211,6 +212,11 @@ func workflowChanges(old, new Config, at string) []Change {
 		initial = "initial"
 	}
 	add(initial, old.Workflow.Initial, new.Workflow.Initial)
+	for _, s := range new.Workflow.States {
+		if was, is, ok := approveMoved(old, new, s.Name); ok {
+			add("states."+s.Name+".approve_to", was, is)
+		}
+	}
 
 	// Moves share a rule when one edge of old defines them, as the editor
 	// says it: an edit is one change on all of those that get its value.
@@ -262,6 +268,26 @@ func workflowChanges(old, new Config, at string) []Change {
 		}
 	}
 	return out
+}
+
+// approveMoved says where Approve led from a state and leads now, when that
+// changed though both moves stand on both sides with the label and the
+// people they had, as the moves' order can: no other change says it.
+func approveMoved(old, new Config, state string) (was, is string, ok bool) {
+	b, okB := old.ForwardApproval(state)
+	a, okA := new.ForwardApproval(state)
+	s, _ := old.StateByName(state)
+	t, _ := new.StateByName(state)
+	if !okB || !okA || a.To == b.To || !s.OpensApproval() || !t.OpensApproval() {
+		return "", "", false
+	}
+	for _, to := range []string{b.To, a.To} {
+		x, y := old.Edge(state, to), new.Edge(state, to)
+		if x == nil || y == nil || x.Label != y.Label || x.Guards.HumanOnly != y.Guards.HumanOnly {
+			return "", "", false
+		}
+	}
+	return b.To, a.To, true
 }
 
 // stateMembers is each setting of a state as a change to it says it, "" or

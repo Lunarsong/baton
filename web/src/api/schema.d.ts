@@ -4248,7 +4248,7 @@ export interface components {
              */
             moves?: string[] | null;
             /**
-             * @description What changed: a state or a move by key, or a section of the config by name; an arc workflow's under arc_workflow. (arc_workflow.states.<name>, arc_workflow.moves.<from>-><to>); arc_workflow itself, default or own, when the config starts or stops writing that workflow out
+             * @description What changed: a state or a move by key, or a section of the config by name; an arc workflow's under arc_workflow. (arc_workflow.states.<name>, arc_workflow.moves.<from>-><to>); a state's approve_to, the state its Approve leads to, when that changed though both moves keep their label and who may make them, as the moves' order can; arc_workflow itself, default or own, when the config starts or stops writing that workflow out
              * @example states.in-review.label
              */
             path: string;

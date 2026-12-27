@@ -377,6 +377,28 @@ func TestDiffSaysWhatIsAdded(t *testing.T) {
 	}
 }
 
+// TestDiffSaysWhereApproveLeads (BAT-298): of two moves that may approve,
+// the first in the config is Approve, so their order alone changes where it
+// leads; a new order that leaves Approve as it was changes nothing.
+func TestDiffSaysWhereApproveLeads(t *testing.T) {
+	ordered := func(targets ...string) Config {
+		c := Config{Workflow: Workflow{Initial: "ready", States: []State{{Name: "ready", Category: CategoryReady}, {Name: "in-review", Category: CategoryReview, AwaitsHuman: true},
+			{Name: "checked", Category: CategoryReview}, {Name: "shipped", Category: CategoryReview}}}}
+		for _, to := range targets {
+			c.Workflow.Transitions = append(c.Workflow.Transitions, Transition{From: []string{"in-review"}, To: to, Guards: Guards{HumanOnly: true}})
+		}
+		return c
+	}
+	old := ordered("checked", "shipped", "ready")
+	want := []Change{{Path: "states.in-review.approve_to", Before: "checked", After: "shipped"}}
+	if got := Diff(old, ordered("shipped", "checked", "ready")); !reflect.DeepEqual(got, want) {
+		t.Errorf("the approving moves swapped: %+v, want %+v", got, want)
+	}
+	if got := Diff(old, ordered("ready", "checked", "shipped")); len(got) != 0 {
+		t.Errorf("a move back put first: %+v, want no change", got)
+	}
+}
+
 // bare is changes without what a state or a move is made with.
 func bare(changes []Change) []Change {
 	for i := range changes {
