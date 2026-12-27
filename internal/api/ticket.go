@@ -582,13 +582,15 @@ type QuietTicket struct {
 }
 
 // CardHolder is a card's holder line: "impl-1 · box-b", and the lease
-// ring, which needs the lease's length beside its end, and "not renewing"
-// once the holder has missed two renewals.
+// ring, which needs the lease's length beside its end, "not renewing" once
+// the holder has missed two renewals, and when the hold began, so that a
+// page saying how long each card is held asks for no card's snapshot.
 type CardHolder struct {
 	Actor       string `json:"actor" example:"impl-1"`
 	HostLabel   string `json:"host_label,omitempty" doc:"The holder's connection's host label; empty for a person" example:"box-b"`
 	Responsible string `json:"responsible,omitempty" doc:"The holder's connection's responsible human, as it is now; empty for a person. Cut first, whole, from a card over its budget" example:"lead"`
 	Human       bool   `json:"human,omitempty" doc:"A person's claim, taken on the web"`
+	TakenAt     int64  `json:"taken_at,omitempty" doc:"When the hold began: the start of its live claim, which a renewal does not move, as snapshot.get's claim.active.taken_at has it. Always there but on a card that would pass its budget with it, which leaves it out first, whole, and is not marked truncated for that: snapshot.get has it"`
 	ExpiresAt   int64  `json:"expires_at"`
 	LeaseS      int64  `json:"lease_s" doc:"The lease's length in seconds"`
 	NotRenewing bool   `json:"not_renewing,omitempty" doc:"Its holder has missed two renewals"`

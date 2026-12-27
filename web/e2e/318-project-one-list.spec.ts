@@ -2,19 +2,22 @@
 // one list, however many they are, and in one again after an event; it asks
 // for no ticket by itself. What it shows of each comes with that list: who
 // filed one added after the plan and on which host, whose agent one is
-// assigned to, and why one was closed. A read again that fails leaves the
-// plan on the page.
+// assigned to, and why one was closed. How long each held ticket is held
+// comes with the board, on this page and on Projects, with no request a held
+// ticket. A read again that fails leaves the plan on the page.
 import type { Page } from '@playwright/test'
 import { agentOn, want, type WebClient } from './support/api'
-import { child, newArc, shape } from './support/arcs'
+import { child, heldChild, newArc, shape } from './support/arcs'
 import { move } from './support/decision'
 import { moveTo } from './support/needs'
 import { expect, test } from './support/fixtures'
 
-/** The page's lists of tickets, and its reads of one ticket or its parts but the project's own, since it was last asked; and how many reads of any kind. */
+/** The page's lists of tickets, its reads of one ticket by itself and of one's snapshot, but the project's own, and its reads of the board, since it was last asked; and how many reads of any kind. */
 function reads(page: Page, arc: string) {
   let lists: string[] = []
   let alone: string[] = []
+  let snapshots: string[] = []
+  let boards = 0
   let all = 0
   page.on('request', (r) => {
     const u = new URL(r.url())
@@ -22,11 +25,15 @@ function reads(page: Page, arc: string) {
     all++
     if (u.pathname === '/v1/workspaces/PA/tickets') lists.push(u.pathname + u.search)
     else if (/^\/v1\/tickets\/PA-\d+$/.test(u.pathname) && !u.pathname.endsWith(`/${arc}`)) alone.push(u.pathname)
+    else if (/^\/v1\/tickets\/PA-\d+\/snapshot$/.test(u.pathname) && u.pathname !== `/v1/tickets/${arc}/snapshot`) snapshots.push(u.pathname)
+    else if (u.pathname === '/v1/workspaces/PA/board') boards++
   })
   return () => {
-    const was = { lists, alone, all }
+    const was = { lists, alone, snapshots, boards, all }
     lists = []
     alone = []
+    snapshots = []
+    boards = 0
     all = 0
     return was
   }
@@ -46,7 +53,7 @@ async function project(web: WebClient, tickets: number) {
     on.push(want(await web.call('POST', '/v1/workspaces/PA/tickets', { type: 'task', title: `Gift card part ${i + 1}`, parent: arc, summary: { goal: 'The total is right.' }, fields: { from_item: step }, idempotency_key: `318-${i}`, ...(i ? {} : { assignees: ['impl-1'] }) }), 201, 'ticket.create').ticket.key)
   await moveTo(web, on[1]!, 'wont-fix', { fields: { wont_fix_reason: 'The till rounds it.' } })
   const filed = await child(impl.session, arc, 'Gift card emails')
-  return { arc, on, filed }
+  return { arc, on, filed, impl }
 }
 
 test('a project’s page reads its tickets in one list, and again in one after an event', async ({ leadPage: page, lead }, info) => {
@@ -74,6 +81,43 @@ test('a project’s page reads its tickets in one list, and again in one after a
   expect(again.alone).toEqual([])
   expect(again.lists.length).toBeGreaterThan(0)
   expect(again.lists.filter((u) => u !== listOf(arc))).toEqual([])
+})
+
+test('a project’s page and Projects say how long each ticket is held, and ask for no held ticket by itself', async ({ leadPage: page, lead }) => {
+  test.setTimeout(180_000)
+  const { arc, impl } = await project(lead.web, 2)
+  const other = await agentOn(lead.web, 'PA', 'impl-2', 'box-b', 'implementer')
+  const held = [await heldChild(lead.web, impl, arc, 'Gift card receipts'), await heldChild(lead.web, other, arc, 'Gift card reports')]
+  const since = reads(page, arc)
+  await page.goto(`/t/${arc}`)
+  await page.locator('[data-testid="fold-chip"][data-fold="agents"]').click()
+  const rows = page.getByTestId('arc-agents').locator('li')
+  const lasts = /(under 1 min|\d+ min)/
+  await expect(rows).toHaveCount(2)
+  for (const [i, who] of (['impl-1', 'impl-2'] as const).entries()) {
+    const row = rows.filter({ hasText: held[i]! })
+    await expect(row).toContainText(who)
+    await expect(row).toContainText(lasts)
+  }
+  await expect(page.getByTestId('arc-live')).toHaveText('Live')
+  const first = since()
+  expect(first.boards).toBeGreaterThan(0)
+  expect(first.snapshots).toEqual([])
+
+  // One more is held: its row comes with its time, after a read of the board.
+  held.push(await heldChild(lead.web, other, arc, 'Gift card refunds'))
+  const more = rows.filter({ hasText: held[2]! })
+  await expect(more).toContainText(lasts)
+  const again = since()
+  expect(again.boards).toBeGreaterThan(0)
+  expect(again.snapshots).toEqual([])
+
+  await page.goto('/w/PA/arcs')
+  await expect(page.getByTestId('arcs-agent-row')).toHaveCount(3)
+  await expect(page.getByTestId('arcs-agent-for')).toHaveText([lasts, lasts, lasts])
+  const projects = since()
+  expect(projects.boards).toBeGreaterThan(0)
+  expect(projects.snapshots).toEqual([])
 })
 
 test('a read of a project’s tickets that fails leaves the plan read before on its page, with Try again', async ({ leadPage: page, lead }) => {

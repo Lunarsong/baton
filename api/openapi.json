@@ -2978,6 +2978,11 @@
               "lead"
             ],
             "type": "string"
+          },
+          "taken_at": {
+            "description": "When the hold began: the start of its live claim, which a renewal does not move, as snapshot.get's claim.active.taken_at has it. Always there but on a card that would pass its budget with it, which leaves it out first, whole, and is not marked truncated for that: snapshot.get has it",
+            "format": "int64",
+            "type": "integer"
           }
         },
         "required": [
