@@ -106,7 +106,7 @@ func validate(cfg *workflow.Config, existing *tmpl, kind, target string, fields 
 		vs = append(vs, problem.Violation{Code: problem.CodeTemplateInvalid, Field: field, Detail: detail})
 	}
 	if existing != nil && existing.TargetKind != kind {
-		add("target_kind", fmt.Sprintf("Template %s makes a %s; a version of it makes one too.", existing.Key, existing.TargetKind))
+		add("target_kind", fmt.Sprintf("Template %s makes %s; a version of it makes one too.", existing.Key, core.Article(existing.TargetKind)))
 	}
 	if existing != nil && existing.State == StateRetired {
 		add("key", fmt.Sprintf("Template %s is retired; nothing more is made from it, and it takes no new version.", existing.Key))

@@ -16,7 +16,7 @@ import (
 func TestRefusalsPutAnBeforeAVowel(t *testing.T) {
 	testenv.ForEach(t, func(t *testing.T, engine store.Engine) {
 		w := newWorld(t, engine)
-		impl := w.Agent("impl-1", "box-a", "implementer")
+		impl := w.Agent("impl-1", "box-a", "implementer", apitest.WithScopes("read", "write", "propose"))
 		key := w.ticket(w.lead, apitest.PA)
 		ev := w.add(impl, key, body{"type": "evidence", "body": "The run is green.", "fields": body{"evidence_key": "run"}})
 		f := w.finding(w.lead, key, "minor", "The empty list has no words.")
@@ -43,6 +43,11 @@ func TestRefusalsPutAnBeforeAVowel(t *testing.T) {
 				"An evidence entry needs fields.evidence_key."},
 			{"a template of another type", appended(body{"type": "answer", "body": "Yes.", "template": "pull-request", "fields": body{"target": ev.ID}}, problem.CodeInvalidReference),
 				"Template pull-request makes an evidence entry, and this one is of type answer."},
+			{"a ticket's template", appended(body{"type": "note", "body": "Read it.", "template": "bug-report"}, problem.CodeInvalidReference),
+				"Template bug-report makes a ticket, not an entry."},
+			{"a new version of an entry's template, for a ticket", refused(impl.Call("template.propose", apitest.P{"ws": apitest.PA, "key": "pull-request"}, body{"idempotency_key": w.key("tpl"), "target_kind": "ticket", "target": "bug",
+				"fields": []body{}, "sections": []body{}, "reason": "Bugs too."}), problem.CodeTemplateInvalid).Violations[0].Detail,
+				"Template pull-request makes an entry; a version of it makes one too."},
 			{"a field it lacks", appended(body{"type": "evidence", "body": "Green.", "fields": body{"evidence_key": "run", "severity": "minor"}}, problem.CodeRequiredFieldsMissing),
 				"fields.severity is not a field of an evidence entry."},
 			{"an answer to evidence", appended(body{"type": "answer", "body": "Yes.", "fields": body{"target": ev.ID}}, problem.CodeInvalidReference),
