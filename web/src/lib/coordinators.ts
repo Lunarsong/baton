@@ -203,6 +203,19 @@ export function moveAddedWords(v: Violation): string {
   return `Coordinators may make this move while ${p.label} is on; it is ${m[2]}.`
 }
 
+/**
+ * A move's coordinator_power change in words: the moves a coordinator can
+ * make now, or no longer can, since the order of the columns, a category or
+ * an approval put them under another power (BAT-301), and the power by its
+ * name on the Coordinators card. on is the moves, by label.
+ */
+export function coordinatorMoveWords(before: string, after: string, on: readonly string[]): { text: string; sub?: string } {
+  const power = `“${POWERS.find((p) => p.key === (after || before))?.label ?? (after || before)}”`
+  const what = on.length > 1 ? plural(on.length, 'move') : on[0]
+  const text = after ? `A coordinator can now make ${what}, by the power ${power}` : `A coordinator can no longer make ${what}, which the power ${power} allowed`
+  return on.length > 1 ? { text, sub: `The moves: ${listWords(on)}` } : { text }
+}
+
 // The coordinator's mark on the people's side (the owner's BAT-D55 A):
 // who a workspace's config names a coordinator, and which agents hold
 // Admin, read on the web from the config and member.list. The chip on an

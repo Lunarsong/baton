@@ -8,7 +8,7 @@ import { isChange, type DiffChange } from '../../lib/diff'
 import { plural } from '../../lib/format'
 import { appliesWords } from '../../lib/limits'
 import { REVIEW_BY, RULE, unlisted, WAIT_KINDS, type Label } from '../../lib/ruleWords'
-import { changeWords, edgeOf, LONG_LINE, mayFold, newMoves, ofProjects } from '../../lib/workflowDraft'
+import { changeWords, coordinatorGains, edgeOf, LONG_LINE, mayFold, newMoves, ofProjects } from '../../lib/workflowDraft'
 import { Button } from '../../ui/Button'
 import { Checkbox, Switch } from '../../ui/Check'
 import { Dialog } from '../../ui/Dialog'
@@ -495,6 +495,7 @@ export function ConfirmDialog({ changes, effects, label, busy, onSave, onClose, 
   const fx = effects.flatMap((e) => effectWords(e, label))
   const waits = effects.reduce((a, e) => a + (e.waits_added ?? 0), 0)
   const applies = appliesWords(changes)
+  const lowers = [...floor.map(violationWords), ...coordinatorGains(changes, label)]
   return (
     <Dialog
       title="Save the workflow?"
@@ -504,17 +505,17 @@ export function ConfirmDialog({ changes, effects, label, busy, onSave, onClose, 
         <>
           <Button onClick={onClose}>Cancel</Button>
           <Button variant="primary" busy={busy} onClick={onSave} data-testid="wf-confirm-save">
-            {floor.length ? 'Save anyway' : 'Save'}
+            {lowers.length ? 'Save anyway' : 'Save'}
           </Button>
         </>
       }
     >
-      {floor.length > 0 && (
+      {lowers.length > 0 && (
         <ul className={`${s.fx} ${s.warn}`} data-testid="wf-confirm-floor">
-          {floor.map((v, i) => (
+          {lowers.map((t, i) => (
             <li key={i}>
               <Warning size={14} />
-              <span>{violationWords(v)}</span>
+              <span>{t}</span>
             </li>
           ))}
         </ul>

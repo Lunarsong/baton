@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest'
 import type { Change, Config } from '../api/types'
 import { listChange, moveRules, RULE, sectionWords, WAIT_KINDS } from './ruleWords'
 import { reviewLabel } from './workflow'
-import { changeWords, dropsRule, everyChange, mayFold, needsConfirm, ofProjects, theirChanges, meanwhileWords } from './workflowDraft'
+import { changeWords, coordinatorGains, dropsRule, everyChange, mayFold, needsConfirm, ofProjects, theirChanges, meanwhileWords } from './workflowDraft'
 
 const cfg = {
   workflow: { initial: 'ready', states: [{ name: 'ready', label: 'Ready' }, { name: 'doing', label: 'Doing' }, { name: 'qa', label: 'Doing' }, { name: 'done', label: 'Done' }], transitions: [] },
@@ -108,6 +108,8 @@ describe('what a folded list may leave to its count (BAT-298)', () => {
     [c('states.doing.approve_to', 'qa', 'done'), false],
     [c('states.doing.approve_to', 'qa', ''), false],
     [c('states.doing.approve_to', '', 'done'), false],
+    [c('moves.doing->ready.coordinator_power', '', 'other_moves'), false],
+    [c('moves.doing->ready.coordinator_power', 'review_moves', ''), false],
     [c('states.doing.required_one_of', 'pr, or commit', 'pr, or commit, or note'), false],
     [c('moves.ready->done.guards.allowed_roles', '["lead"]', '["lead","qa"]'), false],
     [c('moves.ready->done.guards.human_only', 'true', ''), false],
@@ -159,6 +161,19 @@ describe('the rest of a config', () => {
     expect(said({ path: 'states.ready.approve_to', before: '', after: 'done' })).toBe('Ready: now has an Approve, which leads to Done')
     expect(needsConfirm([{ path: 'states.order', before: 'ready, done', after: 'done, ready' }, { path: 'states.ready.approve_to', before: 'done', after: '' }], [], {}, [])).toBe(true)
     expect(meanwhileWords({ saves: [], version: 4, changes: [{ path: 'states.ready.approve_to', before: '', after: 'done' }], label, clock: String }).what).toBe(' (version 4): Ready’s Approve changed.')
+  })
+
+  it('says which moves a coordinator can now make, and can no longer, by the power’s name on its card (BAT-301)', () => {
+    const one = { path: 'moves.doing->ready.coordinator_power', before: '', after: 'other_moves' }
+    const two = { ...one, before: 'review_moves', after: '', moves: ['doing->ready', 'qa->ready'] }
+    expect(said(one)).toBe('A coordinator can now make Doing → Ready, by the power “Other people-only moves”')
+    expect(changeWords(two, label)).toEqual({ mark: '~', text: 'A coordinator can no longer make 2 moves, which the power “Approve and send back” allowed', sub: `The moves: Doing → Ready and ${label('qa')} → Ready` })
+    expect(needsConfirm([{ path: 'states.order', before: 'ready, doing', after: 'doing, ready' }, one], [], {}, [])).toBe(true)
+    expect(coordinatorGains([two, one, { ...one, path: `arc_workflow.${one.path}` }], (k) => k)).toEqual([
+      'A coordinator can now make doing → ready, by the power “Other people-only moves”.',
+      'Project workflow: A coordinator can now make doing → ready, by the power “Other people-only moves”.',
+    ])
+    expect(theirChanges([two])).toEqual([{ ...two, before: '', after: 'review_moves' }])
   })
 
   it('says what a state is added with, and tells two states of one name apart', () => {

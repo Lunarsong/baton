@@ -110,6 +110,23 @@ func TestConfigChanges(t *testing.T) {
 		if p := read(w.lead, "true"); p.What != "Change PA's config: workflow, limits, agent rules and 2 more" {
 			t.Fatalf("the line of a change to five sections: %q", p.What)
 		}
+
+		// A new order of the columns alone lets a coordinator make a move: said
+		// alike, as a change of its own (BAT-301).
+		cfg, v = w.config(apitest.PA)
+		wf = cfg["workflow"].(map[string]any)
+		states = wf["states"].([]any)
+		back := states[1].(map[string]any)["name"].(string) + "->" + states[0].(map[string]any)["name"].(string)
+		wf["transitions"] = append(wf["transitions"].([]any), body{"from": []any{states[1].(map[string]any)["name"]}, "to": states[0].(map[string]any)["name"], "guards": body{"human_only": true}})
+		cfg["coordinators"] = body{"agents": []string{w.coord.Handle}, "powers": body{"review_moves": false}}
+		w.save(cfg, v)
+		cfg, v = w.config(apitest.PA)
+		states = cfg["workflow"].(map[string]any)["states"].([]any)
+		states[0], states[1] = states[1], states[0]
+		key = w.proposed(w.coord, apitest.PA, "config.change", nil, body{"expected_version": v, "config": cfg})
+		if got, want := same("a new order"), []string{"states.order", "moves." + back + ".coordinator_power"}; !slices.Equal(got, want) {
+			t.Fatalf("a new order's changes are of %v, want %v", got, want)
+		}
 		w.Check(t)
 	})
 }

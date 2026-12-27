@@ -229,7 +229,7 @@ func readChanges(t *testing.T, m map[string]string, changes []workflow.Change) {
 				on = append(on, at+"moves."+k+"."+member)
 			}
 		}
-		if strings.HasSuffix(path, ".approve_to") {
+		if strings.HasSuffix(path, ".approve_to") || strings.HasSuffix(path, ".coordinator_power") {
 			continue // It follows from the states, the moves and their order.
 		}
 		for _, k := range on {
