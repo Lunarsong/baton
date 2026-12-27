@@ -10,6 +10,8 @@ import (
 
 	"baton/internal/api"
 	"baton/internal/apitest"
+	"baton/internal/canon"
+	doctext "baton/internal/doc"
 	"baton/internal/store"
 	"baton/internal/testenv"
 )
@@ -156,10 +158,11 @@ func TestRedactDocument(t *testing.T) {
 	})
 }
 
-// TestRedactLongDocument: the text of a document near its longest, in a
-// version, in an agent's proposal of it and in a stored response, is
-// redacted like a short one: no search for it has a limit of its own below
-// the document's.
+// TestRedactLongDocument: a document's text of the most bytes one may have,
+// in a version, in an agent's proposal of it, in the proposal's event and
+// in a stored response, is found in each and redacted like a short one: no
+// search for it has a limit of its own below the document's. No operation
+// answers a write with a text this long, so the test stores the response.
 func TestRedactLongDocument(t *testing.T) {
 	testenv.ForEach(t, func(t *testing.T, engine store.Engine) {
 		w := apitest.New(t, engine)
@@ -169,50 +172,55 @@ func TestRedactLongDocument(t *testing.T) {
 		var doc api.DocAck
 		lead.Call("doc.create", ws, body{"idempotency_key": "doc", "title": "Guest checkout", "text": "# Intro\nWhy guests leave.\n",
 			"about": []string{arc.Ticket.Key}}).WantStatus(t, http.StatusCreated).JSON(t, &doc)
-		const word = "Quillbornhaven"
-		var long strings.Builder
-		sections := []string{"h1"}
-		for i := range 16 {
-			sections = append(sections, fmt.Sprintf("h%d", i+2))
-			fmt.Fprintf(&long, "## Part %d\n%s\n\n", i+1, strings.Repeat("A \"guest\" pays 5% at the_desk \\ "+word+". ", 300))
+		const word, sections = "Quillbornhaven", 16
+		var long string
+		names := []string{"h1"}
+		for i := range sections {
+			names = append(names, fmt.Sprintf("h%d", i+2))
+			part := fmt.Sprintf("## Part %d\n", i+1) + strings.Repeat("A \"guest\" pays <5% & more\u2028at the_desk\t\\ "+word+".\r\n", 200)
+			long += part + strings.Repeat("x", doctext.MaxVersionBytes/sections-len(part)-1) + "\n"
 		}
 		docPath := apitest.P{"ws": apitest.PA, "doc": doc.Doc}
 		w.Agent("plan-1", "box-l", "coordinator").Call("doc.propose", docPath, body{"idempotency_key": "propose", "read": 1,
-			"sections": sections, "text": long.String(), "reason": "The whole flow."}).WantStatus(t, http.StatusCreated)
-		lead.Call("doc.save", docPath, body{"expected_version": 1, "note": "The whole flow.", "text": long.String()}).WantSuccess(t)
+			"sections": names, "text": long, "reason": "The whole flow."}).WantStatus(t, http.StatusCreated)
+		lead.Call("doc.save", docPath, body{"expected_version": 1, "note": "The whole flow.", "text": long}).WantSuccess(t)
 		ctx := context.Background()
 		var version string
-		if err := w.Store().R.QueryRowContext(ctx, "SELECT id FROM document_version WHERE number = 2").Scan(&version); err != nil {
+		var size int
+		if err := w.Store().R.QueryRowContext(ctx, "SELECT id, OCTET_LENGTH(text) FROM document_version WHERE number = 2").Scan(&version, &size); err != nil ||
+			size != doctext.MaxVersionBytes {
+			t.Fatalf("version 2 holds %d bytes (%v), want the most, %d", size, err, doctext.MaxVersionBytes)
+		}
+		if _, err := w.Store().W.ExecContext(ctx, "UPDATE idempotency SET response_body = ? WHERE key = 'propose'",
+			string(canon.MustMarshal(body{"text": long}))); err != nil {
 			t.Fatal(err)
 		}
-		targets, seen := []any{body{"object": "document_version", "id": version, "field": "text"}}, map[string]bool{version + " text": true}
-		add := func(object, id, field string) {
-			if k := id + " " + field; !seen[k] {
-				seen[k] = true
-				targets = append(targets, body{"object": object, "id": id, "field": field})
-			}
-		}
+		targets := []any{body{"object": "document_version", "id": version, "field": "text"}}
 		var plan api.RedactionPlanOut
 		lead.Call("redaction.plan", ws, body{"targets": targets}).WantStatus(t, http.StatusOK).JSON(t, &plan)
-		events := []int64{}
+		var inRow, inEvent int
 		for _, o := range plan.Occurrences {
-			if o.Seq == 0 {
-				add(o.Object, o.ID, o.Field)
+			if o.Seq != 0 {
+				inEvent++
 				continue
 			}
-			events = append(events, o.Seq)
-			for _, n := range o.Needs {
-				add(n.Object, n.ID, n.Field)
-			}
+			inRow++
+			targets = append(targets, body{"object": o.Object, "id": o.ID, "field": o.Field})
 		}
-		if len(plan.Occurrences) == 0 {
-			t.Error("the plan does not name the proposal, whose stored body is the same text")
+		if inRow != 1 || inEvent != 1 || plan.Counts.Responses != 1 {
+			t.Errorf("the plan finds %d rows, %d events and %d responses, want the proposal, its event and the stored response", inRow, inEvent, plan.Counts.Responses)
 		}
-		lead.Call("redaction.apply", ws, body{"targets": targets, "events": events, "reason": "a code name", "as_of_seq": plan.AsOfSeq,
+		// The proposal's event goes with the proposal, not ticked.
+		lead.Call("redaction.plan", ws, body{"targets": targets}).WantStatus(t, http.StatusOK).JSON(t, &plan)
+		if plan.Counts.Events != 1 {
+			t.Errorf("the plan of the version and the proposal counts %+v, want the proposal's event", plan.Counts)
+		}
+		lead.Call("redaction.apply", ws, body{"targets": targets, "reason": "a code name", "as_of_seq": plan.AsOfSeq,
 			"idempotency_key": "long"}).WantStatus(t, http.StatusCreated)
 		if got := tablesHolding(t, w, engine, word); len(got) > 0 {
 			t.Errorf("%s is still in %v", word, got)
 		}
+		w.Check(t)
 	})
 }
 

@@ -867,6 +867,31 @@ func TestRedactEarlierOnly(t *testing.T) {
 	})
 }
 
+// TestRedactOtherCase: a title that differs from an earlier one in case
+// alone is another text on both databases: the plan lists the event holding
+// the earlier one to tick, and with it ticked no table holds either.
+func TestRedactOtherCase(t *testing.T) {
+	testenv.ForEach(t, func(t *testing.T, engine store.Engine) {
+		w := apitest.New(t, engine)
+		lead, ws := w.Lead(), apitest.P{"ws": apitest.PA}
+		var tk api.TicketCreateOut
+		lead.Call("ticket.create", ws, body{"idempotency_key": "t", "title": "quillbornhaven rollout"}).WantStatus(t, http.StatusCreated).JSON(t, &tk)
+		lead.Call("ticket.update", apitest.P{"key": tk.Ticket.Key}, body{"expected_version": int64(1), "title": "Quillbornhaven rollout"}).
+			WantStatus(t, http.StatusOK)
+		targets := []any{body{"object": "ticket", "id": tk.Ticket.Key, "field": "title"}}
+		var plan api.RedactionPlanOut
+		lead.Call("redaction.plan", ws, body{"targets": targets}).WantStatus(t, http.StatusOK).JSON(t, &plan)
+		if plan.Counts.Events != 1 || len(plan.Earlier) != 1 {
+			t.Fatalf("the plan counts %d events and lists %+v; want ticket.updated, and ticket.created to tick", plan.Counts.Events, plan.Earlier)
+		}
+		lead.Call("redaction.apply", ws, body{"targets": targets, "events": []int64{plan.Earlier[0].Seq}, "reason": "a code name",
+			"as_of_seq": plan.AsOfSeq, "idempotency_key": "r"}).WantStatus(t, http.StatusCreated)
+		if got := tablesHolding(t, w, engine, "quillbornhaven"); len(got) > 0 {
+			t.Errorf("the name is still in %v", got)
+		}
+	})
+}
+
 // TestRedactedEntryClosedLater: an entry whose entry.appended carries the
 // marker alone, closed afterwards by another entry, is left to the
 // redaction's record: a status redacted and then superseded by the next
