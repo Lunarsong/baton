@@ -109,7 +109,9 @@ test('after another browser changes the look, a refused choice shows the account
   page.on('response', (r) => {
     if (r.request().method() === 'PATCH' && new URL(r.url()).pathname === '/v1/me') statuses.push(r.status())
   })
-  await light.check()
+  // click, not check: check fails when the refusal is back, and the choice
+  // undone, before it has read the radio.
+  await light.click()
   await expect(appearance.getByRole('alert')).toContainText('You changed your account in another browser or session since this page read it.')
   await expect(appearance.getByRole('alert')).toContainText('This page now shows what is stored. Choose again.')
   await expect(appearance.getByRole('alert')).not.toContainText('expected_version')

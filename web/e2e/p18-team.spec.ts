@@ -316,6 +316,8 @@ test('team.html’s one primary: Review and approve and Reissue link are quiet b
   const agent = `impl-1-${'a'.repeat(33)}`
   const host = `box-a-${'b'.repeat(34)}`
   await agentOn(lead.web, 'PA', agent, host, 'implementer', ['read', 'write', 'decide'])
+  // Seen after it, so that last seen lists the two the other way round than kind.
+  await agentOn(lead.web, 'PA', 'rev-1', 'box-r', 'implementer')
   // lead confirms it: with its three permissions and the confirmation, its row is over its budget.
   const added = want(await lead.web.call('GET', '/v1/connections?limit=200'), 200, 'connection.list').connections.find((c: { host_label: string }) => c.host_label === host)
   want(await lead.web.call('POST', `/v1/agents/${agent}/connections/${added.id}/confirm`, { expected_version: added.version }), 200, 'connection.confirm')
@@ -332,6 +334,8 @@ test('team.html’s one primary: Review and approve and Reissue link are quiet b
   await expect(page.locator('main [data-variant="primary"]:visible')).toHaveText(['Invite a person'])
   // A new agent asking to join has the dashed face; an invited person their own.
   await expect(item.locator('[data-pending]')).toHaveText('C1')
+  // The panel above and the list are two reads: the list may still be on its way.
+  await expect(row(page, 'new-1')).toBeVisible()
   await expect(row(page, 'new-1').locator('[data-pending]')).toHaveCount(0)
 
   // Sort by kind: people, then agents, then those asking to join, each by handle.
@@ -343,7 +347,7 @@ test('team.html’s one primary: Review and approve and Reissue link are quiet b
   )
   const sorted = [...listed].sort((a, b) => a.rank - b.rank || a.handle.localeCompare(b.handle))
   expect(listed).toEqual(sorted)
-  expect(listed.at(-1)!.handle).toBe('coord-1')
+  expect(listed.slice(-3).map((r) => r.handle)).toEqual([agent, 'rev-1', 'coord-1'])
 
   // A connection's list row cut to its budget leaves its latest session
   // out; Details reads the connection whole and lists it.
