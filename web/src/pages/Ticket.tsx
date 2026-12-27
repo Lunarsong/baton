@@ -561,8 +561,9 @@ function Ticket({ ticketKey: key }: { ticketKey: string }) {
                 <AskedActions
                   r={asked}
                   onChanged={() => undefined}
-                  // A note naming who answered, r's author (R268).
-                  onReply={() => setComposer(replyStart(r.author))}
+                  // A note naming who answered (R268): by the asked row, since
+                  // the entry's own may cut a long handle.
+                  onReply={() => setComposer(replyStart(asked.answer?.by ?? r.author))}
                 />
               </div>
             </>

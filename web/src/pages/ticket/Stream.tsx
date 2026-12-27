@@ -759,7 +759,8 @@ export function EntryCard(p: CardProps) {
   const shown = answerShown(r, p.answers)
   const linkRow = (r.type === 'question' && r.addressee) || r.at || target || evidence.length > 0 || shown
   const actions = p.canWrite && (openQuestion || openFinding)
-  const replyTo = p.replyTo?.(whole)
+  // An answer that waits on the viewer has its Reply under it.
+  const replyTo = p.waits ? undefined : p.replyTo?.(whole)
   const article = (
     <article
       className={cx(s.card, p.focused && s.focused)}

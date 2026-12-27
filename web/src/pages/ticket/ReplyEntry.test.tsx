@@ -62,7 +62,7 @@ let unmount = () => {}
 afterEach(() => unmount())
 
 const settle = () => act(async () => new Promise((ok) => setTimeout(ok, 0)))
-async function open(canWrite = true) {
+async function open(canWrite = true, waiting?: ReadonlySet<string>) {
   const host = document.createElement('div')
   document.body.append(host)
   const root = createRoot(host)
@@ -70,7 +70,7 @@ async function open(canWrite = true) {
   const onReply = vi.fn()
   const onReplyTo = vi.fn()
   const noop = () => {}
-  const props: StreamProps = { ticket: 'PA-7', canWrite, phone: false, newCount: 0, changed: [], viewer: 'lead', members: MEMBERS, onShownNew: noop, onReply, onReplyTo, onCorrect: noop, onMenu: noop, handle }
+  const props: StreamProps = { ticket: 'PA-7', canWrite, waiting, phone: false, newCount: 0, changed: [], viewer: 'lead', members: MEMBERS, onShownNew: noop, onReply, onReplyTo, onCorrect: noop, onMenu: noop, handle }
   act(() => root.render(<MemoryRouter><Stream {...props} /></MemoryRouter>))
   unmount = () => {
     act(() => root.unmount())
@@ -113,4 +113,13 @@ it('is not there for one who may not write', async () => {
   act(() => item('note').focus())
   expect(key()).toBe(false)
   expect(onReplyTo).not.toHaveBeenCalled()
+})
+
+it('is not in the head of an answer that waits on the viewer, whose own Reply is under it; r still replies', async () => {
+  const { item, button, key, onReplyTo } = await open(true, new Set(['answer']))
+  expect(button('answer')).toBeNull()
+  expect(button('note')).not.toBeNull()
+  act(() => item('answer').focus())
+  expect(key()).toBe(true)
+  expect(onReplyTo.mock.calls).toEqual([['ana']])
 })
