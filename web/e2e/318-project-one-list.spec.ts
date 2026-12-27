@@ -56,7 +56,7 @@ test('a project’s page reads its tickets in one list, and again in one after a
   await page.goto(`/t/${arc}`)
   const plan = page.getByTestId('arc-plan')
   await expect(plan.locator(`[data-key="${on[39]}"]`)).toBeVisible()
-  await expect(plan.locator(`[data-key="${on[0]}"]`)).toContainText('impl-1, lead’s agent')
+  await expect(plan.locator(`[data-key="${on[0]}"]`).getByRole('img', { name: 'Assigned to impl-1, lead’s agent; nobody holds it' })).toBeVisible()
   await expect(plan.getByTestId('arc-added').locator(`[data-key="${filed}"]`).getByTestId('arc-added-by')).toContainText('Added by impl-1 on box-a')
   await plan.getByTestId('arc-closed-fold').click()
   await expect(plan.getByTestId('arc-closed-why')).toHaveText('The till rounds it.')

@@ -74,6 +74,9 @@ func TestListWithChild(t *testing.T) {
 		plain := w.child(arc, "Print the total")
 		other := w.create(w.lead, apitest.PA, body{"title": "Plan the receipts", "parent": arc, "assignees": []string{"plan-1"}, "fields": body{"head_revision": "4f2c9ab"}})
 		w.setState(other, "in-review") // which requires that field, as a closed state requires its reason
+		dropped := w.planItem(arc, "The total is read aloud", "")
+		aloud := w.create(w.lead, apitest.PA, body{"title": "Read the total aloud", "parent": arc, "fields": body{"from_item": dropped}})
+		w.setStep(arc, dropped, "dropped")
 		done := w.child(arc, "Round the total")
 		w.setState(done, "done")
 		effort := w.create(w.lead, apitest.PA, body{"type": "arc", "title": "Gift cards", "parent": arc})
@@ -103,8 +106,8 @@ func TestListWithChild(t *testing.T) {
 		}
 		for who, c := range map[string]*apitest.Client{"lead": w.lead, "vic": vic, "impl-1": impl} {
 			keys, rows := w.listKeys(c, q(ticket.WithChild))
-			if len(keys) != 8 {
-				t.Fatalf("%s lists %v; want the project's 8 tickets", who, keys)
+			if len(keys) != 9 {
+				t.Fatalf("%s lists %v; want the project's 9 tickets", who, keys)
 			}
 			for _, key := range keys {
 				if got, want := jsonOf(t, rows[key]), jsonOf(t, w.asRead(c, rows[key])); got != want {
@@ -112,6 +115,9 @@ func TestListWithChild(t *testing.T) {
 				}
 			}
 			// What the comparison compares is there, each ticket's own.
+			if r := rows[aloud]; r.Item != dropped || r.Step != 0 {
+				t.Errorf("%s: a ticket of a dropped step lists %s; want the step's id and no place", who, jsonOf(t, r))
+			}
 			f := rows[filed]
 			if f.Title != long || f.CreatedBy.HostLabel != "box-k" || f.Item != step || f.Step != 1 || !slices.Equal(f.Assignees, []string{"impl-1", "lead", "plan-1"}) {
 				t.Errorf("%s: the ticket impl-1 filed lists %s; want it whole", who, jsonOf(t, f))
@@ -153,7 +159,7 @@ func TestListWithChild(t *testing.T) {
 // TestListWithChildCost (BAT-293): a page of a project's tickets takes as
 // many statements for 51 tickets as for one, each ticket with what is its
 // own; its statements start at the rows, never at the workspace's every
-// ticket or connection; a page stops at ProjectPageBudget and its next goes
+// ticket; a page stops at ProjectPageBudget and its next goes
 // on from it; and its cursor is no plain list's.
 func TestListWithChildCost(t *testing.T) {
 	testenv.ForEach(t, func(t *testing.T, engine store.Engine) {

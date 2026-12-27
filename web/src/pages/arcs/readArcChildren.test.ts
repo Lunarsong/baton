@@ -33,6 +33,6 @@ it('reads a project’s tickets in one list, and no ticket by itself', async () 
   expect(kids).toEqual([
     { key: 'PA-31', title: 'Count the discount', state: 'in-review', category: 'review', fromItem: 'i_1', createdBy: 'impl-1 on box-k', createdAt: 5, type: 'task', assignees: ['impl-1', 'lead'], assigneeHumans: { 'impl-1': ['sam'] } },
     { key: 'PA-32', title: 'Fax the receipt', state: 'wont-fix', category: 'closed', createdBy: 'lead', createdAt: 6, type: 'task', closedFields: { wont_fix_reason: 'Nobody owns a fax.' } },
-    { key: 'PA-33', title: 'Gift cards', state: 'idea', category: 'backlog', createdAt: 7, type: 'arc', tickets: 0 },
+    { key: 'PA-33', title: 'Gift cards', state: 'idea', category: 'backlog', createdBy: 'someone', createdAt: 7, type: 'arc', tickets: 0 },
   ])
 })
