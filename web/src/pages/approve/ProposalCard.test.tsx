@@ -181,6 +181,16 @@ describe('a config change’s list, as its review has it (BAT-298)', () => {
     expect(list(host)).toHaveLength(7)
   })
 
+  it('reads the card whole when a row of it is cut short', async () => {
+    const whole = { data: { proposal: { ...config, changes: [{ path: 'agent_rules', before: '"Claim."', after: '"Claim first."' }] } } } as unknown as { data: { items: typeof items } }
+    get.mockImplementation(async (path: unknown) => (path === '/v1/proposals/{key}' ? whole : { data: { items } }))
+    const host = mount({ ...config, changes: [{ path: 'agent_rules', before: '"Cla…', after: '"Cla…', cut: true }] }, 'page')
+    expect(host.textContent).toContain('Cut short')
+    await act(async () => {})
+    expect(list(host)).toEqual(['~Changed: Agent rules: Claim. → Claim first.'])
+    get.mockImplementation(async () => ({ data: { items } }))
+  })
+
   it('reads a card cut to its 8 KB whole, and never says a change it left out is none', async () => {
     const whole = { data: { proposal: config } } as unknown as { data: { items: typeof items } }
     get.mockImplementation(async (path: unknown) => (path === '/v1/proposals/{key}' ? whole : { data: { items } }))

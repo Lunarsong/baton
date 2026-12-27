@@ -20,7 +20,7 @@ import d from '../decide/Decide.module.css'
 import s from './Approve.module.css'
 
 export function ConfigProposal({ p: card, state, batch, locked, Title }: { p: ProposalView; state: ProposalView['state']; batch: boolean; locked?: boolean; Title: 'h2' | 'h3' }) {
-  const cut = !!(card.omitted?.changes || card.omitted?.body_bytes)
+  const cut = !!(card.omitted?.changes || card.omitted?.body_bytes || card.changes?.some((c) => c.cut))
   const whole = useApi(cut ? `${approveKeys.proposal(card.key)}:whole` : null, () => getProposal(card.key, true)).data?.proposal
   const p = cut && whole?.version === card.version ? whole : card
   const ws = p.params?.ws
