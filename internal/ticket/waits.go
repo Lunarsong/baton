@@ -71,6 +71,9 @@ type WaitsView interface {
 // none. The snapshot does not read it.
 type WaitsApproval interface {
 	Approval(ctx context.Context, q store.Queryer, ws int64, ticketID string) (*api.CurrentApproval, error)
+	// ApprovalParties is, by ticket id, the party that wait is owed by, for
+	// many tickets at once: a ticket with none is absent.
+	ApprovalParties(ctx context.Context, q store.Queryer, ws int64, ticketIDs []string) (map[string]string, error)
 }
 
 // WaitFilters is what the wait source gives ticket.list beside WaitSource

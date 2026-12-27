@@ -18,17 +18,44 @@ const (
 // projectPageBudget is ProjectPageBudget, or a test's.
 var projectPageBudget = ProjectPageBudget
 
+// ProjectsAtOnce is how many rows' projects are read together: a page
+// within it takes as many statements for all its projects as for one, and a
+// longer list stops once its page is full.
+const ProjectsAtOnce = 50
+
 // rowProjects gives each arc of list its row's project block (BAT-293), as
-// the caller's ticket.get reads it: the same functions read its rollup, its
-// since_seen and its approval, once an arc, and the rest is read for all of
-// them at once. It stops once the rows pass ProjectPageBudget, and answers
-// how many it did, the one that passed it included, so that a page never
-// reads the projects of the next.
+// the caller's ticket.get reads it. It stops once the rows pass
+// ProjectPageBudget, and answers how many it did, the one that passed it
+// included.
 func rowProjects(ctx context.Context, q store.Queryer, c *core.ReadCmd, sp *space, list []*row, listed []api.TicketRow) (int, error) {
+	size := 0
+	for from := 0; from < len(list); from += ProjectsAtOnce {
+		some := list[from:min(from+ProjectsAtOnce, len(list))]
+		blocks, err := projectBlocks(ctx, q, c, sp, some)
+		if err != nil {
+			return 0, err
+		}
+		for i, r := range some {
+			row := &listed[from+i]
+			if row.Project = blocks[r.ID]; row.Project != nil && row.Title != r.Title {
+				row.Project.Title = r.Title
+			}
+			if size += core.EncodedLen(row); size > projectPageBudget {
+				return from + i + 1, nil
+			}
+		}
+	}
+	return len(list), nil
+}
+
+// projectBlocks is the project block of each arc of list, by its id, its
+// title left out. The functions ticket.get reads one arc's rollup, since_seen
+// and approval with read them here for all of the arcs at once.
+func projectBlocks(ctx context.Context, q store.Queryer, c *core.ReadCmd, sp *space, list []*row) (map[string]*api.RowProject, error) {
 	arcType := sp.Config.ArcType()
 	arcs := sp.Config.ForType(arcType)
 	plan := planState(&sp.Config)
-	var parents []string
+	var parents, approvals []string
 	var seqs []any
 	var plans []ticketless
 	for _, r := range list {
@@ -42,53 +69,47 @@ func rowProjects(ctx context.Context, q store.Queryer, c *core.ReadCmd, sp *spac
 		if r.State == plan {
 			plans = append(plans, ticketless{id: r.ID})
 		}
+		if st, ok := arcs.StateByName(r.State); ok && st.Approvers != "" {
+			approvals = append(approvals, r.ID)
+		}
 	}
 	if len(seqs) == 0 {
-		return len(list), nil
+		return nil, nil
 	}
 	keys, err := Keys(ctx, q, c.WS, parents)
 	if err != nil {
-		return 0, err
+		return nil, err
 	}
 	changed, err := eventTimes(ctx, q, c.WS, seqs)
 	if err != nil {
-		return 0, err
+		return nil, err
 	}
 	tallies, err := planTallies(ctx, q, sp, arcType, plans)
 	if err != nil {
-		return 0, err
+		return nil, err
 	}
-	size := 0
-	for i, r := range list {
+	rollups, err := arcRollups(ctx, q, c.WS, c.Now, c.Actor, sp, list)
+	if err != nil {
+		return nil, err
+	}
+	seen, err := sinceSeens(ctx, q, c.WS, c.Actor, sp, list)
+	if err != nil {
+		return nil, err
+	}
+	var owed map[string]string
+	if wa, ok := Waits().(WaitsApproval); ok {
+		if owed, err = wa.ApprovalParties(ctx, q, c.WS, approvals); err != nil {
+			return nil, err
+		}
+	}
+	out := map[string]*api.RowProject{}
+	for _, r := range list {
 		if r.Type == arcType {
-			p := &api.RowProject{Parent: keys[r.ParentID], ChangedAt: changed[r.UpdatedSeq], Plan: tallies[r.ID]}
-			if listed[i].Title != r.Title {
-				p.Title = r.Title
-			}
-			if p.Rollup, err = arcRollup(ctx, q, c.WS, c.Now, c.Actor, sp, r); err != nil {
-				return 0, err
-			}
-			if p.SinceSeen, _, err = sinceSeen(ctx, q, c.WS, c.Actor, sp, r); err != nil {
-				return 0, err
-			}
-			if st, ok := arcs.StateByName(r.State); ok && st.Approvers != "" {
-				if wa, ok := Waits().(WaitsApproval); ok {
-					w, err := wa.Approval(ctx, q, c.WS, r.ID)
-					if err != nil {
-						return 0, err
-					}
-					if w != nil {
-						p.ApprovalOwedBy = w.OwedBy.Party
-					}
-				}
-			}
-			listed[i].Project = p
-		}
-		if size += core.EncodedLen(&listed[i]); size > projectPageBudget {
-			return i + 1, nil
+			out[r.ID] = &api.RowProject{Parent: keys[r.ParentID], ChangedAt: changed[r.UpdatedSeq], Rollup: rollups[r.ID], SinceSeen: seen[r.ID],
+				ApprovalOwedBy: owed[r.ID], Plan: tallies[r.ID]}
 		}
 	}
-	return len(list), nil
+	return out, nil
 }
 
 // eventTimes is when each of the workspace's events seqs was recorded.
