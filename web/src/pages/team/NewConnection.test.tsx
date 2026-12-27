@@ -504,6 +504,13 @@ describe('An operator outside the workspace', () => {
     expect(host.textContent).not.toContain('A new agent…')
   })
 
+  it('who is an admin there is told nothing of it, and is offered a new one', async () => {
+    admin = true
+    const host = await add()
+    expect(at(host, 'add-agent-through-only')).toBeUndefined()
+    expect(host.textContent).toContain('A new agent…')
+  })
+
   it('is told so, with no form, of an agent whose one connection holds a projects level', async () => {
     connections = [{ id: 'c_1', handle: 'impl-9', host_label: 'box-p', workspaces: ['PB'], scopes: ['read', 'write', 'arcs'], enrolled_at: 1, version: 1 } as unknown as ConnectionRow]
     const host = await add('impl-9')

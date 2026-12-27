@@ -270,6 +270,8 @@ func TestCutCardSaysItsTitleIsWhole(t *testing.T) {
 			}
 			if n := encodedLen(&c); n > CardBudget {
 				t.Fatalf("a title of %d, a host label of %d: %d bytes, over %d", title, host, n, CardBudget)
+			} else if title == 700 && n != CardBudget {
+				t.Fatalf("a title of %d, a host label of %d: %d bytes; a title cut keeps every character of the %d", title, host, n, CardBudget)
 			}
 			switch {
 			case c.TitleWhole:
