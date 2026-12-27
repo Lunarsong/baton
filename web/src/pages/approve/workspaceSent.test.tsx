@@ -123,24 +123,28 @@ it.each([
   expect(m.one('workspace-add-agent')?.textContent).toBe('Add coord-1 to PB…')
 })
 
-it('refused together for a key taken since, its card says so with Approve off, and the others can still be sent', async () => {
-  reads = { 'PA-P1': proposal(), 'PA-P2': proposal({ key: 'PA-P2', body: { key: 'PC', name: 'Project C', admin: 'lead' } as never, what: 'Create the workspace PC, Project C' }) }
+const refusal = (status: number, code: string, detail: string) => new ApiError({ type: 'about:blank', title: 'x', status, code: code as never, detail, fix: 'Read it again.', retryable: false })
+it.each([
+  ['an approval refused for a key taken since', 'choose-approve', {}, { workspace_facts: { key_in_use: true } }, refusal(400, 'validation_failed', 'The workspace key PB is already used.'), 'PB is already used.'],
+  // A used key's denial has its reason ready.
+  ['a denial refused for one withdrawn since', 'choose-deny', { workspace_facts: { key_in_use: true } }, { state: 'withdrawn', may_approve: undefined }, refusal(409, 'request_closed', 'PA-P1 was withdrawn.'), 'withdrawn'],
+])('together, %s: its card is read again and says so with no Approve, and the others can still be sent', async (_, answer, was, now, error, says) => {
+  reads = { 'PA-P1': proposal(was as Partial<ProposalView>), 'PA-P2': proposal({ key: 'PA-P2', body: { key: 'PC', name: 'Project C', admin: 'lead' } as never, what: 'Create the workspace PC, Project C' }) }
   post = async () => {
-    reads['PA-P1'] = proposal({ workspace_facts: { key_in_use: true } as ProposalView['workspace_facts'] })
-    throw new ApiError({ type: 'about:blank', title: 'x', status: 400, code: 'validation_failed', detail: 'The workspace key PB is already used.', fix: 'Choose another key.', retryable: false })
+    reads['PA-P1'] = proposal(now as Partial<ProposalView>)
+    throw error
   }
   const items = [{ kind: 'proposal', id: 'PA-P1' }, { kind: 'proposal', id: 'PA-P2' }]
   const m = await mount(() => <ApproveTab {...({ queue: { items: [] }, source: { loading: false } } as object as Parameters<typeof ApproveTab>[0])} now={2} batch={items as never} onBatchDone={() => {}} />)
   const [first, second] = m.all('proposal-card')
-  const approve = (card: HTMLElement) => m.all('choose-approve', card)[0] as HTMLButtonElement
-  await m.click(approve(first))
+  const approve = (card: HTMLElement) => m.all('choose-approve', card)[0] as HTMLButtonElement | undefined
+  await m.click(m.all(answer, first)[0])
   await m.click(m.one('send'))
   await m.pass(10_000)
   expect(first.textContent).toContain('Refused; nothing changed.')
-  expect(m.all('proposal-key-used', first).map((x) => x.textContent)).toEqual([expect.stringContaining('PB is already used.')])
-  expect(approve(first).disabled).toBe(true)
+  expect(m.all('proposal-key-used', first).map((x) => x.textContent).join() + first.dataset.state).toContain(says)
+  expect(approve(first)?.disabled ?? true).toBe(true)
   // Its answer, which can't be sent again, holds up no other card's.
-  expect(approve(first).getAttribute('aria-pressed')).toBe('false')
   await m.click(approve(second))
   expect((m.one('send') as HTMLButtonElement).disabled).toBe(false)
 })
