@@ -13,7 +13,7 @@ import (
 // for a ticket that does not exist is refused.
 func TestAutoAssignKeys(t *testing.T) {
 	testenv.ForEach(t, func(t *testing.T, eng store.Engine) {
-		st := testenv.Open(t, eng)
+		st := testenv.OpenEmpty(t, eng)
 		if ix := describe(t, st)["ticket_auto_assign"].indexes; !slices.Contains(ix, "unique|full|workspace_id,ticket_id") {
 			t.Errorf("ticket_auto_assign's indexes %v; want the key (workspace_id, ticket_id)", ix)
 		}

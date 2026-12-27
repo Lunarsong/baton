@@ -14,7 +14,7 @@ import (
 // going to every statement; no ids read nothing.
 func TestEachIn(t *testing.T) {
 	testenv.ForEach(t, func(t *testing.T, eng store.Engine) {
-		st, ctx := testenv.Open(t, eng), context.Background()
+		st, ctx := testenv.OpenEmpty(t, eng), context.Background()
 		if _, err := st.W.ExecContext(ctx, "CREATE TABLE eachin (id TEXT PRIMARY KEY, kind TEXT NOT NULL)"); err != nil {
 			t.Fatal(err)
 		}

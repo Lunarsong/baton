@@ -14,10 +14,7 @@ import (
 // nothing once its context has ended. On PostgreSQL it reads nothing.
 func TestWarmReadsTheFile(t *testing.T) {
 	testenv.ForEach(t, func(t *testing.T, eng store.Engine) {
-		dsn := testenv.MigratedDSN(t, eng)
-		st, err := store.Open(ctx, store.Options{Engine: eng, DSN: dsn, MapSize: 64 << 20})
-		must(t, err)
-		defer st.Close()
+		st := testenv.OpenEmpty(t, eng, func(o *store.Options) { o.MapSize = 64 << 20 })
 		read, size, err := st.Warm(ctx, store.WarmLimit)
 		must(t, err)
 		if eng != store.SQLite {
@@ -28,7 +25,7 @@ func TestWarmReadsTheFile(t *testing.T) {
 		}
 		_, err = st.W.ExecContext(ctx, "PRAGMA wal_checkpoint(TRUNCATE)")
 		must(t, err)
-		fi, err := os.Stat(dsn)
+		fi, err := os.Stat(st.DSN())
 		must(t, err)
 		if read != fi.Size() || size != fi.Size() {
 			t.Fatalf("read %d of %d bytes, want all %d", read, size, fi.Size())

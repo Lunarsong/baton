@@ -1,8 +1,10 @@
 // Package testenv gives tests a fresh database on each engine: a SQLite file
 // in a temporary directory, or a new database on the throwaway PostgreSQL
 // cluster that scripts/with-postgres.sh starts and names in
-// BATON_TEST_PG_URL. A test that wants its database migrated gets, on
-// PostgreSQL, a copy of a template the run migrates once (MigratedDSN).
+// BATON_TEST_PG_URL. A test that wants its database migrated gets a copy of
+// a migrated template (MigratedDSN): one the test process makes once for
+// SQLite, and one the run makes once for PostgreSQL. A test of what
+// migrating does starts from an empty database (DSN, OpenEmpty).
 //
 // Every database test runs as the subtests "sqlite" and "postgres"
 // (ForEach). Without a cluster the PostgreSQL subtests are skipped, and say
@@ -16,6 +18,7 @@ import (
 	"crypto/sha256"
 	"database/sql"
 	"encoding/hex"
+	"errors"
 	"fmt"
 	"hash/fnv"
 	"io/fs"
@@ -131,14 +134,16 @@ func databaseURL(adminURL, name string) (string, error) {
 }
 
 // MigratedDSN returns a fresh database for one test that a store opens with
-// every migration already applied: on PostgreSQL a copy of the cluster's
-// migrated template (migratedTemplate), dropped at cleanup, so the test's
-// store applies no migration and gives the copy its own epoch; on SQLite an
-// empty file, as DSN's, which the store migrates.
+// every migration already applied, so that the test's store applies none and
+// gives the database its own epoch: on SQLite a copy of the process's
+// migrated file (MigratedSQLite), and on PostgreSQL a copy of the cluster's
+// migrated template (migratedTemplate), dropped at cleanup.
 func MigratedDSN(t testing.TB, engine store.Engine) string {
 	t.Helper()
-	if engine != store.Postgres {
-		return DSN(t, engine)
+	if engine == store.SQLite {
+		path := DSN(t, engine)
+		MigratedSQLite(t, path)
+		return path
 	}
 	ctx := context.Background()
 	admin := NeedPG(t)
@@ -152,6 +157,93 @@ func MigratedDSN(t testing.TB, engine store.Engine) string {
 	}
 	t.Cleanup(drop)
 	return dsn
+}
+
+// MigratedSQLite makes the SQLite database at path, where there is no file
+// yet, with every migration applied and no epoch: a copy of the one this
+// process migrated (sqliteTemplate).
+func MigratedSQLite(t testing.TB, path string) {
+	t.Helper()
+	b, err := migratedSQLite.bytes(context.Background())
+	if err != nil {
+		t.Fatalf("the migrated SQLite template: %v", err)
+	}
+	// The mode is the one SQLite gives a file it makes.
+	f, err := os.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o644)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, err = f.Write(b)
+	if e := f.Close(); err == nil {
+		err = e
+	}
+	if err != nil {
+		t.Fatal(err)
+	}
+}
+
+// migratedSQLite is the template of this process's tests.
+var migratedSQLite sqliteTemplate
+
+// sqliteTemplate holds the bytes of a migrated SQLite database, made when
+// they are first asked for. The process's own migrations make it, under the
+// guards the process has off, and those stay off while it runs
+// (guard.Guard.Off): so all its tests share one, which needs no key for its
+// schema, as the templates processes share on PostgreSQL do (schemaKey). The
+// bytes stay in memory, where a test's database is no part of them and the
+// process leaves nothing when it ends.
+type sqliteTemplate struct {
+	mu   sync.Mutex
+	file []byte
+}
+
+// bytes returns the template, which the caller must not change. A migration
+// that fails leaves none, so each test that asks reports the migration's
+// error, as its own store would.
+func (s *sqliteTemplate) bytes(ctx context.Context) ([]byte, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.file == nil {
+		b, err := buildSQLite(ctx)
+		if err != nil {
+			return nil, err
+		}
+		s.file = b
+	}
+	return s.file, nil
+}
+
+// buildSQLite migrates an empty SQLite file through store.Open, clears the
+// epoch Migrate gave it, so that each copy's store gives its own, and
+// returns the file's bytes. Its directory is removed at once: only a process
+// killed in here leaves it, as one leaves its test's. NonDurable is a
+// setting of the connections, so the file keeps nothing of it.
+func buildSQLite(ctx context.Context) ([]byte, error) {
+	dir, err := os.MkdirTemp("", "baton-template-")
+	if err != nil {
+		return nil, err
+	}
+	defer os.RemoveAll(dir)
+	path := filepath.Join(dir, "baton.db")
+	st, err := store.Open(ctx, store.Options{Engine: store.SQLite, DSN: path, NonDurable: true})
+	if err != nil {
+		return nil, err
+	}
+	_, err = st.W.ExecContext(ctx, "UPDATE instance SET epoch = '' WHERE id = 1")
+	if e := st.Close(); err == nil {
+		err = e
+	}
+	if err != nil {
+		return nil, err
+	}
+	// The last connection to close moves the write-ahead log into the file
+	// and removes it; what a log still held would be missing from a copy.
+	if _, err := os.Stat(path + "-wal"); err == nil {
+		return nil, errors.New("the closed database still has a write-ahead log")
+	} else if !errors.Is(err, fs.ErrNotExist) {
+		return nil, err
+	}
+	return os.ReadFile(path)
 }
 
 // templateLock is the advisory lock, on the cluster's admin database, under
@@ -346,7 +438,23 @@ func Analyze(t testing.TB, st *store.Store) {
 // --sqlite-map), unless o says otherwise.
 func Open(t testing.TB, engine store.Engine, o ...func(*store.Options)) *store.Store {
 	t.Helper()
-	opts := store.Options{Engine: engine, DSN: MigratedDSN(t, engine), MapSize: 1 << 30}
+	return open(t, engine, MigratedDSN(t, engine), o)
+}
+
+// OpenEmpty is Open for a test of what migrating makes, as the store's and
+// its migrations' are: on SQLite the test's store migrates an empty file. On
+// PostgreSQL it is Open.
+func OpenEmpty(t testing.TB, engine store.Engine, o ...func(*store.Options)) *store.Store {
+	t.Helper()
+	if engine != store.SQLite {
+		return Open(t, engine, o...)
+	}
+	return open(t, engine, DSN(t, engine), o)
+}
+
+func open(t testing.TB, engine store.Engine, dsn string, o []func(*store.Options)) *store.Store {
+	t.Helper()
+	opts := store.Options{Engine: engine, DSN: dsn, MapSize: 1 << 30}
 	for _, f := range o {
 		f(&opts)
 	}
