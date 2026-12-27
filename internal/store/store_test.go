@@ -162,6 +162,11 @@ var unversioned = map[string]bool{
 	"ticket_profile": true,
 	"ticket_signal":  true,
 	"similar_pair":   true,
+	// The folded copy of every ticket's texts and the tickets it is still to
+	// be made of, which internal/search writes in the command, outside the
+	// hash (BAT-296).
+	"search_text": true,
+	"search_fill": true,
 	// Automatic assignment's record of a ticket's pick (BAT-225), written
 	// in the ticket's command, which the ticket's version covers, as
 	// ticket_assignee.

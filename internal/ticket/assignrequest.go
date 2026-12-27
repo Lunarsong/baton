@@ -208,10 +208,14 @@ func closeRequest(c *core.Cmd, ref *Ref, as []assignee) error {
 	for i, x := range as {
 		handles[i] = x.Handle
 	}
-	reason, _ := core.CutText(fmt.Sprintf("assigned to %s by %s", strings.Join(handles, ", "), c.Actor.Handle), requestReasonMax)
+	reason, _ := core.CutText(fmt.Sprintf("%s%s by %s", RequestAssigned, strings.Join(handles, ", "), c.Actor.Handle), requestReasonMax)
 	_, err = ra.WithdrawRequest(c, ref, asked.String, reason)
 	return err
 }
+
+// RequestAssigned begins the reason of a request withdrawn because the
+// ticket was assigned: the server's words, so they have no folded copy.
+const RequestAssigned = "assigned to "
 
 // requestReasonMax is a withdrawal reason's limit, entry.set_state's.
 const requestReasonMax = 200

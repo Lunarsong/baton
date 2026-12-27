@@ -104,6 +104,7 @@ var plan = map[string]planOp{
 	"arcs.move":         {"POST", "/v1/workspaces/{ws}/arcs/moves", writeCreds, registry.Writer, []string{"ticket.transitioned"}},
 	// The find step's (find-step plan, section 2).
 	"ticket.similar":        {"POST", "/v1/workspaces/{ws}/similar", readCreds, registry.Viewer, nil},
+	"search.query":          {"POST", "/v1/search", readCreds, registry.Viewer, nil},
 	"assignee.suggest":      {"POST", "/v1/workspaces/{ws}/assignee/suggest", readCreds, registry.Viewer, nil},
 	"similar.dismiss":       {"POST", "/v1/tickets/{key}/similar/dismiss", writeCreds, registry.Writer, []string{"similar.dismissed"}},
 	"similar.stats":         {"GET", "/v1/workspaces/{ws}/similar/stats", readCreds, registry.Viewer, nil},

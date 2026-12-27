@@ -146,7 +146,8 @@ type usage struct {
 // longer than slowAfter: its operation, status, duration and workspace
 // key, the caller's kind (person, agent, cli or anonymous; core.RequestNote)
 // and the milliseconds its reads waited for a reader connection, a long
-// read's wait for its turn included (pool_ms), and no id, path or text.
+// read's and a search's wait for its turn included (pool_ms), and no id,
+// path or text.
 // cpu_ms and disk_pages are what the whole server used while the request
 // ran, the requests beside it included, where the system tells: a line whose
 // cpu_ms is far under its ms waited, and with no disk_pages and no pool_ms,

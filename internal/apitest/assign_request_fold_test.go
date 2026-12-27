@@ -173,6 +173,7 @@ func TestAssignRequestReasons(t *testing.T) {
 		a.Advance(8 * 24 * time.Hour)
 		out, r = a.wantAsked(a.lead, "lead", giftDraft, "role:coordinator")
 		says(out, r, api.AssignNoAgent, "but it has had no session in 7 days.")
+		a.Check(t)
 	})
 }
 

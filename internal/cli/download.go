@@ -97,7 +97,9 @@ prints its problem document.`,
 			}
 			report := cmd.OutOrStdout()
 			if out == "-" {
-				report = cmd.ErrOrStderr()
+				if report = cmd.ErrOrStderr(); g.JSON {
+					report = bare(report)
+				}
 			}
 			if !res.OK() {
 				if res.Problem != nil {
@@ -114,7 +116,7 @@ prints its problem document.`,
 				if isTTY(cmd.OutOrStdout()) && !printable(f.mediaType, f.data) {
 					return Exit(ExitRefused, fmt.Errorf("%s is %s, which is not written to a terminal. Fix: pass --out FILE, or send standard output to a file", args[1], f.mediaType))
 				}
-				if _, err := cmd.OutOrStdout().Write(f.data); err != nil {
+				if _, err := bare(cmd.OutOrStdout()).Write(f.data); err != nil {
 					return err
 				}
 			case "":
@@ -299,7 +301,7 @@ func writeNew(path string, data []byte, force bool, fix string) error {
 // isTTY reports whether w is a terminal, where a file's bytes are not
 // written. /dev/null, a character device too, is not one.
 func isTTY(w io.Writer) bool {
-	f, ok := w.(*os.File)
+	f, ok := bare(w).(*os.File)
 	return ok && term.IsTerminal(int(f.Fd()))
 }
 

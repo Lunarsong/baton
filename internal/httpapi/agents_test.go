@@ -244,6 +244,7 @@ func TestAgentsPage(t *testing.T) {
 		"baton session start --role WS=ROLE",
 		"a role you do not hold is refused, naming the labels you hold",
 		"agent rules",
+		"Before you file a ticket, run `baton search WORDS`",
 		"the operator lets the enrolment request through",
 		`curl -fsSLO -H "CF-Access-Client-Id: $CF_ID" -H "CF-Access-Client-Secret: $CF_SECRET" https://API-HOST/cli/BUILD`,
 		"baton cf-access set --server https://API-HOST",

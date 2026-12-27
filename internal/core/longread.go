@@ -3,6 +3,7 @@ package core
 import (
 	"context"
 	"fmt"
+	"math"
 	"slices"
 	"sync"
 	"time"
@@ -85,17 +86,29 @@ func (l *longReads) stopping() error {
 	if l.stopped.Err() == nil || guardLongReadStop.Off() {
 		return nil
 	}
-	return problem.Busy("The server is stopping; nothing was changed.")
+	return problem.Busy(stopping)
 }
+
+const stopping = "The server is stopping; nothing was changed."
 
 // take waits for who's turn, for as long as wait or until ctx or the
 // server ends, and reports whether it came. A turn taken is given back with give.
 func (l *longReads) take(ctx context.Context, who string, wait time.Duration) bool {
+	return l.await(ctx, l.join(who), wait)
+}
+
+// join puts who in the queue; the turn may have come when it returns.
+func (l *longReads) join(who string) *longReadTurn {
 	t := &longReadTurn{who: who, come: make(chan struct{})}
 	l.mu.Lock()
+	defer l.mu.Unlock()
 	l.waiting = append(l.waiting, t)
 	l.next()
-	l.mu.Unlock()
+	return t
+}
+
+// await is take for a turn already joined.
+func (l *longReads) await(ctx context.Context, t *longReadTurn, wait time.Duration) bool {
 	timer := time.NewTimer(wait)
 	defer timer.Stop()
 	select {
@@ -115,7 +128,7 @@ func (l *longReads) take(ctx context.Context, who string, wait time.Duration) bo
 	if ctx.Err() == nil {
 		return true
 	}
-	l.drop(who)
+	l.drop(t.who)
 	return false
 }
 
@@ -147,6 +160,48 @@ func (l *longReads) next() {
 		close(t.come)
 		return true
 	})
+}
+
+// Turns gives an operation's reads their turns as the long reads', in a
+// queue of its own: so many at once on a server and one of each caller; the
+// next one waits, holding no connection, and one whose caller has a turn is
+// passed over, so nobody's many reads keep the others waiting.
+type Turns struct{ long longReads }
+
+// NewTurns is a queue that lets most reads run at once.
+func NewTurns(most int) *Turns {
+	return &Turns{longReads{most: most, running: map[string]int{}, stopped: context.Background()}}
+}
+
+// TakeTurn waits for who's turn in t until ctx ends, which gives ctx's
+// error, or the server stops; done gives the turn back. After a wait, which
+// the request's note counts, a caller whose credential ended is refused.
+func (c *ReadCmd) TakeTurn(ctx context.Context, t *Turns, who string) (done func(), err error) {
+	turn := t.long.join(who)
+	done = func() { t.long.give(who) }
+	select {
+	case <-turn.come:
+		return done, nil
+	default:
+	}
+	begin := time.Now()
+	wctx, cancel := context.WithCancel(ctx)
+	defer cancel()
+	defer context.AfterFunc(c.e.long.stopped, cancel)()
+	ok := t.long.await(wctx, turn, math.MaxInt64)
+	notePoolWait(ctx, time.Since(begin))
+	switch {
+	case ok:
+	case ctx.Err() != nil:
+		return nil, ctx.Err()
+	default:
+		return nil, problem.Busy(stopping)
+	}
+	if err := c.Recheck(ctx); err != nil {
+		done()
+		return nil, err
+	}
+	return done, nil
 }
 
 // longLimit is how long a's read may run when that is longer than the read
