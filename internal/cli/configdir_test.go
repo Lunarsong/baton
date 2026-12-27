@@ -804,4 +804,13 @@ func TestSessionStartSaysWhatItWaitsFor(t *testing.T) {
 	if said := start(); strings.Contains(said, "Waiting") {
 		t.Errorf("a start after the request's command was stopped: %s", said)
 	}
+	// Ctrl-C kills that command, so its note stays: the next command removes it, and no later wait is told of it.
+	note := filepath.Join(cfg, ".lock-note")
+	if err := os.WriteFile(note, []byte("until 12:00:00, baton enroll --request waits there"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	start()
+	if _, err := os.Stat(note); !os.IsNotExist(err) {
+		t.Errorf("a killed command's note after the next one: %v, want it removed", err)
+	}
 }
