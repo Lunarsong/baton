@@ -152,6 +152,9 @@ func TestWaitLeavesOutGoneWorkspaces(t *testing.T) {
 				t.Fatalf("exit %d after %d calls, place %v; want %d after %d, %s\nstderr: %s", r.code, len(f.seen()), got, c.code, calls, c.after, r.stderr)
 			}
 			if c.after == "" {
+				if !strings.Contains(r.stderr, "was removed") || !strings.Contains(r.stderr, "starts at each workspace's head") {
+					t.Fatalf("the refusal does not say that the place is forgotten: %s", r.stderr)
+				}
 				r = run(t, "--config-dir", cfg, "wait", "--timeout", "10s")
 				if got := cursors(t, cfg)["addressed-to-me"]["after"]; r.code != 0 || got != "PD:41" {
 					t.Fatalf("the next wait: exit %d, place %v; want the event in PD: %s", r.code, got, r.stderr)
