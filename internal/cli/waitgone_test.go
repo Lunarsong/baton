@@ -37,6 +37,16 @@ var loseWorkspace = map[string]func(t *testing.T, w *apitest.World, a *apitest.C
 	},
 }
 
+// enrolledAs is a configuration directory that holds a's connection.
+func enrolledAs(t *testing.T, w *apitest.World, a *apitest.Client) string {
+	t.Helper()
+	cfg := enrolledConfig(t, w.URL)
+	creds, _ := json.Marshal(map[string]any{"server": w.URL, "install_id": a.InstallID, "connection_token": a.Connection().Secret(),
+		"connection": map[string]any{"id": a.ConnectionID, "agent": a.Handle, "host_label": a.HostLabel}})
+	writePrivate(t, filepath.Join(cfg, "credentials.json"), string(creds))
+	return cfg
+}
+
 // startInPA puts a new session, acting in PA alone, in cfg.
 func startInPA(t *testing.T, w *apitest.World, a *apitest.Client, cfg string) {
 	t.Helper()
@@ -106,8 +116,9 @@ func TestWaitGoesOnWithoutALostWorkspace(t *testing.T) {
 // saved place PA:40,PB:7,PC:9: several workspaces gone are left out one
 // after another, also by an older server's, which names them in its detail
 // alone; a place with nothing left ends the wait and is forgotten, so the
-// next starts from the heads; a 404 of what the place does not name ends it
-// as any refusal does, its place kept.
+// next starts from the heads; a 404 of what the place does not name, as a
+// workspace that went while a first wait read its head, is asked past once,
+// and ends the wait as any refusal does when it comes again, the place kept.
 // Guards wait_gone, wait_gone_place.
 func TestWaitLeavesOutGoneWorkspaces(t *testing.T) {
 	for _, c := range []struct {
@@ -121,7 +132,8 @@ func TestWaitLeavesOutGoneWorkspaces(t *testing.T) {
 		{"two gone, an older server", false, []string{"PC", "PA"}, 0, "PB:41"},
 		{"all gone", true, []string{"PC", "PB", "PA"}, cli.ExitRefused, ""},
 		{"all gone, an older server", false, []string{"PC", "PB", "PA"}, cli.ExitRefused, ""},
-		{"one the place does not name", true, []string{"P"}, cli.ExitRefused, "PA:40,PB:7,PC:9"},
+		{"one the place does not name", true, []string{"P"}, 0, "PA:41"},
+		{"one the place does not name, again", true, []string{"P", "P"}, cli.ExitRefused, "PA:40,PB:7,PC:9"},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			f := newWaitFake(t)
@@ -217,7 +229,7 @@ func TestListenStartsWithoutGoneRoles(t *testing.T) {
 					in += key
 				}
 			}
-			if len(f.refusals) != c.tries || in != c.in || strings.Contains(r.stderr, "starts without") != (c.in != "") {
+			if len(f.refusals) != c.tries || in != c.in || strings.Contains(r.stderr, "starts without") != (c.in != "") || strings.Contains(r.stderr, "WS=ROLE is required") {
 				t.Fatalf("%d refused, started in %q; want %d and %q\n%s", len(f.refusals), in, c.tries, c.in, r.stderr)
 			}
 		})
@@ -226,9 +238,9 @@ func TestListenStartsWithoutGoneRoles(t *testing.T) {
 
 // TestListenGoesOnWithoutALostWorkspace: a listener in PA and PB loses PB.
 // It keeps what happens in PA after it, in the session it has and in the
-// ones it starts, and says once that they leave PB out. Each start tries PB
-// again, so once PB is restored it is heard again. Guards wait_gone,
-// listen_gone.
+// ones it starts, and says once, in the inbox too, that they leave PB out.
+// Each start tries PB again, so once PB is restored it is heard again, from
+// its head, which the inbox says. Guards wait_gone, listen_gone.
 func TestListenGoesOnWithoutALostWorkspace(t *testing.T) {
 	for name, lose := range loseWorkspace {
 		t.Run(name, func(t *testing.T) {
@@ -236,10 +248,15 @@ func TestListenGoesOnWithoutALostWorkspace(t *testing.T) {
 				w := apitest.New(t, eng)
 				a := w.Agent("impl-1", "box-a", "implementer", apitest.WithBinding("off"), apitest.OnWorkspaces(apitest.PA, apitest.PB))
 				key := raiseFor(t, a, 1)
-				cfg := enrolledConfig(t, w.URL)
-				creds, _ := json.Marshal(map[string]any{"server": w.URL, "install_id": a.InstallID, "connection_token": a.Connection().Secret(),
-					"connection": map[string]any{"id": a.ConnectionID, "agent": a.Handle, "host_label": a.HostLabel}})
-				writePrivate(t, filepath.Join(cfg, "credentials.json"), string(creds))
+				cfg := enrolledAs(t, w, a)
+				gaps := func(what string) (n int) {
+					for _, line := range inboxLines(t, cfg, "listen") {
+						if line["kind"] == "gap" && strings.Contains(line["line"].(string), what) {
+							n++
+						}
+					}
+					return n
+				}
 				var id, token string
 				starts := func(workspaces int) {
 					t.Helper()
@@ -280,6 +297,10 @@ func TestListenGoesOnWithoutALostWorkspace(t *testing.T) {
 					w.Lead().Call("workspace.restore", apitest.P{"ws": apitest.PB}, map[string]any{}).WantStatus(t, http.StatusOK)
 					end()
 					starts(2)
+					until(t, "the inbox to say that PB is heard again", func() bool { return gaps("PB is new to this wait, or back in it") == 1 })
+				}
+				if n := gaps("PB was not found"); n != 1 {
+					t.Errorf("the inbox says %d times that PB is gone; want once", n)
 				}
 				if r := l.end(t); r.code != 0 || strings.Count(r.stderr, "PB was not found") != 1 || strings.Count(r.stderr, "starts without PB") != 1 {
 					t.Fatalf("exit %d: %s", r.code, r.stderr)

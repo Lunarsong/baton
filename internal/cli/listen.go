@@ -270,6 +270,12 @@ func (l *listener) run(ctx context.Context) error {
 		if rotate > 0 && rotate < w.timeout {
 			w.timeout = rotate
 		}
+		w.told = func(line string) {
+			if err := l.inbox.add(inboxLine{Kind: "gap", Line: line}); err != nil {
+				l.say("writing the inbox: %v", err)
+			}
+			l.writeState(l.state)
+		}
 		w.self = l.d.selfHandle(cred.kind)
 		l.writeState("listening")
 		err = w.run(ctx)
