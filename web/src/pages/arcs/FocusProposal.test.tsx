@@ -11,8 +11,8 @@ import { FocusProposal } from './FocusProposal'
 
 const h =vi.hoisted(() => ({
   checked: {
-    violations: [{ code: 'not_an_arc', detail: 'PA-9 is not an arc. Fix: name an arc, or take it out.' }],
-    warnings: [{ code: 'now_full', detail: 'Now holds 4 arcs; now_max is 3. Fix: move 1 to Next, or raise now_max.' }, { code: 'except_outside', detail: 'PA-31 is not inside PA-30. Fix: except only the smaller arcs inside the paused arc.' }],
+    violations: [{ code: 'not_an_arc', detail: 'PA-9 is not an arc. Fix: name an arc, or take it out.' }, { code: 'too_many_in_now', field: 'now', detail: 'Now holds 4 arcs; now_max is 3. Fix: move 1 to Next, or raise now_max.' }],
+    warnings: [{ code: 'except_outside', detail: 'PA-31 is not inside PA-30. Fix: except only the smaller arcs inside the paused arc.' }],
   },
 }))
 vi.mock('../../api/client', async (orig) => {
@@ -65,9 +65,8 @@ it('says project where the check says arc, and effort where it says smaller arc'
   await act(async () => {})
   await act(async () => {})
   const lines = (sel: string) => [...host.querySelectorAll(sel)].map((li) => li.textContent)
-  expect(lines('[data-testid="fp-problems"] li')).toEqual(['PA-9 is not a project. Fix: name a project, or take it out.'])
+  expect(lines('[data-testid="fp-problems"] li')).toEqual(['PA-9 is not a project. Fix: name a project, or take it out.', 'Now would hold 4 projects; it takes at most 3. Take 1 out of Now, or raise “Projects in Now, at most” in Change focus.'])
   expect(lines('[data-testid="fp-review"] ol li')).toEqual([
-    'Now holds 4 projects; now_max is 3. Fix: move 1 to Next, or raise now_max.',
     'PA-31 is not inside PA-30. Fix: except only the efforts inside the paused project.',
   ])
   act(() => root.unmount())

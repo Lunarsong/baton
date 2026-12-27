@@ -36,7 +36,7 @@ import { ApproveNext } from '../approve/Next'
 import { getProposal } from '../approve/requests'
 import { ArcTags, Progress } from '../Arcs'
 import s0 from './Arcs.module.css'
-import { failureText, projectWords } from '../../lib/problem'
+import { failureText, violationText } from '../../lib/problem'
 import { arcKeys } from './data'
 import s from './FocusProposal.module.css'
 
@@ -329,7 +329,7 @@ function Proposal({ ws, p, setP, level, focus, arcs, labels, head, now, onCopy }
             <div className={s.review}>
             {check.data && (check.data.violations ?? []).length > 0 && (
               <Alert tone="danger" testid="fp-problems" title={`${plural((check.data.violations ?? []).length, 'problem')} with it as the focus is now`}>
-                <ul>{(check.data.violations ?? []).map((v, i) => <li key={i}>{projectWords(v.detail) || v.code}</li>)}</ul>
+                <ul>{(check.data.violations ?? []).map((v, i) => <li key={i}>{violationText(v) || v.code}</li>)}</ul>
               </Alert>
             )}
             {fx && (
@@ -343,7 +343,7 @@ function Proposal({ ws, p, setP, level, focus, arcs, labels, head, now, onCopy }
             {(check.data?.warnings ?? []).length > 0 && (
               <>
                 <h3 className={s.eyebrow}>What agents will see</h3>
-                <ol className={s.effects}>{(check.data?.warnings ?? []).map((v, i) => <li key={i}>{projectWords(v.detail) || v.code}</li>)}</ol>
+                <ol className={s.effects}>{(check.data?.warnings ?? []).map((v, i) => <li key={i}>{violationText(v) || v.code}</li>)}</ol>
               </>
             )}
             {may && (
