@@ -121,10 +121,10 @@ function fits(bar: HTMLElement, cut: boolean): boolean {
  * folds behind Menu as below 1,100 ("fold"). In each the switcher's tile and
  * arrow are whole and its name shows, never hidden. Below 1,100 the bar's
  * media rule folds it; where the switcher's tile and arrow would then not
- * fit whole, as on a phone 320 wide or beside a long key, the Dashboard's
- * word gives way to its mark and count ("short"), its name still said, and
- * the tile's key is cut short only where that is not enough. onFold hears each measure that
- * leaves the nav behind Menu.
+ * fit, as on a phone 320 wide or beside a long key, the Dashboard's word
+ * gives way to its mark and count ("short"), its name still said, and only
+ * then may the tile's key be cut short (WorkspaceSwitcher.module.css).
+ * onFold hears each measure that leaves the nav behind Menu.
  */
 function useFit(bar: RefObject<HTMLElement | null>, onFold: () => void) {
   const fold = useRef(onFold)
@@ -139,8 +139,7 @@ function useFit(bar: RefObject<HTMLElement | null>, onFold: () => void) {
       if (!wide.matches) {
         delete el.dataset.fit
         const sw = el.querySelector('[data-testid="workspace-switcher-name"]')?.closest('button')
-        const cut = (x?: Element | null) => !!x && x.scrollWidth > x.clientWidth
-        if (cut(sw) || cut(sw?.firstElementChild)) el.dataset.fit = 'short'
+        if (sw && sw.scrollWidth > sw.clientWidth) el.dataset.fit = 'short'
         fold.current()
         return
       }

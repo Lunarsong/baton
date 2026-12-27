@@ -152,7 +152,7 @@ test('On a phone the longest key a workspace has leaves every control of the bar
   const dash = bar.getByRole('link', { name: /^Dashboard, / })
   const controls = {
     home: bar.getByRole('link', { name: 'Baton', exact: false }).first(),
-    switcher: bar.getByRole('combobox', { name: 'Switch workspace: Warehouse and wholesale' }),
+    switcher: bar.getByRole('combobox', { name: `Switch workspace: ${key} · Warehouse and wholesale` }),
     dashboard: dash,
     bell: bar.locator('button[aria-haspopup="dialog"]'),
     menu: bar.getByRole('button', { name: 'Menu' }),
@@ -161,7 +161,8 @@ test('On a phone the longest key a workspace has leaves every control of the bar
     await page.setViewportSize({ width, height: 700 })
     await page.goto(`/w/${key}/board`)
     await expect(controls.switcher).toBeVisible()
-    await dash.getByText(/^(\d+|–)$/).evaluate((c) => (c.textContent = '24'))
+    // Once the count is read, so that no draw takes the longer one back.
+    await dash.getByText(/^\d+$/).evaluate((c) => (c.textContent = '24'))
     await expect(dash.getByText('24', { exact: true })).toBeVisible()
     let end = 0
     for (const [name, control] of Object.entries(controls)) {
