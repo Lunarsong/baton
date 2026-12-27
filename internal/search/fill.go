@@ -5,6 +5,7 @@ import (
 	"sync/atomic"
 	"time"
 
+	"baton/internal/check"
 	"baton/internal/deps"
 	"baton/internal/store"
 )
@@ -14,7 +15,8 @@ import (
 // second until nothing is left, then no more: only the migration and
 // Rebuild, neither beside a server, name a ticket to be filled.
 func Module() deps.Module {
-	return deps.Module{Name: "search", Jobs: func(d deps.Deps) []deps.Job {
+	return deps.Module{Name: "search", Checks: []check.Check{{Name: "a text whose folded copy is not as it (search_consistent)", Group: "search",
+		Run: Consistent}}, Jobs: func(d deps.Deps) []deps.Job {
 		var done atomic.Bool
 		return []deps.Job{{Name: "search_fill", Every: time.Second, Run: func(ctx context.Context) error {
 			if done.Load() {
@@ -31,10 +33,9 @@ func Module() deps.Module {
 
 // A slice of the fill holds the write lock for about sliceTime, and at
 // least one ticket, at most sliceTickets.
-const (
-	sliceTime    = 20 * time.Millisecond
-	sliceTickets = 200
-)
+const sliceTime = 20 * time.Millisecond
+
+var sliceTickets = 200
 
 // Fill makes the rows of every ticket search_fill names, in slices, and
 // returns how many tickets it filled. With gently, a server's, it leaves

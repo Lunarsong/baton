@@ -8,12 +8,15 @@ import (
 	"reflect"
 	"strings"
 	"testing"
+	"time"
 
 	"baton/internal/api"
 	"baton/internal/apitest"
+	"baton/internal/core"
 	"baton/internal/search"
 	"baton/internal/store"
 	"baton/internal/testenv"
+	"baton/internal/ticket"
 )
 
 type body = map[string]any
@@ -142,6 +145,15 @@ func TestCopy(t *testing.T) {
 			"next": []string{"Peel the Rambutan"}, "work": body{"branch": "feat/durian", "paths": []string{"shop/lychee.go"}}}})
 		x.finds("kumquat rambutan durian lychee", k)
 		x.finds("kumquat\npeel", k) // two words, each somewhere
+		x.call("review.submit", k, body{"verdict": "NOT-READY", "body": "The Feijoa is short", "findings": []any{body{"text": "No Loquat", "severity": "blocker"}}})
+		x.finds("feijoa loquat", k)
+		var raised api.DecisionRaiseOut
+		x.lead.Call("decision.raise", apitest.P{"ws": apitest.PA}, body{"idempotency_key": "d", "question": "Which first?", "addressee": "role:owner",
+			"options": []any{body{"key": "A", "label": "This"}, body{"key": "B", "label": "That"}}, "recommendation": body{"option": "A"},
+			"fields": body{"blocks": []string{k}}}).WantStatus(t, http.StatusCreated).JSON(t, &raised)
+		x.lead.Call("decision.answer", apitest.P{"key": raised.Decision.Key}, body{"idempotency_key": "a", "expected_version": 1, "kind": "option",
+			"option": "A", "text": "After the Jabuticaba", "comment": "With Salak"}).WantStatus(t, http.StatusCreated)
+		x.finds("jabuticaba salak", k)
 
 		step := x.call("item.add", k, body{"text": "Weigh the Pomelo", "done_when": "It is Tamarillo", "detail": "In Yuzu"})
 		x.finds("pomelo tamarillo yuzu", k)
@@ -225,10 +237,15 @@ func TestFill(t *testing.T) {
 		}
 		var tickets int64
 		x.scan(&tickets, "SELECT COUNT(*) FROM ticket")
-		// One ticket is done already: the fill goes over the others.
+		// One ticket is done already, and a slice before a stop does one more:
+		// the fill goes over the others, a slice after a slice.
+		defer search.SetSlice(1)()
 		x.exec("DELETE FROM search_fill WHERE ticket_id = (SELECT id FROM ticket WHERE workspace_id = ? AND number = ?)", ws, keys[0][3:])
-		if n, err := search.Fill(x.ctx, st, true); err != nil || int64(n) != tickets-1 {
-			t.Fatalf("the fill went over %d tickets, %v; want %d", n, err, tickets-1)
+		if n, _, err := search.FillSlice(x.ctx, st); err != nil || n != 1 {
+			t.Fatalf("a slice went over %d tickets, %v; want 1", n, err)
+		}
+		if n, err := search.Fill(x.ctx, st, true); err != nil || int64(n) != tickets-2 {
+			t.Fatalf("the fill went over %d tickets, %v; want %d", n, err, tickets-2)
 		}
 		if done, err := search.Filled(x.ctx, st.R, ws); err != nil || !done {
 			t.Fatalf("Filled = %v, %v after the fill", done, err)
@@ -257,6 +274,52 @@ func TestFill(t *testing.T) {
 		reported("a row of no ticket", "1 rows are of no ticket")
 		rebuild()
 		x.finds("medlar", keys[4])
+	})
+}
+
+// TestFillWaits: the fill reads a ticket's texts only once a write of the
+// workspace that began before it has ended, so the copy it makes is of the
+// text that write left, not of the one it replaced, as a redaction does.
+func TestFillWaits(t *testing.T) {
+	testenv.ForEach(t, func(t *testing.T, engine store.Engine) {
+		x := newWorld(t, engine)
+		st, ws := x.w.Store(), x.w.WS(apitest.PA)
+		k := x.call("ticket.create", "", body{"type": "bug", "title": "Failure", "summary": body{"goal": "Persimmon"}})
+		var id string
+		x.scan(&id, "SELECT id FROM ticket WHERE workspace_id = ? AND number = ?", ws, k[3:])
+		x.exec("INSERT INTO search_fill (workspace_id, ticket_id) VALUES (?, ?)", ws, id)
+		tx, err := st.W.BeginTx(x.ctx, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer tx.Rollback()
+		// The lock a command takes, its write and its copy.
+		for _, q := range []string{"UPDATE workspace SET lock_count = lock_count + 1 WHERE id = ?", "UPDATE summary SET goal = 'Medlar' WHERE workspace_id = ?"} {
+			if _, err := tx.ExecContext(x.ctx, q, ws); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if err := search.Copy(&core.Cmd{Ctx: x.ctx, Q: tx, WS: ws}, ticket.TextTicket, id, ""); err != nil {
+			t.Fatal(err)
+		}
+		filled := make(chan error, 1)
+		go func() {
+			_, err := search.Fill(x.ctx, st, false)
+			filled <- err
+		}()
+		select {
+		case err := <-filled:
+			t.Fatalf("the fill ended (%v) before the write did", err)
+		case <-time.After(200 * time.Millisecond):
+		}
+		if err := tx.Commit(); err != nil {
+			t.Fatal(err)
+		}
+		if err := <-filled; err != nil {
+			t.Fatal(err)
+		}
+		x.finds("persimmon")
+		x.finds("medlar", k)
 	})
 }
 

@@ -54,6 +54,6 @@ func (w *World) DesignTicket(t testing.TB, ws, title string) string {
 		VALUES (?, ?, ?, ?, ?, ?, '', '{}', ?, 0, 0, 1, ?, ?, ?, ?)`, ticketID, id, next-1, typ, title, designState, now, now, by, now, by)
 	w.exec(ctx, `INSERT INTO summary (workspace_id, ticket_id, version, created_at, created_by, updated_at, updated_by)
 		VALUES (?, ?, 1, ?, ?, ?, ?)`, id, ticketID, now, by, now, by)
-	w.skip = append(w.skip, "ticket")
+	w.skip = append(w.skip, "ticket", "search")
 	return ws + "-" + strconv.FormatInt(next-1, 10)
 }
