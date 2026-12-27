@@ -97,9 +97,10 @@ or imports documents with pictures.
     --note "Coordinator for Project A"
 
 A session this directory holds belongs to the enrolment it replaces. If the
-server says it is still live, enroll refuses before using the code, so that
-no session token is left live unrecorded: end it with baton session end, or
-pass --replace to end it first. One that has ended is forgotten.`,
+server says it is still live, enroll refuses before using the code or asking
+anyone, so that no session token is left live unrecorded: end it with baton
+session end, or pass --replace to end it first. One that has ended is
+forgotten.`,
 		Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			srv, err := client.ParseServer(server)
@@ -165,7 +166,17 @@ pass --replace to end it first. One that has ended is forgotten.`,
 			}
 			// Before the code, which works once, is sent; for a request,
 			// before a human is asked.
-			ended, err := releaseHeld(cmd, g, d, replace, "host enrolled again", "the enrolment code was not sent")
+			notDone := "the enrolment code was not sent"
+			if ask != nil {
+				notDone = "nobody was asked"
+			}
+			// The connection the directory holds, which this one may replace;
+			// a damaged file names none.
+			before, _, _ := d.credentials()
+			if ask != nil && before != nil && before.Connection.Agent != ask.Agent {
+				notDone += fmt.Sprintf(". This directory is %s's: to enrol %s beside it, pass --config-dir DIR, a directory of its own", before.Connection.Agent, ask.Agent)
+			}
+			ended, err := releaseHeld(cmd, g, d, replace, "host enrolled again", notDone)
 			if err != nil {
 				return err
 			}
@@ -220,6 +231,16 @@ pass --replace to end it first. One that has ended is forgotten.`,
 				// cli-write-failure-orphan).
 				return fmt.Errorf("storing the connection token failed (%v): the enrolment code is spent and connection %s (%s) is enrolled with a token nothing holds; ask its responsible human or an admin to revoke it (connection.revoke), and to add the connection again for a new code",
 					err, out.Connection.ID, out.Connection.HostLabel)
+			}
+			// The same agent's earlier connection on this server was revoked
+			// before this one could be enrolled here: no word is owed.
+			if before != nil && (before.Connection.Agent != out.Connection.Agent || !sameServer(before.Server, srv)) {
+				was, at := before.Connection, ""
+				if !sameServer(before.Server, srv) {
+					at = " at " + before.Server
+				}
+				fmt.Fprintf(cmd.ErrOrStderr(), "This directory was %s's, as %s in %s%s. It is now %s's, as %s, and the token it held for the first is gone.\nTo run both here, enrol the first again with --config-dir DIR, a directory of its own.\n",
+					was.Agent, was.HostLabel, andMore(was.Workspaces, was.WorkspacesCount), at, out.Connection.Agent, out.Connection.HostLabel)
 			}
 			e := enrolled{Connection: out.Connection, Server: srv, InstallID: installID, ConfigDir: d.path, EventSeq: out.EventSeq, EndedSession: ended,
 				Extended: out.Extended}
@@ -456,6 +477,10 @@ func askToEnrol(cmd *cobra.Command, g *Globals, srv, caFile string, ask api.Enro
 			ask.HostLabel, ask.Agent, out.VerificationURIComplete, out.VerificationURI, out.UserCode,
 			time.UnixMilli(out.ExpiresAt).Local().Format("15:04:05"))
 	}
+	// A command that waits for this directory meanwhile says this.
+	_ = d.writeFile(lockNoteFile, fmt.Appendf(nil, "until %s, baton enroll --request waits there for a human to approve %s at %s, and the directory is then %s's. To go on without it, stop that command. To run another agent, pass --config-dir DIR, a directory of its own.",
+		time.UnixMilli(out.ExpiresAt).Local().Format("15:04:05"), ask.Agent, out.VerificationURI, ask.Agent))
+	defer func() { _ = d.remove(lockNoteFile) }()
 	if err := pollApproval(cmd.Context(), c.WithToken(code), out.Interval, cmd, g); err != nil {
 		return "", err
 	}

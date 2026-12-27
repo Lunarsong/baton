@@ -267,7 +267,7 @@ only. It exits with:
 			if err != nil {
 				return err
 			}
-			w := &waiter{g: g, mode: m, c: c, dir: &configDir{path: cred.dir, name: g.Session}, server: cred.server,
+			w := &waiter{g: g, mode: m, c: c, dir: &configDir{path: cred.dir, name: g.Session, stderr: g.stderr}, server: cred.server,
 				stdout: cmd.OutOrStdout(), stderr: cmd.ErrOrStderr(), timeout: o.timeout}
 			w.self = w.dir.selfHandle(cred.kind)
 			return w.run(cmd.Context())

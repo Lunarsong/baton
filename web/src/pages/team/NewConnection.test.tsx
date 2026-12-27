@@ -205,6 +205,22 @@ describe('Add connection', () => {
     return sent.map((s) => s.path)
   }
   const joins = ['/v1/workspaces/{ws}/members', '/v1/agents/{handle}/connections']
+  it('starts a new agent on the workspace’s default role, says whose it is, and sends it unless the person changes it (BAT-304)', async () => {
+    answers['/v1/workspaces/{ws}/config'] = () => ({ config: { default_role: 'builder' } })
+    cleanup.push(() => delete answers['/v1/workspaces/{ws}/config'])
+    const host = await mount(<AddConnectionDialog ws="PA" newHandle="rev-30" title="Enrol an agent" onClose={() => {}} onAdded={() => {}} />)
+    const role = () => host.querySelector<HTMLInputElement>('input[name="agent_role"]')!.value
+    expect([role(), host.textContent]).toEqual(['builder', expect.stringContaining('It starts on PA’s default for new agents, builder: choose another, or type a new one.')])
+    await label(host)
+    await fill(host, 'agent_role', '')
+    await press(host, 'Add connection')
+    expect([role(), sent]).toEqual(['', []])
+    act(() => cleanup.pop()!())
+    const again = await mount(<AddConnectionDialog ws="PA" newHandle="rev-31" title="Enrol an agent" onClose={() => {}} onAdded={() => {}} />)
+    await label(again)
+    await press(again, 'Add connection')
+    expect(sent.find((s) => s.path === joins[0])?.body.roles).toEqual(['builder'])
+  })
   it('gives an agent that has an account no second one, when the list of agents does not name it', async () => {
     accounts = ['impl-9', 'rev-1']
     expect(await typed('rev-1')).toEqual(joins)

@@ -116,6 +116,15 @@ func SetPollUnit(t testing.TB, d time.Duration) {
 	t.Cleanup(func() { pollUnit = old })
 }
 
+// SetLockWait makes a command wait at most d for another one using its
+// configuration directory, until the test ends.
+func SetLockWait(t testing.TB, d time.Duration) {
+	t.Helper()
+	old := lockWait
+	lockWait = d
+	t.Cleanup(func() { lockWait = old })
+}
+
 // SetEdgeDelay makes the client's first wait before retrying a proxy's
 // error page d, until the test ends.
 func SetEdgeDelay(t testing.TB, d time.Duration) {
