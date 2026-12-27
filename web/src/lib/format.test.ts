@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { actorLine, actorShort, ago, atDayClock, countdown, dayClock, fieldLabel, plural, shortId, until, agoShort } from './format'
+import { actorLine, actorShort, ago, atDayClock, countdown, dayClock, fieldLabel, plural, shortId, until, agoShort, agoTight } from './format'
 
 describe('dayClock', () => {
   // Friday 6 Nov 2026, 15:00, local time.
@@ -45,6 +45,12 @@ describe('ago', () => {
     expect(agoShort(now - 3 * 3_600_000, now)).toBe('3h')
     expect(agoShort(now - 2 * 86_400_000, now)).toBe('2d')
     expect(agoShort(now - 40 * 86_400_000, now)).toBe('2026-08-31')
+  })
+  it('says it in a few letters where a line is full (BAT-78)', () => {
+    expect(agoTight(now - 2 * 86_400_000, now)).toBe('2d')
+    expect(agoTight(now - 40 * 86_400_000, now)).toBe('5w')
+    expect(agoTight(now - 364 * 86_400_000, now)).toBe('52w')
+    expect(agoTight(now - 800 * 86_400_000, now)).toBe('2y')
   })
   it('treats a time ahead of the clock as now', () => {
     expect(ago(now + 5000, now)).toBe('just now')

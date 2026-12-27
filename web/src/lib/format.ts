@@ -27,6 +27,13 @@ export function agoShort(at: number, now: number): string {
   return new Date(at).toISOString().slice(0, 10)
 }
 
+/** agoShort where a line has room for three letters and no date: past 30 days "5w", past a year "1y". */
+export function agoTight(at: number, now: number): string {
+  const d = now - at
+  if (d < 30 * DAY) return agoShort(at, now)
+  return d < 365 * DAY ? `${Math.floor(d / DAY / 7)}w` : `${Math.floor(d / DAY / 365)}y`
+}
+
 /** "in 12 min", "in 40 s", or "expired". */
 export function until(at: number, now: number): string {
   const d = at - now

@@ -2,7 +2,7 @@
 // between cards, h and l between columns, Enter opens, m moves, c creates,
 // Esc closes. On a ticket (slice 2a plan, section 6): e edits the summary,
 // a adds an entry, j and k move between entries, x expands one, r replies
-// to a question, . opens an entry's menu. On a decision card (slice 2b
+// to one, . opens an entry's menu. On a decision card (slice 2b
 // plan, section 6; appendix C5): 1 to 6 choose an option, c Change…, o
 // Other…, d Delegate…, Tab reaches the comment, Cmd or Ctrl+Enter sends
 // (the card reads that itself, since modified keys are not shortcuts), u
@@ -67,7 +67,7 @@ export const keyMap: { keys: string[]; action: string; where: 'Anywhere' | 'On t
   { keys: ['j'], action: 'Next entry', where: 'On a ticket' },
   { keys: ['k'], action: 'Previous entry', where: 'On a ticket' },
   { keys: ['x'], action: 'Expand or collapse the entry', where: 'On a ticket' },
-  { keys: ['r'], action: 'Reply to the question', where: 'On a ticket' },
+  { keys: ['r'], action: 'Reply to the entry', where: 'On a ticket' },
   { keys: ['.'], action: "Open the entry's menu", where: 'On a ticket' },
   { keys: ['m'], action: 'Move the ticket', where: 'On a ticket' },
   { keys: ['Mod+Enter'], action: 'Save the summary or the entry', where: 'On a ticket' },
