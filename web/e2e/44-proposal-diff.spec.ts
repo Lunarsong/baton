@@ -50,6 +50,8 @@ test('a proposed config change, listed under Approve, shows its changes and appl
   await expect(bar.getByTestId('send-summary')).toContainText('Approve: ')
   await bar.getByTestId('send').click()
   await expect(card.getByTestId('proposal-approved')).toContainText('Approved by lead', { timeout: 10_000 })
+  // What it changed stays on the page through the send.
+  await expect(card.getByTestId('wf-changes')).toContainText('Labels: adds web-ui')
 
   // The config is exactly the proposed one; the record names the proposal and its proposer.
   const after = await config(lead.web)

@@ -118,12 +118,26 @@ func TestConfigChangesCard(t *testing.T) {
 	testenv.ForEach(t, func(t *testing.T, engine store.Engine) {
 		w := newWorld(t, engine)
 		cfg, v := w.config(apitest.PA)
-		for _, s := range cfg["workflow"].(map[string]any)["states"].([]any) {
-			st := s.(map[string]any)
-			st["label"] = "A " + st["name"].(string)
-			st["description"] = strings.Repeat("Says when work is here. ", 18)
+		// Every move the workflow does not allow yet, each with rules of its own.
+		wf := cfg["workflow"].(map[string]any)
+		has := map[string]bool{}
+		for _, m := range wf["transitions"].([]any) {
+			for _, from := range m.(map[string]any)["from"].([]any) {
+				has[from.(string)+">"+m.(map[string]any)["to"].(string)] = true
+			}
 		}
-		cfg["agent_rules"] = strings.Repeat("Keep a claim short and say why. ", 60)
+		var names []string
+		for _, s := range wf["states"].([]any) {
+			names = append(names, s.(map[string]any)["name"].(string))
+		}
+		for _, from := range names {
+			for _, to := range names {
+				if from != to && !has[from+">"+to] {
+					wf["transitions"] = append(wf["transitions"].([]any), body{"from": []string{from}, "to": to,
+						"guards": body{"human_only": true, "requires_reason": true, "requires_handoff": true}})
+				}
+			}
+		}
 		key := w.proposed(w.coord, apitest.PA, "config.change", nil, body{"expected_version": v, "config": cfg})
 		r := w.coord.Call("proposal.get", apitest.P{"key": key}, nil).WantStatus(t, http.StatusOK)
 		var card, whole api.ProposalGetOut
@@ -133,7 +147,7 @@ func TestConfigChangesCard(t *testing.T) {
 		if len(r.Body) > proposal.CardBudget || !p.Truncated || p.Omitted == nil {
 			t.Fatalf("the card is %d bytes of %d, truncated %v, omitted %+v", len(r.Body), proposal.CardBudget, p.Truncated, p.Omitted)
 		}
-		if len(p.Changes) == 0 || len(p.Diff) == 0 || len(p.Changes)+p.Omitted.Changes != len(all.Changes) || len(p.Diff)+p.Omitted.DiffChanges != len(all.Diff) {
+		if len(all.Changes) <= proposal.CardChanges || len(p.Changes) < 5 || len(p.Diff) < 5 || len(p.Changes)+p.Omitted.Changes != len(all.Changes) || len(p.Diff)+p.Omitted.DiffChanges != len(all.Diff) {
 			t.Fatalf("the card has %d changes and %d of the diff, omitted %+v, of %d and %d", len(p.Changes), len(p.Diff), p.Omitted, len(all.Changes), len(all.Diff))
 		}
 		w.Check(t)
