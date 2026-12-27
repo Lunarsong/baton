@@ -106,6 +106,13 @@ func TestListWithProject(t *testing.T) {
 		friends := w.create(w.lead, apitest.PA, body{"type": "arc", "title": "Points for friends", "parent": review})
 		w.move(plan, review, "plan-review", nil)
 		w.Advance(time.Minute)
+		approved := w.arcIn("shaping", "Coupons")
+		w.planItem(approved, "A coupon applies once", "A second use is refused")
+		w.child(approved, "Coupon codes")
+		w.move(dev, approved, "plan-review", nil)
+		w.move(w.lead, approved, "building", nil)
+		w.child(approved, "Coupon emails") // after its plan's approval
+		w.Advance(time.Minute)
 		asked := w.arcIn("shaping", "Returns desk")
 		w.planItem(asked, "A return is booked", "The desk prints a label")
 		w.move(dev, asked, "plan-review", nil)
@@ -129,8 +136,8 @@ func TestListWithProject(t *testing.T) {
 		for who, c := range readers {
 			_, plain := w.listKeys(c, url.Values{"type": {"arc"}})
 			keys, rows := w.listKeys(c, url.Values{"type": {"arc"}, "with": {"project"}})
-			if len(keys) != 9 || len(plain) != 9 {
-				t.Fatalf("%s lists %d projects, %d without the block; want 9", who, len(keys), len(plain))
+			if len(keys) != 10 || len(plain) != 10 {
+				t.Fatalf("%s lists %d projects, %d without the block; want 10", who, len(keys), len(plain))
 			}
 			for _, key := range keys {
 				row := rows[key]
@@ -142,7 +149,8 @@ func TestListWithProject(t *testing.T) {
 					t.Errorf("%s: %s lists %s\nwant, as read one by one, %s", who, key, got, want)
 				}
 				for part, has := range map[string]bool{"title": want.Title != "", "parent": want.Parent != "", "since": want.SinceSeen != nil && want.SinceSeen.Count > 0,
-					"approval": want.ApprovalOwedBy != "", "by": want.Plan != nil && want.Plan.By != "", "without": want.Plan != nil && want.Plan.WithoutTicket > 0} {
+					"approval": want.ApprovalOwedBy != "", "by": want.Plan != nil && want.Plan.By != "", "without": want.Plan != nil && want.Plan.WithoutTicket > 0,
+					"after": want.Rollup.AddedAfterPlan > 0} {
 					if has {
 						seen[part]++
 					}
@@ -167,7 +175,7 @@ func TestListWithProject(t *testing.T) {
 		if len(named) < 3 {
 			t.Errorf("the readers' first decisions under %s are %v; want three or more, each its reader's own", building, named)
 		}
-		for _, part := range []string{"title", "parent", "since", "approval", "by", "without"} {
+		for _, part := range []string{"title", "parent", "since", "approval", "by", "without", "after"} {
 			if seen[part] == 0 {
 				t.Errorf("no reader was shown a %s, so the comparison says nothing of it", part)
 			}
@@ -288,7 +296,7 @@ func TestListWithProjectCost(t *testing.T) {
 // workspace has of a table a project's figures come from. The tests'
 // PostgreSQL has rows enough for tickets and events alone (manyMore).
 var everyOne = regexp.MustCompile(`INDEX (sqlite_autoindex_)?(ticket|event|claim|wait|entry|item|decision)_\w+ \(workspace_id=\?\)|SCAN (ticket|event|claim|wait|entry|item|decision|[a-w]|da)\b` +
-	`|Seq Scan on (ticket|event)\b|(using|on) (ticket|event)_\w+ .*\n\s*Index Cond: \(workspace_id = \S+\)\n`)
+	`|INDEX wait_target_state \(workspace_id=\? AND kind=\?\)|Seq Scan on (ticket|event)\b|(using|on) (ticket|event)_\w+ .*\n\s*Index Cond: \(workspace_id = \S+\)\n`)
 
 // TestListWithProjectReadsItsOwn (BAT-293): the statements that read a page
 // of projects start at the projects, whether it has 6 or 27, and those of a

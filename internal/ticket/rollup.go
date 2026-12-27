@@ -223,12 +223,12 @@ func arcRollups(ctx context.Context, q store.Queryer, ws, now int64, a *core.Act
 }
 
 // fromArcs begins the reads made for a set of arcs at the arcs, each by its
-// id, as p: SQLite, which has no statistics, takes some lengths of an IN
-// list for more work than a whole workspace, and would start at that. The +
-// keeps it off the indexes that begin with workspace_id, and the CROSS JOIN
-// after it keeps the order. Its arguments are arcArgs'.
+// id, as p, and the CROSS JOIN after it keeps SQLite there: with the ids in
+// an IN list on the table read, SQLite, which has no statistics, walks the
+// workspace's every event to have them in order, or its every wait of a
+// kind. Its arguments are arcArgs'.
 func fromArcs(arcs []string) string {
-	return " FROM (SELECT p.id, p.workspace_id, p.number, p.updated_seq FROM ticket p WHERE +p.workspace_id = ? AND p.id IN (" + placeholders(len(arcs)) + ")) p "
+	return " FROM (SELECT p.id, p.workspace_id, p.number, p.updated_seq FROM ticket p WHERE p.workspace_id = ? AND p.id IN (" + placeholders(len(arcs)) + ")) p "
 }
 
 // arcArgs is fromArcs' arguments, after those given.

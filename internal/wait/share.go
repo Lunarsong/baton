@@ -738,7 +738,7 @@ func openApprovals(ctx context.Context, q store.Queryer, ws int64, ticketIDs []s
 		args = append(args, id)
 	}
 	open, err := list(ctx, q, "SELECT "+columns+" FROM ticket t CROSS JOIN wait w JOIN workspace ws ON ws.id = w.workspace_id"+
-		" WHERE +t.workspace_id = ? AND t.id IN ("+placeholders(len(ticketIDs))+") AND w.workspace_id = t.workspace_id AND w.ticket_id = t.id"+
+		" WHERE t.workspace_id = ? AND t.id IN ("+placeholders(len(ticketIDs))+") AND w.workspace_id = t.workspace_id AND w.ticket_id = t.id"+
 		" AND w.state = 'open' AND w.kind = ? ORDER BY w.created_seq, w.id", append(args, KindApproval)...)
 	if err != nil {
 		return nil, nil, err
