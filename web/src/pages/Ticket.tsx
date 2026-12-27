@@ -543,6 +543,9 @@ function Ticket({ ticketKey: key }: { ticketKey: string }) {
         changed={changed}
         onShownNew={() => showNews()}
         onReply={(r) => setComposer({ type: 'answer', target: r })}
+        viewer={viewer.handle}
+        members={memberList}
+        onReplyTo={(writer) => setComposer(replyStart(writer))}
         onCorrect={(r) => setComposer({ type: 'correction', target: r })}
         onMenu={(r, start) => setMenuFor({ row: r, start })}
         onRows={setRows}

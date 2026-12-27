@@ -3,7 +3,7 @@
 // what a draft needs before it is sent, the stream with collapsed runs
 // grouped, why an entry collapsed, the filter chips, and which of an
 // entry's moves the viewer may make.
-import type { Confidence, EntryAppendBody, EntryMove, EntryRow, EntryType, EvidenceRef, WhoCan } from '../api/types'
+import type { Confidence, EntryAppendBody, EntryMove, EntryRow, EntryType, EntryView, EvidenceRef, MemberView, WhoCan } from '../api/types'
 import { dayClock } from './format'
 import { guard } from './guard'
 import { AUTOMATIC } from '../ui/picker/types'
@@ -379,6 +379,25 @@ export function questionsToMe(questions: readonly EntryRow[], viewer: Pick<Viewe
   const open = questions.filter((q) => q.type === 'question' && q.state === 'open')
   const asked = asks(viewer)
   return (answerToMe.off() ? open : open.filter((q) => q.author !== viewer.handle && asked(q.addressee))).sort((a, b) => a.seq - b.seq)
+}
+
+/** How long a list row may cut a handle to, where it says truncated (entry.list). */
+const ROW_HANDLE = 20
+
+/** An entry's writer by their whole handle; undefined while only a row that may have cut it is read. */
+export function writerOf(r: Pick<EntryRow, 'author' | 'truncated'>, whole?: Pick<EntryView, 'created'>): string | undefined {
+  return whole?.created?.by?.handle ?? (r.truncated && r.author.length >= ROW_HANDLE ? undefined : r.author)
+}
+
+/**
+ * Whether an entry offers Reply, a note that names its writer (BAT-78): one
+ * by somebody else whom a mention tells, a member whose account is in use,
+ * so never the server's own entry. An open question has the Reply that
+ * answers it; a withdrawn entry has none.
+ */
+export function repliesTo(r: Pick<EntryRow, 'type' | 'state' | 'author_kind'>, writer: string | undefined, viewer: string | undefined, members: readonly MemberView[] = []): boolean {
+  if (!writer || writer === viewer || r.state === 'withdrawn' || (r.type === 'question' && r.state === 'open')) return false
+  return members.some((m) => m.handle === writer && m.kind === r.author_kind && !m.disabled)
 }
 
 /** Who may make a move, in words: "Only rev-1.", "Any human or rev-1.", "Anyone with access admin, member or agent." */

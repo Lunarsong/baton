@@ -266,6 +266,48 @@
   margin: -6px -8px -6px -2px;
 }
 
+/* With Reply (BAT-78) the time, Reply and the "…" wrap as one. Their basis
+   is Reply and the "…" on a phone, 44 + 44 - 12: no more than "2 h ago" and
+   the "…" take, so Reply gives no head another line. They then take the
+   room the line has left; where that is little the time is written short
+   ("2h"), and cut only where even that has no room. */
+.withReply {
+  container: entry-end / inline-size;
+  display: flex;
+  flex: 1 1 76px;
+  align-items: center;
+  min-width: 0;
+}
+
+.withReply .when {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.withReply .menu {
+  margin-left: 0;
+}
+
+.reply {
+  flex: none;
+  margin-block: -6px;
+}
+
+.short {
+  display: none;
+}
+
+@container entry-end (max-width: 149px) {
+  .long {
+    display: none;
+  }
+
+  .short {
+    display: inline;
+  }
+}
+
 /* The entry's text (.ebody): body text, 15 / 22. */
 .body {
   min-width: 0;
@@ -532,6 +574,10 @@ a.ref,
 
   .menu {
     margin: -12px -12px -12px -4px;
+  }
+
+  .reply {
+    margin-block: -12px;
   }
 
   .collapsed {
