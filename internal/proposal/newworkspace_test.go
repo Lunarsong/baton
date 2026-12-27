@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"net/url"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -125,17 +126,41 @@ func TestWorkspaceProposed(t *testing.T) {
 }
 
 // TestWorkspaceProposalAdminGone (BAT-4): once the person a proposal names
-// no longer runs the server, no one may approve it, another operator who
-// tries is told whose it was, and it stays open to be denied.
+// no longer runs the server, no one may approve it, which its proposer and
+// another operator read on it; that operator, trying, is told to deny it so
+// that it is proposed again; and it stays open to be denied.
 func TestWorkspaceProposalAdminGone(t *testing.T) {
 	testenv.ForEach(t, func(t *testing.T, engine store.Engine) {
 		w := newWSWorld(t, engine)
 		key := w.proposed(w.coord, apitest.PA, "workspace.create", nil, newSpace("NEW", "New port", "ops"))
+		readers := map[*apitest.Client]bool{w.lead: true, w.coord: true}
+		listed := func(who *apitest.Client) bool {
+			var out api.ProposalListOut
+			who.Call("proposal.list", nil, nil).WantStatus(t, http.StatusOK).JSON(t, &out)
+			for _, p := range out.Proposals {
+				if p.Key == key {
+					return p.ApproverGone
+				}
+			}
+			t.Fatalf("%s's list has no %s", who.Handle, key)
+			return false
+		}
+		for who := range readers {
+			if w.get(who, key).ApproverGone || listed(who) {
+				t.Errorf("%s reads that ops is gone, who is not", who.Handle)
+			}
+		}
 		w.operator("ops", false)
+		for who := range readers {
+			if !w.get(who, key).ApproverGone || !listed(who) {
+				t.Errorf("%s does not read that no one can approve it", who.Handle)
+			}
+		}
 		send := w.approval(key)
 		w.ops.Call("workspace.create", nil, send).WantProblem(t, http.StatusForbidden, problem.CodeAccessRequired)
-		if p := w.lead.Call("workspace.create", nil, send).WantProblem(t, http.StatusForbidden, problem.CodeAccessRequired); len(p.WhoCan.Actors) != 0 {
-			t.Errorf("who_can names %v", p.WhoCan.Actors)
+		if p := w.lead.Call("workspace.create", nil, send).WantProblem(t, http.StatusForbidden, problem.CodeAccessRequired); len(p.WhoCan.Actors) != 0 ||
+			!strings.Contains(p.Detail, "no one can approve it") || !strings.Contains(p.Fix, "proposes the workspace again") {
+			t.Errorf("lead is told %q, %q, who_can %v", p.Detail, p.Fix, p.WhoCan.Actors)
 		}
 		if w.owed(w.ops, key) {
 			t.Errorf("ops is still owed it")
@@ -216,6 +241,66 @@ func TestWorkspaceProposalsBounded(t *testing.T) {
 			t.Fatal(err)
 		}
 		w.proposed(two, apitest.PA, "workspace.create", nil, newSpace("NEW4", "New port", "lead"))
+	})
+}
+
+// TestWorkspaceProposalsAtOnce (BAT-4): an agent that has proposed two
+// workspaces proposes one in PA and one in PB at once, each under its own
+// workspace's lock: one is made, the other refused as the fourth. On
+// PostgreSQL a lock on the table holds back every insert until both
+// requests wait, so neither's proposal is there for the other to count.
+func TestWorkspaceProposalsAtOnce(t *testing.T) {
+	testenv.ForEach(t, func(t *testing.T, engine store.Engine) {
+		w := newWSWorld(t, engine)
+		two := w.Agent("coord-2", "box-z", "coordinator", apitest.WithScopes("read", "write", "propose"), apitest.OnWorkspaces(apitest.PA, apitest.PB))
+		for i := range 2 {
+			w.proposed(two, apitest.PA, "workspace.create", nil, newSpace(fmt.Sprintf("NEW%d", i), "New port", "lead"))
+		}
+		release := func() {}
+		if engine == store.Postgres {
+			tx, err := w.Store().W.BeginTx(context.Background(), nil)
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer func() { _ = tx.Rollback() }()
+			if _, err := tx.ExecContext(context.Background(), "LOCK TABLE proposal IN SHARE MODE"); err != nil {
+				t.Fatal(err)
+			}
+			release = func() {
+				t.Helper()
+				for end := time.Now().Add(20 * time.Second); ; time.Sleep(5 * time.Millisecond) {
+					if w.count("SELECT COUNT(*) FROM pg_stat_activity WHERE wait_event_type = 'Lock' AND datname = current_database()") == 2 {
+						break
+					}
+					if time.Now().After(end) {
+						t.Error("the two proposals do not both wait on a lock")
+						break
+					}
+				}
+				if err := tx.Commit(); err != nil {
+					t.Error(err)
+				}
+			}
+		}
+		var wg sync.WaitGroup
+		res := make([]*apitest.Response, 2)
+		for i, ws := range []string{apitest.PA, apitest.PB} {
+			b := body{"idempotency_key": w.key("once"), "operation": "workspace.create", "body": newSpace("NEW"+ws, "New port", "lead"), "reason": "Needed."}
+			wg.Go(func() { res[i] = two.Call("proposal.create", apitest.P{"ws": ws}, b) })
+		}
+		release()
+		wg.Wait()
+		made := 0
+		for _, r := range res {
+			if r.Status == http.StatusCreated {
+				made++
+			} else {
+				r.WantProblem(t, http.StatusUnprocessableEntity, problem.CodeNotProposable)
+			}
+		}
+		if n := w.count("SELECT COUNT(*) FROM proposal WHERE operation = 'workspace.create'"); made != 1 || n != 3 {
+			t.Errorf("%d of the two made, %d proposals in the day; want 1 and 3", made, n)
+		}
 	})
 }
 

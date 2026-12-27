@@ -11405,6 +11405,8 @@ export interface components {
             version: number;
         };
         ProposalRow: {
+            /** @description For workspace.create: the person it names as admin, who alone approves it, no longer runs this server or is disabled, so no one can approve it; deny or withdraw it, and propose it again naming another */
+            approver_gone?: boolean;
             /**
              * @description For a document's edit (doc.save): the document's key; never cut
              * @example PA-40
@@ -11457,6 +11459,8 @@ export interface components {
             what: string;
         };
         ProposalView: {
+            /** @description For workspace.create: the person it names as admin, who alone approves it, no longer runs this server or is disabled, so no one can approve it; deny or withdraw it, and propose it again naming another */
+            approver_gone?: boolean;
             /** @description For arcs.move: each move in order, with its arc's title, the state it leaves and the state it enters by their labels */
             arcs?: components["schemas"]["ProposalArc"][] | null;
             /** @description The body an approval sends, without proposal and idempotency_key; cut to 6 KB in the card */

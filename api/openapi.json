@@ -20295,6 +20295,10 @@
       "ProposalRow": {
         "additionalProperties": false,
         "properties": {
+          "approver_gone": {
+            "description": "For workspace.create: the person it names as admin, who alone approves it, no longer runs this server or is disabled, so no one can approve it; deny or withdraw it, and propose it again naming another",
+            "type": "boolean"
+          },
           "doc": {
             "description": "For a document's edit (doc.save): the document's key; never cut",
             "examples": [
@@ -20401,6 +20405,10 @@
       "ProposalView": {
         "additionalProperties": false,
         "properties": {
+          "approver_gone": {
+            "description": "For workspace.create: the person it names as admin, who alone approves it, no longer runs this server or is disabled, so no one can approve it; deny or withdraw it, and propose it again naming another",
+            "type": "boolean"
+          },
           "arcs": {
             "description": "For arcs.move: each move in order, with its arc's title, the state it leaves and the state it enters by their labels",
             "items": {

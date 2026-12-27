@@ -1,7 +1,9 @@
 package workspace_test
 
 import (
+	"fmt"
 	"net/http"
+	"strings"
 	"testing"
 
 	"baton/internal/apitest"
@@ -11,8 +13,9 @@ import (
 )
 
 // TestWorkspaceNameHidden (BAT-4): a workspace is not made with a name that
-// holds a control character, a bidi override or a zero-width character; the
-// joiners of an emoji and of a script stay allowed.
+// holds a control character or a formatting character (Unicode's category
+// Cf), and the refusal names the character by its code; the joiners of an
+// emoji and of a script stay allowed.
 func TestWorkspaceNameHidden(t *testing.T) {
 	testenv.ForEach(t, func(t *testing.T, engine store.Engine) {
 		w := apitest.New(t, engine)
@@ -20,9 +23,12 @@ func TestWorkspaceNameHidden(t *testing.T) {
 		create := func(key, name string) *apitest.Response {
 			return lead.Call("workspace.create", nil, map[string]any{"key": key, "name": name, "admin": apitest.LeadHandle})
 		}
-		for _, name := range []string{"Pro\u202eject", "Pro\u2066ject", "Pro\u200bject", "Pro\u2060ject", "\ufeffProject", "Pro\nject", "Pro\u0085ject"} {
-			if p := create("NEW", name).WantProblem(t, http.StatusBadRequest, problem.CodeValidationFailed); p.Field != "name" {
-				t.Errorf("%q: field %q", name, p.Field)
+		for _, r := range []rune{'\n', 0x7f, 0x85, 0xad, 0x61c, 0x180e, 0x200b, 0x200e, 0x200f, 0x202a, 0x202e, 0x2060, 0x2061,
+			0x2066, 0x2069, 0xfeff, 0xfff9, 0xe0001, 0xe0020, 0xe0061, 0xe007f} {
+			code := fmt.Sprintf("U+%04X,", r)
+			p := create("NEW", "Pro"+string(r)+"ject").WantProblem(t, http.StatusBadRequest, problem.CodeValidationFailed)
+			if p.Field != "name" || !strings.Contains(p.Detail, code) {
+				t.Errorf("%s field %q, detail %q", code, p.Field, p.Detail)
 			}
 		}
 		create("NEW", "Family \U0001F469\u200d\U0001F467").WantStatus(t, http.StatusCreated)

@@ -55,28 +55,43 @@ func namedAdmin(ctx context.Context, q store.Queryer, a *core.Actor, r *row) (bo
 	return err == nil && id != "" && id == a.ID, err
 }
 
+// approverGone reports that no one can approve the pending proposal r: it
+// makes a workspace, and the person it names as admin no longer is an
+// active operator. Its proposer reads it too, which tells it of a person it
+// named itself, and nothing of any other.
+func approverGone(ctx context.Context, q store.Queryer, r *row) (bool, error) {
+	if r.Operation != workspaceCreate {
+		return false, nil
+	}
+	d, err := decodeStored(r.Operation, r.Body)
+	if err != nil {
+		return false, err
+	}
+	var n int
+	err = q.QueryRowContext(ctx, "SELECT COUNT(*) FROM actor WHERE handle = ? AND kind = ? AND operator = 1 AND disabled_at IS NULL",
+		d.wsAdd.Admin, core.KindHuman).Scan(&n)
+	return n == 0, err
+}
+
 // whoIsNamed is who_can for a proposed workspace: the operator it names as
-// admin, or no one once they are disabled or no longer an operator. As
-// everywhere, only a person on the web is shown an operator.
+// admin, or no one once they are gone (approverGone). As everywhere, only a
+// person on the web is shown an operator.
 func whoIsNamed(c *core.Cmd, r *row) problem.WhoCan {
 	who := c.WhoCan(core.WhoCanQuery{Operators: true, Credential: core.CredWebSession})
 	shown := len(who.Actors) > 0
 	who.Actors = []string{}
-	d, err := decodeStored(r.Operation, r.Body)
-	if err != nil || !shown {
+	if gone, err := approverGone(c.Ctx, c.Q, r); err != nil || gone || !shown {
 		return who
 	}
-	var h string
-	if err := c.Q.QueryRowContext(c.Ctx, "SELECT handle FROM actor WHERE handle = ? AND kind = ? AND operator = 1 AND disabled_at IS NULL",
-		d.wsAdd.Admin, core.KindHuman).Scan(&h); err == nil {
-		who.Actors = append(who.Actors, h)
+	if d, err := decodeStored(r.Operation, r.Body); err == nil {
+		who.Actors = append(who.Actors, d.wsAdd.Admin)
 	}
 	return who
 }
 
 // notNamedAdmin refuses the approval of a proposed workspace by an operator
 // it does not name as admin: 403 access_required, naming the one it names,
-// while they still are an operator.
+// or saying that no one can approve it once they are gone.
 func notNamedAdmin(c *core.Cmd, r *row) (*problem.Problem, error) {
 	if r.Operation != workspaceCreate {
 		return nil, nil
@@ -88,6 +103,16 @@ func notNamedAdmin(c *core.Cmd, r *row) (*problem.Problem, error) {
 	d, err := decodeStored(r.Operation, r.Body)
 	if err != nil {
 		return nil, err
+	}
+	gone, err := approverGone(c.Ctx, c.Q, r)
+	if err != nil {
+		return nil, err
+	}
+	if gone {
+		p := problem.AccessRequired(fmt.Sprintf("%s names %s as the new workspace's admin, who no longer runs this server, so no one can approve it.", r.Key(), d.wsAdd.Admin),
+			whoCanApprove(c, r))
+		p.Fix = "Deny it, so that its proposer proposes the workspace again and names someone who runs this server."
+		return p, nil
 	}
 	p := problem.AccessRequired(fmt.Sprintf("%s names %s as the new workspace's admin, so only %s may approve it.", r.Key(), d.wsAdd.Admin, d.wsAdd.Admin),
 		whoCanApprove(c, r))

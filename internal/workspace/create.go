@@ -4,6 +4,7 @@ import (
 	"baton/internal/lint"
 	"fmt"
 	"strings"
+	"unicode"
 
 	"baton/internal/api"
 	"baton/internal/core"
@@ -111,25 +112,24 @@ func (Maker) KeyRules(v *core.Violations, keyField, nameField, key, name string,
 		v.Add(problem.Validation(nameField, "A workspace needs a name."))
 	}
 	if r, hidden := hiddenIn(name); hidden && !guardNameHidden.Off() {
-		p := problem.Validation(nameField, fmt.Sprintf("The name holds the character U+%04X, a control, bidi override or zero-width character, which could make it read as another name.", r))
+		p := problem.Validation(nameField, fmt.Sprintf("The name holds the character U+%04X, a control or formatting character, which a reader does not see and which could make it read as another name.", r))
 		p.Fix = "Write the name without it."
 		v.Add(p)
 	}
 }
 
 var guardNameHidden = guard.Declare("workspace_name_hidden",
-	"a workspace's name may hold control, bidi override and zero-width characters, so it may read as another workspace's")
+	"a workspace's name may hold control and formatting characters, so it may read as another workspace's")
 
 // hiddenIn returns the first character of a workspace's name that a reader
-// does not see and that could make the name read otherwise: a C0 or C1
-// control, a bidi override or isolate, or a zero-width space, word joiner
-// or no-break space. The joiners U+200C and U+200D stay allowed: emoji and
-// some scripts need them.
+// does not see and that could make the name read otherwise: a control
+// character, or a formatting one (Unicode's category Cf: the soft hyphen,
+// zero-width spaces, bidi marks, overrides and isolates, tag characters).
+// The joiners U+200C and U+200D stay allowed: emoji and some scripts need
+// them.
 func hiddenIn(name string) (rune, bool) {
 	for _, r := range name {
-		switch {
-		case r < 0x20 || r >= 0x7f && r < 0xa0, r >= 0x202a && r <= 0x202e, r >= 0x2066 && r <= 0x2069,
-			r == 0x200b, r == 0x2060, r == 0xfeff:
+		if unicode.IsControl(r) || unicode.Is(unicode.Cf, r) && r != 0x200c && r != 0x200d {
 			return r, true
 		}
 	}
