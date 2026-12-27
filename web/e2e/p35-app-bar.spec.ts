@@ -121,7 +121,8 @@ test('on a phone 320 wide the switcher is whole and the Dashboard shows its mark
   const dash = bar.getByRole('link', { name: /^Dashboard, / })
   const word = dash.getByText('Dashboard', { exact: true })
   const button = page.getByTestId('workspace-switcher-name').locator('xpath=ancestor::button')
-  const whole = () => button.evaluate((b) => b.scrollWidth <= b.clientWidth)
+  // The tile too: its key is cut short before the button runs over.
+  const whole = () => button.evaluate((b) => [b, b.firstElementChild!].every((x) => x.scrollWidth <= x.clientWidth))
   const apart = async () => {
     const [a, b] = [await button.boundingBox(), await dash.boundingBox()]
     return !!a && !!b && a.x + a.width <= b.x
