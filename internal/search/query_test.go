@@ -131,7 +131,8 @@ func TestQuery(t *testing.T) {
 
 // TestQueryAccess: a word that only somebody else's workspace has answers as
 // a word nobody has, and so do its key and its name; the statement itself
-// finds nothing for one who is no member; an archived workspace is not
+// finds nothing for one who is no member; a connection limited to some
+// workspaces finds nothing in the others; an archived workspace is not
 // looked in; and while the copy is filled the answer says so. Guard
 // search_member.
 func TestQueryAccess(t *testing.T) {
@@ -151,6 +152,17 @@ func TestQueryAccess(t *testing.T) {
 			t.Errorf("PA answers PB's member %s, and a workspace that is not there %s", no.Body, none.Body)
 		}
 		x.keys(x.w.Human("reader", apitest.Viewer, apitest.PA), body{"words": "zebra", "ws": "PA"}, k+":title")
+
+		// Of one agent's two connections, the one that reaches PB alone
+		// finds nothing of PA, though the agent is a member of both.
+		x.keys(x.w.Agent("impl-1", "box-a", "implementer", apitest.OnWorkspaces(apitest.PA, apitest.PB)), body{"words": "zebra"}, k+":title")
+		limited := x.w.Agent("impl-1", "box-b", "implementer", apitest.OnWorkspaces(apitest.PB))
+		for _, w := range []string{"zebra", "walnut", k} {
+			if got := string(limited.Call("search.query", nil, body{"words": w}).WantSuccess(t).Body); got != nobody {
+				t.Errorf("%q, only in PA, answers a connection to PB alone %s; a word nobody has %s", w, got, nobody)
+			}
+		}
+		limited.Call("search.query", nil, body{"words": "zebra", "ws": "PA"}).WantStatus(t, http.StatusNotFound)
 
 		for handle, want := range map[string]int{"reader": 1, "other": 0} {
 			var n int
