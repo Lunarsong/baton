@@ -202,6 +202,7 @@ test('a correction collapses its target naming it; resolve, reply and answer; fi
   await filter(page, (f) => f.getByLabel('Author').selectOption('agent'))
   await expect(page.getByTestId('stream-count')).toContainText('3 of 3 entries matching')
   await filter(page, (f) => f.getByLabel('Author').selectOption('human'))
+  await expect(told).toBeVisible()
   await expect(page.getByTestId('stream-count')).toContainText('3 of 3 entries matching')
 })
 
