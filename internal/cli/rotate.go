@@ -52,6 +52,9 @@ func claimedPages(ctx context.Context, c *client.Client, s api.SessionView, each
 		q := url.Values{"claimed_by": {"me"}, "limit": {"200"}}
 		for {
 			res, err := c.Do(ctx, client.Request{Method: spec.Method, Path: path, Query: q})
+			if err == nil && isGone(res, ws) {
+				break // no claim is left there
+			}
 			if err == nil {
 				err = res.Err()
 			}
@@ -74,6 +77,13 @@ func claimedPages(ctx context.Context, c *client.Client, s api.SessionView, each
 		}
 	}
 	return nil
+}
+
+// isGone reports whether res refuses workspace ws as archived, or no longer
+// the caller's.
+func isGone(res *client.Response, ws string) bool {
+	p := res.Problem
+	return p != nil && goneKey(p.Code, p.Detail, p.Extra["workspace"]) == ws
 }
 
 // heldKeys lists the tickets held's own session holds, read under its own
@@ -140,7 +150,7 @@ func resumeClaims(ctx context.Context, c *client.Client, newID string, claims []
 // session, or nil when the directory holds none (a plain start), refused
 // unless it is an agent run on this host's connection to srv, since only
 // its own connection resumes its claims.
-func rotateHeld(d *configDir, srv string, acting map[string]string) (*sessionState, error) {
+func rotateHeld(ctx context.Context, g *Globals, d *configDir, srv string, acting map[string]string) (*sessionState, error) {
 	held, _, err := d.session()
 	if err != nil {
 		return nil, fmt.Errorf("%w (an admin or its human can revoke a session it held that may still be live); no session was started", err)
@@ -153,10 +163,20 @@ func rotateHeld(d *configDir, srv string, acting map[string]string) (*sessionSta
 			d.path, held.Session.ID, srv))
 	}
 	// A takeover acts in the new session's role there, so every workspace
-	// the held session acts in needs one, checked before anything starts.
+	// the held session acts in needs one, checked before anything starts; one
+	// that is gone since holds no claim, and no session can act there.
+	old, err := newClient(g, d.path, client.Options{Server: held.Server, CAFile: held.CAFile, Name: clientName(), Token: held.SessionToken})
+	if err != nil {
+		return nil, err
+	}
+	rctx, cancel := context.WithTimeout(ctx, requestTimeout)
+	defer cancel()
 	var missing []string
 	for ws := range held.Session.ActingRoles {
-		if acting[ws] == "" {
+		if acting[ws] != "" {
+			continue
+		}
+		if res, err := old.Call(rctx, "ticket.list", map[string]string{"ws": ws}, nil); err != nil || !isGone(res, ws) {
 			missing = append(missing, ws)
 		}
 	}

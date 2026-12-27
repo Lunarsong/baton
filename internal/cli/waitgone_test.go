@@ -47,6 +47,39 @@ func enrolledAs(t *testing.T, w *apitest.World, a *apitest.Client) string {
 	return cfg
 }
 
+// TestRotateWithoutALostWorkspace: an agent whose session acts in PA and PB,
+// and holds a claim in PA, is taken out of PB. --replace still refuses to
+// lose the claim, and --rotate, with a role in PA alone, keeps it (BAT-303).
+func TestRotateWithoutALostWorkspace(t *testing.T) {
+	testenv.ForEach(t, func(t *testing.T, eng store.Engine) {
+		w := apitest.New(t, eng)
+		a := w.Agent("impl-1", "box-a", "implementer", apitest.WithBinding("off"), apitest.OnWorkspaces(apitest.PA, apitest.PB))
+		cfg := enrolledAs(t, w, a)
+		start := func(args ...string) result {
+			return run(t, append([]string{"--config-dir", cfg, "session", "start", "--role", "PA=implementer"}, args...)...)
+		}
+		if r := start("--role", "PB=implementer"); r.code != 0 {
+			t.Fatalf("the first start: exit %d: %s", r.code, r.stderr)
+		}
+		var made api.TicketCreateOut
+		w.Lead().Call("ticket.create", apitest.P{"ws": apitest.PA}, map[string]any{"idempotency_key": "rotate-1", "title": "A ticket to hold",
+			"summary": map[string]any{"goal": "Held across a rotation."}}).WantStatus(t, http.StatusCreated).JSON(t, &made)
+		if r := run(t, "--config-dir", cfg, "call", "claim.take", "key="+made.Ticket.Key, "--body", "{}"); r.code != 0 {
+			t.Fatalf("the claim: exit %d: %s", r.code, r.stderr)
+		}
+		if r := start("--rotate"); r.code == 0 || !strings.Contains(r.stderr, "may hold in PB") {
+			t.Fatalf("--rotate without a role in PB, still the agent's: exit %d: %s", r.code, r.stderr)
+		}
+		loseWorkspace["taken out"](t, w, a)
+		if r := start("--replace"); r.code != cli.ExitRefused || !strings.Contains(r.stderr, made.Ticket.Key) || !strings.Contains(r.stderr, "--rotate") {
+			t.Fatalf("--replace: exit %d: %s", r.code, r.stderr)
+		}
+		if r := start("--rotate"); r.code != 0 || !strings.Contains(r.stdout, made.Ticket.Key) || strings.Contains(r.stdout, "not_resumed") {
+			t.Fatalf("--rotate: exit %d\nstdout: %s\nstderr: %s", r.code, r.stdout, r.stderr)
+		}
+	})
+}
+
 // startInPA puts a new session, acting in PA alone, in cfg.
 func startInPA(t *testing.T, w *apitest.World, a *apitest.Client, cfg string) {
 	t.Helper()
