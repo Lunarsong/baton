@@ -10,13 +10,19 @@ const queryFromAddress = guard(
 /**
  * A page's section, brought to the top when the address names it
  * (/me#signins): once it is ready, so that nothing read later pushes it
- * away, and again when a link to it is followed; a later read moves nothing.
+ * away, and again when a link to it is followed; a later read moves
+ * nothing, nor one that makes it ready a second time.
  */
 export function useNamedSection(id: string, ready = true) {
   const ref = useRef<HTMLElement>(null)
   const { hash, key } = useLocation()
+  const shown = useRef<string>(undefined)
   useEffect(() => {
-    if (ready && hash === `#${id}`) ref.current?.scrollIntoView({ block: 'start' })
+    if (hash !== `#${id}`) shown.current = undefined
+    else if (ready && shown.current !== key) {
+      shown.current = key
+      ref.current?.scrollIntoView({ block: 'start' })
+    }
   }, [hash, key, id, ready])
   return ref
 }

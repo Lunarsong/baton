@@ -369,6 +369,13 @@ describe('the account page: a section its address names', () => {
     expect(shown).toEqual(['connections'])
   })
 
+  it('leaves Connections where the person has it when sign-ins that could not be read are read again', async () => {
+    await mount('/me#connections')
+    act(() => invalidate('me.signins'))
+    await settle()
+    expect(shown).toEqual(['connections'])
+  })
+
   it('stays at the top when the address names none', async () => {
     await mount('/me')
     expect(shown).toEqual([])
