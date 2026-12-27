@@ -580,9 +580,12 @@ a.ref,
     margin-top: var(--space-1);
   }
 
+  /* The gap is the space between a row's word and its link, "from" and the
+     review, which a flex row drops. */
   .refs > * {
     display: inline-flex;
     align-items: center;
+    column-gap: 5px;
     min-height: 44px;
   }
 
