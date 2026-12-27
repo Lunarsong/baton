@@ -424,6 +424,7 @@ fail ui_feed_gone src/lib/listFeed.test.ts ListFeed when a workspace is gone (ui
 fail ui_feed_gone src/lib/listFeed.test.ts ListFeed when a workspace is gone (ui_feed_gone) > another’s, found on the long-poll
 fail ui_feed_gone src/lib/listFeed.test.ts ListFeed when a workspace is gone (ui_feed_gone) > another’s, found on the stream
 fail ui_feed_gone src/lib/listFeed.test.ts ListFeed when a workspace is gone (ui_feed_gone) > another’s, found as the stream opens
+fail ui_feed_gone src/lib/listFeed.test.ts ListFeed when a workspace is gone (ui_feed_gone) > its own: it ends after its own part alone is refused too
 fail ui_feed_gone src/lib/listFeed.test.ts ListFeed when a workspace is gone (ui_feed_gone) > a page of every workspace, from PA:10,PB:4
 fail ui_feed_gone src/lib/listFeed.test.ts ListFeed when a workspace is gone (ui_feed_gone) > a page of every workspace, from PB:4
 

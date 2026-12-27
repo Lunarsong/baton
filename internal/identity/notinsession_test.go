@@ -74,7 +74,9 @@ func TestWorkspaceNotInSession(t *testing.T) {
 				t.Errorf("%s: %s; want the unknown workspace's 404, %s", name, got.Body, want)
 			}
 			unknown = polls(c, "QZ:0")
-			unknown.WantProblem(t, http.StatusNotFound, "not_found")
+			if p := unknown.WantProblem(t, http.StatusNotFound, "not_found"); p.Extra["workspace"] != "QZ" {
+				t.Errorf("%s: event.list's 404 names workspace %v; want QZ", name, p.Extra["workspace"])
+			}
 			got = polls(c, apitest.PB+":0")
 			got.WantProblem(t, http.StatusNotFound, "not_found")
 			if want := strings.ReplaceAll(string(unknown.Body), "QZ", apitest.PB); string(got.Body) != want {

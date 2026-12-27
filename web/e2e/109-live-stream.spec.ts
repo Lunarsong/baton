@@ -86,6 +86,7 @@ test('@desktop when the stream fails twice, the board keeps event.list’s long-
 test('@desktop another workspace of the viewer’s archived: the board stays live, and shows a change made after it', async ({ leadPage: page, lead }) => {
   test.setTimeout(60_000)
   const reads = feedReads(page)
+  want(await lead.web.call('POST', '/v1/workspaces', { key: 'PB', name: 'Project B', admin: 'lead' }), 201, 'workspace.create')
   const { key, rename } = await agentAndCard(lead.web)
   const mark = page.getByTestId('live-mark')
 
