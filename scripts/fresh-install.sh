@@ -5,13 +5,12 @@
 #
 #   scripts/fresh-install.sh                 from source, in a clone of HEAD
 #   scripts/fresh-install.sh --binary FILE   with a build made beforehand, its
-#                                            web UI built in: git clone, npm
-#                                            and go build are left out
+#                                            web UI built in, as a release's
 #   ... --readme FILE                        another README than this tree's
 #
 # The commands come out of the README's fenced blocks: both under its title,
-# the one under "Quick start from source" (compared: the same commands), and
-# the first four under "Enrolling an agent". A block that is not the one known
+# or from source the one under "Quick start from source" in place of the
+# first, and the first four under "Enrolling an agent". A block that is not the one known
 # by its place fails with its line. Only what a person fills in is filled in:
 # the code, the port (with --listen, as the README says for another port) and
 # this repository in place of its public address. What a person does on the web
@@ -218,9 +217,12 @@ source="Quick start from source"
 enrol="Enrolling an agent"
 last_block "$title" 2
 last_block "$source" 1
-block "$title" 1 "git clone " >"$tmp/quick" || exit 1
-block "$source" 1 "git clone " | cut -f 2 >"$tmp/again" || exit 1
-cut -f 2 "$tmp/quick" | diff - "$tmp/again" >"$tmp/differ" || fail "the README's two quick starts give different commands" "$tmp/differ"
+block "$title" 1 "./baton serve " >"$tmp/quick" || exit 1
+if [ -z "$binary" ]; then
+  serve=$(cut -f 2 "$tmp/quick")
+  block "$source" 1 "git clone " >"$tmp/quick" || exit 1
+  [ "$(tail -n 1 "$tmp/quick" | cut -f 2)" = "$serve" ] || fail "the README's two quick starts serve differently: $serve" "$tmp/quick"
+fi
 host person
 if [ -n "$binary" ]; then
   cp "$binary" "$tmp/work/baton" && chmod +x "$tmp/work/baton" || fail "could not copy $binary"
@@ -229,11 +231,6 @@ else
 fi
 serving="" # what baton serve prints
 while IFS='	' read -r line command <&3; do
-  case "$command" in
-    "git clone "* | "cd web "* | "go build "*)
-      [ -z "$binary" ] || { echo "   -    left out with --binary: README line $line: $command"; continue; }
-      ;;
-  esac
   start "$line" "$command"
   case "$command" in *"baton serve "*) ;; *) finish "$line" "$command"; continue ;; esac
   server=$running running="" serving=$out
