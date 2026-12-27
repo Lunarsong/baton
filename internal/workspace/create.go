@@ -112,29 +112,33 @@ func (Maker) KeyRules(v *core.Violations, keyField, nameField, key, name string,
 		v.Add(problem.Validation(nameField, "A workspace needs a name."))
 	}
 	if r, hidden := hiddenIn(name); hidden && !guardNameHidden.Off() {
-		p := problem.Validation(nameField, fmt.Sprintf("The name holds the character U+%04X, a control or formatting character, which a reader does not see and which could make it read as another name.", r))
+		p := problem.Validation(nameField, fmt.Sprintf("The name holds the character U+%04X, which a reader does not see and which could make it read as another name.", r))
 		p.Fix = "Write the name without it."
 		v.Add(p)
 	}
 }
 
 var guardNameHidden = guard.Declare("workspace_name_hidden",
-	"a workspace's name may hold control and formatting characters, so it may read as another workspace's")
+	"a workspace's name may hold characters a reader does not see, so it may read as another workspace's")
 
 // hiddenIn returns the first character of a workspace's name that a reader
 // does not see and that could make the name read otherwise: a control
-// character, or a formatting one (Unicode's category Cf: the soft hyphen,
-// zero-width spaces, bidi marks, overrides and isolates, tag characters).
-// The joiners U+200C and U+200D stay allowed: emoji and some scripts need
-// them.
+// character, a formatting one (Unicode's category Cf: the soft hyphen,
+// zero-width spaces, bidi marks, overrides and isolates, tag characters),
+// or a blank letter. The joiners U+200C and U+200D stay allowed: emoji and
+// some scripts need them.
 func hiddenIn(name string) (rune, bool) {
 	for _, r := range name {
-		if unicode.IsControl(r) || unicode.Is(unicode.Cf, r) && r != 0x200c && r != 0x200d {
+		if unicode.IsControl(r) || unicode.Is(unicode.Cf, r) && r != 0x200c && r != 0x200d || strings.ContainsRune(blankLetters, r) {
 			return r, true
 		}
 	}
 	return 0, false
 }
+
+// blankLetters are drawn as nothing though Unicode counts them as letters
+// or symbols: the Hangul fillers, and braille's cell without dots.
+const blankLetters = "\u115f\u1160\u3164\uffa0\u2800"
 
 // checkProposed checks a proposal of workspace.create when it is filed. It
 // tells the agent no more of the instance than it needs to file one that

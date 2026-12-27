@@ -21,7 +21,7 @@ type WorkspaceCreateBody struct {
 	IdempotencyKey string `json:"idempotency_key,omitempty" lint:"identifier" maxLength:"128" pattern:"^[A-Za-z0-9._:-]{1,128}$" doc:"Makes a retry take effect once"`
 	Proposal       string `json:"proposal,omitempty" lint:"identifier" pattern:"^[A-Z][A-Z0-9]{1,9}-P[1-9][0-9]{0,17}$" doc:"Approves this proposal: the body must be the one proposed (422 proposal_mismatch), and admin the approver (403 access_required)" example:"PA-P7"`
 	Key            string `json:"key" lint:"identifier" minLength:"2" maxLength:"10" pattern:"^[A-Z][A-Z0-9]{1,9}$" doc:"2 to 10 capital letters or digits, starting with a letter; unique, and the prefix of its ticket keys" example:"PA"`
-	Name           string `json:"name" lint:"text" minLength:"1" maxLength:"80" doc:"Free text, without control characters or formatting ones a reader does not see, but for the joiners U+200C and U+200D" example:"Project A"`
+	Name           string `json:"name" lint:"text" minLength:"1" maxLength:"80" doc:"Free text, without control characters, formatting ones or blank letters, which a reader does not see, but for the joiners U+200C and U+200D" example:"Project A"`
 	Admin          string `json:"admin" lint:"text" minLength:"1" maxLength:"40" pattern:"^[a-z0-9][a-z0-9._-]{0,39}$" doc:"The handle of a human who becomes its first admin, with role owner; in a proposal, the person who will approve it: one who runs this server and is a member of the proposal's workspace" example:"lead"`
 }
 

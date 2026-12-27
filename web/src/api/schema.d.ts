@@ -14654,7 +14654,7 @@ export interface components {
              */
             key: string;
             /**
-             * @description Free text, without control characters or formatting ones a reader does not see, but for the joiners U+200C and U+200D
+             * @description Free text, without control characters, formatting ones or blank letters, which a reader does not see, but for the joiners U+200C and U+200D
              * @example Project A
              */
             name: string;
