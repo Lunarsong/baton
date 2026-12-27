@@ -7,6 +7,7 @@
 // person's, with a reason kept on its event (R188).
 import type { components } from '../api/schema'
 import type { Violation } from '../api/types'
+import type { Place } from './arcs'
 import { guard } from './guard'
 import { moreLike } from './waitLoops'
 
@@ -217,12 +218,14 @@ export function firstPlace(unplaced: boolean, inNow: number, nowMax: number): 'l
 
 /**
  * Then put it in's choice, as its panel and the approve call both read it:
- * the person's pick, else the first place. A Now picked before Now filled
- * falls back to the first place (Next for an arc in no lane), since a full
- * Now's chip can't be picked and an approval into it is refused (review 44).
+ * the person's pick, else the first place. A pick of the lane somebody has put
+ * the arc in since falls back to the first place, which leaves it at its rank
+ * there. So does a Now picked before Now filled (Next for an arc in no lane),
+ * since a full Now's chip can't be picked and an approval into it is refused
+ * (review 44).
  */
-export function placeChoice(picked: 'leave' | 'next' | 'now' | undefined, first: 'leave' | 'next' | 'now', nowFull: boolean): 'leave' | 'next' | 'now' {
-  return picked === 'now' && nowFull ? first : (picked ?? first)
+export function placeChoice(picked: 'leave' | 'next' | 'now' | undefined, first: 'leave' | 'next' | 'now', nowFull: boolean, lane?: Place['lane']): 'leave' | 'next' | 'now' {
+  return picked === lane || (picked === 'now' && nowFull) ? first : (picked ?? first)
 }
 
 /** The line under "Approve the plan?" in the phone's pinned approval (plan-review-phone.html): what approving makes, then where the arc sits. */

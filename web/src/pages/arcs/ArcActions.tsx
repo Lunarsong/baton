@@ -17,7 +17,7 @@ import { ArcMark, Calendar, Check, Close, Fork, Handoff, Note, Shield, Undo } fr
 import { approveFootLine, arcActions, builtMove, builtWords, dropMove, firstPlace, placeChoice, placeLine, shapeMove, type ArcMove, type BuiltMove } from '../../lib/arcActions'
 import { arcAskHead, arcAskWords, arcShareChoices, mayShareArc, type ArcAsk } from '../../lib/arcApproval'
 import { callWordParts, decisionCall, firstStateNeeds, hasNone, makeWords, noneWords, planGroups, planTally, stepsWithNone, type ArcPhase } from '../../lib/arcPage'
-import { arcsLevel, countsIn, dayDate, goesWith, placeOf, placeWords, type Focus } from '../../lib/arcs'
+import { arcsLevel, countsIn, dayDate, goesWith, placeOf, placeWords, type Focus, type Place } from '../../lib/arcs'
 import { askedWhom, cap, defaultText } from '../../lib/decisions'
 import { plural } from '../../lib/format'
 import { usePhone } from '../../lib/hooks'
@@ -51,13 +51,13 @@ type Choice = 'leave' | 'next' | 'now'
 // Now picked before Now filled reads as the first place (placeChoice).
 const choices = new Map<string, Choice>()
 const heard = new Set<() => void>()
-function usePlaceChoice(key: string, first: Choice, nowFull: boolean): [Choice, (c: Choice) => void] {
+function usePlaceChoice(key: string, first: Choice, nowFull: boolean, lane: Place['lane']): [Choice, (c: Choice) => void] {
   const c = useSyncExternalStore(
     (f) => {
       heard.add(f)
       return () => heard.delete(f)
     },
-    () => placeChoice(choices.get(key), first, nowFull),
+    () => placeChoice(choices.get(key), first, nowFull, lane),
   )
   return [c, (n) => (choices.set(key, n), heard.forEach((f) => f()))]
 }
@@ -421,7 +421,7 @@ export function ArcCall({ t, ws, wf, canWrite, onMove, asks, approval: open = {}
   const { ask: read, w, reload } = useArcAsk(t.key, ws, open)
   const acts = arcActions(wf, t.state)
   const f = useArcFacts(t, ws)
-  const [choice] = usePlaceChoice(t.key, f.first, f.nowFull)
+  const [choice] = usePlaceChoice(t.key, f.first, f.nowFull, f.place.lane)
   const [dialog, setOpen] = useState<Open>()
   const [sharing, setSharing] = useState(false)
   // What approving does: When you approve, with Then put it in, opened under the call in place (d15c, B).
@@ -801,7 +801,7 @@ export function MoveDialog({ t, open, planner = UNREAD_PLANNER, moved = false, o
 export function ArcWhenApproved({ t, ws, wf, canWrite }: Omit<Props, 'onMove'>) {
   const acts = arcActions(wf, t.state)
   const f = useArcFacts(t, ws)
-  const [choice, setChoice] = usePlaceChoice(t.key, f.first, f.nowFull)
+  const [choice, setChoice] = usePlaceChoice(t.key, f.first, f.nowFull, f.place.lane)
   if (acts.approval !== 'plan' || !acts.approve) return null
   const now = f.focus?.now ?? []
   const next = f.focus?.next ?? []

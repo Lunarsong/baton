@@ -152,6 +152,22 @@ it('says that its place changed beside an answer that did not come too, and Appr
   expect(document.getElementById(confirm.getAttribute('aria-describedby')!)?.textContent).toContain('PA-1’s place changed while this was open.')
 })
 
+it('a place picked before somebody put the project there is no pick any more: approving leaves it at the rank they gave it', async () => {
+  await show(true)
+  await come(ITEMS, { items: [step] })
+  await come('tickets under', { tickets: [] })
+  await come(FOCUS, { ...FOCUSED, version: 4, next: [{ arc: 'PA-7' }] })
+  await press(host.querySelector<HTMLElement>('[data-testid="arc-make-tick"]')!)
+  await press(host.querySelector<HTMLElement>('[data-testid="arc-what-approving"]')!)
+  await press(host.querySelector<HTMLElement>('[data-place="next"]')!)
+  await act(async () => invalidate(arcKeys.focus('PA')))
+  await come(FOCUS, { ...FOCUSED, version: 5, next: [{ arc: 'PA-1' }, { arc: 'PA-7' }] })
+  await press(approve())
+  expect(dialog()!.textContent).toContain('It stays in Next.')
+  await press(dialog()!.querySelector<HTMLElement>('[data-testid="arc-move-confirm"]')!)
+  expect(reads.sent.map((x) => x.body?.place)).toEqual([undefined])
+})
+
 it('refused since Now filled while it was open, says so in a person’s words; approved again, it goes into Next', async () => {
   await show(true)
   await come(ITEMS, { items: [step] })
