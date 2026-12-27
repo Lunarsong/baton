@@ -6,19 +6,20 @@ import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { MemoryRouter } from 'react-router'
 import { afterEach, beforeAll, beforeEach, expect, it, vi } from 'vitest'
-import { clearCache } from '../../api/useApi'
+import { clearCache, invalidate } from '../../api/useApi'
 import { ToastProvider } from '../../ui/Toast'
 import { ArcCall } from './ArcActions'
+import { arcKeys } from './data'
 
 type Read = { come: (v: unknown) => void; fail: (e: unknown) => void }
-const reads = vi.hoisted(() => ({ of: new Map<string, { come: (v: unknown) => void; fail: (e: unknown) => void }[]>() }))
+const reads = vi.hoisted(() => ({ of: new Map<string, { come: (v: unknown) => void; fail: (e: unknown) => void }[]>(), sent: [] as { path: string; body?: { place?: string } }[] }))
 vi.mock('../../api/client', async (orig) => {
   const GET = (path: string, o?: { params?: { query?: { parent?: string } } }) =>
     new Promise((come, fail) => {
       const k = o?.params?.query?.parent ? 'tickets under' : path
       reads.of.set(k, [...(reads.of.get(k) ?? []), { come, fail }])
     })
-  return { ...((await orig()) as object), call: (f: () => unknown) => f(), api: { GET, POST: () => new Promise(() => {}) } }
+  return { ...((await orig()) as object), call: (f: () => unknown) => f(), api: { GET, POST: (path: string, o: { body?: { place?: string } }) => (reads.sent.push({ path, body: o.body }), new Promise(() => {})) } }
 })
 vi.mock('../../session', async (orig) => {
   const session = { me: { person: { handle: 'lead', kind: 'human' } }, membership: () => ({ access: 'admin', arcs: 'edit', roles: [] }), isAdmin: () => true }
@@ -65,6 +66,7 @@ const show = (canWrite: boolean) => {
 }
 beforeEach(() => {
   reads.of.clear()
+  reads.sent = []
   clearCache()
   host = document.createElement('div')
   document.body.append(host)
@@ -94,6 +96,21 @@ it('Approve waits for the plan, its tickets and its place, and says so; then its
   expect(approve().getAttribute('aria-describedby')).toBeNull()
   await press(approve())
   expect(dialog()!.textContent).toContain('A ticket is made from step 1, titled from the step, under PA-1.')
+})
+
+it('sends the place its dialog says, whatever becomes of Now while it is open', async () => {
+  await show(true)
+  await come(ITEMS, { items: [step] })
+  await come('tickets under', { tickets: [] })
+  await come(FOCUS, { ...FOCUSED, version: 4, now: [{ arc: 'PA-7' }] })
+  await press(host.querySelector<HTMLElement>('[data-testid="arc-make-tick"]')!)
+  await press(approve())
+  expect(dialog()!.textContent).toContain('It goes into Now')
+  await act(async () => invalidate(arcKeys.focus('PA')))
+  await come(FOCUS, { ...FOCUSED, version: 5, now: [{ arc: 'PA-7' }, { arc: 'PA-8' }, { arc: 'PA-9' }] })
+  expect(dialog()!.textContent).toContain('It goes into Now')
+  await press(dialog()!.querySelector<HTMLElement>('[data-testid="arc-move-confirm"]')!)
+  expect(reads.sent.at(-1)).toMatchObject({ path: '/v1/tickets/{key}/transition', body: { place: 'now:2' } })
 })
 
 it('its dialog names the planner once the page has read who it is', async () => {

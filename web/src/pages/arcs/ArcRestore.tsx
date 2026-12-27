@@ -77,7 +77,6 @@ export function ArcDroppedBand({ t, ws, wf, targets, restoreTo, canWrite, onMove
         <MoveDialog
           t={t}
           open={{ kind: 'back', move, title: words.title, ask: 'Why?', words: words.words, marks: [<Undo size={14} />, <Note size={14} />], send: words.send }}
-          place={undefined}
           onClose={() => setMove(undefined)}
           onDone={() => {
             setMove(undefined)

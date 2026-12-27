@@ -338,7 +338,7 @@ export function ArcOutsideNow({ t, ws, phase }: { t: T; ws: string; phase: ArcPh
  * .human). A line that names the planner takes the name as it is drawn: the
  * page may read who that is only after the dialog opened.
  */
-export type Open = { kind: 'approve' | 'back'; move: ArcMove; title: string; words: (string | ((planner: string) => string))[]; marks?: ReactNode[]; human?: string; ask?: string; note?: string; send: string; makeTickets?: boolean }
+export type Open = { kind: 'approve' | 'back'; move: ArcMove; title: string; words: (string | ((planner: string) => string))[]; marks?: ReactNode[]; human?: string; ask?: string; note?: string; send: string; makeTickets?: boolean; /** Where approving puts the project, as the words say: fixed with them, so that a focus changed meanwhile never sends it elsewhere. */ place?: string }
 
 /**
  * Drop…'s dialog, opened by an idea's call or by a project's ⋯ menu in any
@@ -360,7 +360,6 @@ export function ArcDropDialog({ t, ws, move, idea, onClose, onDone }: { t: T; ws
     <MoveDialog
       t={t}
       open={open}
-      place={undefined}
       onClose={onClose}
       onDone={() => {
         invalidate((k) => k === arcKeys.arcs(ws) || k === arcKeys.focus(ws))
@@ -539,6 +538,7 @@ export function ArcCall({ t, ws, wf, canWrite, onMove, asks, approval: open = {}
           human: 'The outcome is accepted later, once agents have built it: by a person at edit level, or an agent at edit and approve.',
           send: 'Approve plan',
           makeTickets: making,
+          place: f.edit && choice !== 'leave' ? (choice === 'now' ? `now:${nowRank}` : 'next') : undefined,
         }
       : {
           kind: 'approve',
@@ -706,7 +706,6 @@ export function ArcCall({ t, ws, wf, canWrite, onMove, asks, approval: open = {}
           t={t}
           open={shown}
           planner={f.planner}
-          place={shown.kind === 'approve' && plan && f.edit && choice !== 'leave' ? (choice === 'now' ? `now:${nowRank}` : 'next') : undefined}
           onClose={() => setOpen(undefined)}
           onDone={() => {
             setOpen(undefined)
@@ -719,7 +718,7 @@ export function ArcCall({ t, ws, wf, canWrite, onMove, asks, approval: open = {}
   )
 }
 
-export function MoveDialog({ t, open, planner = UNREAD_PLANNER, place, onClose, onDone }: { t: T; open: Open; planner?: string; place: string | undefined; onClose: () => void; onDone: () => void }) {
+export function MoveDialog({ t, open, planner = UNREAD_PLANNER, onClose, onDone }: { t: T; open: Open; planner?: string; onClose: () => void; onDone: () => void }) {
   const [reason, setReason] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<unknown>()
@@ -741,7 +740,7 @@ export function MoveDialog({ t, open, planner = UNREAD_PLANNER, place, onClose, 
       const out = await call(() =>
         api.POST('/v1/tickets/{key}/transition', {
           params: { path: { key: t.key } },
-          body: { to: open.move.to, expected_version: t.version, idempotency_key: idem, ...(needs ? { reason: reason.trim() } : {}), ...(place ? { place } : {}) },
+          body: { to: open.move.to, expected_version: t.version, idempotency_key: idem, ...(needs ? { reason: reason.trim() } : {}), ...(open.place ? { place: open.place } : {}) },
         }),
       )
       noteAnswer(toast, out)

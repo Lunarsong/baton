@@ -89,7 +89,6 @@ describe('a write that has tickets wait on each other for ever', () => {
       <MoveDialog
         t={{ key: 'PA-1', version: 3, title: 'Checkout' } as never}
         open={{ kind: 'back', move: { to: 'idea', label: 'Idea' }, title: 'Restore PA-1', words: ['PA-1 moves to Idea.'], send: 'Restore' }}
-        place={undefined}
         onClose={() => {}}
         onDone={() => {}}
       />,

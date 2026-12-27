@@ -412,7 +412,6 @@ function FinishedRestore({ row, onClose, onDone }: { row: FinishedRow; onClose: 
     <MoveDialog
       t={t.data.ticket as components['schemas']['TicketView']}
       open={{ kind: 'back', move, title: words.title, ask: 'Why?', words: words.words, marks: [<Undo size={14} />, <Note size={14} />], send: words.send }}
-      place={undefined}
       onClose={onClose}
       onDone={() => {
         toast(`Restored to ${move.label}. Claims and waits the drop ended stay ended.`, 'success')
