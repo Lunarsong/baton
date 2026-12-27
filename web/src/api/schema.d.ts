@@ -1851,7 +1851,7 @@ export interface paths {
         /** List the caller's workspaces, with their open-ticket counts, paged; an operator's lists all */
         get: operations["workspace.list"];
         put?: never;
-        /** Create a workspace with the Basic config; its first admin holds role owner */
+        /** Create a workspace with the Basic config; its first admin holds role owner; an agent may propose it, for the person it names as admin to approve */
         post: operations["workspace.create"];
         delete?: never;
         options?: never;
@@ -11339,7 +11339,7 @@ export interface components {
              * @example config.change
              * @enum {string}
              */
-            operation: "agent.create" | "member.add" | "member.update" | "member.remove" | "connection.add" | "connection.update" | "connection.revoke" | "config.change" | "template.edit" | "lint_allow.add" | "item.update" | "ticket.transition" | "focus.change" | "arcs.move";
+            operation: "agent.create" | "workspace.create" | "member.add" | "member.update" | "member.remove" | "connection.add" | "connection.update" | "connection.revoke" | "config.change" | "template.edit" | "lint_allow.add" | "item.update" | "ticket.transition" | "focus.change" | "arcs.move";
             /**
              * @description The operation's path parameters by name: ws, handle, id or key
              * @example {
@@ -11527,6 +11527,8 @@ export interface components {
              * @example Add the state review to PA's workflow
              */
             what: string;
+            /** @description For a pending workspace.create: whether its key is used, and a workspace it could be taken for; shown to an operator in a web session alone */
+            workspace_facts?: components["schemas"]["WorkspaceFacts"];
         };
         ProposalWithdrawBody: {
             /**
@@ -14636,7 +14638,7 @@ export interface components {
         };
         WorkspaceCreateBody: {
             /**
-             * @description The handle of a human who becomes its first admin, with role owner
+             * @description The handle of a human who becomes its first admin, with role owner; in a proposal, the person who will approve it: one who runs this server and is a member of the proposal's workspace
              * @example lead
              */
             admin: string;
@@ -14648,10 +14650,15 @@ export interface components {
              */
             key: string;
             /**
-             * @description Free text
+             * @description Free text, without control characters, bidi overrides and zero-width characters
              * @example Project A
              */
             name: string;
+            /**
+             * @description Approves this proposal: the body must be the one proposed (422 proposal_mismatch), and admin the approver (403 access_required)
+             * @example PA-P7
+             */
+            proposal?: string;
         };
         WorkspaceCreateOut: {
             /**
@@ -14661,8 +14668,22 @@ export interface components {
             event_seq: number;
             workspace: components["schemas"]["WorkspaceRef"];
         };
+        WorkspaceFacts: {
+            /** @description A workspace has this key, so approving fails: deny it, naming another key */
+            key_in_use: boolean;
+            /** @description A workspace it could be taken for; absent when there is none, or when its key is used */
+            looks_like?: components["schemas"]["WorkspaceLike"];
+        };
         WorkspaceGetOut: {
             workspace: components["schemas"]["WorkspaceView"];
+        };
+        WorkspaceLike: {
+            /** @example P8 */
+            key: string;
+            /** @example Project 8 */
+            name: string;
+            /** @description It has the same name, letter case and spacing aside */
+            same_name?: boolean;
         };
         WorkspaceListOut: {
             /** @description Absent on the last page */
@@ -28843,6 +28864,15 @@ export interface operations {
                     "application/problem+json": components["schemas"]["ProblemDocument"];
                 };
             };
+            /** @description Conflict: request_closed */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDocument"];
+                };
+            };
             /** @description Request Entity Too Large: too_large */
             413: {
                 headers: {
@@ -28861,7 +28891,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["ProblemDocument"];
                 };
             };
-            /** @description Unprocessable Entity: idempotency_key_reused, invalid_reference, redaction_lint */
+            /** @description Unprocessable Entity: idempotency_key_reused, invalid_reference, not_proposable, proposal_mismatch, redaction_lint */
             422: {
                 headers: {
                     [name: string]: unknown;

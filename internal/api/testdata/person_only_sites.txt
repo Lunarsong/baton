@@ -46,6 +46,9 @@ decision/lifecycle.go recordHandler problem.HumanOnlyDecision 1 closed
 
 # Proposals and docs.
 proposal/hook.go floorRefusal problem.HumanOnly 2 power:proposals+power:proposals
+# Which keys exist, on the card of a proposed workspace (BAT-4).
+proposal/newworkspace.go workspaceFacts CredWebSession 1 closed
+proposal/newworkspace.go workspaceFacts KindHuman 1 closed
 doc/core.go saveDoc .RequireHumanOr 1 closed
 
 # Admin operations: opened by Admin (L1b).

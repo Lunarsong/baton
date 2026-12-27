@@ -265,6 +265,7 @@ var textPlaces = map[string][]string{
 	// Names chosen as identifiers: workspace keys and the keys built from
 	// them, addressees and option keys (R117a).
 	"AgentCreateBody.proposal":             {"event agent.created proposal", "event proposal.approved key"},
+	"WorkspaceCreateBody.proposal":         {"event workspace.created proposal", "event proposal.approved key"},
 	"ConfigChangeBody.proposal":            {"event config.changed proposal", "event proposal.approved key"},
 	"FocusChangeBody.proposal":             {"row focus.proposal", "event focus.changed proposal", "event proposal.approved key"},
 	"FocusChangeIn.?ws":                    {"row idempotency.target ws", "object_id focus"},

@@ -20104,6 +20104,7 @@
             "description": "The operation proposed",
             "enum": [
               "agent.create",
+              "workspace.create",
               "member.add",
               "member.update",
               "member.remove",
@@ -20541,6 +20542,10 @@
               "Add the state review to PA's workflow"
             ],
             "type": "string"
+          },
+          "workspace_facts": {
+            "$ref": "#/components/schemas/WorkspaceFacts",
+            "description": "For a pending workspace.create: whether its key is used, and a workspace it could be taken for; shown to an operator in a web session alone"
           }
         },
         "required": [
@@ -27844,7 +27849,7 @@
         "additionalProperties": false,
         "properties": {
           "admin": {
-            "description": "The handle of a human who becomes its first admin, with role owner",
+            "description": "The handle of a human who becomes its first admin, with role owner; in a proposal, the person who will approve it: one who runs this server and is a member of the proposal's workspace",
             "examples": [
               "lead"
             ],
@@ -27870,12 +27875,20 @@
             "type": "string"
           },
           "name": {
-            "description": "Free text",
+            "description": "Free text, without control characters, bidi overrides and zero-width characters",
             "examples": [
               "Project A"
             ],
             "maxLength": 80,
             "minLength": 1,
+            "type": "string"
+          },
+          "proposal": {
+            "description": "Approves this proposal: the body must be the one proposed (422 proposal_mismatch), and admin the approver (403 access_required)",
+            "examples": [
+              "PA-P7"
+            ],
+            "pattern": "^[A-Z][A-Z0-9]{1,9}-P[1-9][0-9]{0,17}$",
             "type": "string"
           }
         },
@@ -27904,6 +27917,23 @@
         ],
         "type": "object"
       },
+      "WorkspaceFacts": {
+        "additionalProperties": false,
+        "properties": {
+          "key_in_use": {
+            "description": "A workspace has this key, so approving fails: deny it, naming another key",
+            "type": "boolean"
+          },
+          "looks_like": {
+            "$ref": "#/components/schemas/WorkspaceLike",
+            "description": "A workspace it could be taken for; absent when there is none, or when its key is used"
+          }
+        },
+        "required": [
+          "key_in_use"
+        ],
+        "type": "object"
+      },
       "WorkspaceGetOut": {
         "additionalProperties": false,
         "properties": {
@@ -27913,6 +27943,32 @@
         },
         "required": [
           "workspace"
+        ],
+        "type": "object"
+      },
+      "WorkspaceLike": {
+        "additionalProperties": false,
+        "properties": {
+          "key": {
+            "examples": [
+              "P8"
+            ],
+            "type": "string"
+          },
+          "name": {
+            "examples": [
+              "Project 8"
+            ],
+            "type": "string"
+          },
+          "same_name": {
+            "description": "It has the same name, letter case and spacing aside",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "key",
+          "name"
         ],
         "type": "object"
       },
@@ -51722,6 +51778,16 @@
             },
             "description": "Forbidden: access_required, csrf_failed, human_only"
           },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDocument"
+                }
+              }
+            },
+            "description": "Conflict: request_closed"
+          },
           "413": {
             "content": {
               "application/problem+json": {
@@ -51750,7 +51816,7 @@
                 }
               }
             },
-            "description": "Unprocessable Entity: idempotency_key_reused, invalid_reference, redaction_lint"
+            "description": "Unprocessable Entity: idempotency_key_reused, invalid_reference, not_proposable, proposal_mismatch, redaction_lint"
           },
           "429": {
             "content": {
@@ -51789,7 +51855,7 @@
             "session_cookie": []
           }
         ],
-        "summary": "Create a workspace with the Basic config; its first admin holds role owner",
+        "summary": "Create a workspace with the Basic config; its first admin holds role owner; an agent may propose it, for the person it names as admin to approve",
         "tags": [
           "workspace"
         ],
@@ -51801,6 +51867,7 @@
           "scope": "none",
           "floor": true,
           "stream": "instance",
+          "proposable": true,
           "key": "accepted",
           "errors": [
             "access_required",
@@ -51808,8 +51875,11 @@
             "human_only",
             "idempotency_key_reused",
             "invalid_reference",
+            "not_proposable",
+            "proposal_mismatch",
             "rate_limited",
             "redaction_lint",
+            "request_closed",
             "session_ended",
             "token_revoked",
             "too_large",
@@ -51820,7 +51890,8 @@
           "events": [
             "workspace.created",
             "config.changed",
-            "member.added"
+            "member.added",
+            "proposal.approved"
           ]
         }
       }
