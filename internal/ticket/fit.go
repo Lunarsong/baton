@@ -187,8 +187,8 @@ func fitRowShape(r *api.TicketRow, budget int) {
 // moved change, whole (R386), then its first wait's target, to NameBytes as
 // encoded (slice 2c plan, section 5), then a lean's lean_on, whole. A card
 // that lost any of these, or a name or a label, and keeps its whole title
-// says title_whole beside truncated; one whose title is cut says truncated
-// alone, so the mark takes no character of a title.
+// says title_whole beside truncated. One whose title is cut says truncated
+// alone, a title that would fit but for the mark's own bytes among them.
 func fitCard(c *api.Card) {
 	if guardRowFit.Off() {
 		return
@@ -226,7 +226,7 @@ func fitCard(c *api.Card) {
 	}
 	shape()
 	if c.Truncated && c.Title == title {
-		// The mark's own bytes may cut the title after all.
+		// The mark's own bytes may cut the title after all; it then goes.
 		c.TitleWhole = true
 		shape()
 		c.TitleWhole = c.Title == title
