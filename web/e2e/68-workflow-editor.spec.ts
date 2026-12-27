@@ -149,7 +149,8 @@ test('a removed state is one change, its moves listed under it, and a phone fold
   const has = (a: string, b: string) => d.workflow.transitions.some((e: any) => e.to === b && e.from.includes(a))
   const added = from.flatMap((a: string) => into.filter((b: string) => b !== a && !has(a, b)).map((b: string) => [a, b])).slice(0, 5)
   expect(added).toHaveLength(5)
-  for (const [a, b] of added) d.workflow.transitions.push({ from: [a], to: b })
+  // A person's moves: one an agent may make never folds.
+  for (const [a, b] of added) d.workflow.transitions.push({ from: [a], to: b, guards: { human_only: true } })
   const kept = JSON.stringify({ version: stored.config_version, draft: { cfg: d, map: { qa: initial } } })
   await page.addInitScript((v) => localStorage.setItem('baton.workflow-draft:PA', v), kept)
 

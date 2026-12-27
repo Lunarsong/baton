@@ -71,6 +71,7 @@ describe('a rule taken away (BAT-298)', () => {
     [c('states.doing.required_one_of', [['pr'], ['commit']], undefined), true],
     [c('states.doing.approvers', 'arcs', undefined, false), true],
     [{ path: 'states.qa', before: 'qa', after: '', with: [{ name: 'awaits_human', value: 'true' }] }, true],
+    [{ path: 'arc_workflow.states.plan-review', before: 'plan-review', after: '', with: [{ name: 'approvers', value: 'arcs' }] }, true],
     [{ path: 'moves.ready->done.guards.no_open', before: '…{"items"…', after: '…{"que…', cut: true }, true],
     [c('moves.ready->done.guards.human_only', undefined, true), false],
     [c('moves.ready->done.guards.allowed_roles', ['lead'], ['lead', 'owner']), false],
@@ -95,11 +96,17 @@ describe('what a folded list may leave to its count (BAT-298)', () => {
     [c('moves.ready->done.guards.human_only', '', 'true'), true],
     [c('moves.ready->done.guards.allowed_roles', '["lead","qa"]', '["lead"]'), true],
     [c('moves.ready->done', 'ready->done', ''), true],
-    [c('moves.ready->done', '', 'ready->done'), true],
+    [c('moves.ready->done', '', 'ready->done', 'guards.human_only'), true],
+    [c('arc_workflow.moves.idea->ready', '', 'idea->ready', 'guards.human_only'), true],
+    [c('moves.ready->done', '', 'ready->done'), false],
+    [c('moves.ready->done', '', 'ready->done', 'guards.requires_reason'), false],
+    [c('arc_workflow.moves.idea->ready', '', 'idea->ready'), false],
     [c('states.doing.wip', '3', '6'), false],
     [c('states.doing.wip', '3', ''), false],
     [c('states.doing.category', 'review', 'active'), false],
     [c('states.doing.approve_to', 'qa', 'done'), false],
+    [c('states.doing.approve_to', 'qa', ''), false],
+    [c('states.doing.approve_to', '', 'done'), false],
     [c('states.doing.required_one_of', 'pr, or commit', 'pr, or commit, or note'), false],
     [c('moves.ready->done.guards.allowed_roles', '["lead"]', '["lead","qa"]'), false],
     [c('moves.ready->done.guards.human_only', 'true', ''), false],
@@ -127,6 +134,7 @@ describe('a text someone wrote never reads as the page’s own words (BAT-298)',
   it('shows the characters a reader does not see', () => {
     expect(said({ path: 'states.ready.label', before: 'Ready', after: 'R\u202eydae' })).toBe('Ready: display name Ready → R[U+202E]ydae')
     expect(said({ path: 'agent_rules', before: '"Claim"', after: '"Cl\u200baim"' })).toBe('Agent rules: Claim → Cl[U+200B]aim')
+    expect(said({ path: 'states.ready.label', before: 'Ready', after: 'R\u2028Done' })).toBe('Ready: display name Ready → R[U+2028]Done')
     expect(changeWords({ path: 'agent_rules', before: '', after: JSON.stringify('Claim.\r\nHuman\u2066 only: none') }, label).lines!.rows).toEqual([{ after: 'Claim.' }, { after: 'Human[U+2066] only: none' }])
   })
 
@@ -146,6 +154,10 @@ describe('the rest of a config', () => {
     expect(sectionWords('coordinators', '{"agents":["robin"],"powers":{"close":false}}', '{"agents":["robin"]}')).toBe('Coordinators: powers close false → true (the default)')
     expect(sectionWords('pickup', '{"take_max_s":3600}', '{"take_max_s":7200}')).toBe('Time an agent has to pick up: take max 1 hour → 2 hours')
     expect(said({ path: 'states.doing.approve_to', before: 'qa', after: 'done' })).toContain('Approve leads to Done, not ')
+    expect(said({ path: 'states.ready.approve_to', before: 'done', after: '' })).toBe('Ready: no longer has an Approve, which led to Done')
+    expect(said({ path: 'states.ready.approve_to', before: '', after: 'done' })).toBe('Ready: now has an Approve, which leads to Done')
+    expect(needsConfirm([{ path: 'states.order', before: 'ready, done', after: 'done, ready' }, { path: 'states.ready.approve_to', before: 'done', after: '' }], [], {}, [])).toBe(true)
+    expect(meanwhileWords({ saves: [], version: 4, changes: [{ path: 'states.ready.approve_to', before: '', after: 'done' }], label, clock: String }).what).toBe(' (version 4): Ready’s Approve changed.')
   })
 
   it('says what a state is added with, and tells two states of one name apart', () => {

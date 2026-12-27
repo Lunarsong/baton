@@ -366,7 +366,7 @@ export function WarningList({ warnings, more, testid = 'wf-warnings' }: { warnin
 /** The rows a phone's review shows before "N more changes" (workflow-editor-phone.html). */
 const FOLDED_ROWS = 4
 
-/** The rows a folded list shows: the first four, and every later one that gives someone something (mayFold). */
+/** The rows a folded list shows: the first four, and every later one that takes a rule away or gives a right (mayFold). */
 const foldedRows = (changes: readonly Change[]) => changes.filter((c, i) => i < FOLDED_ROWS || !mayFold(c))
 
 /**

@@ -29,14 +29,16 @@ const names: Record<string, string> = { 'in-progress': 'Doing', 'in-review': 'In
 const label = (k: string) => names[k] ?? k
 
 // The drawn draft: 8 changes, In review's removal one of them with its 5 moves beneath.
+// The moves drawn in the fold are a person's: one an agent may make never folds.
+const people = [{ name: 'guards.human_only', value: 'true' }]
 const changes: Change[] = [
   { path: 'states.needs-design', before: '', after: 'needs-design' },
   { path: 'states.in-progress.label', before: 'In progress', after: 'Doing' },
   { path: 'states.in-review', before: 'in-review', after: '', moves: ['awaiting-approval->in-review', 'in-progress->in-review', 'in-review->awaiting-approval', 'in-review->in-progress', 'in-review->wont-fix'] },
   { path: 'moves.in-progress->awaiting-approval', before: '', after: 'in-progress->awaiting-approval' },
-  { path: 'moves.awaiting-approval->in-progress', before: '', after: 'awaiting-approval->in-progress' },
-  { path: 'moves.backlog->needs-design', before: '', after: 'backlog->needs-design' },
-  { path: 'moves.needs-design->ready', before: '', after: 'needs-design->ready' },
+  { path: 'moves.awaiting-approval->in-progress', before: '', after: 'awaiting-approval->in-progress', with: people },
+  { path: 'moves.backlog->needs-design', before: '', after: 'backlog->needs-design', with: people },
+  { path: 'moves.needs-design->ready', before: '', after: 'needs-design->ready', with: people },
   { path: 'moves.approved->done.guards.human_only', before: '', after: 'true' },
 ]
 
@@ -83,6 +85,18 @@ describe('ChangeList (R195)', () => {
     expect(list.querySelector('[data-testid="wf-changes-more"]')!.textContent).toBe('7 more changes, 3 of them new moves')
     // Its note stays beside a row that is drawn, whatever its place.
     expect(splitNotes([...changes, drop], [{ code: 'coordinator_move_added', field: drop.path, detail: '' }], true).placed).toHaveLength(1)
+  })
+
+  it('never folds a new move that an agent may make (BAT-298)', () => {
+    const host = document.createElement('div')
+    document.body.append(host)
+    const root = createRoot(host)
+    act(() => root.render(<ChangeList changes={[...changes, { path: 'moves.ready->done', before: '', after: 'ready->done', with: [{ name: 'guards.requires_reason', value: 'true' }] }]} more={0} label={label} fold />))
+    cleanup.push(() => act(() => root.unmount()))
+    const list = host.querySelector<HTMLUListElement>('[data-testid="wf-changes"]')!
+    expect(rows(list)).toHaveLength(5)
+    expect(rows(list)[4].textContent).toContain('Allows ready → done')
+    expect(list.querySelector('[data-testid="wf-changes-more"]')!.textContent).toBe('4 more changes, 3 of them new moves')
   })
 
   it('says a text’s change line by line, what the page left out of it not counted (BAT-176, BAT-298)', () => {
@@ -166,7 +180,7 @@ describe('the project workflow and what the check’s page did not hold (BAT-298
   })
 
   it('folds past four rows whichever workflow they are of', () => {
-    const host = draw(<ChangeList changes={[...changes.slice(0, 3), ...projects]} more={0} label={names} fold />)
+    const host = draw(<ChangeList changes={[...changes.slice(0, 3), projects[0], { ...projects[1], with: people }]} more={0} label={names} fold />)
     expect(rowsOf(host, 'wf-changes')).toHaveLength(3)
     expect(rowsOf(host, 'wf-changes-project')).toEqual(['~Changed: idea step → ready step: drops “Human only”', '1 more change, a new move'])
     act(() => host.querySelector<HTMLButtonElement>('[data-testid="wf-changes-more"]')!.click())

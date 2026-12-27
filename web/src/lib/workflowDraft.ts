@@ -376,17 +376,17 @@ type Row = { mark: '+' | '−' | '~'; text: string; sub?: string; lines?: { head
  */
 export function dropsRule(c: Change): boolean {
   const { state, move, member } = parts(c)
-  if (state && !member) return !c.after && !!c.with?.some((x) => x.name === 'awaits_human')
+  if (state && !member) return !c.after && !!c.with?.some((x) => x.name === 'awaits_human' || x.name === 'approvers')
   if (state) return stateDrops(member!, c.before ?? '', c.after ?? '')
   return !!move && !!member?.startsWith('guards.') && ruleDrops(member, c.before ?? '', c.after ?? '')
 }
 
 /**
  * Whether a folded list may leave a change to its "N more changes": one
- * that lets no one do more, a name, a description, an order, a rule or a
- * state added, a move taken away; and a move added, which the fold's own
- * line counts (newMoves). Every other row is drawn whatever its place, and
- * so is one this does not know (BAT-298).
+ * that lets no agent do more, a name, a description, an order, a rule or a
+ * state added, a move taken away; and a move added that is Human only,
+ * which the fold's own line counts (newMoves). Every other row is drawn
+ * whatever its place, and so is one this does not know (BAT-298).
  */
 export function mayFold(c: Change): boolean {
   const { state, move, member } = parts(c)
@@ -394,7 +394,7 @@ export function mayFold(c: Change): boolean {
   if (dropsRule(c)) return false
   if (state && !member || quiet(c)) return true
   if (state) return member === 'awaits_human' || member === 'required_fields' || (['approvers', 'required_one_of', 'wip'].includes(member!) && !before) || (member === 'wip' && +after > 0 && +after < +before)
-  if (move && !member) return true
+  if (move && !member) return !after || !!c.with?.some((x) => x.name === 'guards.human_only' && x.value === 'true')
   if (move && member === 'label') return !/^\s*approve\s*$/im.test(`${before}\n${after}`)
   return !!move && (member !== 'guards.allowed_roles' || !rolesGained(before, after))
 }

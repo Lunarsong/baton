@@ -31,7 +31,7 @@ const changes: Change[] = [
   shared,
   { path: 'moves.done->ready.guards.requires_reason', before: '', after: 'true' },
   { path: 'moves.in-progress->done', before: '', after: 'in-progress->done' },
-  { path: 'moves.ready->done', before: '', after: 'ready->done' },
+  { path: 'moves.ready->done', before: '', after: 'ready->done', with: [{ name: 'guards.human_only', value: 'true' }] },
 ]
 const check = { valid: true, problems: 0, config_version: 7, workspace: 'PA', violations: [], changes, changes_more: 2, effects: [], warnings: [{ code: 'coordinator_move_added', field: 'moves.ready->done', detail: 'the new people-only move from "Ready" to "Done" falls under the coordinator power other_moves, on in this config' }] } as unknown as ConfigValidateOut
 
