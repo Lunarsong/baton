@@ -560,7 +560,7 @@ export function AddConnectionDialog({
   const all = members.data?.members ?? []
   const agents = all.filter((m) => m.kind === 'agent')
   const humans = all.filter((m) => m.kind === 'human' && (m.access === 'admin' || m.access === 'member'))
-  const [agent, setAgent] = useState(preset ?? (newHandle ? OTHER_AGENT : ''))
+  const [agent, setAgent] = useState(preset ?? (newHandle !== undefined ? OTHER_AGENT : ''))
   const [otherHandle, setOtherHandle] = useState(newHandle ?? '')
   // Undefined until the person changes it: till then it is the workspace's default role for new agents (its config's default_role).
   const [typedRole, setRole] = useState<string>()

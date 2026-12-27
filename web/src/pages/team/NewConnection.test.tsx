@@ -221,6 +221,11 @@ describe('Add connection', () => {
     await press(again, 'Add connection')
     expect(sent.find((s) => s.path === joins[0])?.body.roles).toEqual(['builder'])
   })
+  it('opens on a new agent when A new agent… was chosen with nothing typed, and not on the first one the workspace has (BAT-304)', async () => {
+    const asksForItsHandle = async (newHandle?: string) =>
+      !!(await mount(<AddConnectionDialog ws="PA" newHandle={newHandle} title="Enrol an agent" onClose={() => {}} onAdded={() => {}} />)).querySelector('input[name="agent_handle"]')
+    expect([await asksForItsHandle(''), await asksForItsHandle()]).toEqual([true, false])
+  })
   it('gives an agent that has an account no second one, when the list of agents does not name it', async () => {
     accounts = ['impl-9', 'rev-1']
     expect(await typed('rev-1')).toEqual(joins)
