@@ -520,6 +520,8 @@ var neverStored = map[string]string{
 	"SimilarQuery.tests":                  "ticket.similar's query: a read, whose body is never stored or logged (find-step plan, section 2)",
 	"SimilarQuery.labels":                 "ticket.similar's query: a read, whose body is never stored or logged (find-step plan, section 2)",
 	"SimilarQuery.for":                    "ticket.similar's query: a read, whose body is never stored or logged (find-step plan, section 2)",
+	"SearchBody.ws":                       "a read: reads keep no record",
+	"SearchBody.words":                    "search.query's words: a read, whose body is never stored or logged (BAT-296)",
 	"AssigneeSuggestBody.text":            "assignee.suggest's query: a read, whose body is never stored or logged (BAT-225)",
 	"AssigneeSuggestBody.paths":           "assignee.suggest's query: a read, whose body is never stored or logged (BAT-225)",
 	"AssigneeSuggestBody.error":           "assignee.suggest's query: a read, whose body is never stored or logged (BAT-225)",

@@ -9,12 +9,12 @@ import (
 	"baton/internal/store"
 )
 
-// Module returns the package's plug-in for internal/app: the job that fills
+// Module returns the package's plug-in for internal/app: search.query, and the job that fills
 // the folded copy at the first start after the upgrade. It looks once a
 // second until nothing is left, then no more: only the migration and
 // Rebuild, neither beside a server, name a ticket to be filled.
 func Module() deps.Module {
-	return deps.Module{Name: "search", Jobs: func(d deps.Deps) []deps.Job {
+	return deps.Module{Name: "search", Bind: bind, Jobs: func(d deps.Deps) []deps.Job {
 		var done atomic.Bool
 		return []deps.Job{{Name: "search_fill", Every: time.Second, Run: func(ctx context.Context) error {
 			if done.Load() {

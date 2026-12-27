@@ -9,3 +9,15 @@ fail sqlite search_redact ./internal/search TestRedacted
 fail postgres search_redact ./internal/search TestRedacted
 fail sqlite search_check ./internal/search TestFill
 fail postgres search_check ./internal/search TestFill
+fail sqlite search_word_start ./internal/search TestQuery
+fail postgres search_word_start ./internal/search TestQuery
+fail sqlite search_member ./internal/search TestQueryAccess
+fail postgres search_member ./internal/search TestQueryAccess
+fail sqlite search_not_logged ./internal/search TestQueryNotLogged
+fail postgres search_not_logged ./internal/search TestQueryNotLogged
+fail sqlite search_turns ./internal/search TestQueryTurns
+fail postgres search_turns ./internal/search TestQueryTurns
+fail sqlite search_leave ./internal/search TestQueryTurns
+fail postgres search_leave ./internal/search TestQueryTurns
+fail sqlite search_fit ./internal/search TestGoldenSizesSearch
+fail postgres search_fit ./internal/search TestGoldenSizesSearch
