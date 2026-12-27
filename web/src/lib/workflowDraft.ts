@@ -10,7 +10,7 @@ import { guard } from './guard'
 import { sectionChangeWords } from './limits'
 import { listWords } from './rebase'
 import type { DiffChange } from './diff'
-import { moveRules, ruleChange, ruleDrops, sectionTexts, sectionWords, stateChange, stateDrops, stateMade, STATE_SETTING, textLines, type Label } from './ruleWords'
+import { bounded, moveRules, rolesGained, ruleChange, ruleDrops, sectionTexts, sectionWords, seen, stateChange, stateDrops, stateMade, STATE_SETTING, textLines, type Label } from './ruleWords'
 
 const roundtrip = guard('ui_roundtrip', "the editor writes each state back with its defaults filled in, so a save with no edit changes the stored config")
 const sharedSplit = guard('ui_shared_rule_split', "splitting one move off a rule several moves share changes the rule for all of them")
@@ -287,6 +287,8 @@ export async function everyChange<T extends Pick<ConfigValidateOut, 'changes' | 
 }
 
 const quietPath = /^(arc_workflow\.)?(states\.[^.]+\.(label|description)|states\.order)$/
+/** Whether a change is one of words or order alone; a state named "order", added or removed, is not. */
+const quiet = (c: Change) => quietPath.test(c.path) && !(parts(c).state && !parts(c).member)
 
 /**
  * Whether a save asks to be confirmed (R169 F16): only when it moves
@@ -300,7 +302,7 @@ const quietPath = /^(arc_workflow\.)?(states\.[^.]+\.(label|description)|states\
 export function needsConfirm(changes: readonly Change[], effects: readonly StateEffect[] | null | undefined, map: Record<string, string>, floor: readonly Violation[], more = 0): boolean {
   if (Object.keys(map).length || floor.length || more) return true
   if ((effects ?? []).some((e) => e.remapped || e.waits_added || e.waits_cancelled || e.fields_missing)) return true
-  return changes.some((c) => !quietPath.test(c.path))
+  return changes.some((c) => !quiet(c))
 }
 
 /**
@@ -329,9 +331,12 @@ export type SaidChange = Change & { untold?: boolean }
 export const ofProjects = (c: Pick<Change, 'path'>) => /^arc_workflow(\.|$)/.test(c.path)
 
 /** A change's path and the state, or the move and its member, it names; at is "arc_workflow." for the project workflow's. */
-function parts(path: string): { at: string; state?: string; move?: [string, string]; member?: string } {
-  const at = /^arc_workflow\./.exec(path)?.[0] ?? ''
-  const rest = path.slice(at.length)
+function parts(c: Pick<Change, 'path'> & Partial<Change>): { at: string; state?: string; move?: [string, string]; member?: string } {
+  const at = /^arc_workflow\./.exec(c.path)?.[0] ?? ''
+  const rest = c.path.slice(at.length)
+  // A state added or removed is named by its value: its key may be "order", or have a dot in it.
+  const whole = !c.before !== !c.after && (c.before || c.after)
+  if (whole && rest === `states.${whole}` && (c.with?.length || rest === 'states.order')) return { at, state: whole }
   let m = /^states\.([^.]+)(?:\.(\w+))?$/.exec(rest)
   if (m && rest !== 'states.order') return { at, state: m[1], member: m[2] }
   m = /^moves\.(.+?)->([^.]+)(?:\.(.+))?$/.exec(rest)
@@ -352,7 +357,9 @@ function parts(path: string): { at: string; state?: string; move?: [string, stri
  */
 export function changeWords(c: SaidChange, names: Label, effects?: readonly StateEffect[]): Row {
   const w = words(c, names, effects)
-  return c.cut ? { ...w, sub: [w.sub, 'Cut short: too long to show whole here, so more of it may differ.'].filter(Boolean).join('\n') } : w
+  const sub = c.cut ? [w.sub, 'Cut short: too long to show whole here, so more of it may differ.'].filter(Boolean).join('\n') : w.sub
+  const rows = w.lines?.rows.map((x) => ({ ...x, ...(x.before === undefined ? {} : { before: seen(x.before) }), ...(x.after === undefined ? {} : { after: seen(x.after) }) }))
+  return { mark: w.mark, text: seen(w.text), ...(sub ? { sub: seen(sub) } : {}), ...(rows ? { lines: { head: seen(w.lines!.head), rows } } : {}) }
 }
 
 /** A line of a text past this many characters is drawn short, with a way to see the whole of it. */
@@ -368,30 +375,51 @@ type Row = { mark: '+' | '−' | '~'; text: string; sub?: string; lines?: { head
  * since what it drops may be past the cut.
  */
 export function dropsRule(c: Change): boolean {
-  const { state, move, member } = parts(c.path)
+  const { state, move, member } = parts(c)
   if (state && !member) return !c.after && !!c.with?.some((x) => x.name === 'awaits_human')
   if (state) return stateDrops(member!, c.before ?? '', c.after ?? '')
   return !!move && !!member?.startsWith('guards.') && ruleDrops(member, c.before ?? '', c.after ?? '')
 }
 
-/** A text's change line by line, its old line over its new one, when both sides are there and one has a line break or is long. */
-const byLine = (head: string, before: string, after: string): Pick<Row, 'lines'> => (before && after && (/\n/.test(before + after) || Math.max(before.length, after.length) > LONG_LINE) ? { lines: { head, rows: textLines(before, after) } } : {})
+/**
+ * Whether a folded list may leave a change to its "N more changes": one
+ * that lets no one do more, a name, a description, an order, a rule or a
+ * state added, a move taken away; and a move added, which the fold's own
+ * line counts (newMoves). Every other row is drawn whatever its place, and
+ * so is one this does not know (BAT-298).
+ */
+export function mayFold(c: Change): boolean {
+  const { state, move, member } = parts(c)
+  const [before, after] = [c.before ?? '', c.after ?? '']
+  if (dropsRule(c)) return false
+  if (state && !member || quiet(c)) return true
+  if (state) return member === 'awaits_human' || member === 'required_fields' || (['approvers', 'required_one_of', 'wip'].includes(member!) && !before) || (member === 'wip' && +after > 0 && +after < +before)
+  if (move && !member) return true
+  if (move && member === 'label') return !/^\s*approve\s*$/im.test(`${before}\n${after}`)
+  return !!move && (member !== 'guards.allowed_roles' || !rolesGained(before, after))
+}
+
+/** How many of some changes each add a move. */
+export const newMoves = (changes: readonly Change[]) => changes.filter((c) => !!parts(c).move && !parts(c).member && !!c.after).length
+
+/** A text's change line by line, its old line over its new one, or the one side there is, when one has a line break or is long. */
+const byLine = (head: string, before: string, after: string): Pick<Row, 'lines'> => ((/\n/.test(before + after) || Math.max(before.length, after.length) > LONG_LINE) ? { lines: { head, rows: textLines(before, after) } } : {})
 
 function words(c: SaidChange, names: Label, effects?: readonly StateEffect[]): Row {
   const mark = !c.before ? '+' : !c.after ? '−' : '~'
   const [before, after] = [c.before ?? '', c.after ?? '']
-  const { at, state, move, member } = parts(c.path)
+  const { at, state, move, member } = parts(c)
   const project = !!at
-  const label = (key: string) => names(key, project)
+  const label = (key: string) => bounded(names(key, project))
   const State = project ? 'Step' : 'State'
   const row = (text: string, sub?: string): Row => (sub ? { mark, text, sub } : { mark, text })
   if (state && !member) {
-    if (mark === '+') return row(`${State} ${label(state)} added (key ${state})`, stateMade(c.with, label(state), state, label))
+    if (mark === '+') return row(`${State} ${label(state)} added (key ${state})`, stateMade(c.with, names(state, project), state, label))
     const fx = project ? undefined : effects?.find((e) => e.state === state && e.remapped && e.remap_to)
     const moves = c.moves ?? []
     return row(fx ? `State ${label(state)}, its ${plural(fx.remapped!, 'ticket')} to ${label(fx.remap_to!)}` : `${State} ${label(state)} removed`, moves.length ? `With its ${plural(moves.length, 'move')}: ${removedMoves(state, moves, label)}` : undefined)
   }
-  if (state) return { mark: '~', text: `${label(state)}: ${stateChange(member!, before, after)}`, ...(member === 'description' ? byLine(`${label(state)}: description`, before, after) : {}) }
+  if (state) return { mark: '~', text: `${label(state)}: ${stateChange(member!, before, after, label)}`, ...(member === 'description' ? byLine(`${label(state)}: description`, before, after) : {}) }
   if (c.path === `${at}states.order`) return { mark: '~', text: `${project ? 'Step' : 'Column'} order: ${after.split(', ').map(label).join(', ')}` }
   if (c.path === 'workflow.initial') return { mark: '~', text: `New tickets start in ${label(after)}, not ${label(before)}` }
   if (c.path === 'arc_workflow.initial') return { mark: '~', text: `New projects start in ${label(after)}, not ${label(before)}` }
@@ -431,19 +459,19 @@ export function theirChanges(changes: readonly Change[]): SaidChange[] {
   const swapped: SaidChange[] = changes.flatMap((c) => {
     const { moves, ...rest } = c
     const back = { ...rest, before: c.after, after: c.before }
-    const { at, move } = parts(c.path)
+    const { at, move } = parts(c)
     if (moves && move) return [{ ...back, moves }]
     return [back, ...(moves ?? []).map((k) => ({ path: `${at}moves.${k}`, before: '', after: k, untold: true }))]
   })
   // A state they removed, by key: where its change is in the list.
   const gone = new Map<string, number>()
   swapped.forEach((c, i) => {
-    const { at, state, member } = parts(c.path)
+    const { at, state, member } = parts(c)
     if (state && !member && !c.after) gone.set(at + state, i)
   })
   const out: SaidChange[] = []
   for (const c of swapped) {
-    const { at, move, member } = parts(c.path)
+    const { at, move, member } = parts(c)
     const i = move && !member && !c.after ? Math.min(gone.get(at + move[0]) ?? Infinity, gone.get(at + move[1]) ?? Infinity) : Infinity
     if (i === Infinity) out.push(c)
     else swapped[i].moves = [...(swapped[i].moves ?? []), c.before]
@@ -476,7 +504,7 @@ export function meanwhileWords(o: { saves: readonly SavedMeanwhile[]; version: n
   if (!o.changes) return { who, what: `${when}.` }
   if (o.changes.length === 0) return { who, what: `${when}, with no change to the states, moves or rules.` }
   const said = o.changes.slice(0, 3).map((c) => {
-    const { at, state, member } = parts(c.path)
+    const { at, state, member } = parts(c)
     const where = ofProjects(c) ? 'in the project workflow: ' : ''
     if (state && member) return `${where}${o.label(state, !!at)}’s ${STATE_SETTING[member] ?? member} changed`
     // A removed state's moves, beneath it in the review, are in its clause here, and a new move's rule; what a new state is made with is not.

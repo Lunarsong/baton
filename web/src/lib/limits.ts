@@ -299,7 +299,7 @@ export function sectionChangeWords(path: string, before: string, after: string):
     say('this workspace', a.workspace, b.workspace, n)
     for (const scope of ['roles', 'agents'] as const) {
       const [x, y] = [(a[scope] ?? {}) as Record<string, number>, (b[scope] ?? {}) as Record<string, number>]
-      for (const name of keys(x, y)) say(name, x[name], y[name], n)
+      for (const name of keys(x, y)) say(`the ${scope === 'roles' ? 'role' : 'agent'} ${name}`, x[name], y[name], n)
     }
   } else {
     for (const k of keys(a, b)) {

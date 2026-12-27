@@ -64,7 +64,7 @@ describe('ChangeList (R195)', () => {
     const list = render(true)
     expect(rows(list)).toHaveLength(4)
     const more = list.querySelector<HTMLButtonElement>('[data-testid="wf-changes-more"]')!
-    expect(more.textContent).toBe('4 more changes')
+    expect(more.textContent).toBe('4 more changes, 3 of them new moves')
     act(() => more.click())
     expect(rows(list)).toHaveLength(8)
     expect(list.querySelector('[data-testid="wf-changes-more"]')).toBeNull()
@@ -80,7 +80,7 @@ describe('ChangeList (R195)', () => {
     const list = host.querySelector<HTMLUListElement>('[data-testid="wf-changes"]')!
     expect(rows(list).map((li) => li.textContent).at(-1)).toBe('~Changed: Awaiting approval → approved: drops “Human only”')
     expect(rows(list)).toHaveLength(5)
-    expect(list.querySelector('[data-testid="wf-changes-more"]')!.textContent).toBe('7 more changes')
+    expect(list.querySelector('[data-testid="wf-changes-more"]')!.textContent).toBe('7 more changes, 3 of them new moves')
     // Its note stays beside a row that is drawn, whatever its place.
     expect(splitNotes([...changes, drop], [{ code: 'coordinator_move_added', field: drop.path, detail: '' }], true).placed).toHaveLength(1)
   })
@@ -168,7 +168,7 @@ describe('the project workflow and what the check’s page did not hold (BAT-298
   it('folds past four rows whichever workflow they are of', () => {
     const host = draw(<ChangeList changes={[...changes.slice(0, 3), ...projects]} more={0} label={names} fold />)
     expect(rowsOf(host, 'wf-changes')).toHaveLength(3)
-    expect(rowsOf(host, 'wf-changes-project')).toEqual(['~Changed: idea step → ready step: drops “Human only”', '1 more change'])
+    expect(rowsOf(host, 'wf-changes-project')).toEqual(['~Changed: idea step → ready step: drops “Human only”', '1 more change, a new move'])
     act(() => host.querySelector<HTMLButtonElement>('[data-testid="wf-changes-more"]')!.click())
     expect(rowsOf(host, 'wf-changes-project')).toHaveLength(2)
   })

@@ -3,8 +3,10 @@
 // reads a rule there in the words they set it with (BAT-298). Two values
 // that differ never read the same.
 import type { components } from '../api/schema'
+import { ABSENT } from './absent'
 import { isChange, lineChanges, type DiffChange } from './diff'
 import { plural } from './format'
+import { duration } from './limits'
 import { listWords } from './rebase'
 
 type Guards = components['schemas']['Guards']
@@ -46,16 +48,27 @@ const lower = (s: string) => s.slice(0, 1).toLowerCase() + s.slice(1)
 
 /** A name as written, in quotes when it would read as something else: "none", a number, two names. */
 function name(v: string): string {
-  return /^[\p{L}\p{N}…_][\p{L}\p{N}\p{M}…_.:/’+-]*( [\p{L}\p{N}\p{M}…_.:/’+-]+)*$/u.test(v) && !/(^| )(and|none|not set|true|false)( |$)|^\d+$/.test(v) ? v : JSON.stringify(v)
+  return /^[\p{L}\p{N}…_][\p{L}\p{N}\p{M}…_.:/’+-]*( [\p{L}\p{N}\p{M}…_.:/’+-]+)*$/u.test(v) && !/(^| )(and|none|not set|true|false)( |$)|^\d+$|[.:]( |$)/.test(v) ? v : JSON.stringify(v)
 }
 
 const names = (xs: readonly string[]) => listWords(xs.map(name))
 
-/** A text as written, or "none"; one that says "none" itself in quotes. */
+/** A text as written, or "none"; one that says "none" itself, or has an arrow as a change has, in quotes. */
 export function textWords(v: string | undefined): string {
   if (!v) return 'none'
-  return /^(none|".*")$/s.test(v) ? JSON.stringify(v) : v
+  return /^(none|".*")$|^[^\n]*→[^\n]*$/s.test(v) ? JSON.stringify(v) : v
 }
+
+/** A text with the page's own words after it, in quotes when it has a mark that would end it there, so it never reads as one of them (BAT-298). */
+export const bounded = (v: string) => (/[.:;,→“”"\n]|^\s|\s$/.test(v) ? JSON.stringify(v) : v)
+
+/**
+ * A text with each character a reader does not see, or that turns the line
+ * around (controls, bidirectional marks, zero-width ones, blank letters),
+ * drawn as its code: [U+202E]. The two joiners stay, as in a workspace's
+ * name: emoji and some scripts need them.
+ */
+export const seen = (v: string) => v.replace(/(?![\n\t\u200c\u200d]|\r\n)[\p{Cc}\p{Cf}\u115f\u1160\u3164\uffa0\u2800]/gu, (c) => `[U+${c.codePointAt(0)!.toString(16).toUpperCase().padStart(4, '0')}]`)
 
 /** A text's two sides, each as written; with line breaks each side starts a line. */
 export function textChange(before: string | undefined, after: string | undefined): string {
@@ -69,7 +82,8 @@ export function textChange(before: string | undefined, after: string | undefined
  * how many lines that is, they do not know.
  */
 export function textLines(before: string, after: string): DiffChange[] {
-  const rows = lineChanges(before.split(/\r?\n/), after.split(/\r?\n/))
+  const of = (v: string) => (v ? v.split(/\r?\n/) : [])
+  const rows = lineChanges(of(before), of(after))
   const from = before.startsWith('…') ? rows.findIndex(isChange) : 0
   const to = before.endsWith('…') ? rows.findLastIndex(isChange) + 1 : rows.length
   return rows.slice(Math.max(from, 0), to || rows.length)
@@ -100,9 +114,9 @@ function read(v: string | undefined): unknown {
 /** JSON cut short to fit the page, as text: with no escapes in it. */
 const asCut = (v: string) => v.replace(/\\n/g, '\n').replace(/\\(["\\])/g, '$1')
 
-/** A section that is a text, both sides; undefined where one is not, or was cut short. */
+/** A section that is a text, both sides, '' for none; undefined where one is not a text, or was cut short. */
 export function sectionTexts(before: string, after: string): [string, string] | undefined {
-  const [a, b] = [read(before), read(after)]
+  const [a, b] = [before, after].map((v) => (v ? read(v) : ''))
   return typeof a === 'string' && typeof b === 'string' ? [a, b] : undefined
 }
 
@@ -154,10 +168,16 @@ export function ruleDrops(member: string, before: string, after: string): boolea
   return lines(guard, a, '').some((x) => !is.includes(x))
 }
 
+/** Whether a move limited to some roles may be made by one more, or by any. */
+export function rolesGained(before: string, after: string): boolean {
+  const [a, b] = [read(before) as string[] | undefined, read(after) as string[] | undefined]
+  return !!before && (!b?.length || b.some((x) => !a?.includes(x)))
+}
+
 /** What a move is allowed with, beneath its row, in the dialog's two parts; a move with no rule says who may make it. */
 export function moveRules(made: readonly Setting[] | null | undefined, from: string, project?: boolean): string {
   const of = (n: string) => made?.find((x) => x.name === n)?.value ?? ''
-  const label = of('label') ? `Label: ${textWords(of('label'))}.` : ''
+  const label = of('label') ? `Label: ${bounded(textWords(of('label')))}.` : ''
   const roles = read(of('guards.allowed_roles')) as string[] | undefined
   const who = [...lines('human_only', read(of('guards.human_only')), from), roles?.length ? `${RULE.allowed_roles}: ${names(roles)}` : '']
   const before = (made ?? []).filter((x) => x.name.startsWith('guards.') && !/\.(human_only|allowed_roles)$/.test(x.name)).flatMap((x) => {
@@ -176,9 +196,10 @@ const approvers = (v: string) => (v === 'arcs' ? 'the projects approvers' : text
 const fields = (v: string) => (v ? v.split(', ') : [])
 
 /** A state's setting changed: "required fields adds goal". */
-export function stateChange(member: string, before: string, after: string): string {
+export function stateChange(member: string, before: string, after: string, label: (key: string) => string): string {
   const what = STATE_SETTING[member] ?? plain(member)
   if (member === 'awaits_human') return after === 'true' ? 'now awaits a human' : 'no longer awaits a human'
+  if (member === 'approve_to') return `Approve leads to ${label(after)}, not ${label(before)}`
   if (member === 'approvers') return `${what} ${approvers(before)} → ${approvers(after)}`
   if (member === 'required_fields') return `${what} ${listChange(fields(before), fields(after))}`
   return `${what}${textChange(before, after)}`
@@ -197,12 +218,12 @@ export function stateMade(made: readonly Setting[] | null | undefined, shown: st
   return made
     .flatMap(({ name: n, value: v }) => {
       if (n === 'after') return [v ? `After ${label(v)}` : 'First']
-      if (n === 'label') return v === shown && v !== key ? [] : [`Display name: ${textWords(v)}`]
+      if (n === 'label') return v === shown && v !== key ? [] : [`Display name: ${bounded(v)}`]
       if (n === 'awaits_human') return ['Awaits a human']
       if (n === 'approvers') return [`Approved by ${approvers(v)}`]
       if (n === 'required_fields') return [`Required fields: ${names(fields(v))}`]
       const what = STATE_SETTING[n] ?? plain(n)
-      return [`${what[0].toUpperCase()}${what.slice(1)}: ${textWords(v)}`]
+      return [`${what[0].toUpperCase()}${what.slice(1)}: ${n === 'required_one_of' ? v : bounded(v)}`]
     })
     .map((x) => `${x}.`)
     .join(' ')
@@ -213,7 +234,7 @@ export function stateMade(made: readonly Setting[] | null | undefined, shown: st
 /** A member's name in words: "decision kinds". */
 const plain = (key: string) => (/^[a-z]+(_[a-z]+)*$/.test(key) ? key.replace(/_/g, ' ') : name(key))
 
-const SECTION: Record<string, string> = { arc_type: 'The project type’s name', design_type: 'The document type’s name', arc_finished: 'When a project finishes' }
+const SECTION: Record<string, string> = { agents_may_shape: 'Agents shape projects', agents_may_save_docs: 'Agents may save changes to documents', answers_need_web: 'Answers need the web', behind_check_after_h: 'Hours before a ticket that did not move gets a Check row', pickup: 'Time an agent has to pick up', arc_type: 'The project type’s name', design_type: 'The document type’s name', arc_finished: 'When a project finishes' }
 
 type Obj = Record<string, unknown>
 const isObj = (v: unknown): v is Obj => typeof v === 'object' && v !== null && !Array.isArray(v)
@@ -230,7 +251,13 @@ function valueWords(v: unknown): string {
   return String(v)
 }
 
-function differences(at: string, a: unknown, b: unknown): string[] {
+/** What holds at a path of the config: its value, a length of time in words, or, with none, the default that holds then. */
+function holds(path: string, v: unknown): string {
+  if (v === undefined) return path in ABSENT ? `${holds(path, ABSENT[path])} (the default)` : 'not set'
+  return typeof v === 'number' && /_s$|\.(min_deadline|ratification_stands_after)$/.test(path) ? duration(v) : valueWords(v)
+}
+
+function differences(at: string, a: unknown, b: unknown, path: string): string[] {
   if (same(a, b)) return []
   const say = (what: string) => [at ? `${at} ${what}` : what]
   if (named(a) && named(b)) {
@@ -239,14 +266,14 @@ function differences(at: string, a: unknown, b: unknown): string[] {
     const rows = b.flatMap((y) => {
       const x = a.find((z) => key(z) === key(y))
       if (typeof y === 'string') return []
-      return x ? differences([at, name(y.name)].filter(Boolean).join(' '), x, y) : [`${name(y.name)}: ${valueWords(y)}`]
+      return x ? differences([at, name(y.name)].filter(Boolean).join(' '), x, y, path) : [`${name(y.name)}: ${valueWords(y)}`]
     })
     return [...(same(a.map(key), b.map(key)) ? [] : say(out)), ...rows]
   }
   if (texts(a) && texts(b)) return say(listChange(a, b))
-  if ((isObj(a) || a === undefined) && (isObj(b) || b === undefined) && at === '') return Object.keys({ ...a, ...b }).sort().flatMap((k) => differences(plain(k), a?.[k], b?.[k]))
-  if (isObj(a) && isObj(b)) return Object.keys({ ...a, ...b }).sort().flatMap((k) => differences(`${at} ${plain(k)}`, a[k], b[k]))
-  return say(`${valueWords(a)} → ${valueWords(b)}`)
+  if ((isObj(a) || a === undefined) && (isObj(b) || b === undefined) && (at === '' || path === 'coordinators.powers')) return Object.keys({ ...a, ...b }).sort().flatMap((k) => differences([at, plain(k).replace(/ s$/, '')].filter(Boolean).join(' '), a?.[k], b?.[k], `${path}.${k}`))
+  if (isObj(a) && isObj(b)) return Object.keys({ ...a, ...b }).sort().flatMap((k) => differences(`${at} ${plain(k)}`, a[k], b[k], `${path}.${k}`))
+  return say(`${holds(path, a)} → ${holds(path, b)}`)
 }
 
 /** A section of the config changed: "Labels: adds returns", "Fields: size max 40 → 80". */
@@ -254,8 +281,8 @@ export function sectionWords(path: string, before: string, after: string): strin
   const head = SECTION[path] ?? plain(path).replace(/^./, (c) => c.toUpperCase())
   const [a, b] = [read(before), read(after)]
   if ((before && a === undefined) || (after && b === undefined)) return `${head}: ${asCut(before) || 'none'} → ${asCut(after) || 'none'}`
-  if ((typeof a === 'string' || a === undefined) && (typeof b === 'string' || b === undefined)) return `${head}:${textChange(a, b)}`
-  const said = differences('', a, b)
+  if ((typeof a === 'string' || a === undefined) && (typeof b === 'string' || b === undefined) && !ABSENT[path]) return `${head}:${textChange(a, b)}`
+  const said = differences('', a, b, path)
   return `${head}: ${said.length ? said.join('; ') : `${valueWords(a)} → ${valueWords(b)}`}`
 }
 

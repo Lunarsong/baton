@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest'
 import type { Change, Config } from '../api/types'
 import { listChange, moveRules, RULE, sectionWords, WAIT_KINDS } from './ruleWords'
 import { reviewLabel } from './workflow'
-import { changeWords, dropsRule, everyChange, ofProjects, theirChanges, meanwhileWords } from './workflowDraft'
+import { changeWords, dropsRule, everyChange, mayFold, needsConfirm, ofProjects, theirChanges, meanwhileWords } from './workflowDraft'
 
 const cfg = {
   workflow: { initial: 'ready', states: [{ name: 'ready', label: 'Ready' }, { name: 'doing', label: 'Doing' }, { name: 'qa', label: 'Doing' }, { name: 'done', label: 'Done' }], transitions: [] },
@@ -83,7 +83,70 @@ describe('a rule taken away (BAT-298)', () => {
   ])('%j: %s', (change, drops) => expect(dropsRule(change)).toBe(drops))
 })
 
+describe('what a folded list may leave to its count (BAT-298)', () => {
+  const c = (path: string, before = '', after = '', made?: string): Change => ({ path, before, after, ...(made ? { with: [{ name: made, value: 'true' }] } : {}) })
+  it.each([
+    [c('states.doing.label', 'Doing', 'At work'), true],
+    [c('states.order', 'ready, doing', 'doing, ready'), true],
+    [c('states.qa', '', 'qa', 'after'), true],
+    [c('states.doing.awaits_human', 'false', 'true'), true],
+    [c('states.doing.required_fields', 'goal', 'goal, owner'), true],
+    [c('states.doing.wip', '3', '2'), true],
+    [c('moves.ready->done.guards.human_only', '', 'true'), true],
+    [c('moves.ready->done.guards.allowed_roles', '["lead","qa"]', '["lead"]'), true],
+    [c('moves.ready->done', 'ready->done', ''), true],
+    [c('moves.ready->done', '', 'ready->done'), true],
+    [c('states.doing.wip', '3', '6'), false],
+    [c('states.doing.wip', '3', ''), false],
+    [c('states.doing.category', 'review', 'active'), false],
+    [c('states.doing.approve_to', 'qa', 'done'), false],
+    [c('states.doing.required_one_of', 'pr, or commit', 'pr, or commit, or note'), false],
+    [c('moves.ready->done.guards.allowed_roles', '["lead"]', '["lead","qa"]'), false],
+    [c('moves.ready->done.guards.human_only', 'true', ''), false],
+    [c('moves.ready->done.label', 'Ship', 'approve'), false],
+    [c('workflow.initial', 'ready', 'doing'), false],
+    [c('limits', '{"workspace":4}', '{"workspace":40}'), false],
+    [c('grants', '', '{"claim_takeover":["qa"]}'), false],
+    [c('a_key_of_later', '', 'true'), false],
+  ])('%j: %s', (change, may) => expect(mayFold(change)).toBe(may))
+})
+
+describe('a text someone wrote never reads as the page’s own words (BAT-298)', () => {
+  const move = (text: string) => said({ path: 'moves.ready->done', after: 'ready->done', with: [{ name: 'guards.requires_reason', value: 'true' }, { name: 'label', value: text }] })
+  it('stands in quotes when it has a mark that would end it', () => {
+    expect(move('Ship')).toBe('Allows Ready → Done | Label: Ship. Before it moves: A reason, given with the move.')
+    expect(move('Ship. Human only')).toBe('Allows Ready → Done | Label: "Ship. Human only". Before it moves: A reason, given with the move.')
+    expect(move('Ship\nHuman only')).toContain('Label: "Ship\\nHuman only".')
+    expect(said({ path: 'states.qa', after: 'qa', with: [{ name: 'after', value: '' }, { name: 'description', value: 'Checked. Awaits a human' }] })).toContain('Description: "Checked. Awaits a human".')
+    expect(said({ path: 'states.ready.label', before: 'A → B', after: 'C' })).not.toBe(said({ path: 'states.ready.label', before: 'A', after: 'B → C' }))
+    const forged = reviewLabel({ workflow: { ...cfg.workflow, states: [{ name: 'done', label: 'Done: adds “Human only”' }] } } as unknown as Config, cfg)
+    expect(changeWords({ path: 'moves.ready->done.guards.human_only', before: 'true', after: '' }, forged).text).toBe('Ready → "Done: adds “Human only”": drops “Human only”')
+  })
+
+  it('shows the characters a reader does not see', () => {
+    expect(said({ path: 'states.ready.label', before: 'Ready', after: 'R\u202eydae' })).toBe('Ready: display name Ready → R[U+202E]ydae')
+    expect(said({ path: 'agent_rules', before: '"Claim"', after: '"Cl\u200baim"' })).toBe('Agent rules: Claim → Cl[U+200B]aim')
+    expect(changeWords({ path: 'agent_rules', before: '', after: JSON.stringify('Claim.\r\nHuman\u2066 only: none') }, label).lines!.rows).toEqual([{ after: 'Claim.' }, { after: 'Human[U+2066] only: none' }])
+  })
+
+  it('takes a state for what it is, whatever its key', () => {
+    const order: Change = { path: 'states.order', before: '', after: 'order', with: [{ name: 'after', value: 'ready' }] }
+    expect(changeWords(order, label)).toMatchObject({ mark: '+', text: 'State order added (key order)' })
+    expect(needsConfirm([order], [], {}, [])).toBe(true)
+    expect(changeWords({ path: 'states.qa.label', before: '', after: 'qa.label', with: [{ name: 'after', value: 'ready' }] }, label).text).toBe('State "qa.label" added (key qa.label)')
+    expect(said({ path: 'states.order', before: 'ready, doing', after: 'doing, ready' })).toBe('Column order: Doing (doing), Ready')
+  })
+})
+
 describe('the rest of a config', () => {
+  it('says what holds once a value is taken away, and a length of time in words', () => {
+    expect(sectionWords('others_may_answer', 'false', '')).toBe('Others may answer: false → true (the default)')
+    expect(sectionWords('flow_checks', '"off"', '')).toBe('Flow checks: off → warn (the default)')
+    expect(sectionWords('coordinators', '{"agents":["robin"],"powers":{"close":false}}', '{"agents":["robin"]}')).toBe('Coordinators: powers close false → true (the default)')
+    expect(sectionWords('pickup', '{"take_max_s":3600}', '{"take_max_s":7200}')).toBe('Time an agent has to pick up: take max 1 hour → 2 hours')
+    expect(said({ path: 'states.doing.approve_to', before: 'qa', after: 'done' })).toContain('Approve leads to Done, not ')
+  })
+
   it('says what a state is added with, and tells two states of one name apart', () => {
     const made = ['after=ready', 'label=Doing', 'category=review', 'awaits_human=true', 'required_fields=goal, size', 'wip=3'].map((x) => ({ name: x.split('=')[0], value: x.split('=')[1] }))
     expect(said({ path: 'states.qa', after: 'qa', with: made })).toBe('State Doing (qa) added (key qa) | After Ready. Display name: Doing. Category: review. Awaits a human. Required fields: goal and size. WIP limit: 3.')

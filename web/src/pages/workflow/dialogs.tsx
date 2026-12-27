@@ -8,7 +8,7 @@ import { isChange, type DiffChange } from '../../lib/diff'
 import { plural } from '../../lib/format'
 import { appliesWords } from '../../lib/limits'
 import { REVIEW_BY, RULE, unlisted, WAIT_KINDS, type Label } from '../../lib/ruleWords'
-import { changeWords, dropsRule, edgeOf, LONG_LINE, ofProjects } from '../../lib/workflowDraft'
+import { changeWords, edgeOf, LONG_LINE, mayFold, newMoves, ofProjects } from '../../lib/workflowDraft'
 import { Button } from '../../ui/Button'
 import { Checkbox, Switch } from '../../ui/Check'
 import { Dialog } from '../../ui/Dialog'
@@ -366,8 +366,8 @@ export function WarningList({ warnings, more, testid = 'wf-warnings' }: { warnin
 /** The rows a phone's review shows before "N more changes" (workflow-editor-phone.html). */
 const FOLDED_ROWS = 4
 
-/** The rows a folded list shows: the first four, and every later one that takes a rule away. */
-const foldedRows = (changes: readonly Change[]) => changes.filter((c, i) => i < FOLDED_ROWS || dropsRule(c))
+/** The rows a folded list shows: the first four, and every later one that gives someone something (mayFold). */
+const foldedRows = (changes: readonly Change[]) => changes.filter((c, i) => i < FOLDED_ROWS || !mayFold(c))
 
 /**
  * config.validate's coordinator_move_added warnings whose move is a row
@@ -406,12 +406,15 @@ function TextLines({ head, rows, fold }: { head: string; rows: DiffChange[]; fol
  * workflow's changes come last, under its name. A text with line breaks is
  * said line by line (BAT-176). fold, on a phone's review and in Approve
  * together, shows the first four, and any later one that takes a rule away
- * (BAT-298), then "N more changes", as drawn, which shows the rest.
+ * or gives a right (BAT-298), then "N more changes", as drawn, with how many of them are
+ * new moves, which shows the rest.
  */
 export function ChangeList({ changes, more, label, effects, fold, notes = [], Heading = 'h4' }: { changes: readonly Change[]; more: number; label: Label; effects?: readonly StateEffect[]; fold?: boolean; notes?: readonly Violation[]; Heading?: 'h3' | 'h4' }) {
   const [open, setOpen] = useState(false)
   const shown = fold && !open ? foldedRows(changes) : changes
   const folded = shown.length < changes.length
+  const left = changes.length + more - shown.length
+  const added = newMoves(changes) - newMoves(shown)
   const projects = shown.filter(ofProjects)
   const others = shown.filter((c) => !ofProjects(c))
   const row = (c: Change) => {
@@ -441,7 +444,8 @@ export function ChangeList({ changes, more, label, effects, fold, notes = [], He
   const rest = folded ? (
     <li>
       <Button variant="ghost" size="sm" className={s.dmore} onClick={() => setOpen(true)} data-testid="wf-changes-more">
-        {plural(changes.length + more - shown.length, 'more change')}
+        {plural(left, 'more change')}
+        {added > 0 && (added < left ? `, ${added} of them ${added === 1 ? 'a new move' : 'new moves'}` : left === 1 ? ', a new move' : ', all new moves')}
       </Button>
     </li>
   ) : (

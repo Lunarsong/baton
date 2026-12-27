@@ -60,13 +60,14 @@ test('a proposal’s page and Approve together say a workflow change as its revi
   await expect(card).not.toContainText(/workflow\.|\[\d+\]/)
   expect(await scrollsSideways(page)).toBe(false)
 
-  // Approve together: the first four rows and the rule taken away, the rest counted.
+  // Approve together: the first four rows, the rule taken away and the agent rules, the rest counted.
   await page.goto('/decide?tab=approve')
   await page.getByTestId('approve-batch-toggle').click()
   const long = page.locator(`[data-testid="proposal-card"][data-key="${key}"]`)
   await expect(long.getByTestId('wf-changes')).toContainText(dropped)
-  await expect(long.getByTestId('wf-changes').locator('[data-testid="wf-change-lines"]')).toHaveCount(0)
-  await expect(long.getByTestId('wf-changes-more')).toHaveText('2 more changes')
+  // What agents are told is a section, drawn whatever its place.
+  await expect(long.getByTestId('wf-changes').locator('[data-testid="wf-change-lines"]')).toHaveCount(1)
+  await expect(long.getByTestId('wf-changes-more')).toHaveText('1 more change')
   await expect(page.locator(`[data-testid="proposal-card"][data-key="${second}"]`).getByTestId('wf-changes')).toContainText('Up next: display name Ready → Up next')
   expect(await scrollsSideways(page)).toBe(false)
   expect(await rows(long)).toEqual(review)

@@ -173,11 +173,25 @@ describe('a config change’s list, as its review has it (BAT-298)', () => {
     expect(post).toHaveBeenLastCalledWith('/v1/workspaces/{ws}/config/validate', { params: { path: { ws: 'PA' } }, body: { config: proposed } })
   })
 
-  it('folds in Approve together, a rule taken away drawn whatever its place, and says how many more', () => {
-    const host = mount({ ...config, omitted: { changes: 2 } })
-    const rows = list(host)
-    expect(rows.slice(-2)).toEqual(['~Changed: Doing → Done: drops “Human only”', '3 more changes'])
-    expect(rows).toHaveLength(6)
+  const named = ['doing', 'done'].map((k) => ({ path: `states.${k}.description`, before: '', after: 'Said now' }))
+
+  it('folds in Approve together, a rule taken away and a section drawn whatever their place, and says how many more', () => {
+    const host = mount({ ...config, changes: [...config.changes!.slice(0, 4), ...named, ...config.changes!.slice(4)] })
+    expect(list(host).slice(-3)).toEqual(['~Changed: Priorities: adds high', '~Changed: Doing → Done: drops “Human only”', '2 more changes'])
+    expect(list(host)).toHaveLength(7)
+  })
+
+  it('reads a card cut to its 8 KB whole, and never says a change it left out is none', async () => {
+    const whole = { data: { proposal: config } } as unknown as { data: { items: typeof items } }
+    get.mockImplementation(async (path: unknown) => (path === '/v1/proposals/{key}' ? whole : { data: { items } }))
+    const host = mount({ ...config, body: undefined, changes: undefined, omitted: { changes: 6, body_bytes: 7000 } }, 'page')
+    expect(host.querySelector('[data-testid="proposal-no-change"]')).toBeNull()
+    expect(list(host)).toEqual(['and 6 more changes'])
+    await act(async () => {})
+    expect(get).toHaveBeenCalledWith('/v1/proposals/{key}', { params: { path: { key: 'PA-P1' }, query: { full: true } } })
+    expect(list(host)).toHaveLength(6)
+    expect(list(host)[0]).toBe('~Changed: Ready: display name To do → Ready')
+    get.mockImplementation(async () => ({ data: { items } }))
   })
 
   it('names the version in force once the config is read again, though an older one was read first', async () => {
@@ -198,6 +212,8 @@ describe('a config change’s list, as its review has it (BAT-298)', () => {
     const host = mount({ ...config, stale: true })
     expect(host.querySelector('[data-testid="proposal-against"]')!.textContent).toBe('Compared with the config in force now. It was made against version 3, so what was saved since shows here as undone.')
     expect(mount({ ...config, changes: undefined }).querySelector('[data-testid="proposal-no-change"]')!.textContent).toBe('Nothing: the config in force says the same already.')
+    const written = mount({ ...config, changes: undefined, diff: [{ path: 'workflow.transitions[0].to', before: 'doing', after: 'done' }] })
+    expect(written.querySelector('[data-testid="proposal-no-change"]')!.textContent).toBe('No changed state, move, rule or setting to list, though the config is written differently: the proposal’s JSON has it whole.')
     expect(mount({ ...config, changes: undefined, state: 'approved' }).querySelector('[data-testid="proposal-applied"]')!.textContent).toBe('Applied as config version 4. Open the workflow')
   })
 })

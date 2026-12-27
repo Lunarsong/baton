@@ -106,7 +106,7 @@ describe.each(Object.keys(reviews) as (keyof typeof reviews)[])('%s', (which) =>
     const d = await draw(which, true)
     expect(d.heading).toBe('Changes · 7')
     expect(d.rows()).toHaveLength(5)
-    expect(d.more()!.textContent).toBe('3 more changes')
+    expect(d.more()!.textContent).toBe('3 more changes, 1 of them a new move')
     // The warning of a move that is folded away is still said.
     expect(d.warnings()).not.toBe('')
     act(() => d.more()!.click())
