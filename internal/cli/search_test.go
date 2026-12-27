@@ -72,7 +72,7 @@ func TestSearch(t *testing.T) {
 
 	answer(api.SearchQueryOut{Rows: []api.SearchRow{}})
 	prints(search("gift"), "no ticket in your workspaces has all of these words\n")
-	prints(search("gift", "--ws", "PA", "--open"), "no open ticket in PA has all of these words\n")
+	prints(search("gift", "card", "--ws", "PA", "--open"), "no open ticket in PA has all of these words; try fewer of them, since a ticket must have each\n")
 	answer(api.SearchQueryOut{Rows: []api.SearchRow{}, Filling: true})
 	prints(search("gift"), "nothing found yet\n"+filling)
 

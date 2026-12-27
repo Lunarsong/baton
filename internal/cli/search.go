@@ -25,7 +25,8 @@ title, summary, entries, steps and fields (search.query), in every workspace
 you are in, closed tickets too. Case and accents do not count. A word of up to
 three letters is found at the start of a word, a longer one also inside, and a
 ticket's key puts that ticket first; then come the tickets whose title has the
-words, then the rest, each the one changed last first.
+words, then the rest, each the one changed last first. Documents, the
+questions and options of decisions, and archived workspaces are not looked in.
 
 Each row shows the ticket's key, state and title; beneath it where the words
 are, for an entry who wrote it and when, and the sentence around a word. The
@@ -107,7 +108,11 @@ func printSearch(w io.Writer, q *api.SearchBody, out *api.SearchQueryOut) error 
 		if q.Status != "" {
 			among = q.Status + " " + among
 		}
-		fmt.Fprintf(&b, "no %s has all of these words\n", among)
+		fmt.Fprintf(&b, "no %s has all of these words", among)
+		if len(strings.Fields(q.Words)) > 1 {
+			b.WriteString("; try fewer of them, since a ticket must have each")
+		}
+		b.WriteString("\n")
 	}
 	if out.NextCursor != "" {
 		fmt.Fprintf(&b, "More tickets have these words. For the next ones, run the same search with --cursor %s\n", out.NextCursor)
