@@ -40,11 +40,12 @@ async function allowFromSelected(page: Page, to: string) {
   await page.getByTestId('wf-rules-apply').click()
 }
 
-async function reviewAndSave(page: Page, confirm: boolean) {
+async function reviewAndSave(page: Page, confirm: boolean, reads: string[] = []) {
   await expect(page.getByTestId('wf-bar')).toContainText('nothing stops a save')
   await page.getByTestId('wf-review-open').click()
   const sheet = page.getByTestId('wf-review')
   await expect(sheet).toBeVisible()
+  for (const words of reads) await expect(page.getByTestId('wf-changes')).toContainText(words)
   await expect(page.getByTestId('wf-save')).toHaveText(confirm ? 'Save…' : 'Save')
   await page.getByTestId('wf-save').click()
   if (confirm) {
@@ -74,7 +75,8 @@ test('a state added on the map, then removed while it holds a ticket, strands no
   await col(page, initial).click()
   await allowFromSelected(page, 'Needs design')
   await expect(page.getByTestId('wf-sel')).toContainText('Needs design')
-  await reviewAndSave(page, true)
+  // What is new says what it is made with (BAT-298).
+  await reviewAndSave(page, true, ['State Needs design added (key needs-design)', 'Category: ', `Allows Needs design → ${initialLabel}`, 'No rules: anyone who may move tickets can make it.'])
   await expect(page.getByText(`Saved: version ${before.config_version + 1}.`, { exact: true })).toBeVisible()
   const added = await config(lead.web)
   expect(added.config_version).toBe(before.config_version + 1)

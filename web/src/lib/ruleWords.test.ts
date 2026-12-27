@@ -176,15 +176,15 @@ describe('two different changes', () => {
           return { path: `${at}moves.${move}`, before: '', after: move, with: [...(next(2) ? [{ name: 'label', value: of(TEXTS.slice(1)) }] : []), ...settings(GUARDS, 'guards.')] }
         case 2: {
           const guard = of(Object.keys(GUARDS))
-          return { path: `${at}moves.${move}.guards.${guard}`, before: GUARDS[guard][0], after: of(GUARDS[guard]), ...(next(3) ? {} : { moves: [move, 'qa->done'] }) }
+          return { path: `${at}moves.${move}.guards.${guard}`, before: of(GUARDS[guard]), after: of(GUARDS[guard]), ...(next(3) ? {} : { moves: [move, 'qa->done'] }) }
         }
         case 3: {
           const member = of(Object.keys(STATE))
-          return { path: `${at}states.${key}.${member}`, before: STATE[member][0], after: of(STATE[member]) }
+          return { path: `${at}states.${key}.${member}`, before: of(STATE[member]), after: of(STATE[member]) }
         }
       }
       const path = of(Object.keys(SECTIONS))
-      return { path, before: of(SECTIONS[path].slice(0, 2)), after: of(SECTIONS[path]) }
+      return { path, before: of(SECTIONS[path]), after: of(SECTIONS[path]) }
     }
     const read = (c: Change) => {
       // A state added is named as the proposal names it.
@@ -196,7 +196,7 @@ describe('two different changes', () => {
     const seen = new Map<string, string>()
     const same: string[] = []
     let n = 0
-    for (let i = 0; i < 20_000; i++) {
+    for (let i = 0; i < 60_000; i++) {
       const c = change()
       if (c.before === c.after) continue
       n++

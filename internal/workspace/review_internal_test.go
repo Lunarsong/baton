@@ -82,6 +82,25 @@ func TestReviewTellsTheConfig(t *testing.T) {
 	}
 }
 
+// TestReviewTellsWhichOfTwo (BAT-298): a text that repeats itself, changed
+// at one place or at another, is narrowed to as much as tells which.
+func TestReviewTellsWhichOfTwo(t *testing.T) {
+	const line = "the reviewer opens the branch and answers on the ticket; "
+	stored := strings.Repeat(line, 8)
+	listed := map[string]int{}
+	for i := range 8 {
+		next := strings.Repeat(line, i) + strings.Replace(line, "opens", "closes", 1) + strings.Repeat(line, 7-i)
+		c := workflow.Change{Path: "states.ready.description", Before: stored, After: next}.Narrowed()
+		if got := told(t, c.Path, stored, c.Before, c.After); got != next {
+			t.Errorf("line %d changed: %q → %q tells\n%s", i, c.Before, c.After, got)
+		}
+		if before, ok := listed[c.Before+" → "+c.After]; ok {
+			t.Errorf("lines %d and %d changed read the same: %q → %q", before, i, c.Before, c.After)
+		}
+		listed[c.Before+" → "+c.After] = i
+	}
+}
+
 // meaning is all a config says, by the names its changes have.
 func meaning(cfg workflow.Config) map[string]string {
 	out := map[string]string{"arc_workflow": "default"}
