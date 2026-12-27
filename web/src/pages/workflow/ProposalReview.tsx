@@ -12,10 +12,11 @@ import { api, call } from '../../api/client'
 import type { Config, ConfigValidateOut, ProposalView } from '../../api/types'
 import { Page } from '../../components/Page'
 import { proposalHeading } from '../../lib/proposalWhy'
-import { ago, plural } from '../../lib/format'
+import { ago } from '../../lib/format'
 import { useNow, usePhone } from '../../lib/hooks'
 import { useSubmit } from '../../lib/useSubmit'
-import { stateLabel } from '../../lib/workflow'
+import { reviewLabel } from '../../lib/workflow'
+import { everyChange } from '../../lib/workflowDraft'
 import { Alert } from '../../ui/Alert'
 import { Button } from '../../ui/Button'
 import { ErrorState } from '../../ui/ErrorState'
@@ -27,7 +28,7 @@ import { newProposalDraft, ProposalFacts, type ProposalDraft } from '../approve/
 import { DenyChoice, DENY_MAX } from '../approve/RequestCard'
 import { getProposal } from '../approve/requests'
 import { SendBar } from '../decide/SendBar'
-import { ChangeList, EffectList, splitNotes, violationWords } from './dialogs'
+import { ChangeList, EffectList, movesWords, splitNotes, violationWords, WarningList } from './dialogs'
 import { WorkflowMap } from './Map'
 import s from './Workflow.module.css'
 
@@ -44,6 +45,8 @@ export interface ProposalReviewProps {
   pkey: string
   /** The config stored now, and its version. */
   base: { cfg: Config; version: number }
+  /** The project workflow in force, for its steps' names. */
+  steps?: Config['workflow']
   counts: Record<string, number> | undefined
   /** Approved or denied from here. */
   onActed: () => void
@@ -85,13 +88,14 @@ function Review({ p, setP, draft, setDraft, crumbs, ...props }: ProposalReviewPr
   const send = useProposalSend({ p, setP: (v) => setP(typeof v === 'function' ? v(p) : v), draft, onActed: props.onActed, now })
   const body = p.body as ProposedConfig | undefined
   // A state's name as proposed, or as stored for one the proposal removes.
-  const label = (key: string) => (body?.config && stateLabel(body.config, key) !== key ? stateLabel(body.config, key) : stateLabel(base.cfg, key))
+  const label = reviewLabel(body?.config ?? base.cfg, base.cfg, props.steps)
   const [check, setCheck] = useState<ConfigValidateOut>()
   // Its changes against the config stored now, from the check a save runs.
   useEffect(() => {
     if (!body?.config) return
     let live = true
-    call(() => api.POST('/v1/workspaces/{ws}/config/validate', { params: { path: { ws } }, body: { config: body.config, ...(body.state_map ? { state_map: body.state_map } : {}) } })).then(
+    const sent = { config: body.config, ...(body.state_map ? { state_map: body.state_map } : {}) }
+    everyChange((full) => call(() => api.POST('/v1/workspaces/{ws}/config/validate', { params: { path: { ws }, ...(full ? { query: { full } } : {}) }, body: sent }))).then(
       (r) => live && setCheck(r),
       () => live && setCheck(undefined),
     )
@@ -110,7 +114,7 @@ function Review({ p, setP, draft, setDraft, crumbs, ...props }: ProposalReviewPr
   // A coordinator_move_added warning shows beside its move, when that row is drawn.
   const notes = splitNotes(changes, check?.warnings ?? [], phone)
   const nChanges = changes.length + (check?.changes_more ?? 0)
-  const tickets = (check?.effects ?? []).reduce((a, e) => a + (e.remapped ?? 0), 0)
+  const moves = movesWords((check?.effects ?? []).reduce((a, e) => a + (e.remapped ?? 0), 0), check?.effects_more)
   const deny = send.state === 'pending' && draft.choice === 'deny'
   const proposer = p.proposed.by?.handle ?? 'The proposer'
 
@@ -178,14 +182,8 @@ function Review({ p, setP, draft, setDraft, crumbs, ...props }: ProposalReviewPr
           <h3 className={s['rv-h']} id="wf-pr-fx">
             What approving does
           </h3>
-          {check && <EffectList effects={check.effects ?? []} label={label} />}
-          {notes.rest.length > 0 && (
-            <ul className={`${s.fx} ${s.warn}`} data-testid="wf-warnings">
-              {notes.rest.map((v, i) => (
-                <li key={i}>{violationWords(v)}</li>
-              ))}
-            </ul>
-          )}
+          {check && <EffectList effects={check.effects ?? []} more={check.effects_more} label={label} />}
+          {notes.rest.length + (check?.warnings_more ?? 0) > 0 && <WarningList warnings={notes.rest} more={check?.warnings_more} />}
         </section>
       </div>
       <ProposalOutcome p={p} now={now} error={send.error} />
@@ -217,7 +215,7 @@ function Review({ p, setP, draft, setDraft, crumbs, ...props }: ProposalReviewPr
               <DenyChoice choice={draft.choice} canApprove={!send.cannotApprove} locked={send.undo.waiting || send.busy} onChoice={(choice) => setDraft({ ...draft, choice })} />
             </>
           }
-          summary={deny ? `Deny ${p.key}` : `Approve ${p.key}: saves version ${base.version + 1}${tickets ? ` and moves ${plural(tickets, 'ticket')}` : ''}`}
+          summary={deny ? `Deny ${p.key}` : `Approve ${p.key}: saves version ${base.version + 1}${moves ? ` and ${moves}` : ''}`}
           problem={send.problem}
           canSend={!send.problem && !send.busy}
           waiting={send.undo.waiting}

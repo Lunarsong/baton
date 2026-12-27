@@ -6,7 +6,8 @@ import type { Change, Config, StateEffect, Transition, Violation } from '../../a
 import { Info, Warning } from '../../icons'
 import { plural } from '../../lib/format'
 import { appliesWords } from '../../lib/limits'
-import { changeWords, edgeOf } from '../../lib/workflowDraft'
+import { REVIEW_BY, RULE, unlisted, WAIT_KINDS, type Label } from '../../lib/ruleWords'
+import { changeWords, edgeOf, ofProjects } from '../../lib/workflowDraft'
 import { Button } from '../../ui/Button'
 import { Checkbox, Switch } from '../../ui/Check'
 import { Dialog } from '../../ui/Dialog'
@@ -15,10 +16,6 @@ import { projectWords } from '../../lib/problem'
 import { COORDINATOR_MOVE_ADDED, moveAddedWords } from '../../lib/coordinators'
 import { CATEGORIES } from './EditorTabs'
 import s from './Workflow.module.css'
-
-type Label = (key: string) => string
-
-const WAIT_KINDS = ['ticket', 'decision', 'question', 'approval', 'actor', 'role', 'external']
 
 export function RulesDialog({ cfg, from, to, label, readOnly, onApply, onClose }: { cfg: Config; from: string; to: string; label: Label; readOnly: boolean; onApply: (patch: Partial<Transition>) => void; onClose: () => void }) {
   const edge = edgeOf(cfg, from, to)?.edge
@@ -74,32 +71,32 @@ export function RulesDialog({ cfg, from, to, label, readOnly, onApply, onClose }
         <TextField label="Label (optional)" hint="The move’s button says this instead of the state’s name." value={name} disabled={readOnly} onChange={(e) => setName(e.target.value)} />
         <fieldset className={s.fields}>
           <legend>Who may make it</legend>
-          <Switch label="Human only" stateWord checked={!!g.human_only} disabled={readOnly} onChange={(e) => flip('human_only', e.target.checked)} />
-          <TextField label="Roles that may make it" hint="Comma-separated. None: anyone who may move tickets." value={roles} disabled={readOnly} onChange={(e) => setRoles(e.target.value)} />
+          <Switch label={RULE.human_only} stateWord checked={!!g.human_only} disabled={readOnly} onChange={(e) => flip('human_only', e.target.checked)} />
+          <TextField label={RULE.allowed_roles} hint="Comma-separated. None: anyone who may move tickets." value={roles} disabled={readOnly} onChange={(e) => setRoles(e.target.value)} />
         </fieldset>
         <fieldset className={s.fields}>
           <legend>Before it moves</legend>
-          <Checkbox label="A reason, given with the move" checked={!!g.requires_reason} disabled={readOnly} onChange={(e) => flip('requires_reason', e.target.checked)} />
-          <Checkbox label={`The summary edited since it entered ${label(from)}`} checked={!!g.requires_summary_edit} disabled={readOnly} onChange={(e) => flip('requires_summary_edit', e.target.checked)} />
-          <Checkbox label="A hand-off written" checked={!!g.requires_handoff} disabled={readOnly} onChange={(e) => flip('requires_handoff', e.target.checked)} />
+          <Checkbox label={RULE.requires_reason} checked={!!g.requires_reason} disabled={readOnly} onChange={(e) => flip('requires_reason', e.target.checked)} />
+          <Checkbox label={RULE.requires_summary_edit(label(from))} checked={!!g.requires_summary_edit} disabled={readOnly} onChange={(e) => flip('requires_summary_edit', e.target.checked)} />
+          <Checkbox label={RULE.requires_handoff} checked={!!g.requires_handoff} disabled={readOnly} onChange={(e) => flip('requires_handoff', e.target.checked)} />
           <Checkbox
-            label="A review by someone other than who did the work"
+            label={RULE.review_by_other}
             checked={!!g.review_by_other}
             disabled={readOnly}
             onChange={(e) => setG((x) => ({ ...x, review_by_other: e.target.checked ? 'session' : undefined }))}
           />
           {!!g.review_by_other && (
             <div className={s['review-by']} role="radiogroup" aria-label="Who may review" data-testid="wf-review-by">
-              <Opt name="review-by" checked={g.review_by_other === 'session'} disabled={readOnly} onChange={() => setG((x) => ({ ...x, review_by_other: 'session' }))} title="By another session" sub="An agent may review its own work in a separate pass." />
-              <Opt name="review-by" checked={g.review_by_other === true} disabled={readOnly} onChange={() => setG((x) => ({ ...x, review_by_other: true }))} title="By another person or agent" />
+              <Opt name="review-by" checked={g.review_by_other === 'session'} disabled={readOnly} onChange={() => setG((x) => ({ ...x, review_by_other: 'session' }))} title={REVIEW_BY.session} sub="An agent may review its own work in a separate pass." />
+              <Opt name="review-by" checked={g.review_by_other === true} disabled={readOnly} onChange={() => setG((x) => ({ ...x, review_by_other: true }))} title={REVIEW_BY.other} />
             </div>
           )}
-          <Checkbox label="No open findings: blocker and major" checked={findings} disabled={readOnly} onChange={(e) => setNoOpen({ findings: e.target.checked ? ['blocker', 'major'] : undefined })} />
-          <Checkbox label="Every item done or dropped" checked={items} disabled={readOnly} onChange={(e) => setNoOpen({ items: e.target.checked ? true : undefined })} />
-          <Checkbox label="The mover’s own open items settled" checked={!!g.settle_items} disabled={readOnly} onChange={(e) => flip('settle_items', e.target.checked)} />
-          <Checkbox label="No open questions" checked={questions} disabled={readOnly} onChange={(e) => setNoOpen({ questions: e.target.checked || undefined })} />
+          <Checkbox label={RULE.no_open.findings(g.no_open?.findings?.length ? g.no_open.findings : undefined)} checked={findings} disabled={readOnly} onChange={(e) => setNoOpen({ findings: e.target.checked ? ['blocker', 'major'] : undefined })} />
+          <Checkbox label={RULE.no_open.items(g.no_open?.items)} checked={items} disabled={readOnly} onChange={(e) => setNoOpen({ items: e.target.checked ? true : undefined })} />
+          <Checkbox label={RULE.settle_items} checked={!!g.settle_items} disabled={readOnly} onChange={(e) => flip('settle_items', e.target.checked)} />
+          <Checkbox label={RULE.no_open.questions} checked={questions} disabled={readOnly} onChange={(e) => setNoOpen({ questions: e.target.checked || undefined })} />
           <Checkbox
-            label="No open waits (a person may move anyway, on the record)"
+            label={RULE.no_open_waits(g.no_open_waits?.length ? g.no_open_waits : undefined)}
             checked={!!g.no_open_waits?.length}
             disabled={readOnly}
             onChange={(e) => setG((x) => ({ ...x, no_open_waits: e.target.checked ? (g0.no_open_waits?.length ? g0.no_open_waits : WAIT_KINDS) : undefined }))}
@@ -112,7 +109,7 @@ export function RulesDialog({ cfg, from, to, label, readOnly, onApply, onClose }
 
 export function SplitDialog({ from, to, shared, label, onEditAll, onSplit, onClose }: { from: string; to: string; shared: string[]; label: Label; onEditAll: () => void; onSplit: () => void; onClose: () => void }) {
   const [pick, setPick] = useState<'all' | 'one'>('all')
-  const rest = shared.filter((x) => x !== from).map(label)
+  const rest = shared.filter((x) => x !== from).map((x) => label(x))
   return (
     <Dialog
       title={`A rule ${shared.length} moves share`}
@@ -247,7 +244,10 @@ export interface ReviewProps {
   changes: readonly Change[]
   changesMore: number
   effects: readonly StateEffect[]
+  /** The states' effects and the warnings the page of the check did not hold. */
+  effectsMore?: number
   warnings: readonly Violation[]
+  warningsMore?: number
   violations: readonly Violation[]
   /** Goes to the problem's row in the editor. */
   onGo?: (v: Violation) => void
@@ -278,7 +278,7 @@ export function ReviewSheet(p: ReviewProps) {
         <>
           <span className={s.sendText} data-testid="wf-review-sum">
             <b>
-              {plural(n, 'change')}, {moved ? `moves ${plural(moved, 'ticket')}` : 'no ticket moves'}
+              {plural(n, 'change')}, {movesWords(moved, p.effectsMore) ?? 'no ticket moves'}
             </b>
             <span>
               Saved as version {p.version + 1}, {p.onTopOf ? `on top of ${p.onTopOf}` : 'as yours'}
@@ -306,7 +306,7 @@ export function ReviewSheet(p: ReviewProps) {
         <h3 className={s['rv-h']} id="wf-rv-fx">
           What it does to tickets
         </h3>
-        <EffectList effects={effects} label={label} />
+        <EffectList effects={effects} more={p.effectsMore} label={label} />
       </section>
       {violations.length > 0 && (
         <section aria-labelledby="wf-rv-bad">
@@ -328,22 +328,36 @@ export function ReviewSheet(p: ReviewProps) {
           </ul>
         </section>
       )}
-      {warnings.length > 0 && (
+      {warnings.length + (p.warningsMore ?? 0) > 0 && (
         <section aria-labelledby="wf-rv-wn">
           <h3 className={s['rv-h']} id="wf-rv-wn">
-            Warnings · {warnings.length}
+            Warnings · {warnings.length + (p.warningsMore ?? 0)}
           </h3>
-          <ul className={`${s.fx} ${s.warn}`} data-testid="wf-warnings">
-            {warnings.map((v, i) => (
-              <li key={i}>
-                <Warning size={14} />
-                <span>{violationWords(v)}</span>
-              </li>
-            ))}
-          </ul>
+          <WarningList warnings={warnings} more={p.warningsMore} />
         </section>
       )}
     </Dialog>
+  )
+}
+
+/** What a review says of the tickets moved: at least how many, when the check did not list every state's effects. */
+export function movesWords(moved: number, more = 0): string | undefined {
+  if (more) return `moves at least ${plural(moved, 'ticket')}`
+  return moved ? `moves ${plural(moved, 'ticket')}` : undefined
+}
+
+/** A review's warnings, and how many the check's page did not hold. */
+export function WarningList({ warnings, more, testid = 'wf-warnings' }: { warnings: readonly Violation[]; more?: number; testid?: string }) {
+  const said = [...warnings.map(violationWords), ...[unlisted(more, 'more warning')].filter((x) => x !== undefined)]
+  return (
+    <ul className={`${s.fx} ${s.warn}`} data-testid={testid}>
+      {said.map((t, i) => (
+        <li key={i}>
+          <Warning size={14} />
+          <span>{t}</span>
+        </li>
+      ))}
+    </ul>
   )
 }
 
@@ -352,9 +366,9 @@ const FOLDED_ROWS = 4
 
 /**
  * config.validate's coordinator_move_added warnings whose move is a row
- * the change list draws (the first four when folded), to show beside it;
- * the rest stay with the other warnings. An arc workflow's move, or one
- * past the list's end, has no row of its own.
+ * the change list draws (the first four when folded), to show beside it,
+ * a project workflow's among them; the rest, a move past the list's end,
+ * stay with the other warnings.
  */
 export function splitNotes(changes: readonly Change[], warnings: readonly Violation[], fold?: boolean): { placed: Violation[]; rest: Violation[] } {
   const rows = new Set((fold && changes.length > FOLDED_ROWS ? changes.slice(0, FOLDED_ROWS) : changes).map((c) => c.path))
@@ -366,69 +380,82 @@ export function splitNotes(changes: readonly Change[], warnings: readonly Violat
  * A config's changes against the stored one, marked + and − (the review's
  * and a proposal's). A removed state says where its tickets go, from the
  * effects, with the moves removed with it beneath, not counted again; an
- * edit to a rule several moves share is one row, with those moves beneath.
- * fold, on a phone's review, shows the first four and then "N more
- * changes", as drawn, which shows the rest.
+ * edit to a rule several moves share is one row, with those moves beneath;
+ * a state or a move added has what it is made with beneath. The project
+ * workflow's changes come last, under its name. fold, on a phone's review,
+ * shows the first four and then "N more changes", as drawn, which shows the
+ * rest.
  */
 export function ChangeList({ changes, more, label, effects, fold, notes = [] }: { changes: readonly Change[]; more: number; label: Label; effects?: readonly StateEffect[]; fold?: boolean; notes?: readonly Violation[] }) {
   const [open, setOpen] = useState(false)
   const folded = !!fold && !open && changes.length > FOLDED_ROWS
+  const shown = folded ? changes.slice(0, FOLDED_ROWS) : changes
+  const projects = shown.filter(ofProjects)
+  const others = shown.filter((c) => !ofProjects(c))
+  const row = (c: Change) => {
+    const w = changeWords(c, label, effects)
+    return (
+      <li key={c.path}>
+        <span className={s.dmark} aria-hidden="true">
+          {w.mark}
+        </span>
+        <span>
+          <span className="sr-only">{w.mark === '+' ? 'Added: ' : w.mark === '−' ? 'Removed: ' : 'Changed: '}</span>
+          {w.text}
+        </span>
+        {w.sub && <span className={s.dsub}>{w.sub}</span>}
+        {notes
+          .filter((v) => v.field === c.path)
+          .map((v, i) => (
+            <span key={i} className={s.dnote} data-testid="wf-change-coord">
+              <Warning size={12} aria-hidden="true" />
+              <span>{moveAddedWords(v)}</span>
+            </span>
+          ))}
+      </li>
+    )
+  }
+  const rest = folded ? (
+    <li>
+      <Button variant="ghost" size="sm" className={s.dmore} onClick={() => setOpen(true)} data-testid="wf-changes-more">
+        {plural(changes.length + more - FOLDED_ROWS, 'more change')}
+      </Button>
+    </li>
+  ) : (
+    more > 0 && <li className={s.dsub}>and {plural(more, 'more change')}</li>
+  )
   return (
-    <ul className={s.diff} data-testid="wf-changes">
-      {(folded ? changes.slice(0, FOLDED_ROWS) : changes).map((c) => {
-        const w = changeWords(c, label, effects)
-        return (
-          <li key={c.path}>
-            <span className={s.dmark} aria-hidden="true">
-              {w.mark}
-            </span>
-            <span>
-              <span className="sr-only">{w.mark === '+' ? 'Added: ' : w.mark === '−' ? 'Removed: ' : 'Changed: '}</span>
-              {w.text}
-            </span>
-            {w.sub && <span className={s.dsub}>{w.sub}</span>}
-            {notes
-              .filter((v) => v.field === c.path)
-              .map((v, i) => (
-                <span key={i} className={s.dnote} data-testid="wf-change-coord">
-                  <Warning size={12} aria-hidden="true" />
-                  <span>{moveAddedWords(v)}</span>
-                </span>
-              ))}
-          </li>
-        )
-      })}
-      {folded ? (
-        <li>
-          <Button variant="ghost" size="sm" className={s.dmore} onClick={() => setOpen(true)} data-testid="wf-changes-more">
-            {plural(changes.length + more - FOLDED_ROWS, 'more change')}
-          </Button>
-        </li>
-      ) : (
-        more > 0 && <li className={s.dsub}>and {plural(more, 'more change')}</li>
+    <>
+      {(others.length > 0 || !projects.length) && (
+        <ul className={s.diff} data-testid="wf-changes">
+          {others.map(row)}
+          {!projects.length && rest}
+        </ul>
       )}
-    </ul>
+      {projects.length > 0 && (
+        <>
+          <h4 className={s['rv-h']}>Project workflow</h4>
+          <ul className={s.diff} aria-label="Changes to the project workflow" data-testid="wf-changes-project">
+            {projects.map(row)}
+            {rest}
+          </ul>
+        </>
+      )}
+    </>
   )
 }
 
-/** What a config does to tickets, in words with their keys. */
-export function EffectList({ effects, label }: { effects: readonly StateEffect[]; label: Label }) {
-  const fx = effects.flatMap((e) => effectWords(e, label))
+/** What a config does to tickets, in words with their keys, and how many states' effects the check's page did not hold. */
+export function EffectList({ effects, more, label }: { effects: readonly StateEffect[]; more?: number; label: Label }) {
+  const fx = [...effects.flatMap((e) => effectWords(e, label)), ...[unlisted(more, 'more state')].filter((x) => x !== undefined)]
   return (
     <ul className={s.fx} data-testid="wf-effects">
-      {fx.length ? (
-        fx.map((t) => (
-          <li key={t}>
-            <Info size={14} />
-            <span>{t}</span>
-          </li>
-        ))
-      ) : (
-        <li>
+      {(fx.length ? fx : ['No ticket moves, gets a wait or shows fields missing.']).map((t) => (
+        <li key={t}>
           <Info size={14} />
-          <span>No ticket moves, gets a wait or shows fields missing.</span>
+          <span>{t}</span>
         </li>
-      )}
+      ))}
     </ul>
   )
 }
@@ -437,7 +464,7 @@ export function violationWords(v: Violation): string {
   return projectWords(v.detail) || [v.code.replace(/_/g, ' '), v.field].filter(Boolean).join(': ')
 }
 
-export function ConfirmDialog({ changes, effects, label, busy, onSave, onClose, floor = [] }: { changes: readonly Change[]; effects: readonly StateEffect[]; label: Label; busy: boolean; onSave: () => void; onClose: () => void; floor?: readonly Violation[] }) {
+export function ConfirmDialog({ changes, effects, label, busy, onSave, onClose, floor = [], effectsMore }: { changes: readonly Change[]; effects: readonly StateEffect[]; effectsMore?: number; label: Label; busy: boolean; onSave: () => void; onClose: () => void; floor?: readonly Violation[] }) {
   const fx = effects.flatMap((e) => effectWords(e, label))
   const waits = effects.reduce((a, e) => a + (e.waits_added ?? 0), 0)
   const applies = appliesWords(changes)
@@ -466,8 +493,7 @@ export function ConfirmDialog({ changes, effects, label, busy, onSave, onClose, 
         </ul>
       )}
       <p>
-        {fx.length ? fx.join(' ') : 'No ticket moves.'}
-        {waits ? '' : ' Adds no approval waits.'}
+        {effectsMore ? [...fx, unlisted(effectsMore, 'more state')].join(' ') : `${fx.length ? fx.join(' ') : 'No ticket moves.'}${waits ? '' : ' Adds no approval waits.'}`}
       </p>
       {applies.lines.length > 0 && (
         <p className={s.effect} data-testid="wf-confirm-applies">

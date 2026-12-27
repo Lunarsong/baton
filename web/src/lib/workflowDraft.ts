@@ -4,11 +4,12 @@
 // sections the editor does not show (templates, attachments, fields and the
 // rest) pass through untouched. Every function here is pure: it returns a
 // new config and never changes the one it is given.
-import type { Change, Config, State, StateEffect, Transition, Violation } from '../api/types'
+import type { Change, Config, ConfigValidateOut, State, StateEffect, Transition, Violation } from '../api/types'
 import { plural } from './format'
 import { guard } from './guard'
 import { sectionChangeWords } from './limits'
 import { listWords } from './rebase'
+import { moveRules, ruleChange, sectionWords, stateChange, stateMade, STATE_SETTING, type Label } from './ruleWords'
 
 const roundtrip = guard('ui_roundtrip', "the editor writes each state back with its defaults filled in, so a save with no edit changes the stored config")
 const sharedSplit = guard('ui_shared_rule_split', "splitting one move off a rule several moves share changes the rule for all of them")
@@ -271,7 +272,20 @@ export function approvingEdges(cfg: Config, state: string): Transition[] {
   return (cfg.workflow.transitions ?? []).filter((e) => e.guards?.human_only && e.to !== state && (e.from ?? []).includes(state) && byName.has(e.to) && !isTerminal(byName.get(e.to)?.category))
 }
 
-const quietPath = /^(states\.[^.]+\.(label|description)|states\.order)$/
+/**
+ * A check with every change it can list: when the first answer leaves some
+ * out, its list comes from one asked for in full, and its effects and
+ * warnings stay the first answer's, which a longer list would push off the
+ * page.
+ */
+export async function everyChange<T extends Pick<ConfigValidateOut, 'changes' | 'changes_more' | 'config_version'>>(ask: (full: boolean) => Promise<T>): Promise<T> {
+  const first = await ask(false)
+  if (!first.changes_more) return first
+  const all = await ask(true).catch(() => first)
+  return all.config_version === first.config_version && (all.changes ?? []).length > (first.changes ?? []).length ? { ...first, changes: all.changes, changes_more: all.changes_more } : first
+}
+
+const quietPath = /^(arc_workflow\.)?(states\.[^.]+\.(label|description)|states\.order)$/
 
 /**
  * Whether a save asks to be confirmed (R169 F16): only when it moves
@@ -279,16 +293,14 @@ const quietPath = /^(states\.[^.]+\.(label|description)|states\.order)$/
  * authority. A save of labels, descriptions and the columns' order alone
  * saves after the review with one more click. A save that lowers the
  * human-only floor (floor, config.validate's floor_lowered warnings) always
- * asks (R398).
+ * asks (R398), and so does one with changes or effects the page did not
+ * list (more).
  */
-export function needsConfirm(changes: readonly Change[], effects: readonly StateEffect[] | null | undefined, map: Record<string, string>, floor: readonly Violation[]): boolean {
-  if (Object.keys(map).length || floor.length) return true
+export function needsConfirm(changes: readonly Change[], effects: readonly StateEffect[] | null | undefined, map: Record<string, string>, floor: readonly Violation[], more = 0): boolean {
+  if (Object.keys(map).length || floor.length || more) return true
   if ((effects ?? []).some((e) => e.remapped || e.waits_added || e.waits_cancelled || e.fields_missing)) return true
   return changes.some((c) => !quietPath.test(c.path))
 }
-
-/** A state's setting in words: "display name", "WIP limit". */
-const stateSetting: Record<string, string> = { label: 'display name', description: 'description', category: 'category', awaits_human: 'awaits a human', required_fields: 'required fields', required_one_of: 'field sets', wip: 'WIP limit' }
 
 /**
  * The moves removed with a state, in words, both ways of one pair joined:
@@ -309,46 +321,67 @@ function removedMoves(state: string, moves: readonly string[], label: (key: stri
   return listWords(out)
 }
 
+/** A change as the review says it; untold marks a move whose rule the check did not send. */
+export type SaidChange = Change & { untold?: boolean }
+
+/** Whether a change is one to the project workflow. */
+export const ofProjects = (c: Pick<Change, 'path'>) => /^arc_workflow(\.|$)/.test(c.path)
+
+/** A change's path and the state, or the move and its member, it names; at is "arc_workflow." for the project workflow's. */
+function parts(path: string): { at: string; state?: string; move?: [string, string]; member?: string } {
+  const at = /^arc_workflow\./.exec(path)?.[0] ?? ''
+  const rest = path.slice(at.length)
+  let m = /^states\.([^.]+)(?:\.(\w+))?$/.exec(rest)
+  if (m && rest !== 'states.order') return { at, state: m[1], member: m[2] }
+  m = /^moves\.(.+?)->([^.]+)(?:\.(.+))?$/.exec(rest)
+  return m ? { at, move: [m[1], m[2]], member: m[3] } : { at }
+}
+
 /**
- * A change's path in words for the review: "In review: display name". A
- * removed state says where its tickets go, from the effects, and lists the
- * moves removed with it beneath, which are not counted again (2d.md, "How
- * changes are counted"): "State In review, its 2 tickets to Doing", "With
- * its 5 moves: …". So does an edit to a rule several moves share: "3 moves
- * that share a rule: human only none → true", "On Ready → Won’t fix, …"; the
- * rule may have more moves, which keep it as it was.
+ * A change in words for the review: "In review: display name In review →
+ * Check". A state or a move added says what it is made with beneath, in the
+ * words of the rule's dialog (lib/ruleWords). A removed state says where its
+ * tickets go, from the effects, and lists the moves removed with it beneath,
+ * which are not counted again (2d.md, "How changes are counted"): "State In
+ * review, its 2 tickets to Doing", "With its 5 moves: …". So does an edit to
+ * a rule several moves share: "3 moves that share a rule: adds “Human
+ * only”", "On Ready → Won’t fix, …"; the rule may have more moves, which
+ * keep it as it was. A project workflow's states are its steps; its rows
+ * stand under its name (ofProjects). A change cut to fit the page says so.
  */
-export function changeWords(c: Change, label: (key: string) => string, effects?: readonly StateEffect[]): { mark: '+' | '−' | '~'; text: string; sub?: string } {
+export function changeWords(c: SaidChange, names: Label, effects?: readonly StateEffect[]): Row {
+  const w = words(c, names, effects)
+  return c.cut ? { ...w, sub: [w.sub, 'Cut short: too long to show whole here, so more of it may differ.'].filter(Boolean).join('\n') } : w
+}
+
+type Row = { mark: '+' | '−' | '~'; text: string; sub?: string }
+
+function words(c: SaidChange, names: Label, effects?: readonly StateEffect[]): Row {
   const mark = !c.before ? '+' : !c.after ? '−' : '~'
-  const p = c.path
-  let m = /^states\.([^.]+)$/.exec(p)
-  if (m && mark === '+') return { mark, text: `State ${label(m[1])} added (key ${m[1]})` }
-  if (m) {
-    const state = m[1]
-    const fx = effects?.find((e) => e.state === state && e.remapped && e.remap_to)
-    const text = fx ? `State ${label(state)}, its ${plural(fx.remapped!, 'ticket')} to ${label(fx.remap_to!)}` : `State ${label(state)} removed`
+  const [before, after] = [c.before ?? '', c.after ?? '']
+  const { at, state, move, member } = parts(c.path)
+  const project = !!at
+  const label = (key: string) => names(key, project)
+  const State = project ? 'Step' : 'State'
+  const row = (text: string, sub?: string): Row => (sub ? { mark, text, sub } : { mark, text })
+  if (state && !member) {
+    if (mark === '+') return row(`${State} ${label(state)} added (key ${state})`, stateMade(c.with, label(state), state, label))
+    const fx = project ? undefined : effects?.find((e) => e.state === state && e.remapped && e.remap_to)
     const moves = c.moves ?? []
-    return moves.length ? { mark, text, sub: `With its ${plural(moves.length, 'move')}: ${removedMoves(state, moves, label)}` } : { mark, text }
+    return row(fx ? `State ${label(state)}, its ${plural(fx.remapped!, 'ticket')} to ${label(fx.remap_to!)}` : `${State} ${label(state)} removed`, moves.length ? `With its ${plural(moves.length, 'move')}: ${removedMoves(state, moves, label)}` : undefined)
   }
-  m = /^states\.([^.]+)\.(\w+)$/.exec(p)
-  if (m) {
-    // Each value as written; a value with line breaks keeps them, each side starting a line.
-    const lines = /\n/.test(`${c.before ?? ''}${c.after ?? ''}`)
-    return { mark: '~', text: `${label(m[1])}: ${stateSetting[m[2]] ?? m[2]}${lines ? '\n' : ' '}${c.before || 'none'}${lines ? '\n→ ' : ' → '}${c.after || 'none'}` }
-  }
-  if (p === 'states.order') return { mark: '~', text: `Column order: ${c.after}` }
-  if (p === 'workflow.initial') return { mark: '~', text: `New tickets start in ${label(c.after)}, not ${label(c.before)}` }
-  m = /^moves\.(.+?)->([^.]+)$/.exec(p)
-  if (m) return { mark, text: `${mark === '−' ? 'Stops allowing' : 'Allows'} ${label(m[1])} → ${label(m[2])}` }
-  m = /^moves\.(.+?)->([^.]+)\.(.+)$/.exec(p)
-  if (m) {
-    const said = `${m[3].replace(/^guards\./, '').replace(/_/g, ' ')} ${c.before || 'none'} → ${c.after || 'none'}`
+  if (state) return { mark: '~', text: `${label(state)}: ${stateChange(member!, before, after)}` }
+  if (c.path === `${at}states.order`) return { mark: '~', text: `${project ? 'Step' : 'Column'} order: ${after.split(', ').map(label).join(', ')}` }
+  if (c.path === 'workflow.initial') return { mark: '~', text: `New tickets start in ${label(after)}, not ${label(before)}` }
+  if (c.path === 'arc_workflow.initial') return { mark: '~', text: `New projects start in ${label(after)}, not ${label(before)}` }
+  if (c.path === 'arc_workflow') return { mark: '~', text: after === 'own' ? 'Kept as the workspace’s own: it no longer follows Baton’s default' : 'Back to Baton’s default, which the workspace follows from now on' }
+  if (move && !member) return row(`${mark === '−' ? 'Stops allowing' : 'Allows'} ${label(move[0])} → ${label(move[1])}`, mark === '+' && !c.untold ? moveRules(c.with, label(move[0]), project) : undefined)
+  if (move) {
     const on = (c.moves ?? []).map((k) => k.split('->').map(label).join(' → '))
-    return on.length > 1 ? { mark: '~', text: `${on.length} moves that share a rule: ${said}`, sub: `On ${listWords(on)}` } : { mark: '~', text: `${label(m[1])} → ${label(m[2])}: ${said}` }
+    const said = ruleChange(member!, before, after, on.length > 1 ? `the ${State.toLowerCase()} it leaves` : label(move[0]), project)
+    return on.length > 1 ? { mark: '~', text: `${on.length} moves that share a rule: ${said}`, sub: `On ${listWords(on)}` } : { mark: '~', text: `${label(move[0])} → ${label(move[1])}: ${said}` }
   }
-  const section = sectionChangeWords(p, c.before ?? '', c.after ?? '')
-  if (section) return { mark: '~', text: section }
-  return { mark, text: `${p}: ${c.before || 'none'} → ${c.after || 'none'}` }
+  return { mark: '~', text: (c.cut ? undefined : sectionChangeWords(c.path, before, after)) ?? sectionWords(c.path, before, after) }
 }
 
 /**
@@ -369,26 +402,29 @@ export function sameConfig(a: Config, b: Config): boolean {
  * it as a change of its own; a move removed with a state they removed is
  * listed in that state's moves, under the first of its ends in the list,
  * and is not a change of its own; an edit to a rule several moves share
- * keeps its moves.
+ * keeps its moves. A move added with a state is untold: the check names it
+ * without its rule.
  */
-export function theirChanges(changes: readonly Change[]): Change[] {
-  const swapped: Change[] = changes.flatMap((c) => {
-    const back = { path: c.path, before: c.after, after: c.before }
-    if (c.moves && c.path.startsWith('moves.')) return [{ ...back, moves: c.moves }]
-    return [back, ...(c.moves ?? []).map((k) => ({ path: `moves.${k}`, before: '', after: k }))]
+export function theirChanges(changes: readonly Change[]): SaidChange[] {
+  const swapped: SaidChange[] = changes.flatMap((c) => {
+    const { moves, ...rest } = c
+    const back = { ...rest, before: c.after, after: c.before }
+    const { at, move } = parts(c.path)
+    if (moves && move) return [{ ...back, moves }]
+    return [back, ...(moves ?? []).map((k) => ({ path: `${at}moves.${k}`, before: '', after: k, untold: true }))]
   })
   // A state they removed, by key: where its change is in the list.
   const gone = new Map<string, number>()
   swapped.forEach((c, i) => {
-    const m = /^states\.([^.]+)$/.exec(c.path)
-    if (m && !c.after) gone.set(m[1], i)
+    const { at, state, member } = parts(c.path)
+    if (state && !member && !c.after) gone.set(at + state, i)
   })
-  const out: Change[] = []
+  const out: SaidChange[] = []
   for (const c of swapped) {
-    const m = c.after ? null : /^moves\.(.+?)->([^.]+)$/.exec(c.path)
-    const at = m ? Math.min(gone.get(m[1]) ?? Infinity, gone.get(m[2]) ?? Infinity) : Infinity
-    if (at === Infinity) out.push(c)
-    else swapped[at].moves = [...(swapped[at].moves ?? []), c.before]
+    const { at, move, member } = parts(c.path)
+    const i = move && !member && !c.after ? Math.min(gone.get(at + move[0]) ?? Infinity, gone.get(at + move[1]) ?? Infinity) : Infinity
+    if (i === Infinity) out.push(c)
+    else swapped[i].moves = [...(swapped[i].moves ?? []), c.before]
   }
   return out
 }
@@ -403,7 +439,7 @@ export type SavedMeanwhile = { who: string; yours?: boolean; at: number }
  * workflow while you worked", " (version 13, 10:42): Done’s description
  * changed."). changes is undefined when what changed could not be read.
  */
-export function meanwhileWords(o: { saves: readonly SavedMeanwhile[]; version: number; changes: readonly Change[] | undefined; label: (key: string) => string; clock: (at: number) => string }): { who: string; what: string } {
+export function meanwhileWords(o: { saves: readonly SavedMeanwhile[]; version: number; changes: readonly SaidChange[] | undefined; label: Label; clock: (at: number) => string }): { who: string; what: string } {
   const others = [...new Set(o.saves.filter((s) => !s.yours).map((s) => s.who))]
   const yours = o.saves.some((s) => s.yours)
   const names = [...others, ...(yours ? ['you'] : [])]
@@ -418,11 +454,13 @@ export function meanwhileWords(o: { saves: readonly SavedMeanwhile[]; version: n
   if (!o.changes) return { who, what: `${when}.` }
   if (o.changes.length === 0) return { who, what: `${when}, with no change to the states, moves or rules.` }
   const said = o.changes.slice(0, 3).map((c) => {
-    const m = /^states\.([^.]+)\.(\w+)$/.exec(c.path)
-    if (m) return `${o.label(m[1])}’s ${stateSetting[m[2]] ?? m[2]} changed`
-    // A removed state's moves, beneath it in the review, are in its clause here.
-    const w = changeWords(c, o.label)
-    return w.sub ? `${w.text}, ${w.sub[0].toLowerCase()}${w.sub.slice(1)}` : w.text
+    const { at, state, member } = parts(c.path)
+    const where = ofProjects(c) ? 'in the project workflow: ' : ''
+    if (state && member) return `${where}${o.label(state, !!at)}’s ${STATE_SETTING[member] ?? member} changed`
+    // A removed state's moves, beneath it in the review, are in its clause here, and a new move's rule; what a new state is made with is not.
+    const w = changeWords(state && c.after ? { ...c, with: undefined } : c, o.label)
+    if (where) w.text = where + w.text
+    return w.sub ? `${w.text}, ${w.sub[0].toLowerCase()}${w.sub.slice(1).replace(/\.$/, '')}` : w.text
   })
   const more = o.changes.length > 3 ? `; and ${o.changes.length - 3} more` : ''
   return { who, what: `${when}: ${said.join('; ')}${more}.` }

@@ -3,13 +3,20 @@
 // review): a removed state is one row, its moves listed beneath it and not
 // counted again, and a phone's review shows four rows, then "N more
 // changes", which shows the rest.
-import { act } from 'react'
+import { act, type ReactNode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { afterEach, describe, expect, it } from 'vitest'
 import type { Change, Violation } from '../../api/types'
-import { ChangeList, splitNotes } from './dialogs'
+import { ChangeList, ReviewSheet, splitNotes } from './dialogs'
 
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
+
+HTMLDialogElement.prototype.showModal ??= function (this: HTMLDialogElement) {
+  this.setAttribute('open', '')
+}
+HTMLDialogElement.prototype.close ??= function (this: HTMLDialogElement) {
+  this.removeAttribute('open')
+}
 
 let cleanup: (() => void)[] = []
 afterEach(() => {
@@ -77,5 +84,50 @@ describe('ChangeList (R195)', () => {
     expect(rows(list)[3].querySelector('[data-testid="wf-change-coord"]')?.textContent).toBe('Coordinators may make this move while Approve and send back is on; it is on.')
     expect(rows(list)[5].querySelector('[data-testid="wf-change-coord"]')?.textContent).toBe('Coordinators may make this move while Other people-only moves is on; it is on.')
     expect(list.querySelectorAll('[data-testid="wf-change-coord"]')).toHaveLength(2)
+  })
+})
+
+describe('the project workflow and what the check’s page did not hold (BAT-298)', () => {
+  const draw = (node: ReactNode) => {
+    const host = document.createElement('div')
+    document.body.append(host)
+    const root = createRoot(host)
+    act(() => root.render(node))
+    cleanup.push(() => act(() => root.unmount()))
+    return host
+  }
+  const names = (k: string, project?: boolean) => (project ? `${label(k)} step` : label(k))
+  const projects: Change[] = [
+    { path: 'arc_workflow.moves.idea->ready.guards.human_only', before: 'true', after: '' },
+    { path: 'arc_workflow.moves.ready->idea', before: '', after: 'ready->idea' },
+  ]
+  const rowsOf = (host: HTMLElement, id: string) => [...host.querySelectorAll(`[data-testid="${id}"] > li`)].map((li) => li.textContent)
+
+  it('lists the project workflow’s changes last, under its name, said once', () => {
+    const coord: Violation = { code: 'coordinator_move_added', field: 'arc_workflow.moves.ready->idea', detail: 'the new people-only move falls under the coordinator power close_work, on in this config' }
+    const host = draw(<ChangeList changes={[...changes.slice(0, 2), ...projects]} more={0} label={names} notes={splitNotes(projects, [coord]).placed} />)
+    expect(rowsOf(host, 'wf-changes')).toHaveLength(2)
+    expect([...host.querySelectorAll('h4')].map((h) => h.textContent)).toEqual(['Project workflow'])
+    expect(rowsOf(host, 'wf-changes-project')[0]).toBe('~Changed: idea step → ready step: drops “Human only”')
+    expect(rowsOf(host, 'wf-changes-project')[1]).toContain('Allows ready step → idea stepNo rules of its own')
+    expect(host.querySelectorAll('[data-testid="wf-changes-project"] [data-testid="wf-change-coord"]')).toHaveLength(1)
+  })
+
+  it('folds past four rows whichever workflow they are of', () => {
+    const host = draw(<ChangeList changes={[...changes.slice(0, 3), ...projects]} more={0} label={names} fold />)
+    expect(rowsOf(host, 'wf-changes')).toHaveLength(3)
+    expect(rowsOf(host, 'wf-changes-project')).toEqual(['~Changed: idea step → ready step: drops “Human only”', '1 more change'])
+    act(() => host.querySelector<HTMLButtonElement>('[data-testid="wf-changes-more"]')!.click())
+    expect(rowsOf(host, 'wf-changes-project')).toHaveLength(2)
+  })
+
+  it('says how many effects and warnings are not listed', () => {
+    const none = () => undefined
+    const host = draw(
+      <ReviewSheet wsLabel="Project A" version={7} label={label} changes={changes} changesMore={0} effects={[{ state: 'in-review', remapped: 2, remap_to: 'in-progress' }]} effectsMore={3} violations={[]} warnings={[]} warningsMore={1} confirm busy={false} onSave={none} onClose={none} />,
+    )
+    expect(rowsOf(host, 'wf-effects').at(-1)).toBe('3 more states are not listed here.')
+    expect(rowsOf(host, 'wf-warnings')).toEqual(['1 more warning is not listed here.'])
+    expect(host.querySelector('[data-testid="wf-review-sum"]')!.textContent).toContain('8 changes, moves at least 2 tickets')
   })
 })

@@ -12,16 +12,14 @@ import { keys } from '../../api/queries'
 import type { Config, ConfigValidateOut } from '../../api/types'
 import { invalidate } from '../../api/useApi'
 import { ProblemNotice } from '../../components/ProblemNotice'
-import { Warning } from '../../icons'
 import type { Prepared } from '../../lib/prepared'
 import { useSubmit } from '../../lib/useSubmit'
 import { stateLabel } from '../../lib/workflow'
 import { Alert } from '../../ui/Alert'
 import { Button } from '../../ui/Button'
 import { useToast } from '../../ui/Toast'
-import { ChangeList, splitNotes, violationWords } from './dialogs'
+import { ChangeList, splitNotes, WarningList } from './dialogs'
 import pc from './PreparedChange.module.css'
-import s from './Workflow.module.css'
 
 export interface PreparedChangeProps {
   ws: string
@@ -67,16 +65,7 @@ export function PreparedChange({ ws, prepared, version, onApplied, onDismiss, mo
       </h3>
       <p className={pc.why}>Merging a ticket into another needs a duplicate state, and the move from it back to ready that unmerges. This change adds both to {ws}’s workflow; nothing else changes.</p>
       {check && <ChangeList changes={check.changes ?? []} more={check.changes_more ?? 0} label={label} effects={check.effects ?? []} notes={placed} />}
-      {warnings.length > 0 && (
-        <ul className={`${s.fx} ${s.warn}`} data-testid="prepared-warnings">
-          {warnings.map((v, i) => (
-            <li key={i}>
-              <Warning size={14} />
-              <span>{violationWords(v)}</span>
-            </li>
-          ))}
-        </ul>
-      )}
+      {warnings.length + (check?.warnings_more ?? 0) > 0 && <WarningList warnings={warnings} more={check?.warnings_more} testid="prepared-warnings" />}
       {stale && (
         <Alert tone="warning" testid="prepared-stale">
           The config changed after this change was prepared: version {version} is saved now. Mark the ticket as a duplicate again for a fresh one.
