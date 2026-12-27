@@ -338,7 +338,12 @@ describe('approvalRequest (ui_proposal_body_verbatim)', () => {
   })
 
   it('routes every proposable operation by its own path', () => {
-    expect(Object.keys(PROPOSAL_ROUTES).sort()).toEqual(['agent.create', 'arcs.move', 'config.change', 'connection.add', 'connection.revoke', 'connection.update', 'doc.save', 'focus.change', 'item.update', 'lint_allow.add', 'member.add', 'member.remove', 'member.update', 'template.edit', 'ticket.transition'])
+    expect(Object.keys(PROPOSAL_ROUTES).sort()).toEqual(['agent.create', 'arcs.move', 'config.change', 'connection.add', 'connection.revoke', 'connection.update', 'doc.save', 'focus.change', 'item.update', 'lint_allow.add', 'member.add', 'member.remove', 'member.update', 'template.edit', 'ticket.transition', 'workspace.create'])
+    expect(approvalRequest(proposal({ operation: 'workspace.create', params: {}, body: { key: 'PB', name: 'Project B', admin: 'lead' } }), 'k9')).toEqual({
+      method: 'POST',
+      path: '/v1/workspaces',
+      body: { key: 'PB', name: 'Project B', admin: 'lead', proposal: 'PA-P7', idempotency_key: 'k9' },
+    })
     // Design documents (R348): a proposed edit is approved through doc.save, its body as proposed.
     expect(approvalRequest(proposal({ operation: 'doc.save', params: { ws: 'PA', doc: 'PA-DOC3' }, body: { expected_version: 6, text: '## A\n' } }), 'k6')).toEqual({
       method: 'PUT',

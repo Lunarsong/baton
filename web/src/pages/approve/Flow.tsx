@@ -20,8 +20,9 @@ import { cardShows, heldDraft, signingOut, thisSession, tookDraft, type Hold } f
 import { SendBar, useUndoSend } from '../decide/SendBar'
 import { proposalHeading } from '../../lib/proposalWhy'
 import { arcsApproveLine, arcsOutcomeLine } from './ArcsProposal'
-import { approvable, newProposalDraft, ProposalCard, proposalProblem, proposalState, type ProposalDraft } from './ProposalCard'
+import { approvable, chooseFor, newProposalDraft, ProposalCard, proposalProblem, proposalState, type ProposalDraft } from './ProposalCard'
 import { newRequestDraft, RequestCard, type CodeFrom, type RequestDraft } from './RequestCard'
+import { WorkspaceMade } from './WorkspaceProposal'
 import { approveProposal, approveRequest, denyProposal, denyRequest, getProposal, getRequest } from './requests'
 import d from '../decide/Decide.module.css'
 
@@ -253,7 +254,7 @@ export function proposalWorkspace(key: string): string {
 export function firstProposalDraft(p: ProposalView): ProposalDraft {
   const last = keptProposal(p.key)
   if (last) return last.kept.draft
-  return newProposalDraft(approvable(p) && !proposalApproveProblem(p) ? 'approve' : 'deny')
+  return chooseFor(p, newProposalDraft(), approvable(p) && !proposalApproveProblem(p) ? 'approve' : 'deny')
 }
 
 /** A proposal's answer as its Send left it, for the page that opens on it next. */
@@ -303,7 +304,7 @@ export function useProposalSend({ p, setP, draft, onActed, now, edit, page, as }
     },
     refused: (h) => {
       setError(h.error)
-      if (h.error instanceof ApiError && ['version_conflict', 'request_closed', 'proposal_mismatch'].includes(h.error.problem.code)) void readAgain().catch(() => undefined)
+      if (h.error instanceof ApiError && (['version_conflict', 'request_closed', 'proposal_mismatch'].includes(h.error.problem.code) || p.operation === 'workspace.create')) void readAgain().catch(() => undefined)
     },
   })
   const busy = undo.busy || reading
@@ -396,6 +397,15 @@ function titleWords(p: ProposalView): string {
 
 /** What became of a proposal: approved (and, for a connection, whether its code was collected), denied, withdrawn, expired, or a refusal. */
 export function ProposalOutcome({ p, now, error }: { p: ProposalView; now: number; error?: unknown }) {
+  return (
+    <>
+      <Outcome p={p} now={now} error={error} />
+      {p.operation === 'workspace.create' && p.state === 'approved' && <WorkspaceMade p={p} />}
+    </>
+  )
+}
+
+function Outcome({ p, now, error }: { p: ProposalView; now: number; error?: unknown }) {
   const state = proposalState(p, now)
   const by = p.decided?.by?.handle
   if (error) return <ProblemNotice error={error} title={state === 'pending' ? 'Nothing changed.' : undefined} />

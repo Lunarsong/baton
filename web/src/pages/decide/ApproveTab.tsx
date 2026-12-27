@@ -37,6 +37,7 @@ import { proposalLink } from '../../lib/docProposal'
 import { newProposalDraft, ProposalCard, proposalProblem, type ProposalDraft } from '../approve/ProposalCard'
 import { approveProposal, approveRequest, denyProposal, denyRequest, getProposal, getRequest, useProposals, useRequests } from '../approve/requests'
 import { newRequestDraft, RequestCard, type RequestDraft } from '../approve/RequestCard'
+import { WorkspaceMade } from '../approve/WorkspaceProposal'
 import { RequestRowLink } from '../approve/RequestRow'
 import { SendBar, useUndoSend } from './SendBar'
 import s from './Decide.module.css'
@@ -485,7 +486,7 @@ function ApproveBatch({ items, now, onDone }: { items: ApproveItem[]; now: numbe
     )
   }
 
-  const resultNode = (r?: Result) =>
+  const resultNode = (r?: Result, made?: ProposalView) =>
     r ? (
       r.ok ? (
         <>
@@ -497,6 +498,7 @@ function ApproveBatch({ items, now, onDone }: { items: ApproveItem[]; now: numbe
               {n}
             </Alert>
           ))}
+          {made && <WorkspaceMade p={made} />}
         </>
       ) : (
         <ProblemNotice error={r.error} title="Refused; nothing changed." />
@@ -524,7 +526,7 @@ function ApproveBatch({ items, now, onDone }: { items: ApproveItem[]; now: numbe
               <Loading what={`Loading ${c.id}`} />
             )
           ) : c.p ? (
-            <ProposalCard mode="batch" p={c.p} draft={c.draft} onDraft={(d) => setCards((cs) => cs.map((x) => (x.id === c.id && x.kind === 'proposal' ? { ...x, draft: d } : x)))} now={now} locked={undo.waiting || busy || !!c.result?.ok} result={resultNode(c.result)}
+            <ProposalCard mode="batch" p={c.p} draft={c.draft} onDraft={(d) => setCards((cs) => cs.map((x) => (x.id === c.id && x.kind === 'proposal' ? { ...x, draft: d } : x)))} now={now} locked={undo.waiting || busy || !!c.result?.ok} result={resultNode(c.result, c.result?.ok && c.p.operation === 'workspace.create' && c.p.state === 'approved' ? c.p : undefined)}
               asks={c.p.operation === 'ticket.transition' && c.result && !c.result.ok && c.result.error instanceof ApiError ? moveConfirms(c.result.error.problem) : undefined}
             />
           ) : (

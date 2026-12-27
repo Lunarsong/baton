@@ -5,8 +5,9 @@
 // the test reads the API's document and fails on one it leaves out.
 import type { ProposalView } from '../api/types'
 import { isArcScope, lost, proposalTitle, scopeChange } from './approvals'
+import { newWorkspace, workspaceStop } from './newWorkspace'
 
-export type WhyOf = Pick<ProposalView, 'operation' | 'what' | 'params' | 'body' | 'proposed'> & Partial<Pick<ProposalView, 'key' | 'diff' | 'lowers' | 'stale' | 'proposer_gone'>>
+export type WhyOf = Pick<ProposalView, 'operation' | 'what' | 'params' | 'body' | 'proposed'> & Partial<Pick<ProposalView, 'key' | 'diff' | 'lowers' | 'stale' | 'proposer_gone' | 'approver_gone' | 'workspace_facts'>>
 
 export interface Why {
   /** "planner-1, an agent, asks for this." */
@@ -48,6 +49,7 @@ const memberChange = (p: WhyOf) => [body(p).access ? 'access' : '', body(p).role
 
 export const WHY: Record<string, Kind> = {
   'agent.create': { rule: () => 'A new agent waits for a person who runs this server.', does: (p) => `Approving creates ${body(p).handle ?? 'it'}, which can do nothing until it is added to a workspace and given a connection.` },
+  'workspace.create': { rule: () => 'A new workspace waits for the one person it names, who runs this server.', does: (p) => `Approving makes ${newWorkspace(p)!.key} at once, with ${newWorkspace(p)!.admin} as its admin.` },
   'member.add': { rule: members, does: (p) => `Approving adds ${who(p)} to ${wsOf(p)} at once.` },
   'member.update': { rule: members, does: (p) => `Approving changes ${who(p)}’s ${memberChange(p)} at once.` },
   'member.remove': { rule: members, does: (p) => `Approving takes ${who(p)} out of ${wsOf(p)} at once.` },
@@ -105,7 +107,7 @@ export function approvalWhy(p: WhyOf, saves?: number): Why | undefined {
   const asked = (noun: string) => (agent ? `An agent’s ${noun}` : `A ${noun}`.replace(/^A (?=[aeiou])/, 'An '))
   const by = `${p.proposed.by?.handle ?? 'The proposer'}${agent ? ', an agent,' : ''}`
   const dead = p.stale && p.operation !== 'doc.save'
-  return { who: `${by} ${k.act ?? 'asks for this'}.`, rule: k.rule(p, asked), does: dead || p.proposer_gone ? '' : k.does(p, saves) }
+  return { who: `${by} ${k.act ?? 'asks for this'}.`, rule: k.rule(p, asked), does: dead || p.proposer_gone || workspaceStop(p) ? '' : k.does(p, saves) }
 }
 
 /** An item's change as a heading: the one thing it does, or that it changes the item. */

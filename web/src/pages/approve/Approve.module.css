@@ -690,6 +690,13 @@
   overflow-wrap: anywhere;
 }
 
+/* What a fact comes to, beside its value; under it where there is no room. */
+.factNote {
+  display: inline-block;
+  margin-left: var(--space-3);
+  color: var(--text-muted);
+}
+
 /* A template's proposed version, read-only (templates.md). */
 .tplList {
   display: grid;
