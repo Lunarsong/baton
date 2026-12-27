@@ -183,22 +183,34 @@ func stored(ctx context.Context, q store.Queryer, ws int64, ticketID, of string,
 	return out, rows.Err()
 }
 
+// differ is what makes a ticket's rows, have, those its texts want: the
+// rows to put, folded, and the ones to take away.
+func differ(want map[At][]string, have map[At]string) (put map[At]string, gone []At) {
+	put = map[At]string{}
+	for at, texts := range want {
+		folded := fold(texts)
+		if was, ok := have[at]; !ok || was != folded {
+			put[at] = folded
+		}
+	}
+	for at := range have {
+		if _, ok := want[at]; !ok {
+			gone = append(gone, at)
+		}
+	}
+	return put, gone
+}
+
 // write makes a ticket's rows, have, those its texts want.
 func write(ctx context.Context, q store.Queryer, ws int64, ticketID string, want map[At][]string, have map[At]string) error {
-	for at := range have {
-		if _, kept := want[at]; kept {
-			continue
-		}
+	put, gone := differ(want, have)
+	for _, at := range gone {
 		if _, err := q.ExecContext(ctx, "DELETE FROM search_text WHERE workspace_id = ? AND ticket_id = ? AND place = ? AND source_id = ?",
 			ws, ticketID, at.Place, at.ID); err != nil {
 			return err
 		}
 	}
-	for at, texts := range want {
-		folded := fold(texts)
-		if was, ok := have[at]; ok && was == folded {
-			continue
-		}
+	for at, folded := range put {
 		if _, err := q.ExecContext(ctx, `INSERT INTO search_text (workspace_id, ticket_id, place, source_id, folded) VALUES (?, ?, ?, ?, ?)
 			ON CONFLICT (workspace_id, ticket_id, place, source_id) DO UPDATE SET folded = excluded.folded`,
 			ws, ticketID, at.Place, at.ID, folded); err != nil {
@@ -287,17 +299,16 @@ func Consistent(ctx context.Context, q store.Queryer) error {
 				errs = append(errs, fmt.Errorf("search_consistent: ticket %d/%d's %s %s %s", r.ws, r.number, at.Place, at.ID, how))
 			}
 		}
-		for at, texts := range want {
-			if folded, ok := have[at]; !ok {
-				differs(at, "has no copy")
-			} else if folded != fold(texts) {
+		put, gone := differ(want, have)
+		for at := range put {
+			if _, ok := have[at]; ok {
 				differs(at, "is not as its copy")
+			} else {
+				differs(at, "has no copy")
 			}
 		}
-		for at := range have {
-			if _, ok := want[at]; !ok {
-				differs(at, "has a copy and no text")
-			}
+		for _, at := range gone {
+			differs(at, "has a copy and no text")
 		}
 	}
 	var lost int64
