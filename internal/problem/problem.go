@@ -97,6 +97,10 @@ type Violation struct {
 	// each set's missing fields, each named as Field is (fields.<name>; in
 	// handoff.write, transition.fields.<name>), in the sets' order.
 	OneOf [][]string `json:"one_of,omitempty" doc:"A field of a state's required_one_of sets: each set's missing fields, each named as field is (fields.<name>; in handoff.write, transition.fields.<name>); every field of one set is enough"`
+	// Count and Limit are the two numbers of a focus's count over its
+	// limit, which Detail says as well (focus.Validate).
+	Count int `json:"count,omitempty" doc:"A focus's too_many_arcs, too_many_in_now or minimums_over_capacity: how many the focus has"`
+	Limit int `json:"limit,omitempty" doc:"Beside count: the most it may have"`
 }
 
 // EventRef is one event in a version conflict's events_since: what changed

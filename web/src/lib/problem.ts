@@ -97,7 +97,7 @@ const operationWords: [RegExp, string][] = [
   // A move's recorded confirmation is the dialog's "Move anyway (recorded)".
   [/resend with "confirm_(?:open_waits|wip)": true, which is recorded/g, 'move it anyway, which is recorded'],
   [/\bwho_can\b/g, 'Who can'],
-  // A place the focus refuses an arc (focus.PlaceArc): where it was to go, then its fix.
+  // A place the focus refuses an arc (focus.PlaceArc): where it was to go, then its fix; TestApproveAndPlaceOneCommand holds both sentences.
   [/\bat now #(\d+)(?: \([^)]*\))? leaves\b/g, 'in Now, at place $1, leaves'],
   [/\bat next #(\d+) leaves\b/g, 'in Next, at place $1, leaves'],
   [/\bMake room with focus\.change, or send the move with another place\b/g, 'Make room in Change focus, or choose another place'],
@@ -138,20 +138,19 @@ export function uiText(text: string | undefined): string {
   return out.charAt(0).toUpperCase() + out.slice(1)
 }
 
-/** Violations whose detail names a field of the API's, by code, as the page that sets it says it. */
-const violationWords: Record<string, (detail: string) => string> = {
-  too_many_in_now: (detail) => {
+/** Violations whose detail names a field of the API's, by code, as the page that sets it says it: from their numbers, not from the detail. */
+const violationWords: Record<string, (v: Said) => string> = {
+  too_many_in_now: ({ count, limit }) => {
     const raise = 'or raise “Projects in Now, at most” in Change focus.'
-    const [, holds, most] = /\bholds (\d+)\D+(\d+)/.exec(detail) ?? []
-    return holds ? `Now would hold ${holds} projects; it takes at most ${most}. Take ${Number(holds) - Number(most)} out of Now, ${raise}` : `Now is full. Take a project out of Now, ${raise}`
+    return count && limit ? `Now would hold ${count} projects; it takes at most ${limit}. Take ${count - limit} out of Now, ${raise}` : `Now is full. Take a project out of Now, ${raise}`
   },
 }
 
-type Said = Partial<Pick<Violation, 'code' | 'detail'>>
+type Said = Partial<Pick<Violation, 'code' | 'detail' | 'count' | 'limit'>>
 
 /** A violation's own words in the web UI, whole with what to do; undefined where the server's do. */
 export function ownWords(v: Said): string | undefined {
-  return plainWords.off() ? undefined : violationWords[v.code ?? '']?.(v.detail ?? '')
+  return plainWords.off() ? undefined : violationWords[v.code ?? '']?.(v)
 }
 
 /** A violation as people read it: its own words, else the server's as uiText says them. */

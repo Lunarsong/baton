@@ -5,7 +5,7 @@ import { allowedOf, allowedText, conflictText, endedText, eventVerb, failureText
 const base = { type: 'urn:baton:problem:x', title: '', retryable: false, fix: '' }
 
 describe('a place the focus refuses', () => {
-  const full = { code: 'too_many_in_now', field: 'now', detail: 'Now holds 5 arcs; now_max is 3. Fix: move 2 to Next, or raise now_max.' }
+  const full = { code: 'too_many_in_now', field: 'now', count: 5, limit: 3, detail: 'Now holds 5 arcs; now_max is 3. Fix: move 2 to Next, or raise now_max.' }
   const refusal = { ...base, code: 'focus_invalid', status: 422, detail: 'Placing PA-1 at now #2 (at least 1) leaves the focus with 1 problem.', fix: 'Make room with focus.change, or send the move with another place.', violations: [full] }
 
   it('says how many Now takes, and what to do, in the web’s words', () => {

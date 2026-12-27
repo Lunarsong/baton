@@ -13,7 +13,7 @@ const h = vi.hoisted(() => ({
   focus: { workspace: 'PA', version: 12, capacity: 6, places_free: 1, now_max: 3, loose_at: 2, now: [{ arc: 'PA-10', at_least: 1, agents: 1 }], next: [], paused: [] },
   checked: {
     version: 12,
-    violations: [{ code: 'not_an_arc', detail: 'PA-9 is not an arc. Fix: name an arc, or take it out.' }, { code: 'too_many_in_now', field: 'now', detail: 'Now holds 4 arcs; now_max is 3. Fix: move 1 to Next, or raise now_max.' }],
+    violations: [{ code: 'not_an_arc', detail: 'PA-9 is not an arc. Fix: name an arc, or take it out.' }, { code: 'too_many_in_now', field: 'now', count: 4, limit: 3, detail: 'Now holds 4 arcs; now_max is 3. Fix: move 1 to Next, or raise now_max.' }],
     warnings: [{ code: 'except_outside', detail: 'PA-31 is not inside PA-30. Fix: except only the smaller arcs inside the paused arc.' }],
   },
 }))

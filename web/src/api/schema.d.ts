@@ -14540,8 +14540,18 @@ export interface components {
         };
         Violation: {
             code: string;
+            /**
+             * Format: int64
+             * @description A focus's too_many_arcs, too_many_in_now or minimums_over_capacity: how many the focus has
+             */
+            count?: number;
             detail?: string;
             field?: string;
+            /**
+             * Format: int64
+             * @description Beside count: the most it may have
+             */
+            limit?: number;
             /** @description A field of a state's required_one_of sets: each set's missing fields, each named as field is (fields.<name>; in handoff.write, transition.fields.<name>); every field of one set is enough */
             one_of?: (string[] | null)[] | null;
             type?: string;
