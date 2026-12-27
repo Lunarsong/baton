@@ -524,19 +524,23 @@ func firstLine(text string) string {
 
 // containing is the condition that a column's text holds q, in capitals or
 // not, with its arguments. SQLite's LOWER changes only A to Z, and so does
-// PostgreSQL's in the C collation, so the other letters of q that have a
-// capital are changed in the text one by one.
+// PostgreSQL's in the C collation, so each other letter of q is first changed
+// in the text, from every form it has (Σ and ς for σ, ẞ for ß, İ for i), to
+// the one small letter q is read with.
 func containing(column, q string) (string, []any) {
-	q = strings.ToLower(q)
-	expr, args, done := "LOWER("+column+")", []any{}, map[rune]bool{}
-	for _, r := range q {
-		if u := unicode.ToUpper(r); r > unicode.MaxASCII && u != r && !done[r] {
-			done[r] = true
-			expr, args = "REPLACE("+expr+", ?, ?)", append(args, string(u), string(r))
+	expr, args, done := column, []any{}, map[rune]bool{}
+	q = strings.Map(func(r rune) rune {
+		small := unicode.ToLower(unicode.ToUpper(r))
+		for form := r; r > unicode.MaxASCII && !done[form]; form = unicode.SimpleFold(form) {
+			done[form] = true
+			if form != small {
+				expr, args = "REPLACE("+expr+", ?, ?)", append(args, string(form), string(small))
+			}
 		}
-	}
+		return small
+	}, q)
 	escape := strings.NewReplacer(`\`, `\\`, `%`, `\%`, `_`, `\_`)
-	return expr + ` LIKE ? ESCAPE '\'`, append(args, "%"+escape.Replace(q)+"%")
+	return "LOWER(" + expr + `) LIKE ? ESCAPE '\'`, append(args, "%"+escape.Replace(q)+"%")
 }
 
 // listDocs is doc.list: newest change first, 50 rows or 16 KB a page.
