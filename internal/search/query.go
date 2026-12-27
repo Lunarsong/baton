@@ -12,7 +12,6 @@ import (
 	"slices"
 	"strconv"
 	"strings"
-	"time"
 
 	"baton/internal/api"
 	"baton/internal/canon"
@@ -31,6 +30,8 @@ var (
 		"the statement that finds tickets reads a workspace its caller is no member of")
 	guardSearchTurns = guard.Declare("search_turns",
 		"a server runs every search it is asked for at once")
+	guardSearchTurnEach = guard.Declare("search_turn_each",
+		"one caller's searches take every turn, and the other callers wait behind them")
 	guardSearchLeave = guard.Declare("search_leave",
 		"a search runs to its end after its caller has left")
 	guardSearchNotLogged = guard.Declare("search_not_logged",
@@ -42,6 +43,8 @@ var (
 // atOnce is how many searches run at once on a server: one reads a
 // workspace's whole text when nobody wrote the word, up to a third of a
 // second at 100 MB (R486). The next waits its turn and holds no connection.
+// A caller has one at a time: a person who types leaves the older ones, which
+// ends them, so the newest does not wait for them.
 const atOnce = 2
 
 // reading, set by a test, runs in a search that has its turn, on the
@@ -49,7 +52,7 @@ const atOnce = 2
 var reading func(ctx context.Context, q store.Queryer) error
 
 func bind(r *registry.Registry, d deps.Deps) {
-	turns := make(chan struct{}, atOnce)
+	turns := core.NewTurns(atOnce)
 	core.BindRead(r, "search.query", func(ctx context.Context, c *core.ReadCmd, in *api.SearchQueryIn) (*api.SearchQueryOut, error) {
 		if guardSearchNotLogged.Off() && d.Logger != nil {
 			d.Logger.Info("search.query", slog.String("words", in.Body.Words))
@@ -63,10 +66,15 @@ func bind(r *registry.Registry, d deps.Deps) {
 			return nil, err
 		}
 		if !guardSearchTurns.Off() {
-			if err := takeTurn(ctx, c, turns); err != nil {
+			who := c.Actor.ID
+			if guardSearchTurnEach.Off() {
+				who = fmt.Sprintf("%p", c)
+			}
+			done, err := c.TakeTurn(ctx, turns, who)
+			if err != nil {
 				return nil, err
 			}
-			defer func() { <-turns }()
+			defer done()
 		}
 		var out *api.SearchQueryOut
 		err = c.Read(ctx, func(rctx context.Context, q store.Queryer) error {
@@ -92,28 +100,6 @@ func bind(r *registry.Registry, d deps.Deps) {
 		}
 		return out, err
 	})
-}
-
-// takeTurn waits until fewer than atOnce searches run. As with core's long
-// reads, a caller whose credential ended while it waited is refused, and the
-// slow-request line counts the wait.
-func takeTurn(ctx context.Context, c *core.ReadCmd, turns chan struct{}) error {
-	select {
-	case turns <- struct{}{}:
-		return nil
-	default:
-	}
-	defer c.Waited(ctx, time.Now())
-	select {
-	case turns <- struct{}{}:
-	case <-ctx.Done():
-		return ctx.Err()
-	}
-	err := c.Recheck(ctx)
-	if err != nil {
-		<-turns
-	}
-	return err
 }
 
 // cursor is a page's position, opaque to the caller: how many rows earlier

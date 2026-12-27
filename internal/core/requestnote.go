@@ -12,8 +12,8 @@ import (
 // slow-request line: the caller's kind, once the credential is identified,
 // and how long the request's read transactions took to begin, which is the
 // wait for a reader connection (on PostgreSQL, with its BEGIN's round
-// trip), and how long they waited for a turn (Waited). A write's work runs on the writer, so its wait is 0. The reads of
-// stages 1 and 2a, before the transaction, are not counted.
+// trip), and how long they waited for a turn (TakeTurn). A write's work runs
+// on the writer, so its wait is 0. The reads of stages 1 and 2a, before the transaction, are not counted.
 type RequestNote struct {
 	caller   atomic.Pointer[string]
 	poolWait atomic.Int64
@@ -61,12 +61,6 @@ func noteCaller(ctx context.Context, a *Actor) {
 		}
 	}
 	n.caller.Store(&kind)
-}
-
-// Waited adds the time since begin, which c waited for a turn its operation
-// gives before it read, to the request's note.
-func (c *ReadCmd) Waited(ctx context.Context, begin time.Time) {
-	notePoolWait(ctx, time.Since(begin))
 }
 
 // notePoolWait adds d, the time a read transaction took to begin, to

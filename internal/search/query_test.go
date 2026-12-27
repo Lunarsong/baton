@@ -283,19 +283,20 @@ func TestQueryNotLogged(t *testing.T) {
 	})
 }
 
-// TestQueryTurns: two searches run at once; a third waits, holding no
-// connection, and answers when one of them ends; one whose caller leaves
-// ends its statement and gives its turn to the next. Guards search_turns
-// and search_leave.
+// TestQueryTurns: two searches run at once, of two callers; one's second
+// search waits for his first, and the next caller passes it; a third caller
+// waits, holding no connection. A search whose caller leaves it ends its
+// statement and gives its turn to the next, so a newer one of his does not
+// wait behind it. Guards search_turns, search_turn_each and search_leave.
 func TestQueryTurns(t *testing.T) {
 	testenv.ForEach(t, func(t *testing.T, engine store.Engine) {
 		x := newWorld(t, engine)
-		agent := x.w.Agent("impl-9", "host-9", "implementer")
+		one, two, three := x.w.Agent("impl-7", "host-7", "implementer"), x.w.Agent("impl-8", "host-8", "implementer"), x.w.Agent("impl-9", "host-9", "implementer")
 		long := "SELECT pg_sleep(60)"
 		if engine == store.SQLite {
 			long = "WITH RECURSIVE n(x) AS (SELECT 1 UNION ALL SELECT x + 1 FROM n) SELECT count(*) FROM n"
 		}
-		running, ended, end := make(chan struct{}, 3), make(chan error, 3), make(chan struct{})
+		running, ended, end := make(chan struct{}, 4), make(chan error, 4), make(chan struct{})
 		defer search.SetReading(func(ctx context.Context, q store.Queryer) error {
 			running <- struct{}{}
 			select {
@@ -308,8 +309,8 @@ func TestQueryTurns(t *testing.T) {
 			ended <- err
 			return err
 		})()
-		answered := make(chan error, 3)
-		begin := func() (leave func()) {
+		answered := make(chan error, 4)
+		begin := func(agent *apitest.Client) (leave func()) {
 			ctx, cancel := context.WithCancel(x.ctx)
 			req, err := http.NewRequestWithContext(ctx, http.MethodPost, x.w.URL+"/v1/search", strings.NewReader(`{"words":"plum"}`))
 			if err != nil {
@@ -338,32 +339,52 @@ func TestQueryTurns(t *testing.T) {
 				t.Fatalf("not within 3 s: %s", what)
 			}
 		}
-		first, second := begin(), begin()
-		defer second()
-		within("the first search runs", running)
-		within("the second search runs beside it", running)
-		third := begin()
-		defer third()
-		select {
-		case <-running:
-			t.Fatal("a third search runs beside two others")
-		case err := <-answered:
-			t.Fatalf("a third search is not left waiting: %v", err)
-		case <-time.After(200 * time.Millisecond):
+		waits := func(what string) {
+			t.Helper()
+			select {
+			case <-running:
+				t.Fatalf("%s runs", what)
+			case err := <-answered:
+				t.Fatalf("%s is not left waiting: %v", what, err)
+			case <-time.After(200 * time.Millisecond):
+			}
 		}
-		close(end) // the third's own reading ends at once
-		first()
-		within("the third search runs once the first one's caller has left", running)
+		older := begin(one)
+		defer older()
+		within("the first caller's search runs", running)
+		left := begin(one) // a word he types on from before its turn comes
+		defer left()
+		waits("a second search of the same caller, beside his first,")
+		defer begin(one)()
+		waits("a third one of his")
+		other := begin(two)
+		defer other()
+		within("the next caller's search passes the one that waits for its own caller's", running)
+		defer begin(three)()
+		waits("a third caller's search, beside two others,")
+		left()
+		if err := <-answered; err == nil {
+			t.Error("a search whose caller left as it waited was answered")
+		}
+		close(end) // the later ones' own reading ends at once
+		older()
+		within("the newest search runs once its caller has left his older ones", running)
+		within("the third caller's search runs", running)
 		if err := <-ended; err == nil {
-			t.Error("the first search's statement was not stopped")
+			t.Error("the statement of a search whose caller left was not stopped")
 		}
-		got := []error{<-answered, <-answered}
-		if (got[0] == nil) == (got[1] == nil) {
-			t.Errorf("the first search, left, and the third one answer %v; want one cancelled and one answered", got)
+		n := 0
+		for range 3 {
+			if err := <-answered; err == nil {
+				n++
+			}
 		}
-		second()
+		if n != 2 {
+			t.Errorf("of a search that was left, the newest one and a third caller's, %d are answered; want 2", n)
+		}
+		other()
 		if err := <-ended; err == nil {
-			t.Error("the second search's statement was not stopped")
+			t.Error("the second caller's statement was not stopped")
 		}
 	})
 }
@@ -388,7 +409,7 @@ func TestQueryTurnWait(t *testing.T) {
 			<-end
 			return nil
 		})
-		first, second := ask(w.Lead()), ask(w.Lead())
+		first, second := ask(w.Lead()), ask(w.Human("reader", apitest.Viewer, apitest.PA))
 		<-running
 		<-running
 		ended, live := ask(agent), ask(w.Lead())
@@ -410,14 +431,12 @@ func TestQueryTurnWait(t *testing.T) {
 
 		restore()
 		restore = search.SetReading(func(context.Context, store.Queryer) error { panic("a stone") })
-		for range 2 {
-			w.Lead().Call("search.query", nil, body{"words": "plum"}).WantStatus(t, http.StatusInternalServerError)
-		}
+		w.Lead().Call("search.query", nil, body{"words": "plum"}).WantStatus(t, http.StatusInternalServerError)
 		restore()
 		select {
 		case <-ask(w.Lead()):
 		case <-time.After(3 * time.Second):
-			t.Fatal("two searches that panicked keep their turns")
+			t.Fatal("a search that panicked keeps its turn")
 		}
 	})
 }

@@ -17,6 +17,8 @@ fail sqlite search_not_logged ./internal/search TestQueryNotLogged
 fail postgres search_not_logged ./internal/search TestQueryNotLogged
 fail sqlite search_turns ./internal/search TestQueryTurns
 fail postgres search_turns ./internal/search TestQueryTurns
+fail sqlite search_turn_each ./internal/search TestQueryTurns
+fail postgres search_turn_each ./internal/search TestQueryTurns
 fail sqlite search_leave ./internal/search TestQueryTurns
 fail postgres search_leave ./internal/search TestQueryTurns
 fail sqlite search_fit ./internal/search TestGoldenSizesSearch

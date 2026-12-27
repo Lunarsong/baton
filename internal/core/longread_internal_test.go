@@ -4,6 +4,8 @@ import (
 	"context"
 	"testing"
 	"time"
+
+	"baton/internal/problem"
 )
 
 // Only a caller who is signed in gets a long read, whatever it asked for,
@@ -40,5 +42,34 @@ func TestLongLimit(t *testing.T) {
 		if got := e.longLimit(a, ask); got != want {
 			t.Errorf("a read limit of %v: a long read of %v, want %v", limit, got, want)
 		}
+	}
+}
+
+// A read that waits for its turn in a queue of its operation's own is told
+// at once when the server stops, and leaves the queue.
+func TestTakeTurnStops(t *testing.T) {
+	serving, stop := context.WithCancel(context.Background())
+	c := &ReadCmd{e: &Engine{long: newLongReads(serving, nil)}}
+	turns := NewTurns(1)
+	done, err := c.TakeTurn(context.Background(), turns, "one")
+	if err != nil {
+		t.Fatal(err)
+	}
+	waiting := make(chan error, 1)
+	go func() {
+		_, err := c.TakeTurn(context.Background(), turns, "two")
+		waiting <- err
+	}()
+	stop()
+	select {
+	case err := <-waiting:
+		if p := problem.As(err); p == nil || p.Code != problem.CodeBusy {
+			t.Errorf("a read waiting for its turn as the server stops: %v; want busy", err)
+		}
+	case <-time.After(3 * time.Second):
+		t.Fatal("a server that stops leaves a read waiting for its turn")
+	}
+	if done(); turns.long.n != 0 || len(turns.long.waiting) != 0 {
+		t.Errorf("%d turns are taken and %d reads wait after the last one", turns.long.n, len(turns.long.waiting))
 	}
 }
