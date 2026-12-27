@@ -72,7 +72,8 @@ func TestListWithChild(t *testing.T) {
 		filed := w.create(impl, apitest.PA, body{"title": long, "parent": arc, "labels": []string{"checkout"}, "assignees": []string{"impl-1", "lead", "plan-1"},
 			"fields": body{"from_item": step}})
 		plain := w.child(arc, "Print the total")
-		other := w.create(w.lead, apitest.PA, body{"title": "Plan the receipts", "parent": arc, "assignees": []string{"plan-1"}})
+		other := w.create(w.lead, apitest.PA, body{"title": "Plan the receipts", "parent": arc, "assignees": []string{"plan-1"}, "fields": body{"head_revision": "4f2c9ab"}})
+		w.setState(other, "in-review") // which requires that field, as a closed state requires its reason
 		done := w.child(arc, "Round the total")
 		w.setState(done, "done")
 		effort := w.create(w.lead, apitest.PA, body{"type": "arc", "title": "Gift cards", "parent": arc})
