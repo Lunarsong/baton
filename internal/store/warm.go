@@ -21,8 +21,8 @@ const warmBytes = 8 << 20
 // disk, up to limit bytes, so that the reads that follow find it in the
 // system's memory: a Dashboard read after a start touches thousands of
 // pages all over the file, and waits for the disk at each. It stops when ctx
-// ends. It answers the bytes read and the file's size; on PostgreSQL, which
-// keeps its own cache, both are 0.
+// ends. It answers the bytes read and the database's size, pages still in the
+// log included; on PostgreSQL, which keeps its own cache, both are 0.
 //
 // It reads through a connection of its own, by sqlite_dbpage. That one maps
 // nothing: the system reads ahead of plain reads made in order, and through
