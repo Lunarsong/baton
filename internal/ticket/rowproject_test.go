@@ -89,6 +89,8 @@ func TestListWithProject(t *testing.T) {
 			w.holding(w.child(building, "Totals for "+who), who, "high", nil)
 		}
 		task := w.child(building, "Totals")
+		question := w.appendEntry(w.lead, task, body{"type": "question", "body": "Which colour is the total?", "fields": body{"addressee": "role:designer"}}).Entry.ID
+		w.lead.Call("wait.add", apitest.P{"key": task}, body{"idempotency_key": "colour", "kind": "question", "target": question, "reason": "The colour decides the total's look."}).WantStatus(t, http.StatusCreated)
 		inner := w.create(w.lead, apitest.PA, body{"type": "arc", "title": "Gift cards", "parent": task})
 		w.child(inner, "Balance check")
 
@@ -99,6 +101,10 @@ func TestListWithProject(t *testing.T) {
 		w.setState(w.arcIn("building", "Receipts"), "checking") // no wait: it entered by its row alone
 
 		review := w.arcIn("shaping", "Loyalty points")
+		before := w.Agent("plan-0", "box-q", "planner", apitest.WithScopes("read", "write", "arcs"))
+		before.Call("claim.take", apitest.P{"key": review}, body{}).WantSuccess(t)
+		before.Call("handoff.write", apitest.P{"key": review}, body{"idempotency_key": "plan-0-stops", "release": true, "stopped_at": "No step is written yet."}).WantSuccess(t)
+		w.Advance(time.Minute)
 		plan.Call("claim.take", apitest.P{"key": review}, body{}).WantSuccess(t)
 		made, _, dropped := w.planItem(review, "Points are earned", "A paid order adds points"), w.planItem(review, "Points are spent", ""), w.planItem(review, "Points expire", "")
 		w.create(w.lead, apitest.PA, body{"title": "Earn points", "parent": review, "fields": body{"from_item": made}})
@@ -164,8 +170,8 @@ func TestListWithProject(t *testing.T) {
 			if at := own.Rollup.LastAt; at != own.ChangedAt || above.Rollup.LastAt != at || above.ChangedAt == at {
 				t.Errorf("%s: %s, under %s, changed at %d; its last_at is %d and that of %s, itself changed at %d, is %d; want the same", who, friends, review, own.ChangedAt, at, review, above.ChangedAt, above.Rollup.LastAt)
 			}
-			if s := above.SinceSeen; s != nil && who != "dev-1" && !slices.Contains(s.Keys, friends) {
-				t.Errorf("%s: since they looked at %s, %v changed; want %s among them", who, review, s.Keys, friends)
+			if s := above.SinceSeen; s != nil && who != "dev-1" && (s.Count != 2 || !slices.Contains(s.Keys, friends)) {
+				t.Errorf("%s: since they looked at %s, %d changed, %v; want 2, %s among them", who, review, s.Count, s.Keys, friends)
 			}
 			if _, rows := w.listKeys(c, url.Values{"parent": {building}, "with": {"project"}}); rows[task].Key == "" || rows[task].Project != nil {
 				t.Errorf("%s: a ticket that is no project lists %+v", who, rows[task])
@@ -285,6 +291,11 @@ func TestListWithProjectCost(t *testing.T) {
 			w.arcIn("done", fmt.Sprintf("Finished %02d", i))
 		}
 		long, twice := read(in)
+		for i, r := range long.Tickets { // the 51st is of a second round
+			if p := r.Project; p == nil || p.Rollup == nil || r.State == "done" && len(p.Rollup.States) > 0 || i < len(all.Tickets) && jsonOf(t, r) != jsonOf(t, all.Tickets[i]) {
+				t.Errorf("of %d projects, %s, number %d, lists %s", len(long.Tickets), r.Key, i+1, jsonOf(t, r))
+			}
+		}
 		defer ticket.SetProjectPageBudget(8 << 10)()
 		if _, once := read(in); len(long.Tickets) != ticket.ProjectsAtOnce+1 || once != many || twice <= many {
 			t.Errorf("the blocks of %d projects take %d statements, and %d under 8 KB; want more than %d, and %d", len(long.Tickets), twice, once, many, many)

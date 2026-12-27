@@ -63,6 +63,11 @@ func TestChildBeforeApprovalFlagged(t *testing.T) {
 		if n != 3 || got.Hill != "downhill" || len(got.Blocked) != 0 || got.Quiet {
 			t.Errorf("rollup %+v; want 3 children by category, downhill, none blocked, not quiet", got)
 		}
+		w.setState(arc, "plan-review")
+		w.move(w.lead, arc, "building", nil)
+		if got := w.rollup(arc); got.MadeBeforeApproval != 1 || got.AddedAfterPlan != 1 {
+			t.Errorf("approved a second time: made_before_approval %d, added_after_plan %d; want 1, 1, by the first approval", got.MadeBeforeApproval, got.AddedAfterPlan)
+		}
 
 		w.lead.Call("wait.add", apitest.P{"key": late}, body{"idempotency_key": "rollup-wait", "kind": "actor",
 			"target": "dev-1"}).WantStatus(t, http.StatusCreated)
