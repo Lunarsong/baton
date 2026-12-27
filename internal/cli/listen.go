@@ -20,7 +20,7 @@ import (
 )
 
 var guardListenGone = guard.Declare("listen_gone",
-	"baton listen whose --role names a workspace archived, or no longer the agent's, has every session start refused, so the agent hears nothing of its other workspaces")
+	"baton listen whose --role names a workspace archived, or no longer the agent's, or a role it no longer holds there, has every session start refused, so the agent hears nothing of its other workspaces")
 
 // The listener's defaults (BAT-D110 A).
 const (
@@ -81,8 +81,9 @@ and parks: it stays running and makes no calls until credentials.json changes
 (baton enroll --replace). Any other refusal of its authentication, an Access
 sign-in among them, it writes to the log and tries again after 10 minutes,
 doubling to an hour; any other refusal after 10 minutes. A --role whose
-workspace is archived, or no longer the agent's, it leaves out at once and
-starts in the others; each later start tries every --role again. When the server's
+workspace is archived, or no longer the agent's, or which the agent no longer
+holds there, it leaves out at once and starts in the others, and says so in
+the inbox; each later start tries every --role again. When the server's
 data was put back from an older backup, so that the listener's place is not in
 its history, it writes a gap line that names the workspaces, since events
 before it may be missing, and goes on from their heads. It never exits on its
@@ -347,15 +348,21 @@ func (l *listener) start(ctx context.Context) bool {
 }
 
 // startSession starts the listener's session in its roles. A role whose
-// workspace is archived, or no longer the agent's, is left out and the start
-// tried again at once, while any role is left, so that the others are still
-// heard (BAT-303); the next start tries them all again. It returns the last
-// refusal's code.
+// workspace is archived, or no longer the agent's, or which the agent does
+// not hold there, is left out and the start tried again at once, while any
+// role is left, so that the others are still heard (BAT-303); the next start
+// tries them all again. The inbox says so, unless the wait does: one held
+// before a workspace went says that it is gone. It returns the last refusal's
+// code.
 func (l *listener) startSession(ctx context.Context) (string, error) {
-	roles, gone := l.o.roles, []string(nil)
+	roles, gone, inbox := l.o.roles, []string(nil), l.started.IsZero()
 	for {
 		r, err := l.tryStart(ctx, roles)
 		key := goneKey(r.Code, r.Detail, r.Workspace)
+		if r.Code == "role_not_held" {
+			key, _ = r.Workspace.(string) // absent from an older server's
+			inbox = true
+		}
 		left := slices.DeleteFunc(slices.Clone(roles), func(role string) bool { return strings.HasPrefix(role, key+"=") })
 		if len(left) > 0 && len(left) < len(roles) && !guardListenGone.Off() {
 			roles, gone = left, append(gone, key)
@@ -363,7 +370,13 @@ func (l *listener) startSession(ctx context.Context) (string, error) {
 		}
 		if names := strings.Join(gone, ", "); err == nil && names != l.without {
 			if l.without = names; names != "" {
-				l.say("its session starts without %s: archived, or no longer yours. Each later start tries every --role again", names)
+				line := fmt.Sprintf("its session starts without %s: archived, or no longer yours, or you do not hold there the role that --role names. Each later start tries every --role again", names)
+				l.say("%s", line)
+				if inbox {
+					if err := l.inbox.add(inboxLine{Kind: "gap", Line: "baton listen: " + line}); err != nil {
+						l.say("writing the inbox: %v", err)
+					}
+				}
 			}
 		}
 		return r.Code, err

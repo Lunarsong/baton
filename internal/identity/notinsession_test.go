@@ -91,20 +91,24 @@ func TestWorkspaceNotInSession(t *testing.T) {
 }
 
 // TestSessionStartNamesTheWorkspaceGone: a start that names a workspace
-// unknown, archived or left says which in its refusal's workspace member,
+// unknown, archived or left, or a role not held there, says which in its refusal's workspace member,
 // so the agent starts in the others (BAT-303). Guard session_start_gone.
 func TestSessionStartNamesTheWorkspaceGone(t *testing.T) {
 	testenv.ForEach(t, func(t *testing.T, engine store.Engine) {
 		w := realWorld(t, engine)
 		c := w.Agent("impl-1", "box-a", "implementer", apitest.OnWorkspaces(apitest.PA, apitest.PB)).Connection()
+		role := "implementer"
 		refused := func(what, key string, status int, code string) {
 			t.Helper()
-			r := c.Call("session.start", nil, startBody(c, map[string]string{apitest.PA: "implementer", key: "implementer"}))
+			r := c.Call("session.start", nil, startBody(c, map[string]string{apitest.PA: "implementer", key: role}))
 			if p := r.WantProblem(t, status, code); p.Extra["workspace"] != key {
 				t.Errorf("%s: the refusal names workspace %v; want %s", what, p.Extra["workspace"], key)
 			}
 		}
 		refused("unknown", "ZZ", http.StatusNotFound, "not_found")
+		role = "reviewer"
+		refused("a role not held", apitest.PB, http.StatusForbidden, "role_not_held")
+		role = "implementer"
 		exec(t, w, "UPDATE workspace SET archived_at = 1 WHERE key = ?", apitest.PB)
 		refused("archived", apitest.PB, http.StatusConflict, "workspace_archived")
 		exec(t, w, "UPDATE workspace SET archived_at = NULL WHERE key = ?", apitest.PB)
