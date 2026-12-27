@@ -89,3 +89,27 @@ func TestWorkspaceNotInSession(t *testing.T) {
 		polls(inPA, apitest.PA+":0").WantStatus(t, http.StatusOK)
 	})
 }
+
+// TestSessionStartNamesTheWorkspaceGone: a start that names a workspace
+// unknown, archived or left says which in its refusal's workspace member,
+// so the agent starts in the others (BAT-303). Guard session_start_gone.
+func TestSessionStartNamesTheWorkspaceGone(t *testing.T) {
+	testenv.ForEach(t, func(t *testing.T, engine store.Engine) {
+		w := realWorld(t, engine)
+		c := w.Agent("impl-1", "box-a", "implementer", apitest.OnWorkspaces(apitest.PA, apitest.PB)).Connection()
+		refused := func(what, key string, status int, code string) {
+			t.Helper()
+			r := c.Call("session.start", nil, startBody(c, map[string]string{apitest.PA: "implementer", key: "implementer"}))
+			if p := r.WantProblem(t, status, code); p.Extra["workspace"] != key {
+				t.Errorf("%s: the refusal names workspace %v; want %s", what, p.Extra["workspace"], key)
+			}
+		}
+		refused("unknown", "ZZ", http.StatusNotFound, "not_found")
+		exec(t, w, "UPDATE workspace SET archived_at = 1 WHERE key = ?", apitest.PB)
+		refused("archived", apitest.PB, http.StatusConflict, "workspace_archived")
+		exec(t, w, "UPDATE workspace SET archived_at = NULL WHERE key = ?", apitest.PB)
+		exec(t, w, "DELETE FROM membership WHERE workspace_id = (SELECT id FROM workspace WHERE key = ?) AND actor_id = (SELECT id FROM actor WHERE handle = 'impl-1')", apitest.PB)
+		refused("left", apitest.PB, http.StatusNotFound, "not_found")
+		c.Call("session.start", nil, startBody(c, implementerInPA)).WantStatus(t, http.StatusCreated)
+	})
+}
