@@ -53,7 +53,7 @@ func claimedPages(ctx context.Context, c *client.Client, s api.SessionView, each
 		for {
 			res, err := c.Do(ctx, client.Request{Method: spec.Method, Path: path, Query: q})
 			if err == nil && isGone(res, ws) {
-				break // no claim is left there
+				break // a claim left there is out of its reach, and lapses
 			}
 			if err == nil {
 				err = res.Err()
@@ -164,7 +164,8 @@ func rotateHeld(ctx context.Context, g *Globals, d *configDir, srv string, actin
 	}
 	// A takeover acts in the new session's role there, so every workspace
 	// the held session acts in needs one, checked before anything starts; one
-	// that is gone since holds no claim, and no session can act there.
+	// that is gone since has no claim it could resume, as no session of its
+	// can act there.
 	old, err := newClient(g, d.path, client.Options{Server: held.Server, CAFile: held.CAFile, Name: clientName(), Token: held.SessionToken})
 	if err != nil {
 		return nil, err
