@@ -267,14 +267,17 @@
 }
 
 /* With Reply (BAT-78) the time, Reply and the "…" wrap as one, on a basis
-   (44 + 44 - 12) no wider than "2 h ago" and the "…", so no head gains a
-   line; where the line leaves them little, the time is short ("2h"), or cut. */
+   (84 less the gap it takes, 44 + 44 - 12) no wider than "2 h ago" and the
+   "…", so no head gains a line, nor height; where the line leaves them
+   little, the time is short ("2h") and Reply narrower, only a date is cut. */
 .withReply {
   container: entry-end / inline-size;
   display: flex;
-  flex: 1 1 76px;
+  flex: 1 1 84px;
   align-items: center;
   min-width: 0;
+  margin-block: -1px;
+  margin-left: calc(-1 * var(--space-2));
 }
 
 .withReply .when {
@@ -303,6 +306,23 @@
 
   .short {
     display: inline;
+  }
+}
+
+@container entry-end (max-width: 103px) {
+  .withReply .reply {
+    width: 32px;
+    min-width: 0;
+    padding-inline: 0;
+    margin-left: -6px;
+    position: relative;
+  }
+
+  /* Its target stays 44 wide (R121c), over the time. */
+  .withReply .reply::before {
+    content: '';
+    position: absolute;
+    inset: 0 0 0 -12px;
   }
 }
 

@@ -123,6 +123,13 @@ test('a correction collapses its target naming it; resolve, reply and answer; fi
   const [at, dots] = [(await replyTo.boundingBox())!, (await page.locator(`[data-entry="${finding}"]`).getByTestId('entry-menu').boundingBox())!]
   expect([at.y, at.height, Math.round(at.x + at.width) <= Math.round(dots.x)]).toEqual([dots.y, dots.height, true])
   if (test.info().project.name === 'phone') expect(Math.min(at.width, at.height)).toBeGreaterThanOrEqual(44)
+  // Where a head is full, its time is short and whole, never cut away.
+  if (test.info().project.name === 'phone') {
+    await page.setViewportSize({ width: 360, height: 844 })
+    const time = page.locator(`[data-entry="${wrong}"] header time`)
+    expect(await time.evaluate((e: HTMLElement) => [e.innerText, e.scrollWidth <= e.clientWidth])).toEqual(['now', true])
+    await page.setViewportSize({ width: 390, height: 844 })
+  }
   await replyTo.click()
   const toImpl = await opensAsNote(page, 'impl-1', ticket)
   await page.keyboard.type('which currency?')
