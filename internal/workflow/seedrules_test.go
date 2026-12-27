@@ -1,6 +1,8 @@
 package workflow
 
 import (
+	"bytes"
+	"encoding/json"
 	"strings"
 	"testing"
 	"unicode/utf8"
@@ -68,18 +70,24 @@ func TestSeedRulesRoom(t *testing.T) {
 // outcome steps, a pull request is a ticket under a step, each piece's
 // ticket is opened from its step (baton step ticket), a step is settled on
 // itself with its evidence, a rewritten plan's tickets move onto its new
-// steps, tickets live in Baton, not another tracker, and a search comes
-// before filing one (BAT-296), within 1 KB.
+// steps, tickets are filed in Baton, not another tracker, and a search comes
+// before filing one (BAT-296), within 1 KB as session.start sends it.
 func TestArcGuide(t *testing.T) {
 	for _, s := range []string{"3 to 8 outcome steps", "One pull request is a ticket under a step, never a step", "open a ticket for each piece",
-		"fields.from_item the step", "baton step ticket", "Tickets live in Baton, not another tracker", "Before filing one: baton search WORDS", "url_kind pull_request",
+		"fields.from_item the step", "baton step ticket", "File tickets in Baton, not another tracker; first run baton search WORDS", "url_kind pull_request",
 		"Done when is its finish line, not its status", "item.update (state done)", "item.settle",
 		"rewriting a plan, move its tickets onto the new steps with ticket.update fields.from_item"} {
 		if !strings.Contains(ArcGuide, s) {
 			t.Errorf("the arc guide does not say %q", s)
 		}
 	}
-	if len(ArcGuide) > 1024 {
-		t.Errorf("the arc guide is %d bytes, over 1,024", len(ArcGuide))
+	var sent bytes.Buffer
+	enc := json.NewEncoder(&sent)
+	enc.SetEscapeHTML(false)
+	if err := enc.Encode(ArcGuide); err != nil {
+		t.Fatal(err)
+	}
+	if n := sent.Len() - 1; n > 1024 { // less Encode's own line end
+		t.Errorf("the arc guide is %d bytes as sent, over 1,024", n)
 	}
 }
