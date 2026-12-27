@@ -27,7 +27,8 @@
 #    5. the UI: npm ci, type-check, unit tests, build, and the UI's own
 #       guard cases
 #    6. baton, built with the UI embedded; then the name scan of the built
-#       bundle (tools/namescan's TestBundle)
+#       bundle (tools/namescan's TestBundle), and the README's first steps
+#       run as written with that binary (scripts/fresh-install.sh)
 #    7. the Playwright tests against that binary, on SQLite, recording what
 #       every page sent and showed, which tools/namescan's TestRecordedPages
 #       then scans; then the on-demand screenshot pass (npm run e2e:screens),
@@ -188,6 +189,7 @@ fi
 # holds neither word the name scans look for.
 step "build baton with the UI" go build -o "$baton_bin" ./cmd/baton
 step "name scan of the built bundle" env BATON_REQUIRE_BUNDLE=1 go test -count=1 -run '^TestBundle$' ./tools/namescan
+step "the README's first steps" scripts/fresh-install.sh --binary "$baton_bin"
 
 # 7. Playwright, on SQLite, then on PostgreSQL.
 step "Playwright: install the browsers" npm --prefix web run e2e:install
