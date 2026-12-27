@@ -186,12 +186,12 @@ func MigratedSQLite(t testing.TB, path string) {
 var migratedSQLite sqliteTemplate
 
 // sqliteTemplate holds the bytes of a migrated SQLite database, made when
-// they are first asked for. The process's own migrations make it with the
-// process's own guards off, which stay as they are while it runs
-// (guard.Guard.Off), so it is right for every test of the process and named
-// for none, as a PostgreSQL template shared by processes is (schemaKey). The
-// bytes stay in memory, where no test can change them and an ended process
-// leaves nothing.
+// they are first asked for. The process's own migrations make it, under the
+// guards the process has off, and those stay off while it runs
+// (guard.Guard.Off): so all its tests share one, which needs no key for its
+// schema, as the templates processes share on PostgreSQL do (schemaKey). The
+// bytes stay in memory, where a test's database is no part of them and the
+// process leaves nothing when it ends.
 type sqliteTemplate struct {
 	mu   sync.Mutex
 	file []byte
@@ -215,7 +215,8 @@ func (s *sqliteTemplate) bytes(ctx context.Context) ([]byte, error) {
 
 // buildSQLite migrates an empty SQLite file through store.Open, clears the
 // epoch Migrate gave it, so that each copy's store gives its own, and
-// returns the file's bytes; its directory is removed. NonDurable is a
+// returns the file's bytes. Its directory is removed at once: only a process
+// killed in here leaves it, as one leaves its test's. NonDurable is a
 // setting of the connections, so the file keeps nothing of it.
 func buildSQLite(ctx context.Context) ([]byte, error) {
 	dir, err := os.MkdirTemp("", "baton-template-")
