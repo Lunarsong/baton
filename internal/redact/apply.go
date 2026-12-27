@@ -328,6 +328,14 @@ func (rows) Redact(c *core.Cmd, col textstore.Column, t textstore.Target, marker
 			if err := redactCopy(c, s, pl.ID, marker); err != nil {
 				return textstore.Change{}, err
 			}
+			// The copy's ticket changed with it, so its observers make what
+			// they derived from the entry anew.
+			var number int64
+			if err := c.Q.QueryRowContext(c.Ctx, `SELECT t.number FROM entry e JOIN ticket t ON t.workspace_id = e.workspace_id AND t.id = e.ticket_id
+				WHERE e.workspace_id = ? AND e.id = ?`, c.WS, pl.ID).Scan(&number); err != nil {
+				return textstore.Change{}, err
+			}
+			w.tickets[fmt.Sprintf("%s-%d", c.WSKey, number)] = true
 			w.counts.Copies++
 			objects = append(objects, pl.ID)
 		}

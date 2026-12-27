@@ -18,8 +18,10 @@ import (
 	"baton/internal/apitest"
 	"baton/internal/core"
 	"baton/internal/decision"
+	"baton/internal/deps"
 	"baton/internal/item"
 	"baton/internal/redact"
+	"baton/internal/similar"
 	"baton/internal/store"
 	"baton/internal/testenv"
 )
@@ -1361,4 +1363,97 @@ func TestReplayTakesNoGap(t *testing.T) {
 			"as_of_seq": plan.AsOfSeq, "idempotency_key": "gap:r"}).WantStatus(t, http.StatusCreated)
 		shift("item", "item.updated", item.Replay)
 	})
+}
+
+// started runs similar's part of a server's start.
+func started(t *testing.T, w *apitest.World) {
+	t.Helper()
+	for _, m := range []deps.Module{similar.Module()} {
+		if err := m.Start(context.Background(), deps.Deps{Store: w.Store()}); err != nil {
+			t.Fatal(err)
+		}
+	}
+}
+
+// TestRedactAnswerTextDerived: an answer's text is the body of a decision
+// entry on each ticket the decision is about, so its redaction makes those
+// tickets' profiles anew: its word is in no column of any table and
+// ticket.similar matches neither ticket by it. A profile left with the word
+// by an older build's redaction is made anew by the next start, and only
+// once.
+func TestRedactAnswerTextDerived(t *testing.T) {
+	testenv.ForEach(t, func(t *testing.T, engine store.Engine) {
+		w := apitest.New(t, engine)
+		lead, ws, ctx := w.Lead(), apitest.P{"ws": apitest.PA}, context.Background()
+		const word = "Zephyrquartz"
+		var keys []string
+		for _, title := range []string{"Checkout totals", "Gift card order"} {
+			var tk api.TicketCreateOut
+			lead.Call("ticket.create", ws, body{"idempotency_key": title[:4], "title": title}).WantStatus(t, http.StatusCreated).JSON(t, &tk)
+			keys = append(keys, tk.Ticket.Key)
+		}
+		var raised api.DecisionRaiseOut
+		w.Agent("impl-1", "box-a", "implementer").Call("decision.raise", ws, body{"idempotency_key": "d:1", "question": "Which applies first?",
+			"options":        []any{body{"key": "A", "label": "Discount first"}, body{"key": "B", "label": "Gift card first"}},
+			"recommendation": body{"option": "A"}, "addressee": "role:owner", "fields": body{"blocks": keys}}).
+			WantStatus(t, http.StatusCreated).JSON(t, &raised)
+		var ans api.DecisionAnswerOut
+		lead.Call("decision.answer", apitest.P{"key": raised.Decision.Key}, body{"expected_version": 1, "kind": "option",
+			"option": "A", "text": "A, once " + word + " has agreed.", "idempotency_key": "a:1"}).WantStatus(t, http.StatusCreated).JSON(t, &ans)
+		matched := func() int {
+			var out api.TicketSimilarOut
+			lead.Call("ticket.similar", ws, body{"text": word}).WantStatus(t, http.StatusOK).JSON(t, &out)
+			return len(out.Rows)
+		}
+		type profile struct {
+			id, terms string
+			seq       int64
+		}
+		var held []profile
+		rows, err := w.Store().R.QueryContext(ctx, "SELECT ticket_id, terms, updated_seq FROM ticket_profile")
+		if err != nil {
+			t.Fatal(err)
+		}
+		for rows.Next() {
+			var p profile
+			if err := rows.Scan(&p.id, &p.terms, &p.seq); err != nil {
+				t.Fatal(err)
+			}
+			held = append(held, p)
+		}
+		rows.Close()
+		if n := matched(); n != 2 {
+			t.Fatalf("before the redaction, the word matches %d tickets, want 2", n)
+		}
+		redacts(t, w, "r:1", body{"object": "decision_answer", "id": ans.Answer, "field": "text"})
+		if got := tablesHolding(t, w, engine, word); len(got) > 0 {
+			t.Errorf("the word is still in %v", got)
+		}
+		if n := matched(); n != 0 {
+			t.Errorf("after the redaction, the word matches %d tickets", n)
+		}
+		// As an older build's redaction left them.
+		for _, p := range held {
+			if _, err := w.Store().W.ExecContext(ctx, "UPDATE ticket_profile SET terms = ?, updated_seq = ? WHERE ticket_id = ?", p.terms, p.seq, p.id); err != nil {
+				t.Fatal(err)
+			}
+		}
+		started(t, w)
+		if got := tablesHolding(t, w, engine, word); len(got) > 0 {
+			t.Errorf("after a start, the word is still in %v", got)
+		}
+		if n, err := similar.Rebuild(ctx, w.Store(), true); n != 0 || err != nil {
+			t.Errorf("the start after it made %d tickets anew (%v), want none", n, err)
+		}
+		w.Check(t)
+	})
+}
+
+// redacts plans and applies a redaction of targets.
+func redacts(t *testing.T, w *apitest.World, idem string, targets ...any) {
+	t.Helper()
+	var plan api.RedactionPlanOut
+	w.Lead().Call("redaction.plan", apitest.P{"ws": apitest.PA}, body{"targets": targets}).WantStatus(t, http.StatusOK).JSON(t, &plan)
+	w.Lead().Call("redaction.apply", apitest.P{"ws": apitest.PA}, body{"targets": targets, "reason": "a name", "as_of_seq": plan.AsOfSeq,
+		"idempotency_key": idem}).WantStatus(t, http.StatusCreated)
 }

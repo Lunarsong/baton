@@ -328,8 +328,9 @@ func indexAt(c *core.Cmd, ticketID string, seq int64) error {
 // bookkeeping that writes no event (I1): offline, as migrate runs (baton
 // similar rebuild), and at the first start. Each profile's updated_seq is
 // its workspace's head. With missingOnly it builds only tickets with no
-// profile: the first start after the migration, or tickets an older
-// command left unindexed.
+// profile, as at the first start after the migration, and those whose
+// profile is older than the redaction of an answer they hold, whose words
+// it may still have.
 func Rebuild(ctx context.Context, st *store.Store, missingOnly bool) (int, error) {
 	release, err := st.AcquireWriter(ctx)
 	if err != nil {
@@ -343,7 +344,10 @@ func Rebuild(ctx context.Context, st *store.Store, missingOnly bool) (int, error
 	defer tx.Rollback()
 	query := "SELECT t.workspace_id, t.id, w.event_seq FROM ticket t JOIN workspace w ON w.id = t.workspace_id"
 	if missingOnly || guardSimilarRebuild.Off() {
-		query += ` WHERE NOT EXISTS (SELECT 1 FROM ticket_profile p WHERE p.workspace_id = t.workspace_id AND p.ticket_id = t.id)`
+		query += ` WHERE NOT EXISTS (SELECT 1 FROM ticket_profile p WHERE p.workspace_id = t.workspace_id AND p.ticket_id = t.id)
+			OR EXISTS (SELECT 1 FROM redaction r JOIN entry e ON e.workspace_id = r.workspace_id AND r.targets LIKE '%' || e.decision_answer_id || '%'
+				JOIN ticket_profile p ON p.workspace_id = e.workspace_id AND p.ticket_id = e.ticket_id AND p.updated_seq < r.seq
+				WHERE e.workspace_id = t.workspace_id AND e.ticket_id = t.id AND e.decision_answer_id IS NOT NULL)`
 	}
 	rows, err := tx.QueryContext(ctx, query+" ORDER BY t.workspace_id, t.number")
 	if err != nil {
