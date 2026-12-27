@@ -10,7 +10,9 @@
 #
 # The commands come out of the README's fenced blocks: both under its title,
 # or from source the one under "Quick start from source" in place of the
-# first, and the first four under "Enrolling an agent". A block that is not the one known
+# first, and the first four under "Enrolling an agent". With --binary, of the
+# source's block only its first words and its last line, which must be the
+# first block's, are compared. A block that is not the one known
 # by its place fails with its line. Only what a person fills in is filled in:
 # the code, the port (with --listen, as the README says for another port) and
 # this repository in place of its public address. What a person does on the web
@@ -218,11 +220,10 @@ enrol="Enrolling an agent"
 last_block "$title" 2
 last_block "$source" 1
 block "$title" 1 "./baton serve " >"$tmp/quick" || exit 1
-if [ -z "$binary" ]; then
-  serve=$(cut -f 2 "$tmp/quick")
-  block "$source" 1 "git clone " >"$tmp/quick" || exit 1
-  [ "$(tail -n 1 "$tmp/quick" | cut -f 2)" = "$serve" ] || fail "the README's two quick starts serve differently: $serve" "$tmp/quick"
-fi
+block "$source" 1 "git clone " >"$tmp/source" || exit 1
+serve=$(cut -f 2 "$tmp/quick")
+[ "$(tail -n 1 "$tmp/source" | cut -f 2)" = "$serve" ] || fail "the README's two quick starts serve differently: $serve" "$tmp/source"
+[ -n "$binary" ] || mv "$tmp/source" "$tmp/quick"
 host person
 if [ -n "$binary" ]; then
   cp "$binary" "$tmp/work/baton" && chmod +x "$tmp/work/baton" || fail "could not copy $binary"
