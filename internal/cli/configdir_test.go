@@ -806,11 +806,48 @@ func TestSessionStartSaysWhatItWaitsFor(t *testing.T) {
 	}
 	// Ctrl-C kills that command, so its note stays: the next command removes it, and no later wait is told of it.
 	note := filepath.Join(cfg, ".lock-note")
-	if err := os.WriteFile(note, []byte("until 12:00:00, baton enroll --request waits there"), 0o600); err != nil {
+	if err := os.WriteFile(note, noteUntil(time.Now().Add(time.Minute)), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	start()
 	if _, err := os.Stat(note); !os.IsNotExist(err) {
 		t.Errorf("a killed command's note after the next one: %v, want it removed", err)
+	}
+}
+
+// noteUntil is a waiting request's lock note, whose request expires at t.
+func noteUntil(t time.Time) []byte {
+	return fmt.Appendf(nil, `{"expires_at":%d,"why":"until %s, baton enroll --request waits there."}`, t.UnixMilli(), t.Format("15:04:05"))
+}
+
+// A killed enroll --request leaves its note where the next command cannot
+// remove it. Past the request's expiry it is said of no other holder: the
+// wait is said as any other, after a second. So is one that names no expiry.
+func TestLockNotePastItsExpiryIsNotSaid(t *testing.T) {
+	cli.SetLockWait(t, 1200*time.Millisecond)
+	for _, c := range []struct {
+		name string
+		note []byte
+		said string
+	}{
+		{"before its expiry", noteUntil(time.Now().Add(time.Hour)), "baton enroll --request waits there."},
+		{"past its expiry", noteUntil(time.Now().Add(-time.Second)), "another baton command is using it."},
+		{"with no expiry", []byte("until 12:00:00, baton enroll --request waits there."), "another baton command is using it."},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			cfg := newConfigDir(t)
+			if err := os.MkdirAll(cfg, 0o700); err != nil {
+				t.Fatal(err)
+			}
+			cli.HoldLock(t, cfg)
+			if err := os.WriteFile(filepath.Join(cfg, ".lock-note"), c.note, 0o600); err != nil {
+				t.Fatal(err)
+			}
+			r := run(t, "--config-dir", cfg, "enroll", "--server", "http://127.0.0.1:1", "--code", "bt_e_x_CODE", "--host-label", "box-a")
+			said, _, _ := strings.Cut(r.stderr, "\n")
+			if !strings.HasPrefix(said, "Waiting up to 1.2s for "+cfg+": ") || !strings.HasSuffix(said, c.said) || strings.Count(r.stderr, "Waiting") != 1 {
+				t.Errorf("the wait said %q, want %q once", r.stderr, c.said)
+			}
+		})
 	}
 }

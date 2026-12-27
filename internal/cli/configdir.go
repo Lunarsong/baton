@@ -40,9 +40,9 @@ const (
 	// lockFile is locked by the commands that change session.json or
 	// credentials.json while they talk to the server.
 	lockFile = ".lock"
-	// lockNoteFile says why the lock's holder keeps it long, for the
-	// commands that wait: the lock file cannot be read on Windows while it
-	// is held.
+	// lockNoteFile says why the lock's holder keeps it long, and until when
+	// (lockNote), for the commands that wait: the lock file cannot be read on
+	// Windows while it is held.
 	lockNoteFile = ".lock-note"
 	// cfAccessFile holds this host's Cloudflare Access service token, for
 	// one https server: baton cf-access set writes it from standard input,
@@ -58,6 +58,26 @@ var guardDirLock = guard.Declare("cli_dir_lock",
 // configuration directory: longer than the two requests a start makes.
 var lockWait = 3 * requestTimeout
 
+// lockNote is why the lock's holder keeps it long, a sentence, and when the
+// request it waits for expires, in Unix milliseconds. A command that is
+// killed leaves its note, which says nothing true of a later holder past
+// that time.
+type lockNote struct {
+	ExpiresAt int64  `json:"expires_at"`
+	Why       string `json:"why"`
+}
+
+// lockWhy is what the lock's note says at now: "" without a note, and for
+// one past its expiry or with none.
+func (d *configDir) lockWhy(now time.Time) string {
+	var n lockNote
+	b, err := os.ReadFile(d.file(lockNoteFile))
+	if err != nil || json.Unmarshal(b, &n) != nil || now.UnixMilli() >= n.ExpiresAt {
+		return ""
+	}
+	return n.Why
+}
+
 // lock takes the configuration directory's lock, waiting up to lockWait
 // while another baton command holds it, so that two commands never both
 // find no session held and each start one, the second's token written over
@@ -65,7 +85,7 @@ var lockWait = 3 * requestTimeout
 // cli-concurrent-starts-orphan). session start, session end and enroll
 // hold it from reading what the directory holds until they have written
 // what the server answered. A wait is said on standard error: at once with
-// the holder's note, and without one after a second.
+// the holder's note (lockWhy), and without one after a second.
 func (d *configDir) lock() (unlock func(), err error) {
 	if guardDirLock.Off() {
 		return func() {}, nil
@@ -81,8 +101,7 @@ func (d *configDir) lock() (unlock func(), err error) {
 			_ = d.remove(lockNoteFile)
 			return unlock, nil
 		}
-		note, _ := os.ReadFile(d.file(lockNoteFile))
-		why := string(note)
+		why := d.lockWhy(time.Now())
 		if why == "" && said == "" && time.Since(began) > time.Second {
 			why = "another baton command is using it."
 		}

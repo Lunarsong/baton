@@ -478,8 +478,9 @@ func askToEnrol(cmd *cobra.Command, g *Globals, srv, caFile string, ask api.Enro
 			time.UnixMilli(out.ExpiresAt).Local().Format("15:04:05"))
 	}
 	// A command that waits for this directory meanwhile says this.
-	_ = d.writeFile(lockNoteFile, fmt.Appendf(nil, "until %s, baton enroll --request waits there for a human to approve %s at %s, and the directory is then %s's. To go on without it, stop that command. To run another agent, pass --config-dir DIR, a directory of its own.",
-		time.UnixMilli(out.ExpiresAt).Local().Format("15:04:05"), ask.Agent, out.VerificationURI, ask.Agent))
+	note, _ := json.Marshal(lockNote{ExpiresAt: out.ExpiresAt, Why: fmt.Sprintf("until %s, baton enroll --request waits there for a human to approve %s at %s, and the directory is then %s's. To go on without it, stop that command. To run another agent, pass --config-dir DIR, a directory of its own.",
+		time.UnixMilli(out.ExpiresAt).Local().Format("15:04:05"), ask.Agent, out.VerificationURI, ask.Agent)})
+	_ = d.writeFile(lockNoteFile, note)
 	defer func() { _ = d.remove(lockNoteFile) }()
 	if err := pollApproval(cmd.Context(), c.WithToken(code), out.Interval, cmd, g); err != nil {
 		return "", err
