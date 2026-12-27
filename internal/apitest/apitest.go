@@ -45,6 +45,7 @@ import (
 	"baton/internal/config"
 	"baton/internal/core"
 	"baton/internal/registry"
+	"baton/internal/search"
 	"baton/internal/store"
 	"baton/internal/testenv"
 	"baton/internal/workflow"
@@ -323,9 +324,9 @@ func (w *World) ActorID(handle string) string {
 // Lead returns lead's web client.
 func (w *World) Lead() *Client { return w.lead }
 
-// Check runs every invariant check of the app on the world's database,
-// skipping the groups a world built by New has no events for, and fails
-// the test on a violation.
+// Check runs every invariant check of the app on the world's database, and
+// holds every text's folded copy to the text, skipping the groups a world
+// built by New has no events for, and fails the test on a violation.
 func (w *World) Check(t testing.TB) {
 	t.Helper()
 	skip := w.skipped()
@@ -335,6 +336,11 @@ func (w *World) Check(t testing.TB) {
 		}
 		if err := c.Run(context.Background(), w.store.R); err != nil {
 			t.Errorf("check %q: %v", c.Name, err)
+		}
+	}
+	if !skip["search"] {
+		if err := search.Consistent(context.Background(), w.store.R); err != nil {
+			t.Error(err)
 		}
 	}
 }

@@ -23,7 +23,7 @@ import (
 // sent (decode and lint; appendix A11's uploads), as --error-file reduces
 // an error file to the signature the server computes (similar, find-step
 // plan section 4);
-// and apitest builds worlds with ids, tokens, a fake clock and core's hooks,
+// and apitest builds worlds with ids, tokens, a fake clock, core's hooks and search's check,
 // their workspaces with the Basic config (workflow).
 // core's lint stage reads mdref's code ranges, so a host mark inside code is
 // no mark (R209).
@@ -62,7 +62,7 @@ var allowed = map[string][]string{
 	// seen keeps session_seq, the touch table of R76, for feed, digest and needs
 	// (slice 2d plan, section 10).
 	"internal/seen":    {"store"},
-	"internal/apitest": {"app", "client", "testenv", "store", "api", "registry", "clock", "config", "problem", "core", "canon", "workflow"},
+	"internal/apitest": {"app", "client", "testenv", "store", "api", "registry", "clock", "config", "problem", "core", "canon", "workflow", "search"},
 	"cmd/baton":        {"cli"},
 }
 
