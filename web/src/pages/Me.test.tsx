@@ -32,6 +32,8 @@ import { useSession, SessionProvider } from '../session'
 import { setSingleKeys } from '../lib/shortcuts'
 import { ToastProvider } from '../ui/Toast'
 import { MePage } from './Me'
+import { keys } from '../api/queries'
+import { clearCache, invalidate } from '../api/useApi'
 
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
 
@@ -92,13 +94,13 @@ function Gate() {
 
 let cleanup: (() => void)[] = []
 
-async function mount() {
+async function mount(at = '/me') {
   const host = document.createElement('div')
   document.body.append(host)
   const root = createRoot(host)
   await act(async () =>
     root.render(
-      <MemoryRouter initialEntries={['/me']}>
+      <MemoryRouter initialEntries={[at]}>
         <ToastProvider>
           <SessionProvider>
             <Gate />
@@ -325,5 +327,50 @@ describe('the account page: Keyboard', () => {
     await settle()
     expect(sw().checked).toBe(false)
     expect(html().dataset.shortcuts).toBe('off')
+  })
+})
+
+describe('the account page: a section its address names', () => {
+  // jsdom lays nothing out: which section is brought to the top, and when; 320-account-sections.spec.ts reads where it is.
+  const shown: string[] = []
+  beforeEach(() => {
+    clearCache()
+    shown.length = 0
+    Element.prototype.scrollIntoView = function (this: Element) {
+      shown.push(this.id)
+    }
+  })
+  afterEach(() => {
+    delete (Element.prototype as Partial<Element>).scrollIntoView
+  })
+
+  it('brings Keyboard to the top', async () => {
+    await mount('/me#keyboard')
+    expect(shown).toEqual(['keyboard'])
+  })
+
+  it('brings Connections there once the sign-ins above it are read as well, and once', async () => {
+    let signins: (() => void) | undefined
+    server.handler = (method, path, body) => (path === '/v1/me/signins' ? new Promise<Response>((r) => (signins = () => r(json({ signins: [] })))) : answer(method, path, body))
+    const host = await mount('/me#connections')
+    expect(host.querySelector('#connections')!.textContent).not.toContain('Loading')
+    expect(shown).toEqual([])
+    signins!()
+    await settle()
+    expect(shown).toEqual(['connections'])
+    // Read again, as after Confirm, it stays where the person has it.
+    act(() => invalidate(keys.myConnections))
+    await settle()
+    expect(shown).toEqual(['connections'])
+  })
+
+  it('brings Connections there also when the sign-ins could not be read', async () => {
+    await mount('/me#connections')
+    expect(shown).toEqual(['connections'])
+  })
+
+  it('stays at the top when the address names none', async () => {
+    await mount('/me')
+    expect(shown).toEqual([])
   })
 })
