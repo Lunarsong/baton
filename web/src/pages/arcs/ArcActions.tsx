@@ -338,7 +338,7 @@ export function ArcOutsideNow({ t, ws, phase }: { t: T; ws: string; phase: ArcPh
  * .human). A line that names the planner takes the name as it is drawn: the
  * page may read who that is only after the dialog opened.
  */
-export type Open = { kind: 'approve' | 'back'; move: ArcMove; title: string; words: (string | ((planner: string) => string))[]; marks?: ReactNode[]; human?: string; ask?: string; note?: string; send: string; makeTickets?: boolean; /** Where approving puts the project, as the words say: fixed with them, so that a focus changed meanwhile never sends it elsewhere. */ place?: string }
+export type Open = { kind: 'approve' | 'back'; move: ArcMove; title: string; words: (string | ((planner: string) => string))[]; marks?: ReactNode[]; human?: string; ask?: string; note?: string; send: string; makeTickets?: boolean; /** Where approving puts the project, as the words say: fixed with them, so that a focus changed meanwhile never sends it elsewhere. */ place?: string; /** The lane it was in then: once that changes, somebody has placed it, and place is not sent. */ from?: string }
 
 /**
  * Drop…'s dialog, opened by an idea's call or by a project's ⋯ menu in any
@@ -539,6 +539,7 @@ export function ArcCall({ t, ws, wf, canWrite, onMove, asks, approval: open = {}
           send: 'Approve plan',
           makeTickets: making,
           place: f.edit && choice !== 'leave' ? (choice === 'now' ? `now:${nowRank}` : 'next') : undefined,
+          from: f.place.lane,
         }
       : {
           kind: 'approve',
@@ -706,6 +707,7 @@ export function ArcCall({ t, ws, wf, canWrite, onMove, asks, approval: open = {}
           t={t}
           open={shown}
           planner={f.planner}
+          moved={shown.place !== undefined && shown.from !== f.place.lane}
           onClose={() => setOpen(undefined)}
           onDone={() => {
             setOpen(undefined)
@@ -718,7 +720,7 @@ export function ArcCall({ t, ws, wf, canWrite, onMove, asks, approval: open = {}
   )
 }
 
-export function MoveDialog({ t, open, planner = UNREAD_PLANNER, onClose, onDone }: { t: T; open: Open; planner?: string; onClose: () => void; onDone: () => void }) {
+export function MoveDialog({ t, open, planner = UNREAD_PLANNER, moved = false, onClose, onDone }: { t: T; open: Open; planner?: string; /** Somebody changed the project's place since the dialog opened. */ moved?: boolean; onClose: () => void; onDone: () => void }) {
   const [reason, setReason] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<unknown>()
@@ -763,7 +765,7 @@ export function MoveDialog({ t, open, planner = UNREAD_PLANNER, onClose, onDone 
       footer={
         <>
           <Button onClick={onClose}>Cancel</Button>
-          <Button variant="primary" busy={busy} disabled={needs && !reason.trim()} onClick={() => void send()} data-testid="arc-move-confirm">
+          <Button variant="primary" busy={busy} disabled={needs && !reason.trim()} blocked={moved && !busy} onClick={() => void send()} data-testid="arc-move-confirm">
             {open.send}
           </Button>
         </>
@@ -782,6 +784,11 @@ export function MoveDialog({ t, open, planner = UNREAD_PLANNER, onClose, onDone 
         ))}
       </ul>
       {open.human && <p className={s.dlgNote}>{open.human}</p>}
+      {moved && !busy && error === undefined && (
+        <Alert tone="warning" testid="arc-move-moved">
+          Somebody changed {t.key}’s place while this was open. Cancel, then approve again to see where it goes now.
+        </Alert>
+      )}
       {error !== undefined && <ProblemNotice error={error} brief={filled ? `${t.key} did not move: Now filled while this was open. Cancel, then approve again to see where it goes now.` : undefined} />}
     </Dialog>
   )

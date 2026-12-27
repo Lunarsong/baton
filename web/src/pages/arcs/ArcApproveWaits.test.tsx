@@ -115,6 +115,26 @@ it('sends the place its dialog says, whatever becomes of Now while it is open', 
   expect(reads.sent.at(-1)).toMatchObject({ path: '/v1/tickets/{key}/transition', body: { place: 'now:2' } })
 })
 
+it('sends nothing once somebody has placed the project while it is open, and says so', async () => {
+  await show(true)
+  await come(ITEMS, { items: [step] })
+  await come('tickets under', { tickets: [] })
+  await come(FOCUS, { ...FOCUSED, version: 4, now: [{ arc: 'PA-7' }] })
+  await press(approve())
+  const confirm = () => dialog()!.querySelector<HTMLElement>('[data-testid="arc-move-confirm"]')!
+  await act(async () => invalidate(arcKeys.focus('PA')))
+  await come(FOCUS, { ...FOCUSED, version: 5, now: [{ arc: 'PA-7' }, { arc: 'PA-1' }] })
+  expect(dialog()!.textContent).toContain('Somebody changed PA-1’s place while this was open. Cancel, then approve again to see where it goes now.')
+  await press(confirm())
+  expect(reads.sent).toEqual([])
+  await press([...dialog()!.querySelectorAll('button')].find((b) => b.textContent === 'Cancel')!)
+  await press(approve())
+  expect(dialog()!.textContent).not.toContain('Somebody changed')
+  expect(dialog()!.textContent).toContain('It stays in Now')
+  await press(confirm())
+  expect(reads.sent.at(-1)!.body?.place).toBeUndefined()
+})
+
 it('refused since Now filled while it was open, says so in a person’s words; approved again, it goes into Next', async () => {
   await show(true)
   await come(ITEMS, { items: [step] })
