@@ -385,6 +385,9 @@ func TestQueryTurnWait(t *testing.T) {
 				t.Fatalf("the slow-request lines count no wait for a turn, or not in two of them:\n%s", log.String())
 			}
 		}
+		if strings.Contains(log.String(), "plum") {
+			t.Errorf("a slow search's word is in the log:\n%s", log.String())
+		}
 
 		restore()
 		restore = search.SetReading(func(context.Context, store.Queryer) error { panic("a stone") })
