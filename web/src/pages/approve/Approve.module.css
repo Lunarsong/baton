@@ -691,9 +691,13 @@
 }
 
 /* What a fact comes to, beside its value; under it where there is no room. */
+.factNoted {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: var(--space-3);
+}
+
 .factNote {
-  display: inline-block;
-  margin-left: var(--space-3);
   color: var(--text-muted);
 }
 

@@ -156,6 +156,14 @@ baton call provision.connection_add --body '{"idempotency_key":"PA:provision:box
 
 A human approves a proposal on its card (`/p/PA-P3`, or under *Approve* in the Dashboard's *Decisions*), which sends the proposed operation with the body exactly as shown; *Deny* takes a reason the agent reads. `proposal.collect` hands the proposer the enrolment code of a `connection.add` it proposed, once, within an hour of the approval. Grants live under `/w/PA/admin/grants`: the switch, the ceiling, each use ("box-m for impl-4 · by coord-1 under G3") and *Revoke*, with "also revoke what it made" ticked. Nothing here passes the human-only floor: an agent sending the operation with a proposal gets `403 human_only`.
 
+**Proposing a workspace.** Only a person who runs the server makes a workspace, so an agent that needs one proposes it, in a workspace it shares with such a person, whom it names as the new one's admin; it doesn't ask in chat:
+
+```sh
+baton call proposal.create ws=PA --body '{"idempotency_key":"PA:propose:PORT","operation":"workspace.create","body":{"key":"PORT","name":"The port","admin":"lead"},"reason":"The port needs its own board: 14 tickets, two agents."}'
+```
+
+That person alone approves it, and the card says when the key is used already or looks like another's. Approving makes the workspace with the Basic workflow and that one member; the page then offers to add the agent. An agent proposes at most three workspaces in 24 hours. If `proposal.get` shows `approver_gone`, no one can approve it any more: withdraw it and propose it again, naming another person.
+
 **Proposing a move it may not make.** A move along a human-only edge (Basic's backlog to wont-fix, say) is refused to an agent with `403 human_only`, whose fix gives the `proposal.create` line for that move. With the `propose` scope the agent proposes it, waits once, and reads whether a person approved or denied it:
 
 ```sh

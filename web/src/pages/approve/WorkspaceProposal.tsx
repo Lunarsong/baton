@@ -27,8 +27,8 @@ export function WorkspaceProposal({ p, open, Title }: { p: ProposalView; open: b
       <dl className={s.factsDl} data-testid="proposal-workspace">
         <div>
           <dt>Key</dt>
-          <dd>
-            {w.key}
+          <dd className={s.factNoted}>
+            <span>{w.key}</span>
             {notes && <span className={s.factNote}>Its tickets will be {w.key}-1, {w.key}-2 …</span>}
           </dd>
         </div>
@@ -38,18 +38,20 @@ export function WorkspaceProposal({ p, open, Title }: { p: ProposalView; open: b
         </div>
         <div>
           <dt>Admin</dt>
-          <dd>
+          <dd className={s.factNoted}>
             {/* may_approve is the server's word that the reader is the one it names. */}
-            {w.admin}
-            {open && p.may_approve && ' (you)'}
+            <span>
+              {w.admin}
+              {open && p.may_approve && ' (you)'}
+            </span>
             {notes && <span className={s.factNote}>{p.proposed.by?.handle ?? 'Its proposer'} is not a member of it</span>}
           </dd>
         </div>
       </dl>
-      {notes && <p className={s.sub}>Starts with the Basic workflow, and nothing else in it.</p>}
+      {notes && <p className={s.sub}>Starts with the Basic workflow, and nothing else.</p>}
       {open && like && (
         <Alert tone="warning" role="none" testid="proposal-looks-like" title={like}>
-          Check that {w.key} is not meant to be that one.
+          Approve this one only if you want both.
         </Alert>
       )}
     </>
