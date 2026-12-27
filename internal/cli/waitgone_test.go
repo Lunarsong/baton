@@ -102,10 +102,10 @@ func startInPA(t *testing.T, w *apitest.World, a *apitest.Client, cfg string) {
 // goes on in the next one (BAT-303). Guard wait_gone.
 func TestWaitGoesOnWithoutALostWorkspace(t *testing.T) {
 	const said = "baton wait: PB was not found: it was archived, or it is no longer yours. The wait goes on without it\n"
-	for name, lose := range loseWorkspace {
-		for _, held := range []bool{false, true} {
-			t.Run(name+map[bool]string{true: " while it waits"}[held], func(t *testing.T) {
-				testenv.ForEach(t, func(t *testing.T, eng store.Engine) {
+	testenv.ForEach(t, func(t *testing.T, eng store.Engine) {
+		for name, lose := range loseWorkspace {
+			for _, held := range []bool{false, true} {
+				t.Run(name+map[bool]string{true: " while it waits"}[held], func(t *testing.T) {
 					w := apitest.New(t, eng)
 					a := w.Agent("impl-1", "box-a", "implementer", apitest.WithBinding("off"), apitest.OnWorkspaces(apitest.PA, apitest.PB))
 					key := raiseFor(t, a, 1)
@@ -142,9 +142,9 @@ func TestWaitGoesOnWithoutALostWorkspace(t *testing.T) {
 						t.Fatalf("the wait after it: exit %d: %s", r.code, r.stderr)
 					}
 				})
-			})
+			}
 		}
-	}
+	})
 }
 
 // TestWaitLeavesOutGoneWorkspaces: what the wait does with each 404 of its
@@ -333,9 +333,9 @@ func TestListenSaysARoleLostOnce(t *testing.T) {
 // Each start tries PB again, so once PB is restored it is heard again, from
 // its head, which the inbox says. Guards wait_gone, listen_gone.
 func TestListenGoesOnWithoutALostWorkspace(t *testing.T) {
-	for name, lose := range loseWorkspace {
-		t.Run(name, func(t *testing.T) {
-			testenv.ForEach(t, func(t *testing.T, eng store.Engine) {
+	testenv.ForEach(t, func(t *testing.T, eng store.Engine) {
+		for name, lose := range loseWorkspace {
+			t.Run(name, func(t *testing.T) {
 				w := apitest.New(t, eng)
 				a := w.Agent("impl-1", "box-a", "implementer", apitest.WithBinding("off"), apitest.OnWorkspaces(apitest.PA, apitest.PB))
 				key := raiseFor(t, a, 1)
@@ -397,6 +397,6 @@ func TestListenGoesOnWithoutALostWorkspace(t *testing.T) {
 					t.Fatalf("exit %d: %s", r.code, r.stderr)
 				}
 			})
-		})
-	}
+		}
+	})
 }
