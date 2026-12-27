@@ -76,6 +76,7 @@ test('sign in, the workspace list and switcher, sign out, a wrong password and t
   await page.goto('/me#keyboard')
   await expect(page.getByTestId('shortcuts-switch')).toBeVisible()
   await page.context().clearCookies()
-  await page.getByTestId('shortcuts-switch').click()
+  // One of the page's own first reads may find that out before the press: the page has then left already.
+  await page.getByTestId('shortcuts-switch').click({ timeout: 2000 }).catch(() => {})
   await expect(page).toHaveURL(/\/login\?next=%2Fme%23keyboard$/)
 })
