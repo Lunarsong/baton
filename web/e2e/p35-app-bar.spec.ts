@@ -213,7 +213,11 @@ test('Menu takes the focus Manage has as the nav folds, and never one it had bef
   await boardReady(page)
   const button = page.getByTestId('nav-manage')
   const menu = page.getByRole('button', { name: 'Menu', exact: true })
-  const wide = () => page.setViewportSize({ width: 1280, height: 800 })
+  // The window may say it is wide before the page is: a press by script does not wait for the button to show.
+  const wide = async () => {
+    await page.setViewportSize({ width: 1280, height: 800 })
+    await expect(button).toBeVisible()
+  }
   const narrow = async () => {
     await page.setViewportSize({ width: 1024, height: 768 })
     await expect(button).toBeHidden()
