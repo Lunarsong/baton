@@ -154,8 +154,10 @@ type listener struct {
 	// state and since are what its state file says, and since when.
 	state string
 	since int64
-	// without names the workspaces its last session started without.
-	without string
+	// without names the workspaces its last session started without; told
+	// is that as its state file last held it, so that a listener run again
+	// does not tell its agent a second time.
+	without, told string
 }
 
 func runListen(cmd *cobra.Command, g *Globals, o *listenOptions) error {
@@ -210,7 +212,7 @@ func runListen(cmd *cobra.Command, g *Globals, o *listenOptions) error {
 	if err != nil {
 		return err
 	}
-	l := &listener{g: lg, o: o, d: d, mode: m, inbox: in, stderr: stderr}
+	l := &listener{g: lg, o: o, d: d, mode: m, inbox: in, stderr: stderr, told: heldState(dir, d.name).Without}
 	if found {
 		// A session held before it ran is replaced 23 hours from now at
 		// the latest; the server's end comes first if it is older.
@@ -368,16 +370,17 @@ func (l *listener) startSession(ctx context.Context) (string, error) {
 			roles, gone = left, append(gone, key)
 			continue
 		}
-		if names := strings.Join(gone, ", "); err == nil && names != l.without {
-			if l.without = names; names != "" {
-				line := fmt.Sprintf("its session starts without %s: archived, or no longer yours, or you do not hold there the role that --role names. Each later start tries every --role again", names)
+		if names := strings.Join(gone, ", "); err == nil {
+			line := fmt.Sprintf("its session starts without %s, and hears nothing from there: archived, no longer yours, or you do not hold the role that --role names there. Each later start tries every --role again", names)
+			if names != "" && names != l.without {
 				l.say("%s", line)
-				if inbox {
-					if err := l.inbox.add(inboxLine{Kind: "gap", Line: "baton listen: " + line}); err != nil {
-						l.say("writing the inbox: %v", err)
-					}
+			}
+			if inbox && names != "" && names != l.told {
+				if err := l.inbox.add(inboxLine{Kind: "gap", Line: "baton listen: " + line}); err != nil {
+					l.say("writing the inbox: %v", err)
 				}
 			}
+			l.without, l.told = names, names
 		}
 		return r.Code, err
 	}
@@ -475,6 +478,16 @@ type listenState struct {
 	// Next is the n the inbox's next line takes, so a deleted inbox's
 	// lines are not numbered again.
 	Next int64 `json:"next,omitempty"`
+	// Without names the workspaces its session started without.
+	Without string `json:"without,omitempty"`
+}
+
+// heldState is what session name's state file in dir says; empty with none.
+func heldState(dir, name string) (st listenState) {
+	if b, err := os.ReadFile(filepath.Join(dir, name+".state.json")); err != nil || json.Unmarshal(b, &st) != nil {
+		return listenState{}
+	}
+	return st
 }
 
 // writeState records the listener's state, for baton listen status.
@@ -482,7 +495,7 @@ func (l *listener) writeState(state string) {
 	if state != l.state {
 		l.state, l.since = state, time.Now().UnixMilli()
 	}
-	s := listenState{State: state, Since: l.since, PID: os.Getpid(), Next: l.inbox.next}
+	s := listenState{State: state, Since: l.since, PID: os.Getpid(), Next: l.inbox.next, Without: l.told}
 	if held, found, _ := l.d.session(); found {
 		s.Session = held.Session.ID
 	}
@@ -494,11 +507,7 @@ func (l *listener) writeState(state string) {
 // inboxFloor is the highest line n session name's inbox in dir may have
 // held: one below its state file's next, or its readers' highest offset.
 func inboxFloor(dir, name string) int64 {
-	var floor int64
-	var st listenState
-	if b, err := os.ReadFile(filepath.Join(dir, name+".state.json")); err == nil && json.Unmarshal(b, &st) == nil {
-		floor = st.Next - 1
-	}
+	floor := max(heldState(dir, name).Next-1, 0)
 	offsets, _ := filepath.Glob(filepath.Join(dir, name+".*.offset"))
 	for _, p := range offsets {
 		if n, err := (inboxFiles{offset: p}).readOffset(); err == nil {
