@@ -209,6 +209,12 @@ func addHandler() core.Write[api.LinkAddIn, addTarget, api.LinkAddOut] {
 					}
 					p.Field = "target"
 					v.Add(p)
+					return
+				}
+				if p, err := ticket.WaitLoop(c, t.waiting, t.waitIn.Target); err != nil {
+					v.Add(problem.Internal(err.Error()))
+				} else if p != nil {
+					v.Add(p)
 				}
 			case isParent(b.Kind):
 				child, parent := ref, t.target
@@ -293,6 +299,13 @@ func addHandler() core.Write[api.LinkAddIn, addTarget, api.LinkAddOut] {
 					if out.Warnings, err = ticket.WithoutStep(c, child, ref.Version); err != nil {
 						return nil, err
 					}
+					// Its new project may close a loop of tickets that wait on
+					// each other for ever, through another ticket (BAT-287).
+					loops, err := ticket.LoopWarnings(c, child)
+					if err != nil {
+						return nil, err
+					}
+					out.Warnings = append(out.Warnings, loops...)
 				}
 				return out, nil
 			}

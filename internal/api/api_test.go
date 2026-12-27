@@ -183,6 +183,7 @@ var plan = map[string]planOp{
 	"event.list":        {"GET", "/v1/events", readCreds, registry.Viewer, nil},
 	// An arc's pictures (BAT-148).
 	"ticket.pictures": {"GET", "/v1/tickets/{key}/pictures", readCreds, registry.Viewer, nil},
+	"progress.get":    {"GET", "/v1/workspaces/{ws}/progress", readCreds, registry.Viewer, nil},
 	// Slice 4 (slice 4 plan, section 2).
 	"attachment.upload":    {"POST", "/v1/tickets/{key}/attachments", writeCreds, registry.Writer, []string{"attachment.uploaded"}},
 	"attachment.list":      {"GET", "/v1/tickets/{key}/attachments", readCreds, registry.Viewer, nil},

@@ -3,7 +3,7 @@
 // and first line, its arc, its author, its open comments, when it changed
 // and, in words beside the mark, the sections that need updating; search;
 // the Arc, Author and Needs updating filters; the empty state. Docs sits
-// after Board in the app bar, a workspace page as Board is. A viewer reads
+// after Board and Progress in the app bar, a workspace page as Board is. A viewer reads
 // the list. At 1280 the list has its head row and columns; at 390 the arc
 // and author fold away and nothing scrolls sideways.
 import AxeBuilder from '@axe-core/playwright'
@@ -28,7 +28,7 @@ async function sideways(page: Page): Promise<boolean> {
   return page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth)
 }
 
-test('Docs says no design documents yet, and Docs is in the bar after Board', async ({ leadPage: page }) => {
+test('Docs says no design documents yet, and Docs is in the bar after Board and Progress', async ({ leadPage: page }) => {
   await page.goto('/w/PA/board')
   const phone = (page.viewportSize()?.width ?? 1280) < 1100
   const menu = page.getByRole('button', { name: 'Menu' })
@@ -38,7 +38,7 @@ test('Docs says no design documents yet, and Docs is in the bar after Board', as
   const names = await scope.getByRole('link').allTextContents()
   const board = names.findIndex((n) => n.trim() === 'Board')
   expect(board).toBeGreaterThanOrEqual(0)
-  expect(names[board + 1].trim()).toBe('Docs')
+  expect(names.slice(board + 1, board + 3).map((n) => n.trim())).toEqual(['Progress', 'Docs'])
   await scope.getByRole('link', { name: 'Docs', exact: true }).click()
   await expect(page).toHaveURL(/\/w\/PA\/docs$/)
   await expect(page.getByRole('heading', { level: 1, name: 'Docs' })).toBeVisible()

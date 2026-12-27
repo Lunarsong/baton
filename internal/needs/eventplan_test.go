@@ -15,8 +15,10 @@ import (
 	"baton/internal/entry"
 	"baton/internal/identity"
 	needspkg "baton/internal/needs"
+	"baton/internal/notice"
 	"baton/internal/store"
 	"baton/internal/testenv"
+	"baton/internal/ticket"
 	"baton/internal/wait"
 )
 
@@ -228,7 +230,8 @@ func TestNotifyDigestEventsByType(t *testing.T) {
 // few: coordinators' acts from the events they marked, replies from the
 // tickets the person filed and those tickets' entries of the days read,
 // their questions from the person's own, a hand-off from its ticket's
-// hand-offs, a request's open waits from the waits, the decisions that ask
+// hand-offs, a request's open waits from the waits, a holder's newest entry
+// from the ticket's newest, the decisions that ask
 // something of someone from those alone, the claims stopped for idleness
 // and the refusals from theirs, a stranded ticket from the active tickets,
 // and what waits and decisions came to from their events of the days read.
@@ -244,7 +247,7 @@ func TestDashboardReadsNoWorkspaceWhole(t *testing.T) {
 		"asked":               regexp.MustCompile(`SEARCH e USING INDEX entry_question_author \(author_id=\?`),
 		"hand-offs":           regexp.MustCompile(`SEARCH e USING INDEX entry_ticket_type_state \(workspace_id=\? AND ticket_id=\? AND type=\?\)`),
 		"open waits":          regexp.MustCompile(`SEARCH w USING INDEX wait_target_state \(workspace_id=\? AND kind=\? AND target=\? AND state=\?\)`),
-		"tickets' own":        regexp.MustCompile(`(?s)SEARCH t USING INDEX ticket_state .*SEARCH c USING INDEX claim_ticket \(workspace_id=\? AND ticket_id=\?\)`),
+		"tickets' own":        regexp.MustCompile(`(?s)SEARCH t USING INDEX ticket_state .*SEARCH c USING INDEX claim_ticket \(workspace_id=\? AND ticket_id=\?\).*SEARCH e USING INDEX entry_ticket_seq \(workspace_id=\? AND ticket_id=\? AND created_seq=\?\)`),
 		"pending decisions":   regexp.MustCompile(`SEARCH d USING INDEX decision_pending \(workspace_id=\?\)`),
 		"idle stops":          regexp.MustCompile(`SEARCH c USING INDEX claim_idle_stop \(workspace_id=\? AND idle_stop=\? AND idle_stopped_at>\?\)`),
 		"refusals":            regexp.MustCompile(`SEARCH s USING INDEX security_event_refused \(last_at>\?\)`),
@@ -337,6 +340,78 @@ func TestDashboardReadsNoWorkspaceWhole(t *testing.T) {
 				continue
 			}
 			if !want[of].MatchString(plan) {
+				t.Errorf("the read of %s does not start from what is few:\n%s\nits plan:\n%s", of, s, plan)
+			}
+		}
+		for of := range want {
+			if reads[of] == 0 {
+				t.Errorf("no read of %s; the reads: %d", of, len(pr.stmts))
+			}
+		}
+	})
+}
+
+// TestAgentReadsByIndex (BAT-293): when an asker last wrote on a ticket
+// where someone answered them is read by entry_ticket_author, its first
+// row, never from the ticket's every entry, which is a third of an agent's
+// needs.get where its tickets have hundreds; and the workspaces of the
+// notices, asked with every reply to an agent, by its session's claims and
+// claim_parked, never from every claim. Both hold on PostgreSQL once a
+// whole table's walk is ruled out. On SQLite a lost ticket's last word of
+// its agent is found by entry_ticket_author too.
+func TestAgentReadsByIndex(t *testing.T) {
+	testenv.ForEach(t, func(t *testing.T, engine store.Engine) {
+		w := newWorld(t, engine)
+		ctx := context.Background()
+		key := w.ticket(apitest.PA, "Refund rows")
+		asked := w.ask(w.impl, key, "coord-1")
+		w.coord.Call("entry.append", apitest.P{"key": key}, body{"idempotency_key": w.key("answer"), "type": "answer", "body": "The receipt's.",
+			"fields": body{"target": asked}}).WantStatus(t, http.StatusCreated)
+		impl := api.Party{Kind: "actor", Actor: w.ActorID("impl-1"), Handle: "impl-1", Workspaces: []int64{w.WS(apitest.PA)}}
+		pr := &planReads{Queryer: w.Store().R}
+		if rows, err := entry.Asked(ctx, pr, impl, 0); err != nil || len(rows) != 1 {
+			t.Fatalf("the asker's rows: %d, %v; want its answered question", len(rows), err)
+		}
+		if _, err := ticket.Lost(ctx, pr, impl.Actor, nil, "", w.Clock.NowMs()); err != nil {
+			t.Fatal(err)
+		}
+		var session string
+		if err := w.Store().R.QueryRowContext(ctx, "SELECT id FROM session WHERE actor_id = ? AND ended_at IS NULL", impl.Actor).Scan(&session); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := notice.For(ctx, pr, identity.SessionRef{SessionID: session, ActorID: impl.Actor}, 1000); err != nil {
+			t.Fatal(err)
+		}
+		want := map[string]*regexp.Regexp{
+			"asker":               regexp.MustCompile(`(?s)CORRELATED SCALAR SUBQUERY .*SEARCH e USING INDEX entry_ticket_author \(workspace_id=\? AND ticket_id=\? AND author_id=\?\)`),
+			"lost":                regexp.MustCompile(`SEARCH n USING COVERING INDEX entry_ticket_author \(workspace_id=\? AND ticket_id=\? AND author_id=\?\)`),
+			"notices' workspaces": regexp.MustCompile(`(?s)SEARCH c USING COVERING INDEX claim_session_state \(workspace_id=\? AND session_id=\?\).*SEARCH c USING COVERING INDEX claim_parked \(actor_id=\? AND workspace_id=\?\)`),
+		}
+		index := map[string]string{"asker": "entry_ticket_author", "notices' workspaces": "claim_parked"}
+		reads := map[string]int{}
+		for i, s := range pr.stmts {
+			var of string
+			switch {
+			case strings.Contains(s, "e.author_id = ? AND e.state <> ?"):
+				of = "asker"
+			case strings.Contains(s, "FROM entry n") && strings.Contains(s, "n.author_id = c.actor_id"):
+				of = "lost"
+			case strings.Contains(s, "c.end_reason = 'parked'"):
+				of = "notices' workspaces"
+			default:
+				continue
+			}
+			reads[of]++
+			if engine != store.SQLite {
+				plan := indexedPlan(t, w.Store(), engine, s, pr.args[i])
+				t.Logf("%s: %s, plan of\n%s\n%s", engine, of, s, plan)
+				if !strings.Contains(plan, index[of]) {
+					t.Errorf("%s: the read of %s cannot take %s:\n%s\nits plan:\n%s", engine, of, index[of], s, plan)
+				}
+				continue
+			}
+			plan := strings.Join(queryPlan(t, w.Store().R, engine, s, pr.args[i]), "\n")
+			if !want[of].MatchString(plan) || of == "asker" && strings.Contains(plan, "TEMP B-TREE") {
 				t.Errorf("the read of %s does not start from what is few:\n%s\nits plan:\n%s", of, s, plan)
 			}
 		}

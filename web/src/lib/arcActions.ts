@@ -8,6 +8,7 @@
 import type { components } from '../api/schema'
 import type { Violation } from '../api/types'
 import { guard } from './guard'
+import { moreLike } from './waitLoops'
 
 const builtGuard = guard('ui_arc_built_call', 'a project being built whose every ticket is closed has no button on its page for the move its Dashboard line asks for')
 
@@ -17,12 +18,13 @@ type Wf = Pick<S['Workflow'], 'states' | 'transitions'>
 // A reopen kept while the focus names its most arcs places nothing: its
 // reply warns focus_full, in words that say to place the arc by hand.
 
-/** A move's focus_full words, as the server wrote them ("The focus is full, so PA-51 is not placed; place it by hand."); none without one. */
+/** A move's focus_full words, as the server wrote them ("The focus is full, so PA-51 is not placed; place it by hand."), and how many more several projects' moves at once have; none without one. */
 export function focusFullNotice(warnings: readonly Violation[] | null | undefined): string | undefined {
-  return (warnings ?? []).find((w) => w.code === 'focus_full' && w.detail)?.detail
+  const full = (warnings ?? []).flatMap((w) => (w.code === 'focus_full' && w.detail ? [w.detail] : []))
+  return full.length ? `${full[0]}${moreLike(full.length - 1)}` : undefined
 }
 
-/** Shows a move's focus_full words, quietly, beside its news: every send of a move that can reopen an arc routes its answer here. */
+/** Shows a move's focus_full words, quietly, beside its news. */
 export function noteFocusFull(show: (text: string, tone: 'info') => void, answer: unknown): void {
   const warnings = (answer as { warnings?: unknown } | null | undefined)?.warnings
   const text = Array.isArray(warnings) ? focusFullNotice(warnings as Violation[]) : undefined

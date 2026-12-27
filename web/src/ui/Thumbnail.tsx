@@ -141,14 +141,14 @@ export function Thumbnail({ picture: p, size = 'md', onOpen, label, tabIndex, bu
 }
 
 /** "+N": the pictures past the fourth, opening the viewer at the first of them. */
-export function MoreTile({ count, onOpen, tabIndex, buttonRef, size = 'md' }: { count: number; onOpen?: () => void; tabIndex?: number; buttonRef?: Ref<HTMLButtonElement>; size?: 'md' | 'sm' }) {
+export function MoreTile({ count, label, onOpen, tabIndex, buttonRef, size = 'md' }: { count: number; label?: string; onOpen?: () => void; tabIndex?: number; buttonRef?: Ref<HTMLButtonElement>; size?: 'md' | 'sm' }) {
   return (
     <button
       ref={buttonRef}
       type="button"
       className={cx(s.shot, s.more, size === 'sm' && s.sm)}
       tabIndex={tabIndex}
-      aria-label={`${count} more ${count === 1 ? 'picture' : 'pictures'}: open the first of them`}
+      aria-label={label ?? `${count} more ${count === 1 ? 'picture' : 'pictures'}: open the first of them`}
       data-more={count}
       onClick={(e) => {
         e.preventDefault()

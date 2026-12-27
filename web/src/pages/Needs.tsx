@@ -24,7 +24,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } fro
 import { Link } from 'react-router'
 import { api, ApiError, call, isAbort } from '../api/client'
 import { needsKeys, needsSection, useNeeds, useNeedsSection, type NeedsQuery } from '../api/queries'
-import type { CheckRow, EnrolmentRequestRow, EnrolmentRequestView, NeedsGet, NeedsSection, OwedRow } from '../api/types'
+import type { CheckRow, EnrolmentRequestRow, EnrolmentRequestView, FeedEvent, NeedsGet, NeedsSection, OwedRow } from '../api/types'
 import { invalidate } from '../api/useApi'
 import { Page } from '../components/Page'
 import { ProblemNotice } from '../components/ProblemNotice'
@@ -36,7 +36,7 @@ import { lastWs } from '../lib/current'
 import { guard } from '../lib/guard'
 import { plural } from '../lib/format'
 import { useNow, useQuery } from '../lib/hooks'
-import { afterOf, checkLineKey, checkMarker, elsewhereRow, fyiMarkers, owedId, SECTION_EMPTY, SECTION_NAMES, UNREAD_LINE, unreadOf, VERBS, type SectionName } from '../lib/needs'
+import { afterOf, changesCount, checkLineKey, checkMarker, elsewhereRow, fyiMarkers, owedId, SECTION_EMPTY, SECTION_NAMES, UNREAD_LINE, unreadOf, VERBS, type SectionName } from '../lib/needs'
 import { ListFeed } from '../lib/listFeed'
 import { saveView } from '../lib/saveView'
 import { openEventStream, readEventList } from '../lib/stream'
@@ -219,17 +219,19 @@ export function NeedsPage() {
   useEffect(() => {
     if (!shown || started.current) return
     started.current = true
-    const heard = () => {
+    // The app bar hears each batch after this page does, and reads the count
+    // for one that can change it; the page reads it for any other.
+    const heard = (es: readonly FeedEvent[]) => {
       holdNext.current = true
       void reload()
-      invalidate(needsKeys.counts)
+      if (!es.some((e) => changesCount(e.type))) invalidate(needsKeys.counts)
     }
     const feed = new ListFeed({
       after: afterOf(shown.heads),
       read: (after, signal, short) => readEventList(after, short, { limit: 50, addressed_to: 'me' }, signal),
       open: (after, resume, signal) => openEventStream(after, resume, { limit: 50, addressed_to: 'me' }, signal),
       onEvents: heard,
-      onReset: heard,
+      onReset: () => heard([]),
       onStatus: setStatus,
       fatal: (e) => !isAbort(e) && e instanceof ApiError && e.status === 401,
     })

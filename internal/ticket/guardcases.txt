@@ -591,3 +591,10 @@ fail postgres ticket_summary_status ./internal/ticket TestTicketGetSummaryStatus
 # was chosen on the ticket and nothing shows how it came out (R216).
 fail sqlite result_picture_warned ./internal/ticket TestResultPictureWarned
 fail postgres result_picture_warned ./internal/ticket TestResultPictureWarned
+
+# The Progress page's day (BAT-66): what might be built is never shown as
+# what was, and an agent's approve move is never read as a person's.
+fail sqlite progress_result_pictures ./internal/ticket TestProgressPictures
+fail postgres progress_result_pictures ./internal/ticket TestProgressPictures
+fail sqlite progress_by_person ./internal/ticket TestProgressRows
+fail postgres progress_by_person ./internal/ticket TestProgressRows

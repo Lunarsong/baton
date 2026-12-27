@@ -123,8 +123,8 @@ test('The app bar has Arcs after Decide, current on the Arcs page, Change focus 
   let nav = await mainNav(page)
   await expect(nav.getByRole('link')).toHaveText(
     phone
-      ? ['Projects', 'Board', 'Docs', 'Team', 'Templates', 'Config', 'Grants', 'Lint', 'Server admin', /^Your account/, 'Personal tokens']
-      : [/^Dashboard/, 'Projects', 'Board', 'Docs'],
+      ? ['Projects', 'Board', 'Progress', 'Docs', 'Team', 'Templates', 'Config', 'Grants', 'Lint', 'Server admin', /^Your account/, 'Personal tokens']
+      : [/^Dashboard/, 'Projects', 'Board', 'Progress', 'Docs'],
   )
   await nav.getByRole('link', { name: 'Projects', exact: true }).click()
   await expect(page).toHaveURL(/\/w\/PA\/arcs$/)
@@ -249,7 +249,7 @@ test('A member at no arcs level has Arcs in the bar, as Board, and the page with
   const nav = await mainNav(page)
   await expect(nav.getByRole('link', { name: 'Projects', exact: true })).toHaveAttribute('href', '/w/PA/arcs')
   // Manage holds what a member may see.
-  if (info.project.name === 'phone') await expect(nav.getByRole('link')).toHaveText(['Projects', 'Board', 'Docs', 'Team', 'Templates', /^Your account/, 'Personal tokens'])
+  if (info.project.name === 'phone') await expect(nav.getByRole('link')).toHaveText(['Projects', 'Board', 'Progress', 'Docs', 'Team', 'Templates', /^Your account/, 'Personal tokens'])
   else {
     await expect((await openManage(page)).getByRole('link')).toHaveText(['Team', 'Templates'])
     await page.keyboard.press('Escape')
@@ -286,12 +286,12 @@ test('Where the bar is short of room its links tighten before the switcher’s n
   // Short of room, with a 20-letter handle too: the links tighten first, and only then does the name give way.
   const widestName = await name.evaluate((el) => el.clientWidth)
   await widest(page.context(), 'alexandra-whitfield2')
-  await page.setViewportSize({ width: 1160, height: 800 })
+  await page.setViewportSize({ width: 1240, height: 800 })
   await page.reload()
   await expect(page.getByTestId('account-menu')).toContainText('alexandra-whitfield2')
   await expect(page.getByRole('banner')).toHaveAttribute('data-fit', 'tight')
-  await expect.poll(() => name.evaluate((el) => el.clientWidth), { message: 'at 1160 the name as wide as it gets' }).toBe(widestName)
-  await page.setViewportSize({ width: 1100, height: 800 })
-  await expect.poll(() => name.evaluate((el) => el.clientWidth), { message: 'at 1100 cut short' }).toBeLessThan(widestName)
+  await expect.poll(() => name.evaluate((el) => el.clientWidth), { message: 'at 1240 the name as wide as it gets' }).toBe(widestName)
+  await page.setViewportSize({ width: 1160, height: 800 })
+  await expect.poll(() => name.evaluate((el) => el.clientWidth), { message: 'at 1160 cut short' }).toBeLessThan(widestName)
   await expect(page.getByRole('banner')).toHaveAttribute('data-fit', 'tight')
 })

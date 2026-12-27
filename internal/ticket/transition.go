@@ -578,6 +578,16 @@ func transitionWith(settled *int64, related bool) core.Write[api.TicketTransitio
 			if t.place != nil && t.place.Warning != nil {
 				warns = append(warns, *t.place.Warning)
 			}
+			// A reopen opens the waits on it again, and an unmerge returns
+			// what the merge moved: either may have tickets wait on each
+			// other for ever (BAT-287).
+			if closedCategory(t.sp.category(r.State)) && !closedCategory(cat) {
+				loops, err := LoopWarnings(c, ref)
+				if err != nil {
+					return nil, err
+				}
+				warns = append(warns, loops...)
+			}
 			// A look was chosen and nothing shows how it came out (R216). A
 			// project's result is its tickets', which are asked themselves.
 			if !t.sp.Config.OffBoard(r.Type) {

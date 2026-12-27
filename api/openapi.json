@@ -1406,6 +1406,16 @@
               "array",
               "null"
             ]
+          },
+          "warnings": {
+            "description": "What was kept but is worth a look: wait_loop, as ticket.transition's, on moves[i].waits, when a project's move out of a closed state has tickets wait on each other for ever; focus_full, as ticket.transition's, on moves[i].focus, when the focus names its most arcs (50), so the arc is not placed",
+            "items": {
+              "$ref": "#/components/schemas/Violation"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
           }
         },
         "required": [
@@ -14909,7 +14919,7 @@
             "$ref": "#/components/schemas/TicketRef"
           },
           "warnings": {
-            "description": "What was kept but is worth a look: unknown_mention, on body or under each summary field the summary edit changes (as summary.notes), names the @handles that name no member of the workspace, which stay text; result_picture_missing, as ticket.transition's, when its transition takes the ticket into review with no picture of the look that was chosen; item_has_tickets on settle[i].to, as item.settle's on items[i].to, names the tickets still made from a step the settle list drops or settles",
+            "description": "What was kept but is worth a look: unknown_mention, on body or under each summary field the summary edit changes (as summary.notes), names the @handles that name no member of the workspace, which stay text; result_picture_missing, as ticket.transition's, when its transition takes the ticket into review with no picture of the look that was chosen; wait_loop, as ticket.transition's, when its transition reopens the ticket; item_has_tickets on settle[i].to, as item.settle's on items[i].to, names the tickets still made from a step the settle list drops or settles",
             "items": {
               "$ref": "#/components/schemas/Violation"
             },
@@ -16129,7 +16139,7 @@
             "description": "For blocks and blocked-by: the ticket wait added"
           },
           "warnings": {
-            "description": "What was kept but is worth a look: ticket_without_step on fields.from_item, as ticket.create's, when an agent's child-of or parent-of leaves the child under an arc whose plan has open steps, on none of them (one closed without being done is not warned); its ticket.update names the child and its new version, or, where the child's claim refuses the agent that call, says who can make it",
+            "description": "What was kept but is worth a look: ticket_without_step on fields.from_item, as ticket.create's, when an agent's child-of or parent-of leaves the child under an arc whose plan has open steps, on none of them (one closed without being done is not warned); its ticket.update names the child and its new version, or, where the child's claim refuses the agent that call, says who can make it; wait_loop, as ticket.transition's, when a child-of or parent-of closes the loop through another ticket (a parent the child, or a ticket in it, waits on is refused)",
             "items": {
               "$ref": "#/components/schemas/Violation"
             },
@@ -19724,6 +19734,243 @@
           "detail",
           "fix",
           "retryable"
+        ],
+        "type": "object"
+      },
+      "ProgressArc": {
+        "additionalProperties": false,
+        "properties": {
+          "key": {
+            "examples": [
+              "PA-20"
+            ],
+            "type": "string"
+          },
+          "title": {
+            "description": "Its title, cut to 90 bytes",
+            "examples": [
+              "Gift cards"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "title"
+        ],
+        "type": "object"
+      },
+      "ProgressGetOut": {
+        "additionalProperties": false,
+        "properties": {
+          "as_of_seq": {
+            "description": "The workspace's sequence number the day is read as of, a later page's its first's: a ticket finished since is in none of them",
+            "format": "int64",
+            "type": "integer"
+          },
+          "earlier_at": {
+            "description": "When the newest ticket done before from was done, so the next day to ask for is the one that holds it; absent when there is none",
+            "format": "int64",
+            "type": "integer"
+          },
+          "more_projects": {
+            "$ref": "#/components/schemas/ProgressMore",
+            "description": "The projects left out of projects; absent when none is"
+          },
+          "next_cursor": {
+            "description": "Absent on the last page",
+            "type": "string"
+          },
+          "projects": {
+            "description": "The day's first four projects in the order asked for, then no project when it finished any",
+            "items": {
+              "$ref": "#/components/schemas/ProgressProject"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "rows": {
+            "description": "The page of the part asked for",
+            "items": {
+              "$ref": "#/components/schemas/ProgressRow"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "rows_more": {
+            "description": "How many of the part come after this page",
+            "format": "int64",
+            "type": "integer"
+          },
+          "technical": {
+            "description": "Those of them with no row: no person approved or closed them and no picture shows their result",
+            "format": "int64",
+            "type": "integer"
+          },
+          "total": {
+            "description": "Tickets done in the day and done still, accepted arcs among them; dropped and merged tickets and documents are not counted",
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "total",
+          "technical",
+          "rows",
+          "rows_more",
+          "projects",
+          "as_of_seq"
+        ],
+        "type": "object"
+      },
+      "ProgressMore": {
+        "additionalProperties": false,
+        "properties": {
+          "finished": {
+            "description": "Tickets they finished",
+            "format": "int64",
+            "type": "integer"
+          },
+          "projects": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "technical": {
+            "description": "Those of them that are technical",
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "projects",
+          "finished",
+          "technical"
+        ],
+        "type": "object"
+      },
+      "ProgressProject": {
+        "additionalProperties": false,
+        "properties": {
+          "finished": {
+            "description": "Tickets it finished, itself included once accepted",
+            "format": "int64",
+            "type": "integer"
+          },
+          "key": {
+            "description": "The arc's key; absent for the tickets in no project",
+            "examples": [
+              "PA-20"
+            ],
+            "type": "string"
+          },
+          "technical": {
+            "description": "Those of them that are technical; the others have a row",
+            "format": "int64",
+            "type": "integer"
+          },
+          "title": {
+            "description": "The arc's title, cut to 90 bytes",
+            "examples": [
+              "Gift cards"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "finished",
+          "technical"
+        ],
+        "type": "object"
+      },
+      "ProgressRow": {
+        "additionalProperties": false,
+        "properties": {
+          "approved": {
+            "description": "It was approved: it stands on an approve move, or the move that finished it names the review it passed on. Absent: it was closed with no approval",
+            "type": "boolean"
+          },
+          "arc": {
+            "$ref": "#/components/schemas/ProgressArc",
+            "description": "Its project: the nearest arc above it, or itself when it is an arc; absent in no project"
+          },
+          "arc_finished": {
+            "description": "It is an arc, accepted: the project is finished",
+            "type": "boolean"
+          },
+          "at": {
+            "description": "When it was done",
+            "format": "int64",
+            "type": "integer"
+          },
+          "by": {
+            "description": "With passed person: that person's handle",
+            "examples": [
+              "lead"
+            ],
+            "type": "string"
+          },
+          "key": {
+            "examples": [
+              "PA-7"
+            ],
+            "type": "string"
+          },
+          "line": {
+            "description": "Its goal's first sentence, at most 140 characters: what is true now that it is done. Absent on a ticket with no goal and on a technical one",
+            "examples": [
+              "Checkout shows the same total as the receipt, whatever was combined."
+            ],
+            "type": "string"
+          },
+          "passed": {
+            "description": "Who decided it: the kind of whoever made the approve move it stands on or, with none, the move that finished it; absent when no move did. An approval by review is decided by the review's author. An approval stands until a reject, a reopen or a move back over the approving step; one that leads into work, as a plan's, is none of the result",
+            "enum": [
+              "person",
+              "agents"
+            ],
+            "type": "string"
+          },
+          "pictures": {
+            "description": "Its newest pictures of the result, at most 3, each with its id, ticket, state, file name and hash. A picture that a decision or its answer cites, an arc's fields.pictures or a step's detail shows is what might be built, never the result",
+            "items": {
+              "$ref": "#/components/schemas/AttachmentInfo"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "pictures_more": {
+            "description": "How many more pictures of the result it has",
+            "format": "int64",
+            "type": "integer"
+          },
+          "title": {
+            "examples": [
+              "The total is wrong when a gift card and a discount are combined"
+            ],
+            "type": "string"
+          },
+          "truncated": {
+            "description": "Text was cut to fit the row; ticket.get returns it whole",
+            "type": "boolean"
+          },
+          "type": {
+            "examples": [
+              "bug"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "title",
+          "type",
+          "at"
         ],
         "type": "object"
       },
@@ -25198,7 +25445,7 @@
         "properties": {
           "approval": {
             "$ref": "#/components/schemas/TicketApproval",
-            "description": "The approval the ticket stands on: its last move out of an approving state along the move labelled approve, left out before one and once a reject, a send back or a reopen undid it"
+            "description": "The approval the ticket stands on: its last move out of an approving state along the move that approves (the one labelled approve, or else the one the web's Approve makes), left out before one and once a reject, a send back or a reopen undid it"
           },
           "arc": {
             "$ref": "#/components/schemas/SnapshotArc",
@@ -25391,6 +25638,16 @@
             "description": "Waits retargeted, moved or dropped",
             "format": "int64",
             "type": "integer"
+          },
+          "warnings": {
+            "description": "What was kept but is worth a look: wait_loop, as ticket.transition's, when a wait the merge moved closes the loop",
+            "items": {
+              "$ref": "#/components/schemas/Violation"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
           }
         },
         "required": [
@@ -25970,7 +26227,7 @@
             "description": "The waits it opened, closed or reopened"
           },
           "warnings": {
-            "description": "What was kept but is worth a look: unknown_mention, under each summary field the move's summary edit changes (as summary.goal) whose @handles name no member of the workspace, which stay text; result_picture_missing, to an agent whose move takes a ticket into review when a look was chosen on it (an answered decision whose options show pictures attached to the ticket) and every image it holds is one that decision or an earlier one cites: attach a picture of the result; on an arc's move into plan review (a state the arcs' approvers approve into an active one): plan_long, past 8 live steps; steps_alike, when 3 or more open steps' Done whens start with the same 4 or more words, quoting them; steps_without_tickets, naming the open steps no ticket is made from by place, five and a count, with how to make one (baton step ticket, or ticket.create with the arc as parent and fields.from_item the step); focus_full, on an arc's reopen when the focus names its most arcs (50): the arc is not placed, and the focus's history says so",
+            "description": "What was kept but is worth a look: unknown_mention, under each summary field the move's summary edit changes (as summary.goal) whose @handles name no member of the workspace, which stay text; result_picture_missing, to an agent whose move takes a ticket into review when a look was chosen on it (an answered decision whose options show pictures attached to the ticket) and every image it holds is one that decision or an earlier one cites: attach a picture of the result; on an arc's move into plan review (a state the arcs' approvers approve into an active one): plan_long, past 8 live steps; steps_alike, when 3 or more open steps' Done whens start with the same 4 or more words, quoting them; steps_without_tickets, naming the open steps no ticket is made from by place, five and a count, with how to make one (baton step ticket, or ticket.create with the arc as parent and fields.from_item the step); focus_full, on an arc's reopen when the focus names its most arcs (50): the arc is not placed, and the focus's history says so; wait_loop, on waits, when a reopen or an unmerge has tickets wait on each other for ever through a project, which is finished only when the tickets in it are: each of the loop's steps, the one wait whose end breaks it and the wait.withdraw or wait.cancel by which the caller ends it, or who can when the caller may not, for up to 3 loops, then the waits that close the others, 5 and a count",
             "items": {
               "$ref": "#/components/schemas/Violation"
             },
@@ -48027,7 +48284,7 @@
             "bearer": []
           }
         ],
-        "summary": "Link a ticket to another of its workspace or to a web address; blocks and blocked-by add a ticket wait instead, child-of and parent-of set a parent, and a link or parent closing a cycle, or having a ticket wait on a project it is part of, is refused",
+        "summary": "Link a ticket to another of its workspace or to a web address; blocks and blocked-by add a ticket wait instead, child-of and parent-of set a parent, and a link or parent closing a cycle, or having a ticket wait on a project it is part of, is refused, as is a blocks or blocked-by that would have it do so through other tickets' waits",
         "tags": [
           "link"
         ],
@@ -50185,7 +50442,7 @@
             "bearer": []
           }
         ],
-        "summary": "Add a wait to a ticket: on a ticket, an addressed question, an actor, a role or an external event, naming who owes it; an identical open wait is returned, a wait on a closed ticket is made satisfied, and a ticket's wait on a project it is part of is refused",
+        "summary": "Add a wait to a ticket: on a ticket, an addressed question, an actor, a role or an external event, naming who owes it; an identical open wait is returned, a wait on a closed ticket is made satisfied, and a ticket's wait on a project it is part of, itself or through other tickets' waits, is refused",
         "tags": [
           "wait"
         ],
@@ -62138,6 +62395,257 @@
           ],
           "events": [
             "pickup.taken"
+          ]
+        }
+      }
+    },
+    "/v1/workspaces/{ws}/progress": {
+      "get": {
+        "operationId": "progress.get",
+        "parameters": [
+          {
+            "description": "The workspace key",
+            "in": "path",
+            "name": "ws",
+            "required": true,
+            "schema": {
+              "description": "The workspace key",
+              "examples": [
+                "PA"
+              ],
+              "pattern": "^[A-Z][A-Z0-9]{1,9}$",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The day's start, an RFC 3339 time: tickets done at or after it",
+            "explode": false,
+            "in": "query",
+            "name": "from",
+            "required": true,
+            "schema": {
+              "description": "The day's start, an RFC 3339 time: tickets done at or after it",
+              "examples": [
+                "2026-11-02T00:00:00+01:00"
+              ],
+              "format": "date-time",
+              "maxLength": 64,
+              "type": "string"
+            }
+          },
+          {
+            "description": "The day's end, an RFC 3339 time after from and at most 26 hours after it: tickets done before it",
+            "explode": false,
+            "in": "query",
+            "name": "until",
+            "required": true,
+            "schema": {
+              "description": "The day's end, an RFC 3339 time after from and at most 26 hours after it: tickets done before it",
+              "examples": [
+                "2026-11-03T00:00:00+01:00"
+              ],
+              "format": "date-time",
+              "maxLength": 64,
+              "type": "string"
+            }
+          },
+          {
+            "description": "Only this project: the arc itself and the tickets whose nearest arc it is; none: the tickets in no project. Every count and earlier_at are then of it alone",
+            "explode": false,
+            "in": "query",
+            "name": "arc",
+            "schema": {
+              "description": "Only this project: the arc itself and the tickets whose nearest arc it is; none: the tickets in no project. Every count and earlier_at are then of it alone",
+              "examples": [
+                "PA-20"
+              ],
+              "pattern": "^(none|[A-Z][A-Z0-9]{1,9}-[1-9][0-9]{0,17})$",
+              "type": "string"
+            }
+          },
+          {
+            "description": "rows: the tickets a person approved or closed or a picture shows, and the accepted arcs; technical: the others, by title alone, project by project",
+            "explode": false,
+            "in": "query",
+            "name": "part",
+            "schema": {
+              "default": "rows",
+              "description": "rows: the tickets a person approved or closed or a picture shows, and the accepted arcs; technical: the others, by title alone, project by project",
+              "enum": [
+                "rows",
+                "technical"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "description": "pictures: the rows with pictures first, and projects by their technical tickets, most first; project: rows and projects project by project, those with a row first, then those that finished most. Newest first within either, and no project last",
+            "explode": false,
+            "in": "query",
+            "name": "order",
+            "schema": {
+              "default": "pictures",
+              "description": "pictures: the rows with pictures first, and projects by their technical tickets, most first; project: rows and projects project by project, those with a row first, then those that finished most. Newest first within either, and no project last",
+              "enum": [
+                "pictures",
+                "project"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "description": "The next_cursor of the previous page",
+            "explode": false,
+            "in": "query",
+            "name": "cursor",
+            "schema": {
+              "description": "The next_cursor of the previous page",
+              "maxLength": 512,
+              "type": "string"
+            }
+          },
+          {
+            "description": "At most this many rows; a page also stops at 8 KB, keeping at least one row, and then carries next_cursor",
+            "explode": false,
+            "in": "query",
+            "name": "limit",
+            "schema": {
+              "default": 6,
+              "description": "At most this many rows; a page also stops at 8 KB, keeping at least one row, and then carries next_cursor",
+              "format": "int64",
+              "maximum": 50,
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProgressGetOut"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDocument"
+                }
+              }
+            },
+            "description": "Bad Request: validation_failed"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDocument"
+                }
+              }
+            },
+            "description": "Unauthorized: session_ended, token_revoked, unauthenticated"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDocument"
+                }
+              }
+            },
+            "description": "Forbidden: access_required, connection_mismatch, scope_missing, workspace_not_in_session"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDocument"
+                }
+              }
+            },
+            "description": "Not Found: not_found"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDocument"
+                }
+              }
+            },
+            "description": "Conflict: workspace_archived"
+          },
+          "429": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDocument"
+                }
+              }
+            },
+            "description": "Too Many Requests: rate_limited"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDocument"
+                }
+              }
+            },
+            "description": "Internal Server Error: internal"
+          },
+          "503": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDocument"
+                }
+              }
+            },
+            "description": "Service Unavailable: busy"
+          }
+        },
+        "security": [
+          {
+            "session_cookie": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Read what a workspace finished in one day, given its bounds: a row for each ticket a person approved or a picture shows, and each accepted arc, with its line and pictures; the rest counted as technical; how the day divides into projects; and when anything earlier was done",
+        "tags": [
+          "progress"
+        ],
+        "x-baton": {
+          "credentials": [
+            "web_session",
+            "agent_session",
+            "cli_session",
+            "connection_token"
+          ],
+          "access": "viewer",
+          "scope": "read",
+          "floor": false,
+          "stream": "workspace:ws",
+          "errors": [
+            "access_required",
+            "connection_mismatch",
+            "not_found",
+            "rate_limited",
+            "scope_missing",
+            "session_ended",
+            "token_revoked",
+            "unauthenticated",
+            "validation_failed",
+            "workspace_archived",
+            "workspace_not_in_session"
           ]
         }
       }

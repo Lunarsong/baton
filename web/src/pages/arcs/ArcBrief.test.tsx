@@ -43,6 +43,18 @@ const heads = (host: HTMLElement) => [...host.querySelectorAll('dt')].map((d) =>
 const button = (host: HTMLElement, name: RegExp) => [...host.querySelectorAll('button')].find((b) => name.test(b.textContent ?? ''))
 
 describe('the folded brief', () => {
+  it('from Building on links to what was built, before the Design row', async () => {
+    design.docs = [{ key: 'PA-DOC-1' }]
+    try {
+      const host = await draw(<ArcBrief t={ticket('PA-1')} summary={summary()} design="PA" />)
+      expect(heads(host).slice(-2)).toEqual(['Built', 'Design'])
+      expect(heads(await draw(<ArcBrief t={ticket('PA-1')} summary={summary()} design="PA" built={false} />))).not.toContain('Built')
+      expect(host.querySelector('[data-testid="arc-built-row"] a')?.getAttribute('href')).toBe('/w/PA/progress?arc=PA-1')
+      expect(heads(await draw(<ArcBrief t={ticket('PA-1')} summary={summary()} />))).not.toContain('Built')
+    } finally {
+      design.docs = []
+    }
+  })
   it('shows the goal first, the no-gos one per line and done when; Show the whole brief opens the rest in place', async () => {
     const host = await draw(<ArcBrief t={ticket('PA-1')} summary={summary()} />)
     expect(heads(host)).toEqual(['Idea', 'No-gos', 'Done when'])

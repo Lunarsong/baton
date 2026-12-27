@@ -44,7 +44,7 @@ const SCOPED = ['/', '/decide', '/team', '/owed']
  * (R110 as R122 keeps it). In order: the brand's square and "Baton", the
  * workspace switcher (from workspace.list), then words-only nav: the places
  * people work in every day, the Dashboard with the one count, Projects,
- * Board and Docs, then Manage, one menu that holds the places where a
+ * Board, Progress and Docs, then Manage, one menu that holds the places where a
  * workspace and the server are kept (R216; BAT-66): Team, Templates, an
  * admin's Config, Grants and Lint, the operator's Server admin, each for
  * those who may see it. For a viewer with one of them it is that link. At
@@ -63,7 +63,7 @@ const SCOPED = ['/', '/decide', '/team', '/owed']
  * page: the mark, the switcher, the Dashboard's count as its own 44-pixel control
  * with the inbox mark, which never folds into Menu, and Menu, each a
  * 44-pixel target (needs-phone.html, screen 6). Menu hangs its list under
- * itself: Projects, Board and Docs, the heading Manage over the same places
+ * itself: Projects, Board, Progress and Docs, the heading Manage over the same places
  * in the same order, Keyboard shortcuts where there is a keyboard, a rule,
  * then the account's items. On a phone it spans the screen under the bar;
  * where the list is taller than the screen it scrolls.
@@ -75,7 +75,7 @@ const SCOPED = ['/', '/decide', '/team', '/owed']
  * board or a ticket has no all-workspace form. A page of one workspace
  * names it; a page of none names the one used last, or says "Workspace",
  * muted, as account.html draws it. The nav's workspace pages (Projects, Board,
- * Docs, Templates, Config, Grants, Lint) are the workspace used last, whatever
+ * Progress, Docs, Templates, Config, Grants, Lint) are the workspace used last, whatever
  * the switcher reads. Projects is every member's, whatever their arcs level,
  * and current on the Arcs page, Change focus, New arc and an arc's own page
  * (the arcs plan's section 6; arcPage is the arc the ticket page shows).
@@ -380,6 +380,11 @@ export function AppBar({ ws, arcPage, archived, onHelp }: { ws: string | undefin
           </NavLink>
         )}
         {here && (
+          <NavLink to={`/w/${ws}/progress`} className={link} data-testid="nav-progress">
+            Progress
+          </NavLink>
+        )}
+        {here && (
           <NavLink to={`/w/${ws}/docs`} className={link} data-testid="nav-docs">
             Docs
           </NavLink>
@@ -506,6 +511,11 @@ export function AppBar({ ws, arcPage, archived, onHelp }: { ws: string | undefin
             {here && (
               <NavLink to={`/w/${ws}/board`} className={item}>
                 Board
+              </NavLink>
+            )}
+            {here && (
+              <NavLink to={`/w/${ws}/progress`} className={item}>
+                Progress
               </NavLink>
             )}
             {here && (

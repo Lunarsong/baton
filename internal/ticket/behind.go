@@ -412,8 +412,8 @@ func workingUnmoved(ctx context.Context, q store.Queryer, ws int64, cfg *workflo
 	// The tickets first, each with its claims, read once (cl); then who held it since it entered its state (h), by
 	// heldSince's two ways, a takeover's from the claim that took over; then those that wait on nobody (f); then each
 	// holder's newest entry since, walked back from the newest by entry_ticket_seq, and its summary edit: a ticket has
-	// few claims and many entries. CROSS JOIN keeps that order on SQLite, which has no statistics; PostgreSQL reads it
-	// as a join.
+	// few claims and many entries. CROSS JOIN keeps that order on SQLite, which has no statistics, and || keeps the
+	// newest entry's row off entry_ticket_author, which holds all of the holder's; PostgreSQL reads it as a join.
 	waits, more := waitsOnPersonIn(ws, "h.ws", "h.id", len(only) > 0)
 	if len(only) == 0 { // Tickets named are read by id, which ByState would have SQLite pass over.
 		by, states := ByState(cfg, workflow.CategoryBacklog, workflow.CategoryReady)
@@ -426,7 +426,7 @@ func workingUnmoved(ctx context.Context, q store.Queryer, ws int64, cfg *workflo
 			UNION SELECT c.ws, c.id, c.since, c.holder FROM cl n CROSS JOIN cl c WHERE `+takenOverSince+`),
 		f AS MATERIALIZED (SELECT h.ws, h.id, h.since, h.holder FROM h WHERE NOT `+waits+`)
 		SELECT e.ticket_id, e.created_seq, e.created_at, e.author_id FROM f CROSS JOIN entry e
-			WHERE e.workspace_id = f.ws AND e.ticket_id = f.id AND e.author_id = f.holder AND e.created_seq = (SELECT x.created_seq FROM entry x
+			WHERE e.workspace_id = f.ws AND e.ticket_id = f.id AND e.author_id || '' = f.holder AND e.created_seq = (SELECT x.created_seq FROM entry x
 				WHERE x.workspace_id = f.ws AND x.ticket_id = f.id AND x.created_seq > f.since AND x.author_id = f.holder
 				AND x.author_kind = 'agent' AND x.type NOT IN ('question', 'answer', 'decision') ORDER BY x.created_seq DESC LIMIT 1)
 		UNION ALL SELECT m.ticket_id, m.edited_seq, m.edited_at, m.edited_by FROM f CROSS JOIN summary m CROSS JOIN actor a

@@ -747,7 +747,7 @@ func specs() []registry.Spec {
 		// so every operation on one locks or reads the workspace of the
 		// key's prefix.
 		{Name: "wait.add", Method: post, Path: "/v1/tickets/{key}/waits",
-			Summary: "Add a wait to a ticket: on a ticket, an addressed question, an actor, a role or an external event, naming who owes it; an identical open wait is returned, a wait on a closed ticket is made satisfied, and a ticket's wait on a project it is part of is refused",
+			Summary: "Add a wait to a ticket: on a ticket, an addressed question, an actor, a role or an external event, naming who owes it; an identical open wait is returned, a wait on a closed ticket is made satisfied, and a ticket's wait on a project it is part of, itself or through other tickets' waits, is refused",
 			Creds:   writeCred, Access: registry.Writer, Scope: registry.Write, Stream: inTicket, Key: registry.KeyRequiredForAgents, Status: 201,
 			In: WaitAddIn{}, Out: WaitAddOut{},
 			Events: []string{"wait.added", "wait.satisfied", "ticket.unblocked"},
@@ -817,7 +817,7 @@ func specs() []registry.Spec {
 			Creds:   readCreds, Access: registry.Viewer, Scope: registry.Read, Stream: inTicket,
 			In: ItemListIn{}, Out: ItemListOut{}},
 		{Name: "link.add", Method: post, Path: "/v1/tickets/{key}/links",
-			Summary: "Link a ticket to another of its workspace or to a web address; blocks and blocked-by add a ticket wait instead, child-of and parent-of set a parent, and a link or parent closing a cycle, or having a ticket wait on a project it is part of, is refused",
+			Summary: "Link a ticket to another of its workspace or to a web address; blocks and blocked-by add a ticket wait instead, child-of and parent-of set a parent, and a link or parent closing a cycle, or having a ticket wait on a project it is part of, is refused, as is a blocks or blocked-by that would have it do so through other tickets' waits",
 			Creds:   writeCred, Access: registry.Writer, Scope: registry.Write, Stream: inTicket, Key: registry.KeyRequiredForAgents, Status: 201,
 			In: LinkAddIn{}, Out: LinkAddOut{},
 			Events: []string{"link.added", "wait.added", "wait.satisfied", "ticket.unblocked", "ticket.updated", "similar.related_shown"},
@@ -911,6 +911,10 @@ func specs() []registry.Spec {
 			Summary: "Read an arc's pictures, grouped: what the result will look like, with its callouts, then each step's pictures and diagrams from its detail, in plan order, with each attachment whole",
 			Creds:   readCreds, Access: registry.Viewer, Scope: registry.Read, Stream: inTicket,
 			In: TicketPicturesIn{}, Out: TicketPicturesOut{}},
+		{Name: "progress.get", Method: get, Path: "/v1/workspaces/{ws}/progress",
+			Summary: "Read what a workspace finished in one day, given its bounds: a row for each ticket a person approved or a picture shows, and each accepted arc, with its line and pictures; the rest counted as technical; how the day divides into projects; and when anything earlier was done",
+			Creds:   readCreds, Access: registry.Viewer, Scope: registry.Read, Stream: inWS,
+			In: ProgressGetIn{}, Out: ProgressGetOut{}},
 		{Name: "attachment.list", Method: get, Path: "/v1/tickets/{key}/attachments",
 			Summary: "List a ticket's attachments, newest first, live ones by default, filtered by kind or entry, each saying where it is cited, paged",
 			Creds:   readCreds, Access: registry.Viewer, Scope: registry.Read, Stream: inTicket,

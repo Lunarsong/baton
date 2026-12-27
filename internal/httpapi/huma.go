@@ -215,6 +215,7 @@ var mounts = []mount{
 	typed[api.AttachmentUploadIn, api.AttachmentUploadOut]{},
 	typed[api.AttachmentListIn, api.AttachmentListOut]{},
 	typed[api.TicketPicturesIn, api.TicketPicturesOut]{},
+	typed[api.ProgressGetIn, api.ProgressGetOut]{},
 	typed[api.AttachmentGetIn, api.AttachmentGetOut]{},
 	typed[api.AttachmentContentIn, api.AttachmentFileOut]{},
 	typed[api.AttachmentThumbnailIn, api.AttachmentFileOut]{},

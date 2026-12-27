@@ -17,7 +17,9 @@ package guard
 
 import (
 	"fmt"
+	"runtime"
 	"sort"
+	"strings"
 	"sync"
 )
 
@@ -32,7 +34,7 @@ func (g Guard) Name() string { return g.name }
 
 var (
 	mu       sync.Mutex
-	declared = map[string]string{}
+	declared = map[string]Info{}
 )
 
 // Declare registers a guard and what switching it off means. A name may be
@@ -47,7 +49,7 @@ func Declare(name, meaning string) Guard {
 	if _, dup := declared[name]; dup {
 		panic(fmt.Sprintf("guard.Declare: %q is declared twice", name))
 	}
-	declared[name] = meaning
+	declared[name] = Info{Name: name, Meaning: meaning, Package: callerPackage()}
 	return Guard{name: name}
 }
 
@@ -57,17 +59,32 @@ func Declared() []Info {
 	mu.Lock()
 	defer mu.Unlock()
 	out := make([]Info, 0, len(declared))
-	for n, m := range declared {
-		out = append(out, Info{Name: n, Meaning: m})
+	for _, i := range declared {
+		out = append(out, i)
 	}
 	sort.Slice(out, func(i, j int) bool { return out[i].Name < out[j].Name })
 	return out
 }
 
-// Info describes a declared guard.
+// Info describes a declared guard. Package is the import path of the package
+// that declares it.
 type Info struct {
 	Name    string
 	Meaning string
+	Package string
+}
+
+// callerPackage is the import path of the package that called Declare: its
+// function's name up to the first dot after the last slash.
+func callerPackage() string {
+	pc, _, _, ok := runtime.Caller(2)
+	if !ok {
+		return ""
+	}
+	fn := runtime.FuncForPC(pc).Name()
+	slash := strings.LastIndex(fn, "/") + 1
+	pkg, _, _ := strings.Cut(fn[slash:], ".")
+	return fn[:slash] + pkg
 }
 
 func isDeclared(name string) bool {

@@ -250,33 +250,10 @@ func TestWaitAboveStatements(t *testing.T) {
 		deep, loose, target := w.ticket(w.impl, in(b, nil)), w.ticket(w.impl, nil), w.ticket(w.impl, nil)
 		read := func(what string, want int, f func(c *core.Cmd, ref func(string) *ticket.Ref) (*problem.Problem, error)) {
 			t.Helper()
-			ctx := context.Background()
-			tx, err := w.Store().R.BeginTx(ctx, &sql.TxOptions{ReadOnly: true})
-			if err != nil {
-				t.Fatal(err)
-			}
-			defer tx.Rollback()
-			var ws int64
-			if err := tx.QueryRowContext(ctx, "SELECT id FROM workspace WHERE key = ?", apitest.PA).Scan(&ws); err != nil {
-				t.Fatal(err)
-			}
-			n := 0
-			c := &core.Cmd{Ctx: ctx, Q: tx, WS: ws, WSKey: apitest.PA}
-			ref := func(key string) *ticket.Ref {
-				r, err := ticket.LoadRef(c, key)
-				if err != nil {
-					t.Fatal(err)
-				}
-				return r
-			}
-			got, err := f(&core.Cmd{Ctx: ctx, Q: counted{tx, &n}, WS: ws, WSKey: apitest.PA}, ref)
-			if err != nil || got != nil {
-				t.Fatalf("%s: %v, %v; want it allowed", what, got, err)
-			}
-			t.Logf("%s, %s: %d statements", engine, what, n)
-			if n != want {
-				t.Errorf("%s: %d statements; want %d", what, n, want)
-			}
+			w.statements(what, want, func(c *core.Cmd, ref func(string) *ticket.Ref) (any, error) {
+				p, err := f(c, ref)
+				return p, noProblem(p, err)
+			})
 		}
 		for _, key := range []string{loose, deep} {
 			read("a wait of "+key, 1, func(c *core.Cmd, ref func(string) *ticket.Ref) (*problem.Problem, error) {
@@ -289,6 +266,39 @@ func TestWaitAboveStatements(t *testing.T) {
 			})
 		}
 	})
+}
+
+// statements runs f, which must answer no error, on a command of PA that
+// only reads, and checks how many statements it sends; ref reads a ticket
+// uncounted.
+func (w *world) statements(what string, want int, f func(c *core.Cmd, ref func(string) *ticket.Ref) (any, error)) {
+	w.t.Helper()
+	ctx := context.Background()
+	tx, err := w.Store().R.BeginTx(ctx, &sql.TxOptions{ReadOnly: true})
+	if err != nil {
+		w.t.Fatal(err)
+	}
+	defer tx.Rollback()
+	var ws int64
+	if err := tx.QueryRowContext(ctx, "SELECT id FROM workspace WHERE key = ?", apitest.PA).Scan(&ws); err != nil {
+		w.t.Fatal(err)
+	}
+	n := 0
+	c := &core.Cmd{Ctx: ctx, Q: tx, WS: ws, WSKey: apitest.PA}
+	ref := func(key string) *ticket.Ref {
+		r, err := ticket.LoadRef(c, key)
+		if err != nil {
+			w.t.Fatal(err)
+		}
+		return r
+	}
+	if got, err := f(&core.Cmd{Ctx: ctx, Q: counted{tx, &n}, WS: ws, WSKey: apitest.PA}, ref); err != nil {
+		w.t.Fatalf("%s: %v, %v; want it allowed", what, got, err)
+	}
+	w.t.Logf("%s: %d statements", what, n)
+	if n != want {
+		w.t.Errorf("%s: %d statements; want %d", what, n, want)
+	}
 }
 
 // counted counts the statements a command sends.

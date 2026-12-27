@@ -1,6 +1,6 @@
 // Playwright test p35 (look step plan, sections 4.1 and 7; R121b; B2-G6):
 // the app bar's structure as the blend draws it. On a wide screen, the nav
-// in words: Dashboard with the one count, Projects, Board and Docs, then
+// in words: Dashboard with the one count, Projects, Board, Progress and Docs, then
 // Manage, one menu for the places where a workspace and the server are kept
 // (R216; BAT-66), with no Menu (slice 2c plan, section 0). Below 1,100
 // pixels the nav folds behind Menu, Projects its first page and Manage's
@@ -64,7 +64,7 @@ test('on a wide screen the nav is in words, in the blend’s order, with no Menu
   await page.goto('/w/PA/board')
   await boardReady(page)
   const nav = page.getByRole('banner').getByRole('navigation', { name: 'Main' })
-  await expect(nav.getByRole('link')).toHaveText([/^Dashboard/, 'Projects', 'Board', 'Docs'])
+  await expect(nav.getByRole('link')).toHaveText([/^Dashboard/, 'Projects', 'Board', 'Progress', 'Docs'])
   await expect(nav.getByRole('link', { name: 'Board', exact: true })).toHaveAttribute('aria-current', 'page')
   await expect(nav.getByRole('button')).toHaveText(['Manage'])
   await expect(page.getByRole('button', { name: 'Menu', exact: true })).toBeHidden()
@@ -102,7 +102,7 @@ test('below 1,100 pixels the nav folds behind Menu, the Dashboard keeps its coun
   await expect(menu).toHaveAttribute('aria-expanded', 'true')
   const folded = page.locator('#appbar-nav')
   // Projects is Menu's first page: Decisions is a tab of the Dashboard.
-  await expect(folded.getByRole('link')).toHaveText(['Projects', 'Board', 'Docs', 'Team', 'Templates', 'Config', 'Grants', 'Lint', 'Server admin', /^Your account/, 'Personal tokens'])
+  await expect(folded.getByRole('link')).toHaveText(['Projects', 'Board', 'Progress', 'Docs', 'Team', 'Templates', 'Config', 'Grants', 'Lint', 'Server admin', /^Your account/, 'Personal tokens'])
   await expect(folded.getByRole('button', { name: 'Sign out' })).toBeVisible()
   await onlyCurrentFilled(page, folded, 'Board')
   await page.keyboard.press('Escape')
@@ -264,7 +264,7 @@ test('board, then Decisions, then Team: the switcher reads All workspaces on Dec
   expect(await name.evaluate((e) => getComputedStyle(e).color), 'All workspaces is a choice, not the muted placeholder').toBe(text)
   await expect(page.getByTestId('filter-ws')).toHaveValue('')
   await expect(page.getByTestId('filter-ws').locator('option:checked')).toHaveText('All workspaces')
-  await expect(nav.getByRole('link')).toHaveText([/^Dashboard/, 'Projects', 'Board', 'Docs'])
+  await expect(nav.getByRole('link')).toHaveText([/^Dashboard/, 'Projects', 'Board', 'Progress', 'Docs'])
   await expect(nav.getByRole('link', { name: 'Board', exact: true })).toHaveAttribute('href', '/w/PA/board')
   await expect((await openManage(page)).getByRole('link')).toHaveText(['Team', 'Templates', 'Config', 'Grants', 'Lint', 'Server admin'])
 
@@ -273,7 +273,7 @@ test('board, then Decisions, then Team: the switcher reads All workspaces on Dec
   await expect(page).toHaveURL(/\/team$/)
   await expectWorkspace(page, '*')
   await expect(name).toHaveText('All workspaces')
-  await expect(nav.getByRole('link')).toHaveText([/^Dashboard/, 'Projects', 'Board', 'Docs'])
+  await expect(nav.getByRole('link')).toHaveText([/^Dashboard/, 'Projects', 'Board', 'Progress', 'Docs'])
   // Its place is inside Manage, which marks it.
   await expect(page.getByTestId('nav-manage')).toHaveAttribute('aria-current', 'true')
   await expect((await openManage(page)).getByRole('link', { name: 'Team' })).toHaveAttribute('aria-current', 'page')

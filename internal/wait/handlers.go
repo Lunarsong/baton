@@ -118,6 +118,9 @@ func (t *Planned) Check(c *core.Cmd, v *core.Violations) {
 		if err == nil && p == nil {
 			p, err = cyclePath(c, ref, t.in.Target)
 		}
+		if err == nil && p == nil {
+			p, err = ticket.WaitLoop(c, ref, t.in.Target)
+		}
 		if err != nil {
 			v.Add(problem.Internal(err.Error()))
 		} else if p != nil {

@@ -1593,7 +1593,7 @@ export interface paths {
         /** List a ticket's links from both ends, with its parent and children, live ones by default, paged */
         get: operations["link.list"];
         put?: never;
-        /** Link a ticket to another of its workspace or to a web address; blocks and blocked-by add a ticket wait instead, child-of and parent-of set a parent, and a link or parent closing a cycle, or having a ticket wait on a project it is part of, is refused */
+        /** Link a ticket to another of its workspace or to a web address; blocks and blocked-by add a ticket wait instead, child-of and parent-of set a parent, and a link or parent closing a cycle, or having a ticket wait on a project it is part of, is refused, as is a blocks or blocked-by that would have it do so through other tickets' waits */
         post: operations["link.add"];
         delete?: never;
         options?: never;
@@ -1748,7 +1748,7 @@ export interface paths {
         /** List a ticket's waits, oldest first, open ones by default, each saying who owes it, paged */
         get: operations["wait.list"];
         put?: never;
-        /** Add a wait to a ticket: on a ticket, an addressed question, an actor, a role or an external event, naming who owes it; an identical open wait is returned, a wait on a closed ticket is made satisfied, and a ticket's wait on a project it is part of is refused */
+        /** Add a wait to a ticket: on a ticket, an addressed question, an actor, a role or an external event, naming who owes it; an identical open wait is returned, a wait on a closed ticket is made satisfied, and a ticket's wait on a project it is part of, itself or through other tickets' waits, is refused */
         post: operations["wait.add"];
         delete?: never;
         options?: never;
@@ -2578,6 +2578,23 @@ export interface paths {
         put?: never;
         /** Take an item addressed to the caller, an agent: it has it and the answer follows; the item is not sent on until eta_s, at most the workspace's take_max_s */
         post: operations["pickup.take"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/workspaces/{ws}/progress": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read what a workspace finished in one day, given its bounds: a row for each ticket a person approved or a picture shows, and each accepted arc, with its line and pictures; the rest counted as technical; how the day divides into projects; and when anything earlier was done */
+        get: operations["progress.get"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -3460,6 +3477,8 @@ export interface components {
             refused?: components["schemas"]["ArcMoveRefused"][] | null;
             /** @description The moves the approver left out */
             skipped?: string[] | null;
+            /** @description What was kept but is worth a look: wait_loop, as ticket.transition's, on moves[i].waits, when a project's move out of a closed state has tickets wait on each other for ever; focus_full, as ticket.transition's, on moves[i].focus, when the focus names its most arcs (50), so the arc is not placed */
+            warnings?: components["schemas"]["Violation"][] | null;
         };
         Assign: {
             /**
@@ -9157,7 +9176,7 @@ export interface components {
             /** @description The summary's version, when the hand-off edited it */
             summary?: components["schemas"]["SummaryRef"];
             ticket: components["schemas"]["TicketRef"];
-            /** @description What was kept but is worth a look: unknown_mention, on body or under each summary field the summary edit changes (as summary.notes), names the @handles that name no member of the workspace, which stay text; result_picture_missing, as ticket.transition's, when its transition takes the ticket into review with no picture of the look that was chosen; item_has_tickets on settle[i].to, as item.settle's on items[i].to, names the tickets still made from a step the settle list drops or settles */
+            /** @description What was kept but is worth a look: unknown_mention, on body or under each summary field the summary edit changes (as summary.notes), names the @handles that name no member of the workspace, which stay text; result_picture_missing, as ticket.transition's, when its transition takes the ticket into review with no picture of the look that was chosen; wait_loop, as ticket.transition's, when its transition reopens the ticket; item_has_tickets on settle[i].to, as item.settle's on items[i].to, names the tickets still made from a step the settle list drops or settles */
             warnings?: components["schemas"]["Violation"][] | null;
         };
         HostMark: {
@@ -9683,7 +9702,7 @@ export interface components {
             related_open?: components["schemas"]["RelatedOpen"];
             /** @description For blocks and blocked-by: the ticket wait added */
             wait?: components["schemas"]["WaitAck"];
-            /** @description What was kept but is worth a look: ticket_without_step on fields.from_item, as ticket.create's, when an agent's child-of or parent-of leaves the child under an arc whose plan has open steps, on none of them (one closed without being done is not warned); its ticket.update names the child and its new version, or, where the child's claim refuses the agent that call, says who can make it */
+            /** @description What was kept but is worth a look: ticket_without_step on fields.from_item, as ticket.create's, when an agent's child-of or parent-of leaves the child under an arc whose plan has open steps, on none of them (one closed without being done is not warned); its ticket.update names the child and its new version, or, where the child's claim refuses the agent that call, says who can make it; wait_loop, as ticket.transition's, when a child-of or parent-of closes the loop through another ticket (a parent the child, or a ticket in it, waits on is refused) */
             warnings?: components["schemas"]["Violation"][] | null;
         };
         LinkBrief: {
@@ -11132,6 +11151,129 @@ export interface components {
             who_can?: components["schemas"]["WhoCan"];
         } & {
             [key: string]: unknown;
+        };
+        ProgressArc: {
+            /** @example PA-20 */
+            key: string;
+            /**
+             * @description Its title, cut to 90 bytes
+             * @example Gift cards
+             */
+            title: string;
+        };
+        ProgressGetOut: {
+            /**
+             * Format: int64
+             * @description The workspace's sequence number the day is read as of, a later page's its first's: a ticket finished since is in none of them
+             */
+            as_of_seq: number;
+            /**
+             * Format: int64
+             * @description When the newest ticket done before from was done, so the next day to ask for is the one that holds it; absent when there is none
+             */
+            earlier_at?: number;
+            /** @description The projects left out of projects; absent when none is */
+            more_projects?: components["schemas"]["ProgressMore"];
+            /** @description Absent on the last page */
+            next_cursor?: string;
+            /** @description The day's first four projects in the order asked for, then no project when it finished any */
+            projects: components["schemas"]["ProgressProject"][] | null;
+            /** @description The page of the part asked for */
+            rows: components["schemas"]["ProgressRow"][] | null;
+            /**
+             * Format: int64
+             * @description How many of the part come after this page
+             */
+            rows_more: number;
+            /**
+             * Format: int64
+             * @description Those of them with no row: no person approved or closed them and no picture shows their result
+             */
+            technical: number;
+            /**
+             * Format: int64
+             * @description Tickets done in the day and done still, accepted arcs among them; dropped and merged tickets and documents are not counted
+             */
+            total: number;
+        };
+        ProgressMore: {
+            /**
+             * Format: int64
+             * @description Tickets they finished
+             */
+            finished: number;
+            /** Format: int64 */
+            projects: number;
+            /**
+             * Format: int64
+             * @description Those of them that are technical
+             */
+            technical: number;
+        };
+        ProgressProject: {
+            /**
+             * Format: int64
+             * @description Tickets it finished, itself included once accepted
+             */
+            finished: number;
+            /**
+             * @description The arc's key; absent for the tickets in no project
+             * @example PA-20
+             */
+            key?: string;
+            /**
+             * Format: int64
+             * @description Those of them that are technical; the others have a row
+             */
+            technical: number;
+            /**
+             * @description The arc's title, cut to 90 bytes
+             * @example Gift cards
+             */
+            title?: string;
+        };
+        ProgressRow: {
+            /** @description It was approved: it stands on an approve move, or the move that finished it names the review it passed on. Absent: it was closed with no approval */
+            approved?: boolean;
+            /** @description Its project: the nearest arc above it, or itself when it is an arc; absent in no project */
+            arc?: components["schemas"]["ProgressArc"];
+            /** @description It is an arc, accepted: the project is finished */
+            arc_finished?: boolean;
+            /**
+             * Format: int64
+             * @description When it was done
+             */
+            at: number;
+            /**
+             * @description With passed person: that person's handle
+             * @example lead
+             */
+            by?: string;
+            /** @example PA-7 */
+            key: string;
+            /**
+             * @description Its goal's first sentence, at most 140 characters: what is true now that it is done. Absent on a ticket with no goal and on a technical one
+             * @example Checkout shows the same total as the receipt, whatever was combined.
+             */
+            line?: string;
+            /**
+             * @description Who decided it: the kind of whoever made the approve move it stands on or, with none, the move that finished it; absent when no move did. An approval by review is decided by the review's author. An approval stands until a reject, a reopen or a move back over the approving step; one that leads into work, as a plan's, is none of the result
+             * @enum {string}
+             */
+            passed?: "person" | "agents";
+            /** @description Its newest pictures of the result, at most 3, each with its id, ticket, state, file name and hash. A picture that a decision or its answer cites, an arc's fields.pictures or a step's detail shows is what might be built, never the result */
+            pictures?: components["schemas"]["AttachmentInfo"][] | null;
+            /**
+             * Format: int64
+             * @description How many more pictures of the result it has
+             */
+            pictures_more?: number;
+            /** @example The total is wrong when a gift card and a discount are combined */
+            title: string;
+            /** @description Text was cut to fit the row; ticket.get returns it whole */
+            truncated?: boolean;
+            /** @example bug */
+            type: string;
         };
         ProposalArc: {
             /**
@@ -13513,7 +13655,7 @@ export interface components {
             summary_behind?: components["schemas"]["SummaryBehind"];
         };
         TicketGetOut: {
-            /** @description The approval the ticket stands on: its last move out of an approving state along the move labelled approve, left out before one and once a reject, a send back or a reopen undid it */
+            /** @description The approval the ticket stands on: its last move out of an approving state along the move that approves (the one labelled approve, or else the one the web's Approve makes), left out before one and once a reject, a send back or a reopen undid it */
             approval?: components["schemas"]["TicketApproval"];
             /** @description The nearest arc in brief; with view=current cut first, whole, then the arc's own read has it */
             arc?: components["schemas"]["SnapshotArc"];
@@ -13624,6 +13766,8 @@ export interface components {
              * @description Waits retargeted, moved or dropped
              */
             waits?: number;
+            /** @description What was kept but is worth a look: wait_loop, as ticket.transition's, when a wait the merge moved closes the loop */
+            warnings?: components["schemas"]["Violation"][] | null;
         };
         TicketPicturesOut: {
             /**
@@ -13884,7 +14028,7 @@ export interface components {
             ticket: components["schemas"]["TicketRef"];
             /** @description The waits it opened, closed or reopened */
             waits?: components["schemas"]["Effects"];
-            /** @description What was kept but is worth a look: unknown_mention, under each summary field the move's summary edit changes (as summary.goal) whose @handles name no member of the workspace, which stay text; result_picture_missing, to an agent whose move takes a ticket into review when a look was chosen on it (an answered decision whose options show pictures attached to the ticket) and every image it holds is one that decision or an earlier one cites: attach a picture of the result; on an arc's move into plan review (a state the arcs' approvers approve into an active one): plan_long, past 8 live steps; steps_alike, when 3 or more open steps' Done whens start with the same 4 or more words, quoting them; steps_without_tickets, naming the open steps no ticket is made from by place, five and a count, with how to make one (baton step ticket, or ticket.create with the arc as parent and fields.from_item the step); focus_full, on an arc's reopen when the focus names its most arcs (50): the arc is not placed, and the focus's history says so */
+            /** @description What was kept but is worth a look: unknown_mention, under each summary field the move's summary edit changes (as summary.goal) whose @handles name no member of the workspace, which stay text; result_picture_missing, to an agent whose move takes a ticket into review when a look was chosen on it (an answered decision whose options show pictures attached to the ticket) and every image it holds is one that decision or an earlier one cites: attach a picture of the result; on an arc's move into plan review (a state the arcs' approvers approve into an active one): plan_long, past 8 live steps; steps_alike, when 3 or more open steps' Done whens start with the same 4 or more words, quoting them; steps_without_tickets, naming the open steps no ticket is made from by place, five and a count, with how to make one (baton step ticket, or ticket.create with the arc as parent and fields.from_item the step); focus_full, on an arc's reopen when the focus names its most arcs (50): the arc is not placed, and the focus's history says so; wait_loop, on waits, when a reopen or an unmerge has tickets wait on each other for ever through a project, which is finished only when the tickets in it are: each of the loop's steps, the one wait whose end breaks it and the wait.withdraw or wait.cancel by which the caller ends it, or who can when the caller may not, for up to 3 loops, then the waits that close the others, 5 and a count */
             warnings?: components["schemas"]["Violation"][] | null;
         };
         TicketUpdateBody: {
@@ -34972,6 +35116,116 @@ export interface operations {
                 };
             };
             /** @description Internal Server Error: internal, outcome_unknown */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDocument"];
+                };
+            };
+            /** @description Service Unavailable: busy */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDocument"];
+                };
+            };
+        };
+    };
+    "progress.get": {
+        parameters: {
+            query: {
+                /** @description The day's start, an RFC 3339 time: tickets done at or after it */
+                from: string;
+                /** @description The day's end, an RFC 3339 time after from and at most 26 hours after it: tickets done before it */
+                until: string;
+                /** @description Only this project: the arc itself and the tickets whose nearest arc it is; none: the tickets in no project. Every count and earlier_at are then of it alone */
+                arc?: string;
+                /** @description rows: the tickets a person approved or closed or a picture shows, and the accepted arcs; technical: the others, by title alone, project by project */
+                part?: "rows" | "technical";
+                /** @description pictures: the rows with pictures first, and projects by their technical tickets, most first; project: rows and projects project by project, those with a row first, then those that finished most. Newest first within either, and no project last */
+                order?: "pictures" | "project";
+                /** @description The next_cursor of the previous page */
+                cursor?: string;
+                /** @description At most this many rows; a page also stops at 8 KB, keeping at least one row, and then carries next_cursor */
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                /** @description The workspace key */
+                ws: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProgressGetOut"];
+                };
+            };
+            /** @description Bad Request: validation_failed */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDocument"];
+                };
+            };
+            /** @description Unauthorized: session_ended, token_revoked, unauthenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDocument"];
+                };
+            };
+            /** @description Forbidden: access_required, connection_mismatch, scope_missing, workspace_not_in_session */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDocument"];
+                };
+            };
+            /** @description Not Found: not_found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDocument"];
+                };
+            };
+            /** @description Conflict: workspace_archived */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDocument"];
+                };
+            };
+            /** @description Too Many Requests: rate_limited */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDocument"];
+                };
+            };
+            /** @description Internal Server Error: internal */
             500: {
                 headers: {
                     [name: string]: unknown;

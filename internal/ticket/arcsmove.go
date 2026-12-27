@@ -115,6 +115,15 @@ func arcsMoveHandler() core.Write[api.ArcsMoveIn, arcsTarget, api.ArcsMoveOut] {
 				}
 				out.Moved = append(out.Moved, api.ArcMoved{Key: moved.Ticket.Key, State: m.To, Version: moved.Ticket.Version})
 				out.EventSeq = moved.EventSeq
+				// A project restored may have tickets wait on each other for
+				// ever (BAT-287), or be placed nowhere, the focus being full
+				// (BAT-294).
+				for _, w := range moved.Warnings {
+					if w.Code == WarnWaitLoop || w.Code == WarnFocusFull {
+						w.Field = fmt.Sprintf("moves[%d].%s", i, w.Field)
+						out.Warnings = append(out.Warnings, w)
+					}
+				}
 				o.Outcome = api.OutcomeMade
 				kept = append(kept, o)
 			}

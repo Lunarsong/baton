@@ -120,10 +120,7 @@ func served(t *testing.T, engine store.Engine, answer func(*registry.Spec) error
 func call(t *testing.T, srv *httptest.Server, s *registry.Spec) *http.Response {
 	t.Helper()
 	params, body := apitest.Example(s)
-	path := s.Path
-	for k, v := range params {
-		path = strings.ReplaceAll(path, "{"+k+"}", v)
-	}
+	path := apitest.ExamplePath(s, params)
 	var rd io.Reader
 	contentType := "application/json"
 	switch {

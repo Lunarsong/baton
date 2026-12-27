@@ -40,9 +40,30 @@ Every view is lead's, but the agents' terminals. At 390 pixels each view is lead
 
 R216 puts the admin places under one menu, so the bar has room for the daily ones.
 
-- **From 1,100 pixels** the nav is Dashboard with its count, Projects, Board and Docs, then **Manage**. Manage holds Team, Templates and Config, a rule, then Grants, Lint and Server admin, each for those who may see it. A viewer with one of these places has that link in Manage's place. The bar is the same width for a member and for the server's admin.
+- **From 1,100 pixels** the nav is Dashboard with its count, Projects, Board, Progress and Docs, then **Manage**. Manage holds Team, Templates and Config, a rule, then Grants, Lint and Server admin, each for those who may see it. A viewer with one of these places has that link in Manage's place. The bar is the same width for a member and for the server's admin.
 - **Manage is a disclosure**, as the account menu is: a button with `aria-expanded`, links reached with Tab. Esc closes it and gives focus back; a press elsewhere, focus leaving and a page opening close it too. On a page of Manage's the button has the nav's fill, and the page's row is the one marked as current.
-- **Below 1,100 pixels** Menu lists Projects, Board and Docs, then the same places in the same order under the heading Manage, then Keyboard shortcuts and the account. A list taller than the screen scrolls in itself, over the page and its New ticket button. When the window narrows with Manage open, Manage closes and Menu takes its focus.
+- **Below 1,100 pixels** Menu lists Projects, Board, Progress and Docs, then the same places in the same order under the heading Manage, then Keyboard shortcuts and the account. A list taller than the screen scrolls in itself, over the page and its New ticket button. When the window narrows with Manage open, Manage closes and Menu takes its focus.
+
+## The Progress page as built
+
+`/w/:ws/progress`, over `progress.get`: what a workspace finished, a day of the reader's own at a time, newest first. The heading, the day headings, the card a day with hairlines, a row's order and the place of the line that folds technical work follow `progress-view.html`. It departs from the drawing here:
+
+| `progress-view.html` draws | The page | Why |
+|---|---|---|
+| "Where each arc stands", cards at the top | One link, "Where each project stands: Projects" | The Projects page shows it |
+| A project's steps with their days (view 02) | Not drawn; `?arc=` shows that project's finished tickets | The project's page has the steps, and links here as "What was built" once something of it is finished |
+| Chips: All, For you, one a project | A check box, Group by project, off at first and kept in the browser for each workspace; only on a board that has projects | The owner's choice (BAT-D127); a large board has more projects than chips fit |
+| Every row with a picture | A picture only where one shows the result: at most three, then "+n", which opens the ticket | Most tickets have none, and an option's picture is not what was built |
+| Every ticket for the owner listed | Six rows a day, then Show more | A busy day is read in a minute |
+| "impl-2 · approved by lead" | "approved by lead" or "approved by agents"; "closed by" either where nobody approved it; nothing where no move finished it | Who built it is on the ticket |
+| "3 technical tickets closed on review: PA-44, PA-45, PA-46" | Their count by project, most first, three named; Show opens titles, ten at first | A list of keys tells a person nothing |
+
+- **Grouped**, a day stays one card. Each project has a slim tinted header with a folder mark, its name (a link to its page), its key and what it finished; In no project is last, in plain grey with a dashed mark, a look held by one rule of the stylesheet. A project with only technical tickets is its header, their number and Show. A day names four projects, then "n more projects" with what they finished, in words: a row of one of those has its project's name over it, without counts.
+- **A day is one read** of six rows. When they stop inside a project, Show more stands there; a later project with rows has its header and Show. Each reads that project alone, and reads on past an answer that stops at its size.
+- **The first load** goes back until three days or twelve rows show; Earlier goes on. A ticket finished with the page open reads its day again, and so does one reopened: when only its day's count held it, every day on screen is read again. A day read once stays on screen, over midnight too.
+- **An approval** is one that leads to review or done, whatever the workspace calls the move, or a review the closing move had to pass on. It holds while the ticket goes on, and ends with a reject, a reopen, or a move back over the step it was approved in. An answer that sends a ticket back into work is none.
+- **Back from a ticket, and Forward to the page**, finds the days, the open lists with as many titles, the scroll and the focus on the link followed, kept for the history entry as the board keeps its own. A reload keeps the place; a visit opened anew starts at the top with three days. The days are read again behind it: one that changed since shows what it holds now under the same open lists, and when the link's ticket has left its day, the day's heading has the focus.
+- **A read that fails** leaves one way to try again, in the place of what it was for, and the focus on it: Earlier goes while a day it asked for could not be read, and Show more while its rows could not.
 
 ## Open for the owner
 

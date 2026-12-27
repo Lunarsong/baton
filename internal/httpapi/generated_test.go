@@ -2,7 +2,6 @@ package httpapi_test
 
 import (
 	"net/http"
-	"strings"
 	"testing"
 
 	"baton/internal/apitest"
@@ -58,11 +57,7 @@ func (w *world) callExample(s *registry.Spec, params apitest.P, q req) resp {
 	for k, v := range params {
 		ex[k] = v
 	}
-	path := s.Path
-	for k, v := range ex {
-		path = strings.ReplaceAll(path, "{"+k+"}", v)
-	}
-	q.method, q.path, q.body = s.Method, path, body
+	q.method, q.path, q.body = s.Method, apitest.ExamplePath(s, ex), body
 	if q.header == nil {
 		q.header = map[string]string{}
 	}

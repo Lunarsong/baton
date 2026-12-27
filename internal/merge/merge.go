@@ -441,7 +441,10 @@ func (Merger) Merge(c *core.Cmd, dup *ticket.Ref, in *api.TicketMarkDuplicateBod
 		return nil, err
 	}
 	out.Ticket, out.EventSeq = api.TicketRef{Key: ref.Key, Version: ref.Version}, ref.StateEnteredSeq
-	return out, nil
+	// The waits it moved are of's now, or on it, and may have tickets wait
+	// on each other for ever through a project (BAT-287).
+	out.Warnings, err = ticket.LoopWarnings(c, of)
+	return out, err
 }
 
 // Unmerge reverses dup's merge on its move from duplicate to ready, in

@@ -21,6 +21,7 @@ import { Select } from '../../ui/Select'
 import { TextField } from '../../ui/TextField'
 import { useToast } from '../../ui/Toast'
 import { noteUnknownMentions } from '../../lib/mentions'
+import { noteWaitLoops } from '../../lib/waitLoops'
 import f from '../Forms.module.css'
 import tf from '../../ui/TextField.module.css'
 
@@ -383,9 +384,10 @@ export function AddLinkDialog({ ticket, onDone, onClose }: { ticket: string; onD
     if (problem) return
     const body = kind === 'external' ? { kind, url: url.trim(), url_kind: urlKind as 'pull_request', idempotency_key: idem.get() } : { kind, target: t, idempotency_key: idem.get() }
     try {
-      await call(() => api.POST('/v1/tickets/{key}/links', { params: { path: { key: ticket } }, body }))
+      const out = await call(() => api.POST('/v1/tickets/{key}/links', { params: { path: { key: ticket } }, body }))
       idem.settle()
       toast(kind === 'blocks' || kind === 'blocked-by' ? 'The wait is added; it shows under Waits.' : kind === 'child-of' || kind === 'parent-of' ? 'The parent is set.' : 'The link is added.', 'success')
+      noteWaitLoops(toast, out)
       invalidate(needsKeys.all)
       onDone()
     } catch (e) {

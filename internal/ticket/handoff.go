@@ -226,7 +226,7 @@ func handoffMove(c *core.Cmd, in *api.HandoffWriteIn, t *handoffTarget, out *api
 				out.Summary, out.EventSeq = r.Summary, r.EventSeq
 				out.Warnings = append(out.Warnings, mentionWarnings(r.Warnings, nil)...)
 				for _, w := range r.Warnings {
-					if w.Code == WarnResultPicture {
+					if w.Code == WarnResultPicture || w.Code == WarnWaitLoop {
 						out.Warnings = append(out.Warnings, w)
 					}
 				}
@@ -245,7 +245,7 @@ func handoffMove(c *core.Cmd, in *api.HandoffWriteIn, t *handoffTarget, out *api
 // field named as handoff.write's body names it when field renames it: the
 // hand-off's body is body, and the move's summary edit names its fields
 // under summary already. Of a move's others the hand-off passes on
-// result_picture_missing alone (handoffMove).
+// result_picture_missing and wait_loop alone (handoffMove).
 func mentionWarnings(ws []problem.Violation, field func(string) string) []problem.Violation {
 	var out []problem.Violation
 	for _, w := range ws {

@@ -118,3 +118,26 @@ func ArcsAbove(ctx context.Context, q store.Queryer, ws int64, wsKey string, par
 
 // ResultPictureSQL is the reminder's one statement, for its plan (R216).
 const ResultPictureSQL = resultPictureSQL
+
+// ProgressThrough is progress.get with its read made through q, which may
+// count the statements.
+func ProgressThrough(ctx context.Context, c *core.ReadCmd, in *api.ProgressGetIn, q store.Queryer) (*api.ProgressGetOut, error) {
+	return progressThrough(ctx, c, in, func(ctx context.Context, fn func(context.Context, store.Queryer) error) error { return fn(ctx, q) })
+}
+
+// FirstSentence is firstSentence.
+func FirstSentence(text string) string { return firstSentence(text) }
+
+// StandsOn is the state a ticket that went through states, oldest first,
+// was approved out of, by the approval it stands on; "" on none.
+func StandsOn(wc *workflow.Config, states ...string) string {
+	j := approvalJudge{wc: wc}
+	for i := len(states) - 1; i > 0; i-- {
+		if approves, ends := j.read(states[i-1], states[i]); approves {
+			return states[i-1]
+		} else if ends {
+			return ""
+		}
+	}
+	return ""
+}

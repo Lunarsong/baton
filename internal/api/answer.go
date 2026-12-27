@@ -32,6 +32,23 @@ func CloseWaitCommand(key, id string, version int64, entry string) string {
 		QuotedJSON(map[string]any{"expected_version": version, "reason": "Its result is entry " + entry}))
 }
 
+// loopReason is why a wait of a loop ends, for the commands below.
+const loopReason = "It is part of a loop of tickets that wait on each other for ever"
+
+// WithdrawWaitCommand is the command by which whoever added the open wait id
+// on the ticket key withdraws it, to end a loop of waits (wait_loop).
+func WithdrawWaitCommand(key, id string) string {
+	return fmt.Sprintf("baton call wait.withdraw key=%s id=%s --body '%s'", key, id,
+		QuotedJSON(map[string]any{"reason": loopReason, "idempotency_key": key + ":withdraw:" + id}))
+}
+
+// CancelWaitCommand is the command that cancels the open wait id, at
+// version, on the ticket key, to end a loop of waits (wait_loop).
+func CancelWaitCommand(key, id string, version int64) string {
+	return fmt.Sprintf("baton call wait.cancel key=%s id=%s --body '%s'", key, id,
+		QuotedJSON(map[string]any{"expected_version": version, "reason": loopReason}))
+}
+
 // QuotedJSON is v as one line of JSON to send in single quotes: an
 // apostrophe goes as \u0027, which JSON reads as one and no shell quote
 // ends at.

@@ -4,6 +4,8 @@ import (
 	"context"
 	"net/http"
 	"net/url"
+	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -11,6 +13,8 @@ import (
 	"baton/internal/apitest"
 	"baton/internal/store"
 	"baton/internal/testenv"
+	"baton/internal/ticket"
+	"baton/internal/workflow"
 )
 
 // abrWorld is a world with Approve by review set as on says (nil leaves
@@ -271,6 +275,29 @@ func TestApproveByReviewSendBack(t *testing.T) {
 	})
 }
 
+// TestApproveByReviewSentBackFromPast (approve_by_review_send_back): a READY
+// review written in a state past approved, before the ticket is sent back
+// from there, never approves it again; one written since the send back does,
+// as the ticket enters its approval.
+func TestApproveByReviewSentBackFromPast(t *testing.T) {
+	testenv.ForEach(t, func(t *testing.T, engine store.Engine) {
+		w := newABR(t, engine, map[string]any{"on": true})
+		w.setConfig(apitest.PA, withInstalling)
+		key := w.ticketAt("awaiting-approval", nil)
+		w.move(w.lead, key, "approved", nil)
+		w.move(w.impl, key, "installing", nil)
+		w.ready(w.rev, key, nil)
+		w.move(w.lead, key, "in-review", body{"reason": "The totals need another look."})
+		if a := w.move(w.impl, key, "awaiting-approval", nil).ApprovedByReview; a != nil {
+			t.Fatalf("a READY written before the send back approved it again: %+v", a)
+		}
+		w.move(w.lead, key, "in-review", nil)
+		rv := w.ready(w.rev, key, nil)
+		w.move(w.impl, key, "awaiting-approval", nil)
+		w.approvedByReview(key, rv.Entry, "a READY written since the send back")
+	})
+}
+
 // approvedByReview fails unless key stands approved by review, its last
 // move naming review.
 func (w abrWorld) approvedByReview(key, review, why string) {
@@ -457,6 +484,106 @@ func TestApproveByReviewApproval(t *testing.T) {
 		}
 		w.Check(t)
 	})
+}
+
+// TestApprovalStands: which approval a ticket stands on, by the states it
+// went through. The project rows are what its page says of its plan and its
+// outcome.
+func TestApprovalStands(t *testing.T) {
+	basic := workflow.Basic()
+	flow := basic.Workflow
+	at := slices.IndexFunc(flow.States, func(s workflow.State) bool { return s.Name == "done" })
+	flow.States = slices.Insert(slices.Clone(flow.States), at, workflow.State{Name: "sign-off", Category: workflow.CategoryReview, AwaitsHuman: true},
+		workflow.State{Name: "installing", Category: workflow.CategoryActive})
+	flow.States = slices.Insert(flow.States, 2, workflow.State{Name: "needs-answer", Category: workflow.CategoryReview, AwaitsHuman: true})
+	flow.Transitions = append(slices.Clone(flow.Transitions),
+		workflow.Transition{From: []string{"needs-answer"}, To: "in-progress", Label: "answer", Guards: workflow.Guards{HumanOnly: true}},
+		workflow.Transition{From: []string{"needs-answer"}, To: "ready", Guards: workflow.Guards{HumanOnly: true}},
+		workflow.Transition{From: []string{"sign-off"}, To: "installing", Label: "approve", Guards: workflow.Guards{HumanOnly: true}})
+	tickets := workflow.Config{Workflow: flow}
+	arcs := basic.ForType(basic.ArcType())
+	for _, c := range []struct {
+		name string
+		wc   *workflow.Config
+		path string
+		want string
+	}{
+		{"approved", &tickets, "in-review awaiting-approval approved", "awaiting-approval"},
+		{"gone on to done", &tickets, "awaiting-approval approved installing done", "awaiting-approval"},
+		{"rejected", &tickets, "awaiting-approval in-review done", ""},
+		{"sent back from where the approval led", &tickets, "awaiting-approval approved in-review done", ""},
+		{"sent back from past it", &tickets, "awaiting-approval approved installing in-review done", ""},
+		{"sent back through a state the workflow no longer has", &tickets, "awaiting-approval approved rollout in-review done", ""},
+		{"back to its approval", &tickets, "awaiting-approval approved installing awaiting-approval", ""},
+		{"back to where the approval led", &tickets, "awaiting-approval approved installing approved done", "awaiting-approval"},
+		{"reopened", &tickets, "awaiting-approval approved done installing done", ""},
+		{"dropped, then restored", &tickets, "awaiting-approval approved wont-fix ready done", ""},
+		{"answered, then closed", &tickets, "needs-answer in-progress done", ""},
+		{"waiting for a second approval", &tickets, "awaiting-approval approved sign-off", "awaiting-approval"},
+		{"refused the second", &tickets, "awaiting-approval approved sign-off in-review done", ""},
+		{"approved again", &tickets, "awaiting-approval approved in-review awaiting-approval approved done", "awaiting-approval"},
+
+		{"a plan approved", arcs, "shaping plan-review building", "plan-review"},
+		{"a plan sent back", arcs, "plan-review building plan-review shaping", ""},
+		{"sent back to shaping", arcs, "plan-review building shaping", ""},
+		{"its outcome asked for", arcs, "plan-review building checking", ""},
+		{"accepted", arcs, "plan-review building checking done", "checking"},
+		{"its outcome sent back", arcs, "plan-review building checking building", ""},
+		{"a project reopened", arcs, "checking done building", ""},
+		{"a project restored", arcs, "plan-review building dropped building", ""},
+		{"a project dropped", arcs, "plan-review building dropped", "plan-review"},
+	} {
+		if got := ticket.StandsOn(c.wc, strings.Fields(c.path)...); got != c.want {
+			t.Errorf("%s (%s): stands on the approval out of %q, want %q", c.name, c.path, got, c.want)
+		}
+	}
+}
+
+// TestApproveByReviewGoesOn: a ticket approved by review that goes on to a
+// state of the workspace's own before done stands on its approval there, and
+// the move forward names no review; one sent back from there does.
+func TestApproveByReviewGoesOn(t *testing.T) {
+	testenv.ForEach(t, func(t *testing.T, engine store.Engine) {
+		w := newABR(t, engine, map[string]any{"on": true})
+		w.setConfig(apitest.PA, withInstalling)
+		key := w.ticketAt("awaiting-approval", nil)
+		out := w.ready(w.rev, key, nil)
+		w.move(w.impl, key, "installing", nil)
+		if e := w.lastEvent(key); e.Payload["sends_back"] != nil {
+			t.Errorf("the move forward names %v as sent back", e.Payload["sends_back"])
+		}
+		if a := w.get(w.lead, key, nil).Approval; a == nil || a.Review != out.Entry || a.SendBack {
+			t.Errorf("installing: approval %+v, want the review's, with no send back offered", a)
+		}
+		w.move(w.lead, key, "in-review", body{"reason": "The totals need another look."})
+		if e := w.lastEvent(key); e.Payload["sends_back"] != out.Entry {
+			t.Errorf("the send back names %v, want %s", e.Payload["sends_back"], out.Entry)
+		}
+		if a := w.get(w.lead, key, nil).Approval; a != nil {
+			t.Errorf("sent back: approval %+v, want none", a)
+		}
+		done := w.ticketAt("awaiting-approval", nil)
+		w.ready(w.rev, done, nil)
+		w.move(w.impl, done, "done", enter("done"))
+		w.move(w.lead, done, "ready", body{"reason": "It rounds down."})
+		if e := w.lastEvent(done); e.Payload["sends_back"] != nil {
+			t.Errorf("a reopen names %v as sent back", e.Payload["sends_back"])
+		}
+		w.Check(t)
+	})
+}
+
+// withInstalling gives the config an open state between approved and done,
+// which any member leaves for done or back to in-review.
+func withInstalling(cfg map[string]any) {
+	flow := cfg["workflow"].(map[string]any)
+	states := flow["states"].([]any)
+	at := slices.IndexFunc(states, func(s any) bool { return s.(map[string]any)["name"] == "done" })
+	flow["states"] = slices.Insert(states, at, any(map[string]any{"name": "installing", "label": "Installing", "category": "active"}))
+	flow["transitions"] = append(flow["transitions"].([]any),
+		map[string]any{"from": []any{"approved"}, "to": "installing"},
+		map[string]any{"from": []any{"installing"}, "to": "done"},
+		map[string]any{"from": []any{"installing"}, "to": "in-review"})
 }
 
 // TestApproveByReviewCurrentView: ticket.get view=current carries the

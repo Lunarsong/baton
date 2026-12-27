@@ -3,11 +3,74 @@ package testenv
 import (
 	"context"
 	"fmt"
+	"os/exec"
+	"slices"
 	"strings"
 	"testing"
 
+	"baton/internal/guard"
 	"baton/internal/store"
 )
+
+// elsewhere is a guard no migration can read.
+var elsewhere = guard.Declare("testenv_elsewhere", "nothing: a guard declared outside the store, for TestSchemaKey")
+
+// TestSchemaKey: each guard the store or a migration declares names a
+// template of its own, since it can change the schema a migration makes;
+// any other guard's cases share the one made with every guard on, whose
+// schema is theirs. The store builds on no other package that declares a
+// guard, so none is missed.
+func TestSchemaKey(t *testing.T) {
+	key := func(off ...string) string {
+		t.Helper()
+		k, err := schemaKey(off)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return k
+	}
+	names := map[string]string{key(): "every guard on"}
+	var stores []string
+	for _, g := range guard.Declared() {
+		if !strings.HasPrefix(g.Package, "baton/") {
+			t.Fatalf("guard %s is declared in %q, which is no package of this module", g.Name, g.Package)
+		}
+		if !strings.HasPrefix(g.Package, "baton/internal/store") {
+			continue
+		}
+		stores = append(stores, g.Name)
+		k := key(g.Name)
+		if other, ok := names[k]; ok {
+			t.Errorf("with %s off the template is the one of %s", g.Name, other)
+		}
+		names[k] = g.Name
+	}
+	for _, name := range []string{"event_triggers", "claim_unique_index", "schema_known"} {
+		if !slices.Contains(stores, name) {
+			t.Errorf("%s is not among the store's guards %v", name, stores)
+		}
+	}
+	if key(elsewhere.Name()) != key() {
+		t.Error("a guard declared outside the store names a template of its own")
+	}
+	if a, b := key("event_triggers", "claim_unique_index"), key("claim_unique_index", elsewhere.Name(), "event_triggers"); a != b {
+		t.Error("the order of the guards, or one declared elsewhere, changes the template")
+	}
+
+	out, err := exec.Command("go", "list", "-deps", "baton/internal/store").Output()
+	if err != nil {
+		t.Fatal(err)
+	}
+	deps := strings.Fields(string(out))
+	if !slices.Contains(deps, "baton/internal/store/migrations") {
+		t.Fatalf("the store's packages are %v", deps)
+	}
+	for _, g := range guard.Declared() {
+		if !inStore(g.Package) && slices.Contains(deps, g.Package) {
+			t.Errorf("the store builds on %s, which declares %s: its guards belong in the template's name", g.Package, g.Name)
+		}
+	}
+}
 
 // A copy of the migrated template is the database a migration makes: the
 // same tables, columns, indexes, triggers and functions, the same rows,

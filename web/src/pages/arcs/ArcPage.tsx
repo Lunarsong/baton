@@ -1151,9 +1151,10 @@ export function ArcPlan({ t, ws, rollup, me, roles, now, stateLabel, approved, p
  * Show the whole brief opens Needs, Nice-to-haves, Ideas to explore and Rough
  * size in place. Notes the current view cut for length are read whole
  * (summary.get); until they are, the brief says where it was cut, with Read
- * it whole (BAT-210).
+ * it whole (BAT-210). built is false while nothing of the project is
+ * finished, so nothing says What was built.
  */
-export function ArcBrief({ t, summary, design }: { t: T; summary: S['SummaryView'] | undefined; design?: string }) {
+export function ArcBrief({ t, summary, design, built = true }: { t: T; summary: S['SummaryView'] | undefined; design?: string; built?: boolean }) {
   const [open, setOpen] = useState(false)
   // The current view cuts notes to 400 characters; a summary marked truncated with shorter notes had only its evidence cut.
   const notesCut = !!summary?.truncated && [...summary.notes].length >= 400
@@ -1199,7 +1200,16 @@ export function ArcBrief({ t, summary, design }: { t: T; summary: S['SummaryView
             </dd>
           </div>
         ))}
-        {/* From Building on, the Design row is the brief's last row (R360); `design` is the workspace. */}
+        {/* From Building on, its part of Progress (BAT-66); `design` is the workspace. */}
+        {design && built && (
+          <div data-testid="arc-built-row">
+            <dt>Built</dt>
+            <dd>
+              <Link to={`/w/${design}/progress?arc=${t.key}`}>What was built</Link>
+            </dd>
+          </div>
+        )}
+        {/* The Design row is the brief's last row there (R360). */}
         {design && <ArcDesignRow ws={design} arc={t.key} />}
       </dl>
       {(rest.length > 0 || markAt === 'fold') && (
