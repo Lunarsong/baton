@@ -9,8 +9,9 @@ import (
 )
 
 // readUsage is what the server's process has used since it started: the
-// processor time of all its threads, and the memory pages it waited for the
-// disk to read. false: the system did not say.
+// processor time of all its threads, and its page faults that waited for the
+// disk (a mapped file's, not the reads and writes it asks the system for).
+// false: the system did not say.
 func readUsage() (usage, bool) {
 	var r unix.Rusage
 	if err := unix.Getrusage(unix.RUSAGE_SELF, &r); err != nil {
