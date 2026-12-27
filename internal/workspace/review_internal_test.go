@@ -193,6 +193,9 @@ func readChanges(t *testing.T, m map[string]string, changes []workflow.Change) {
 		if rest, ok := strings.CutPrefix(path, "arc_workflow."); ok {
 			at, path = "arc_workflow.", rest
 		}
+		if strings.HasSuffix(path, ".approve_to") || strings.HasSuffix(path, ".coordinator_power") {
+			continue // It follows from the states, the moves and their order.
+		}
 		if strings.HasPrefix(path, "states.") && strings.Count(path, ".") == 1 && path != "states.order" || strings.HasPrefix(path, "moves.") && !strings.Contains(path, ".guards.") && !strings.HasSuffix(path, ".label") {
 			if c.After == "" {
 				drop(c.Path)
@@ -228,9 +231,6 @@ func readChanges(t *testing.T, m map[string]string, changes []workflow.Change) {
 			for _, k := range c.Moves {
 				on = append(on, at+"moves."+k+"."+member)
 			}
-		}
-		if strings.HasSuffix(path, ".approve_to") || strings.HasSuffix(path, ".coordinator_power") {
-			continue // It follows from the states, the moves and their order.
 		}
 		for _, k := range on {
 			if v := told(t, k, m[k], c.Before, c.After); v == "" || v == "false" && strings.HasSuffix(k, ".awaits_human") {
@@ -459,7 +459,7 @@ func someConfig(r *rand.Rand) workflow.Config {
 }
 
 func someSection(r *rand.Rand, c *workflow.Config) {
-	switch r.IntN(8) {
+	switch r.IntN(9) {
 	case 0:
 		c.Labels = someNames(r, "label", pick(r, 3, 60))
 	case 1:
@@ -483,6 +483,8 @@ func someSection(r *rand.Rand, c *workflow.Config) {
 		}
 	case 6:
 		c.DefaultRole = pick(r, "", "builder", "reviewer")
+	case 7:
+		c.Coordinators = pick(r, nil, &workflow.Coordinators{Roles: []string{"lead"}}, &workflow.Coordinators{Roles: []string{"lead"}, Powers: map[string]bool{workflow.PowerReviewMoves: false}})
 	default:
 		c.AgentsMayShape = pick(r, nil, new(bool))
 	}

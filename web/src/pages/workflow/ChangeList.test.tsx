@@ -150,6 +150,11 @@ describe('ChangeList (R195)', () => {
     expect(rows(list)[3].querySelector('[data-testid="wf-change-coord"]')?.textContent).toBe('Coordinators may make this move while Approve and send back is on; it is on.')
     expect(rows(list)[5].querySelector('[data-testid="wf-change-coord"]')?.textContent).toBe('Coordinators may make this move while Other people-only moves is on; it is on.')
     expect(list.querySelectorAll('[data-testid="wf-change-coord"]')).toHaveLength(2)
+    // A row that says a coordinator can make the move now takes the warning's place, folded or not (BAT-301).
+    const said: Change = { path: 'moves.backlog->needs-design.coordinator_power', before: '', after: 'other_moves', moves: ['backlog->needs-design', 'needs-design->ready'] }
+    const steps: Change = { path: 'arc_workflow.moves.building->dropped.coordinator_power', before: '', after: 'close' }
+    for (const fold of [false, true]) expect(splitNotes([said, steps, ...changes], [late, arc, dead], fold)).toEqual({ placed: [], rest: [dead] })
+    expect(splitNotes([{ ...said, before: 'other_moves', after: '' }, ...changes], [late])).toEqual({ placed: [late], rest: [] })
   })
 })
 

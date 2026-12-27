@@ -10,10 +10,9 @@ import { Link } from 'react-router'
 import { useConfig } from '../../api/queries'
 import { useApi } from '../../api/useApi'
 import type { ProposalView } from '../../api/types'
-import { COORDINATOR_MOVE_ADDED } from '../../lib/coordinators'
 import { usePhone } from '../../lib/hooks'
 import { reviewLabel } from '../../lib/workflow'
-import { ChangeList } from '../workflow/dialogs'
+import { ChangeList, splitNotes } from '../workflow/dialogs'
 import { useProposalCheck, type ProposedConfig } from '../workflow/proposalCheck'
 import { approveKeys, getProposal } from './requests'
 import d from '../decide/Decide.module.css'
@@ -83,7 +82,7 @@ export function ConfigProposal({ p: card, state, batch, locked, Title }: { p: Pr
             label={label}
             effects={check?.effects ?? []}
             fold={batch || phone}
-            notes={(check?.warnings ?? []).filter((v) => v.code === COORDINATOR_MOVE_ADDED)}
+            notes={splitNotes(changes, check?.warnings ?? []).placed}
             Heading={Title === 'h2' ? 'h3' : 'h4'}
           />
         </div>

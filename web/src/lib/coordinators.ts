@@ -205,8 +205,9 @@ export function moveAddedWords(v: Violation): string {
 
 /**
  * A move's coordinator_power change in words: the moves a coordinator can
- * make now, or no longer can, since the order of the columns, a category or
- * an approval put them under another power (BAT-301), and the power by its
+ * make now, or no longer can, since they are new, or the order of the
+ * columns, a category or an approval put them under another power
+ * (BAT-301), and the power by its
  * name on the Coordinators card. on is the moves, by label.
  */
 export function coordinatorMoveWords(before: string, after: string, on: readonly string[]): { text: string; sub?: string } {

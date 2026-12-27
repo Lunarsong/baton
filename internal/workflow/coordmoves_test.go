@@ -9,8 +9,8 @@ import (
 // TestDiffSaysCoordinatorMoves (BAT-301): the coordinator power a
 // people-only move asks follows from the states' order, categories and
 // approvals, so a change of one of them alone can let a coordinator make a
-// move, or stop one; the review says which moves, once for each power and
-// way. It says nothing while no coordinator is named, while both powers are
+// move, or stop one, and a new move can come under a power that is on; the
+// review says which moves, once for each power and way. It says nothing while no coordinator is named, while both powers are
 // on or both off, or of what another change says.
 func TestDiffSaysCoordinatorMoves(t *testing.T) {
 	made := func(powers map[string]bool, order ...string) Config {
@@ -53,7 +53,23 @@ func TestDiffSaysCoordinatorMoves(t *testing.T) {
 		old, new Config
 		want     string
 	}{
-		"an order that opens two moves":  {made(noReview, first...), made(noReview, last...), "moves.checked->ready.coordinator_power >other_moves" + both},
+		"an order that opens two moves": {made(noReview, first...), made(noReview, last...), "moves.checked->ready.coordinator_power >other_moves" + both},
+		"moves added": {with(made(nil, first...), func(c *Config) { c.Workflow.Transitions = c.Workflow.Transitions[1:2] }), made(nil, first...),
+			"moves.checked->done.coordinator_power >other_moves; moves.checked->ready.coordinator_power >review_moves" + both},
+		"one added beside one an order opens": {with(made(noReview, first...), func(c *Config) { c.Workflow.Transitions[0].From = []string{"doing"} }), made(noReview, last...),
+			"moves.checked->ready.coordinator_power >other_moves" + both},
+		"moves added under a power off": {with(made(noReview, first...), func(c *Config) { c.Workflow.Transitions = c.Workflow.Transitions[1:] }), made(noReview, first...), ""},
+		"a move added for any agent": {made(nil, first...), with(made(nil, first...), func(c *Config) {
+			c.Workflow.Transitions = append(c.Workflow.Transitions, Transition{From: []string{"doing"}, To: "done"})
+		}), ""},
+		"moves taken away":                   {made(nil, first...), with(made(nil, first...), func(c *Config) { c.Workflow.Transitions = c.Workflow.Transitions[1:2] }), ""},
+		"a coordinator named with one added": {with(made(nil, first...), func(c *Config) { nobody(c); c.Workflow.Transitions = c.Workflow.Transitions[1:] }), made(nil, first...), ""},
+		"a state renamed": {made(noOther, first...), with(made(noOther, first...), func(c *Config) {
+			c.Workflow.States[1].Name = "making"
+			c.Workflow.Transitions[0].From = []string{"making", "checked"}
+		}),
+			"moves.making->ready.coordinator_power >review_moves"},
+		"two of the project workflow":    {arc(made(noReview, first...)), arc(made(noReview, last...)), "arc_workflow.moves.checked->ready.coordinator_power >other_moves" + both},
 		"an order that closes them":      {made(noReview, last...), made(noReview, first...), "moves.checked->ready.coordinator_power other_moves>" + both},
 		"the other power off":            {made(noOther, last...), made(noOther, first...), "moves.checked->ready.coordinator_power >review_moves" + both},
 		"one move of the two":            {made(noReview, first...), made(noReview, between...), "moves.doing->ready.coordinator_power >other_moves"},

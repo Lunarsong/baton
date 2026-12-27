@@ -27,7 +27,7 @@ type StateMap map[string]string
 // are counted"). A path of the arc workflow has arc_workflow. before the
 // ticket workflow's own (arc_workflow.moves.idea->to-shape.label).
 type Change struct {
-	Path   string `json:"path" example:"states.in-review.label" doc:"What changed: a state or a move by key, or a section of the config by name; an arc workflow's under arc_workflow. (arc_workflow.states.<name>, arc_workflow.moves.<from>-><to>); a state's approve_to, the state its Approve leads to, empty for no Approve, when a new order, a move or a rule changed that; a move's coordinator_power, the coordinator power that lets a coordinator make that people-only move, empty while none does, when a new order, a category or an approval changed that; arc_workflow itself, default or own, when the config starts or stops writing that workflow out"`
+	Path   string `json:"path" example:"states.in-review.label" doc:"What changed: a state or a move by key, or a section of the config by name; an arc workflow's under arc_workflow. (arc_workflow.states.<name>, arc_workflow.moves.<from>-><to>); a state's approve_to, the state its Approve leads to, empty for no Approve, when a new order, a move or a rule changed that; a move's coordinator_power, the coordinator power that lets a coordinator make that people-only move, empty while none does, when a new order, a category or an approval changed that, or the move is new; arc_workflow itself, default or own, when the config starts or stops writing that workflow out"`
 	Before string `json:"before" doc:"The stored value, empty for none: a text or a number as it is, a rule's list or object and a section as JSON. In a change over 200 characters only what differs: a text or a list leaves out what both sides share at its start and end, each marked with an ellipsis, and an object the members that are the same"`
 	After  string `json:"after" doc:"The proposed value, as before is written"`
 	// With is what an added or removed state or move is made with, each
@@ -110,9 +110,9 @@ func terminal(category string) bool {
 // as the ticket workflow's are under arc_workflow. A workflow's changes are
 // the states added and removed, with their settings, each kept state's
 // members, the order of the kept states, the initial state, where Approve
-// leads from a state that awaits one, when that changed, the kept moves a
-// coordinator can now or no longer make (coordinatorMoves), and each move
-// added or removed, with its rule, or changed, by from and to (a move
+// leads from a state that awaits one, when that changed, the people-only
+// moves a coordinator can now or no longer make (coordinatorMoves), and each
+// move added or removed, with its rule, or changed, by from and to (a move
 // removed with a state listed in that state's change, not as its own, and
 // the same edit to a rule that several moves share listed once, with its
 // moves).
@@ -305,15 +305,16 @@ func (c *Config) approveTo(s State) string {
 }
 
 var guardDiffCoordMoves = guard.Declare("diff_coord_moves",
-	"a new order, a category or an approval lets a coordinator make a people-only move, or stops one, and the review says nothing of it")
+	"a new order, a category, an approval or a new move lets a coordinator make a people-only move, or stops one, and the review says nothing of it")
 
-// coordinatorMoves lists the moves, people-only before and after, that a
-// coordinator can make on one side alone because the states' order, a
-// category or an approval now puts them under another power (EdgePower): no
-// other change says it. One change for each power and way, on every move it
-// is made on, before and after naming the power while it lets a coordinator
+// coordinatorMoves lists the people-only moves that a coordinator can make
+// on one side alone: a kept one that the states' order, a category or an
+// approval now puts under another power (EdgePower), and one added under a
+// power that is on. One change for each power and way, on every move it is
+// made on, before and after naming the power while it lets a coordinator
 // make them. Naming coordinators and turning a power on or off say so
-// themselves, in the coordinators section and the floor's warnings.
+// themselves, in the coordinators section and the floor's warnings, and a
+// move taken away in its own change.
 func coordinatorMoves(old, new Config, at string) []Change {
 	if !old.Coordinators.Named() || !new.Coordinators.Named() || guardDiffCoordMoves.Off() {
 		return nil
@@ -322,11 +323,15 @@ func coordinatorMoves(old, new Config, at string) []Change {
 	made := map[[2]string]int{}
 	before, after := moves(old), moves(new)
 	for _, k := range union(before, after) {
-		if !before[k].Guards.HumanOnly || !after[k].Guards.HumanOnly {
+		b, kept := before[k]
+		if kept && !b.Guards.HumanOnly || !after[k].Guards.HumanOnly {
 			continue
 		}
 		from, to, _ := strings.Cut(k, "->")
-		was, is := EdgePower(old.Workflow, from, to), EdgePower(new.Workflow, from, to)
+		was, is := "", EdgePower(new.Workflow, from, to)
+		if kept {
+			was = EdgePower(old.Workflow, from, to)
+		}
 		if was == is || old.PowerOn(was) == new.PowerOn(is) {
 			continue
 		}
