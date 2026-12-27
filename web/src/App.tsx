@@ -112,7 +112,7 @@ function RequireSession() {
   if (status === 'loading') return <ShellLoading />
   if (status === 'out') {
     // After a sign-out, sign-in starts afresh rather than returning here.
-    const next = location.pathname === '/' || signedOut ? '' : `?next=${encodeURIComponent(location.pathname + location.search)}`
+    const next = location.pathname === '/' || signedOut ? '' : `?next=${encodeURIComponent(location.pathname + location.search + location.hash)}`
     return <Navigate to={`/login${next}`} replace />
   }
   return <Layout />

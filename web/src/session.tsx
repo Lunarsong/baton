@@ -140,7 +140,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       if (leaving.current) return
       dropSession()
       setEnded(p)
-      const here = window.location.pathname + window.location.search
+      const here = window.location.pathname + window.location.search + window.location.hash
       if (!publicPaths.some((x) => window.location.pathname.startsWith(x))) {
         navigate(`/login?next=${encodeURIComponent(here)}`, { replace: true })
       }

@@ -42,8 +42,9 @@ test('sign in, the workspace list and switcher, sign out, a wrong password and t
   else await page.getByTestId('account-menu').click()
   await page.getByRole('button', { name: 'Sign out' }).click()
   await expect(page).toHaveURL(/\/login$/)
-  await page.goto('/w/PA/board')
-  await expect(page).toHaveURL(/\/login\?next=%2Fw%2FPA%2Fboard$/)
+  // The place on the page a link names (#) is kept too.
+  await page.goto('/w/PA/board#later')
+  await expect(page).toHaveURL(/\/login\?next=%2Fw%2FPA%2Fboard%23later$/)
 
   // A wrong password: the same message as an unknown handle.
   await page.getByLabel('Handle').fill('lead')
@@ -67,7 +68,7 @@ test('sign in, the workspace list and switcher, sign out, a wrong password and t
   // no button to press again.
   await expect(async () => {
     if (new URL(page.url()).pathname === '/login') await page.getByRole('button', { name: 'Sign in' }).click({ timeout: 1000 })
-    await expect(page).toHaveURL(/\/w\/PA\/board$/, { timeout: 1000 })
+    await expect(page).toHaveURL(/\/w\/PA\/board#later$/, { timeout: 1000 })
   }).toPass({ timeout: 40_000, intervals: [1000, 2000, 4000] })
   await expect(page.getByTestId('board')).toBeVisible()
 })
