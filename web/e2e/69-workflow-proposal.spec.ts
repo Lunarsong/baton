@@ -151,18 +151,20 @@ test('one edit to a rule several moves share is one change in a proposal’s rev
   const list = page.getByTestId('wf-changes')
   const rows = list.locator(':scope > li')
   const more = page.getByTestId('wf-changes-more')
-  const reads = async (shot: string) => {
-    if (phone) {
-      await expect(rows).toHaveCount(5)
-      await expect(more).toHaveText('1 more change')
-    }
+  const reads = async (heading: string, shot: string) => {
+    await expect(rows.first()).toBeVisible()
     if (out) {
       const dir = join(out, info.project.name)
       mkdirSync(dir, { recursive: true })
       await list.scrollIntoViewIfNeeded()
       await page.screenshot({ path: join(dir, `${shot}.png`) })
     }
-    if (phone) await more.click()
+    await expect(page.locator(heading)).toHaveText('Changes · 5')
+    if (phone) {
+      await expect(rows).toHaveCount(5)
+      await expect(more).toHaveText('1 more change')
+      await more.click()
+    }
     await expect(more).toHaveCount(0)
     await expect(rows).toHaveCount(5)
     await expect(rows.nth(3)).toContainText(`${share}label none → drop`)
@@ -170,16 +172,15 @@ test('one edit to a rule several moves share is one change in a proposal’s rev
     for (const row of [rows.nth(3), rows.nth(4)]) for (const from of rule.from) await expect(row).toContainText(`${named(from)} → ${named('wont-fix')}`)
   }
 
+  if (out && !phone) await page.setViewportSize({ width: 1440, height: 900 })
   await page.goto(`/w/PA/admin/workflow?proposal=${key}`)
-  await expect(page.locator('#wf-pr-ch')).toHaveText('Changes · 5')
-  await reads('shared-rule-proposal')
+  await reads('#wf-pr-ch', 'shared-rule-proposal')
 
   await page.getByTestId('wf-proposal-copy').click()
   await expect(page.getByTestId('wf-bar')).toContainText('5 changes · checked: nothing stops a save')
   await page.getByTestId('wf-review-open').click()
-  await expect(page.locator('#wf-rv-ch')).toHaveText('Changes · 5')
   await expect(page.getByTestId('wf-review-sum')).toContainText('5 changes, no ticket moves')
-  await reads('shared-rule-review')
+  await reads('#wf-rv-ch', 'shared-rule-review')
   want(await lead.web.call('POST', `/v1/proposals/${key}/deny`, { reason: 'Not now.' }), 200, 'proposal.deny')
 })
 
