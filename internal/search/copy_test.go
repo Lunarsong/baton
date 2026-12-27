@@ -3,6 +3,7 @@ package search_test
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
 	"reflect"
@@ -214,7 +215,7 @@ func TestRedacted(t *testing.T) {
 // TestFill: tickets with no copy, as after the upgrade, are filled in
 // slices that a stop does not begin again, Filled says when a workspace is
 // done, a text written meanwhile is right, a row that differs, is missing
-// or is too many is reported, and a rebuild mends it. Guard search_check.
+// or is too many is reported, and Anew has it mended. Guard search_check.
 func TestFill(t *testing.T) {
 	testenv.ForEach(t, func(t *testing.T, engine store.Engine) {
 		x := newWorld(t, engine)
@@ -257,13 +258,22 @@ func TestFill(t *testing.T) {
 			}
 		}
 		reported("a ticket never filled", "title  has no copy")
-		rebuild := func() {
+		anew := func() {
 			t.Helper()
-			if n, err := search.Rebuild(x.ctx, st); err != nil || int64(n) != tickets {
-				t.Fatalf("the rebuild went over %d tickets, %v; want %d", n, err, tickets)
+			x.exec("INSERT INTO search_fill (workspace_id, ticket_id) SELECT workspace_id, id FROM ticket WHERE number = 1") // one named before
+			tx, err := st.W.BeginTx(x.ctx, nil)
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer tx.Rollback()
+			if err := errors.Join(search.Anew(x.ctx, tx), tx.Commit()); err != nil {
+				t.Fatal(err)
+			}
+			if n, err := search.Fill(x.ctx, st, true); err != nil || int64(n) != tickets {
+				t.Fatalf("made anew, the fill went over %d tickets, %v; want %d", n, err, tickets)
 			}
 		}
-		rebuild()
+		anew()
 		x.finds("persimmon quince", keys...)
 		x.finds("medlar", keys[4])
 		x.exec("UPDATE search_text SET folded = 'other' WHERE folded = 'medlar'")
@@ -272,7 +282,8 @@ func TestFill(t *testing.T) {
 		reported("a row too many", "has a copy and no text")
 		x.exec("INSERT INTO search_text (workspace_id, ticket_id, place, source_id, folded) VALUES (?, 't_0', 'title', '', 'x')", ws)
 		reported("a row of no ticket", "1 rows are of no ticket")
-		rebuild()
+		x.exec("DELETE FROM search_text WHERE ticket_id = 't_0'") // no operation takes a ticket away
+		anew()
 		x.finds("medlar", keys[4])
 	})
 }

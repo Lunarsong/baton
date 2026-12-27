@@ -87,8 +87,8 @@ func TestServerUptime(t *testing.T) {
 		a.Close()
 
 		away := fmt.Sprintf(`{"from":%d,"to":%d}`, first.From, first.To)
-		if want := [2]string{fmt.Sprintf(`{"until":%d,"away":[%s]}`, start+2*3600_000, away),
-			fmt.Sprintf(`{"until":%d,"away":[%s,{"from":%d,"to":%d}]}`, start+12*3600_000, away, start+2*3600_000, start+12*3600_000)}; said != want {
+		if want := [2]string{fmt.Sprintf(`{"until":%d,"away":[%s],"copies":1}`, start+2*3600_000, away),
+			fmt.Sprintf(`{"until":%d,"away":[%s,{"from":%d,"to":%d}],"copies":1}`, start+12*3600_000, away, start+2*3600_000, start+12*3600_000)}; said != want {
 			t.Errorf("at its start and after the sleep it said %v, want %v", said, want)
 		}
 

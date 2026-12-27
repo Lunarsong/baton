@@ -131,3 +131,8 @@ fail postgres doc_ref_hook ./internal/app TestDocRefHookRequired
 # The find step's fail-closed start (find-step plan, section 7; 1a).
 fail sqlite find_hooks ./internal/app TestNewRefusesWithoutFindHooks
 fail postgres find_hooks ./internal/app TestNewRefusesWithoutFindHooks
+
+# A start after a build that keeps no folded copies has them made anew
+# (BAT-296). The test is beside the world that starts again.
+fail sqlite search_older ./internal/apitest TestOlderBuildsCopies
+fail postgres search_older ./internal/apitest TestOlderBuildsCopies
