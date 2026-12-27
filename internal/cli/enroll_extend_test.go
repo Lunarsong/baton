@@ -331,9 +331,15 @@ func TestEnrollBesideAnotherAgent(t *testing.T) {
 		if r = enrolByRequest(t, w, cfg, "--host-label", "box-m", "--agent", "coord-2", "--role", "PA=coordinator"); r.code != 0 || r.stderr != "" {
 			t.Errorf("coord-2 enrolled anew: exit %d: %s", r.code, r.stderr)
 		}
-		r = run(t, "--config-dir", cfg, "enroll", "--server", newFake(t).URL, "--code", "bt_e_x_CODE", "--host-label", "box-m")
+		other := newFake(t)
+		r = run(t, "--config-dir", cfg, "enroll", "--server", other.URL, "--code", "bt_e_x_CODE", "--host-label", "box-m")
 		if want := "This directory was coord-2's, as box-m in PA at " + w.URL + ". It is now "; r.code != 0 || !strings.HasPrefix(r.stderr, want) {
 			t.Errorf("an enrolment at another server: exit %d: %s\nwant %q", r.code, r.stderr, want)
+		}
+		// Also when the agent there has the same name.
+		r = run(t, "--config-dir", cfg, "enroll", "--server", newFake(t).URL, "--code", "bt_e_x_CODE", "--host-label", "box-m")
+		if want := "This directory was impl-1's, as box-m in PA at " + other.URL + ". It is now impl-1's"; r.code != 0 || !strings.HasPrefix(r.stderr, want) {
+			t.Errorf("an enrolment of the same name at another server: exit %d: %s\nwant %q", r.code, r.stderr, want)
 		}
 	})
 }
