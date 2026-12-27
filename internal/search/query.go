@@ -150,6 +150,7 @@ type query struct {
 	actor  *core.Actor
 	words  []word
 	status string
+	mine   map[string]bool // the keys of the caller's workspaces, archived ones too
 }
 
 // space is a workspace of the caller's.
@@ -176,6 +177,13 @@ func (s *query) page(in *api.SearchBody, offset int) (*api.SearchQueryOut, error
 	spaces, err := s.spaces(in.WS)
 	if err != nil {
 		return nil, err
+	}
+	// sha-2 has a key's form and is none, so it finds sha-256. A key's form
+	// is four letters at least, so the word may then stand inside another.
+	for i, w := range s.words {
+		if letters, _, _ := strings.Cut(strings.ToUpper(w.folded), "-"); w.key && !s.mine[letters] {
+			s.words[i] = word{folded: w.folded}
+		}
 	}
 	out := &api.SearchQueryOut{Rows: []api.SearchRow{}}
 	for _, sp := range spaces {
@@ -225,20 +233,26 @@ func (s *query) page(in *api.SearchBody, offset int) (*api.SearchQueryOut, error
 // one of the caller's that its credential reaches and nobody archived. One
 // the caller is not in answers as one that is not there.
 func (s *query) spaces(key string) ([]*space, error) {
-	rows, err := s.q.QueryContext(s.ctx, `SELECT w.id, w.key, w.config FROM membership m JOIN workspace w ON w.id = m.workspace_id
-		WHERE m.actor_id = ? AND `+core.LiveWorkspace("w")+` ORDER BY w.id`, s.actor.ID)
+	rows, err := s.q.QueryContext(s.ctx, `SELECT w.id, w.key, w.config, CASE WHEN `+core.LiveWorkspace("w")+` THEN 1 ELSE 0 END
+		FROM membership m JOIN workspace w ON w.id = m.workspace_id WHERE m.actor_id = ? ORDER BY w.id`, s.actor.ID)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
+	s.mine = map[string]bool{}
 	var out []*space
 	for rows.Next() {
 		var sp space
 		var cfg string
-		if err := rows.Scan(&sp.id, &sp.key, &cfg); err != nil {
+		var live int
+		if err := rows.Scan(&sp.id, &sp.key, &cfg, &live); err != nil {
 			return nil, err
 		}
-		if s.actor.Workspaces != nil && !slices.Contains(s.actor.Workspaces, sp.id) || key != "" && key != sp.key {
+		if s.actor.Workspaces != nil && !slices.Contains(s.actor.Workspaces, sp.id) {
+			continue
+		}
+		s.mine[sp.key] = true
+		if key != "" && key != sp.key || live == 0 {
 			continue
 		}
 		if err := json.Unmarshal([]byte(cfg), &sp.cfg); err != nil {

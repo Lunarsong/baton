@@ -62,12 +62,14 @@ func TestQuery(t *testing.T) {
 			ticket(fmt.Sprintf("Filler %d", i), "Nothing.")
 		}
 		tenth := ticket("Twelve", "See "+plum+"9, not the other.") // a longer key than plum's
+		hash := ticket("Digest", "It is a sha-256, of the whole.")
 
 		x.keys(x.lead, body{"words": "plum"}, plum+":title", pear+":goal", fig+":entry")
 		x.keys(x.lead, body{"words": plum}, plum+":key", fig+":entry")
 		x.keys(x.lead, body{"words": strings.ToLower(plum) + " jam"}, plum+":key")
 		x.keys(x.lead, body{"words": plum + " quince"})
 		x.keys(x.lead, body{"words": plum + "9"}, tenth+":goal")
+		x.keys(x.lead, body{"words": "SHA-2"}, hash+":goal") // no workspace of the lead's is SHA
 		x.keys(x.lead, body{"words": "quince PLUM"}, pear+":goal") // the steps have one, the goal the other
 		x.keys(x.lead, body{"words": "ubersicht"}, fig+":entry")
 		x.keys(x.lead, body{"words": "“kernels,”"}, fig+":entry")
