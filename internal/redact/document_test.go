@@ -2,6 +2,7 @@ package redact_test
 
 import (
 	"context"
+	"fmt"
 	"net/http"
 	"slices"
 	"strings"
@@ -152,6 +153,66 @@ func TestRedactDocument(t *testing.T) {
 			t.Errorf("the redacted version's first section reads %q with names %+v, want the marker alone", read.Text, read.Names)
 		}
 		w.Check(t)
+	})
+}
+
+// TestRedactLongDocument: the text of a document near its longest, in a
+// version, in an agent's proposal of it and in a stored response, is
+// redacted like a short one: no search for it has a limit of its own below
+// the document's.
+func TestRedactLongDocument(t *testing.T) {
+	testenv.ForEach(t, func(t *testing.T, engine store.Engine) {
+		w := apitest.New(t, engine)
+		lead, ws := w.Lead(), apitest.P{"ws": apitest.PA}
+		var arc api.TicketCreateOut
+		lead.Call("ticket.create", ws, body{"idempotency_key": "arc", "title": "Checkout"}).WantStatus(t, http.StatusCreated).JSON(t, &arc)
+		var doc api.DocAck
+		lead.Call("doc.create", ws, body{"idempotency_key": "doc", "title": "Guest checkout", "text": "# Intro\nWhy guests leave.\n",
+			"about": []string{arc.Ticket.Key}}).WantStatus(t, http.StatusCreated).JSON(t, &doc)
+		const word = "Quillbornhaven"
+		var long strings.Builder
+		sections := []string{"h1"}
+		for i := range 16 {
+			sections = append(sections, fmt.Sprintf("h%d", i+2))
+			fmt.Fprintf(&long, "## Part %d\n%s\n\n", i+1, strings.Repeat("A \"guest\" pays 5% at the_desk \\ "+word+". ", 300))
+		}
+		docPath := apitest.P{"ws": apitest.PA, "doc": doc.Doc}
+		w.Agent("plan-1", "box-l", "coordinator").Call("doc.propose", docPath, body{"idempotency_key": "propose", "read": 1,
+			"sections": sections, "text": long.String(), "reason": "The whole flow."}).WantStatus(t, http.StatusCreated)
+		lead.Call("doc.save", docPath, body{"expected_version": 1, "note": "The whole flow.", "text": long.String()}).WantSuccess(t)
+		ctx := context.Background()
+		var version string
+		if err := w.Store().R.QueryRowContext(ctx, "SELECT id FROM document_version WHERE number = 2").Scan(&version); err != nil {
+			t.Fatal(err)
+		}
+		targets, seen := []any{body{"object": "document_version", "id": version, "field": "text"}}, map[string]bool{version + " text": true}
+		add := func(object, id, field string) {
+			if k := id + " " + field; !seen[k] {
+				seen[k] = true
+				targets = append(targets, body{"object": object, "id": id, "field": field})
+			}
+		}
+		var plan api.RedactionPlanOut
+		lead.Call("redaction.plan", ws, body{"targets": targets}).WantStatus(t, http.StatusOK).JSON(t, &plan)
+		events := []int64{}
+		for _, o := range plan.Occurrences {
+			if o.Seq == 0 {
+				add(o.Object, o.ID, o.Field)
+				continue
+			}
+			events = append(events, o.Seq)
+			for _, n := range o.Needs {
+				add(n.Object, n.ID, n.Field)
+			}
+		}
+		if len(plan.Occurrences) == 0 {
+			t.Error("the plan does not name the proposal, whose stored body is the same text")
+		}
+		lead.Call("redaction.apply", ws, body{"targets": targets, "events": events, "reason": "a code name", "as_of_seq": plan.AsOfSeq,
+			"idempotency_key": "long"}).WantStatus(t, http.StatusCreated)
+		if got := tablesHolding(t, w, engine, word); len(got) > 0 {
+			t.Errorf("%s is still in %v", word, got)
+		}
 	})
 }
 

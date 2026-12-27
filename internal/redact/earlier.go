@@ -168,26 +168,26 @@ func eventOccurrences(ctx context.Context, q store.Queryer, ws int64, wsKey stri
 		return nil, nil
 	}
 	var looking []int
-	var likes []string
+	var wanted []string
 	seen := map[string]bool{}
 	for i, s := range spots {
 		if s == nil || s.earlierOnly || s.t.Object == "attachment" || utf8.RuneCountInString(s.text) < api.RedactionOccurrenceMin {
 			continue
 		}
 		looking = append(looking, i)
-		if l := likeContaining(encoded(s.text)); !seen[l] {
-			seen[l] = true
-			likes = append(likes, l)
+		if t := encoded(s.text); !seen[t] {
+			seen[t] = true
+			wanted = append(wanted, t)
 		}
 	}
 	if len(looking) == 0 {
 		return nil, nil
 	}
 	args := []any{ws}
-	ors := make([]string, len(likes))
-	for i, l := range likes {
-		args = append(args, l)
-		ors[i] = `payload LIKE ? ESCAPE '\'`
+	ors := make([]string, len(wanted))
+	for i, t := range wanted {
+		args = append(args, t)
+		ors[i] = holding("payload")
 	}
 	rows, err := q.QueryContext(ctx, `SELECT seq, payload_hash, type, object_type, object_id, payload FROM event
 		WHERE workspace_id = ? AND redacted = 0 AND (`+strings.Join(ors, " OR ")+`) ORDER BY seq`, args...)

@@ -261,8 +261,8 @@ func emptyResponses(c *core.Cmd, w *work, text string) error {
 	if guardIdemEmptied.Off() || text == "" {
 		return nil
 	}
-	res, err := c.Q.ExecContext(c.Ctx, `UPDATE idempotency SET response_body = ? WHERE workspace_id = ? AND response_body LIKE ? ESCAPE '\'`,
-		withheld, c.WS, likeContaining(encoded(text)))
+	res, err := c.Q.ExecContext(c.Ctx, `UPDATE idempotency SET response_body = ? WHERE workspace_id = ? AND `+holding("response_body"),
+		withheld, c.WS, encoded(text))
 	if err != nil {
 		return err
 	}
@@ -583,8 +583,8 @@ func responsesHolding(ctx context.Context, q store.Queryer, ws int64, text strin
 	if text == "" {
 		return nil, nil
 	}
-	rs, err := q.QueryContext(ctx, `SELECT actor_id, key FROM idempotency WHERE workspace_id = ? AND response_body LIKE ? ESCAPE '\'`,
-		ws, likeContaining(encoded(text)))
+	rs, err := q.QueryContext(ctx, `SELECT actor_id, key FROM idempotency WHERE workspace_id = ? AND `+holding("response_body"),
+		ws, encoded(text))
 	if err != nil {
 		return nil, err
 	}
