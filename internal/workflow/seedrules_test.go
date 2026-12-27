@@ -68,11 +68,11 @@ func TestSeedRulesRoom(t *testing.T) {
 // outcome steps, a pull request is a ticket under a step, each piece's
 // ticket is opened from its step (baton step ticket), a step is settled on
 // itself with its evidence, a rewritten plan's tickets move onto its new
-// steps, and the work is tracked in Baton, not another tracker, within
-// 1 KB.
+// steps, tickets live in Baton, not another tracker, and a search comes
+// before filing one (BAT-296), within 1 KB.
 func TestArcGuide(t *testing.T) {
 	for _, s := range []string{"3 to 8 outcome steps", "One pull request is a ticket under a step, never a step", "open a ticket for each piece",
-		"fields.from_item the step", "baton step ticket", "not issues in another tracker", "url_kind pull_request",
+		"fields.from_item the step", "baton step ticket", "Tickets live in Baton, not another tracker", "Before filing one: baton search WORDS", "url_kind pull_request",
 		"Done when is its finish line, not its status", "item.update (state done)", "item.settle",
 		"rewriting a plan, move its tickets onto the new steps with ticket.update fields.from_item"} {
 		if !strings.Contains(ArcGuide, s) {
