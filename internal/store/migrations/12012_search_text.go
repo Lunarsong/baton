@@ -12,8 +12,8 @@ import (
 //
 // search_text has a row for each text: ticket_id is the ticket it is on,
 // place says which of its texts it is (title, goal, status, next_step,
-// notes, entry, entry_field, step), source_id is the entry's or the step's
-// id, empty for the ticket's own five, and folded is the text without
+// notes, fields, entry, entry_field, step), source_id is the entry's or the
+// step's id, empty for the ticket's own six, and folded is the text without
 // case, accents and width. A search walks a workspace's tickets from the
 // one changed last and asks each for its words, so the key begins with the
 // workspace and the ticket, and there is no other index: none would be

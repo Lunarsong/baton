@@ -413,6 +413,9 @@ func New(ctx context.Context, cfg config.Config, opts Options) (*App, error) {
 	if err != nil {
 		return fail(err)
 	}
+	if err := copiesAnew(ctx, st); err != nil {
+		return fail(fmt.Errorf("having the folded copies made anew that an older build left behind: %w", err))
+	}
 	declareOperations(a.Registry)
 	d := &deps.Deps{Store: st, Clock: opts.Clock, Uptime: up, Config: cfg, Watermark: watermark.New(), Logger: opts.Logger,
 		CLIDownload: CLIDownloads(cfg.CLIDownloadRate)}

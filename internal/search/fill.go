@@ -9,10 +9,10 @@ import (
 	"baton/internal/store"
 )
 
-// Module returns the package's plug-in for internal/app: search.query, and the job that fills
-// the folded copy at the first start after the upgrade. It looks once a
-// second until nothing is left, then no more: only the migration and
-// Rebuild, neither beside a server, name a ticket to be filled.
+// Module returns the package's plug-in for internal/app: search.query, and
+// the job that fills the folded copy at a start that finds tickets to be
+// filled. It looks once a second until nothing is left, then no more: only
+// the migration and Anew, both before the server serves, name one.
 func Module() deps.Module {
 	return deps.Module{Name: "search", Bind: bind, Jobs: func(d deps.Deps) []deps.Job {
 		var done atomic.Bool
@@ -131,33 +131,15 @@ func Filled(ctx context.Context, q store.Queryer, ws int64) (bool, error) {
 	return left == 0, err
 }
 
-// Rebuild makes the whole copy anew from the texts, and returns how many
-// tickets it went over. It runs only while no server does. Stopped in the
-// middle, the next start goes on with it.
-func Rebuild(ctx context.Context, st *store.Store) (int, error) {
-	if err := begin(ctx, st); err != nil {
-		return 0, err
-	}
-	return Fill(ctx, st, false)
-}
+// Version is the copy's: raise it when Source or Fold makes other rows of
+// the same texts, and the next start makes every ticket's anew.
+const Version = 1
 
-// begin empties the copy and names every ticket to be filled.
-func begin(ctx context.Context, st *store.Store) error {
-	release, err := st.AcquireWriter(ctx)
-	if err != nil {
-		return err
-	}
-	defer release()
-	tx, err := st.W.BeginTx(ctx, nil)
-	if err != nil {
-		return err
-	}
-	defer tx.Rollback()
-	for _, s := range []string{"DELETE FROM search_text", "DELETE FROM search_fill",
-		"INSERT INTO search_fill (workspace_id, ticket_id) SELECT workspace_id, id FROM ticket"} {
-		if _, err := tx.ExecContext(ctx, s); err != nil {
-			return err
-		}
-	}
-	return tx.Commit()
+// Anew names every ticket to be filled: a server's start calls it, in tx,
+// when the last server on the data kept no copies or another Version's
+// (app.New), since that one's writes and redactions are not in them.
+func Anew(ctx context.Context, tx *store.Tx) error {
+	// WHERE true: SQLite would read ON as a join's.
+	_, err := tx.ExecContext(ctx, "INSERT INTO search_fill (workspace_id, ticket_id) SELECT workspace_id, id FROM ticket WHERE true ON CONFLICT DO NOTHING")
+	return err
 }

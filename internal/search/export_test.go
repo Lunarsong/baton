@@ -7,10 +7,11 @@ import (
 	"baton/internal/store"
 )
 
-// FieldTexts and FillSlice are fieldTexts and fillSlice, for the tests.
+// The package's own functions, for the tests.
 var (
-	FieldTexts = fieldTexts
-	FillSlice  = fillSlice
+	FieldTexts  = fieldTexts
+	TicketTexts = ticketTexts
+	FillSlice   = fillSlice
 )
 
 // SetSlice sets how many tickets a slice of the fill takes, and returns

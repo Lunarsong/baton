@@ -487,6 +487,11 @@ func transitionWith(settled *int64, related bool) core.Write[api.TicketTransitio
 			if err := oneRow(res, err, key); err != nil {
 				return nil, err
 			}
+			if len(b.Fields) > 0 {
+				if err := CopyText(c, TextTicket, r.ID, ""); err != nil {
+					return nil, err
+				}
+			}
 			if err := dropAssignee(c, r.ID, t.unassign); err != nil {
 				return nil, err
 			}

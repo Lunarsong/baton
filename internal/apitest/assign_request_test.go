@@ -178,6 +178,7 @@ func TestAssignRequest(t *testing.T) {
 		if sure.AssignRequest != nil || a.request(sure.Ticket.Key).Asked != "" || a.requestView(sure.Ticket.Key) != nil {
 			t.Fatalf("a sure pick: assign_request %+v; want none", sure.AssignRequest)
 		}
+		a.Check(t)
 	})
 }
 

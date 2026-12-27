@@ -3,9 +3,11 @@ package search_test
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -43,7 +45,7 @@ func (x *world) call(op, key string, b body) string {
 	switch op {
 	case "ticket.create":
 		p = apitest.P{"ws": apitest.PA}
-	case "item.update":
+	case "item.update", "entry.set_state":
 		p["id"] = b["id"].(string)
 		delete(b, "id")
 	}
@@ -167,6 +169,74 @@ func TestCopy(t *testing.T) {
 	})
 }
 
+// TestCopyReason: why a person or an agent declined or withdrew an entry is
+// found beside the entry's own words; the state a question closed with, the
+// server's word, is not.
+func TestCopyReason(t *testing.T) {
+	testenv.ForEach(t, func(t *testing.T, engine store.Engine) {
+		x := newWorld(t, engine)
+		k := x.call("ticket.create", "", body{"type": "bug", "title": "Failure"})
+		x.call("review.submit", k, body{"verdict": "NOT-READY", "body": "Short", "findings": []any{body{"text": "No Loquat", "severity": "minor"}}})
+		var finding string
+		x.scan(&finding, "SELECT id FROM entry WHERE type = 'finding'")
+		x.call("entry.set_state", k, body{"id": finding, "expected_version": 1, "state": "declined", "reason": "The Cherimoya is enough"})
+		x.finds("cherimoya loquat", k)
+		note := x.call("entry.append", k, body{"type": "note", "body": "A Quince"})
+		x.call("entry.set_state", k, body{"id": note, "expected_version": 1, "state": "withdrawn", "reason": "It was a Medlar"})
+		x.finds("medlar quince", k)
+		x.call("entry.append", k, body{"type": "question", "body": "Which first?", "fields": body{"addressee": "role:owner"}})
+		x.call("ticket.transition", k, body{"expected_version": x.version("ticket", k), "to": "wont-fix", "fields": body{"wont_fix_reason": "Enough"}})
+		x.scan(&finding, "SELECT reason FROM entry WHERE type = 'question' AND state = 'closed'")
+		if finding != "wont-fix" {
+			t.Fatalf("the question closed with %q; want the state", finding)
+		}
+		x.finds("wont-fix")
+	})
+}
+
+// TestCopyDropReason: why a step was dropped is found, until the step is
+// open again; that its ticket closed, the server's reason, is not.
+func TestCopyDropReason(t *testing.T) {
+	testenv.ForEach(t, func(t *testing.T, engine store.Engine) {
+		x := newWorld(t, engine)
+		k := x.call("ticket.create", "", body{"type": "bug", "title": "Failure"})
+		step := x.call("item.add", k, body{"text": "Weigh the Pomelo"})
+		x.call("item.update", k, body{"id": step, "expected_version": 1, "state": "dropped", "reason": "The Tamarillo does it"})
+		x.finds("tamarillo pomelo", k)
+		x.call("item.update", k, body{"id": step, "expected_version": 2, "state": "open"})
+		x.finds("tamarillo")
+		x.call("ticket.transition", k, body{"expected_version": x.version("ticket", k), "to": "wont-fix", "fields": body{"wont_fix_reason": "Enough"}})
+		var why string
+		if x.scan(&why, "SELECT drop_reason FROM item"); why != "ticket closed" {
+			t.Fatalf("the step was dropped for %q; want the ticket's close", why)
+		}
+		x.finds("closed")
+		x.finds("pomelo", k)
+	})
+}
+
+// TestCopyFields: the texts in a ticket's own fields are found, whichever
+// command wrote them: its create, an edit or a move. The step it was made
+// from and a picture's image are ids, and are not.
+func TestCopyFields(t *testing.T) {
+	testenv.ForEach(t, func(t *testing.T, engine store.Engine) {
+		x := newWorld(t, engine)
+		k := x.call("ticket.create", "", body{"type": "bug", "title": "Failure",
+			"fields": body{"verification": []any{body{"check": "Weigh the Kumquat", "result": "It is ripe"}, body{"evidence": "Run Durian"}}}})
+		x.finds("kumquat ripe durian", k)
+		x.finds("evidence")
+		x.call("ticket.update", k, body{"expected_version": x.version("ticket", k), "fields": body{"approval_comment": "After the Jabuticaba", "verification": nil}})
+		x.finds("jabuticaba", k)
+		x.finds("kumquat")
+		x.call("ticket.transition", k, body{"expected_version": x.version("ticket", k), "to": "wont-fix", "fields": body{"wont_fix_reason": "A Salak instead"}})
+		x.finds("salak jabuticaba", k)
+	})
+	got, err := search.TicketTexts(`{"from_item":"i_1","no_gos":["No Lychee"],"pictures":[{"image":"attachment:at_1","caption":"The Yuzu","callouts":[{"x":1,"y":2,"label":"Its Peel"}]}]}`)
+	if want := []string{"No Lychee", "Its Peel", "The Yuzu"}; err != nil || !slices.Equal(got, want) {
+		t.Errorf("a project's fields: %q, %v; want %q", got, err, want)
+	}
+}
+
 // TestRedacted: a redaction takes the text it redacts out of the folded
 // copy in its command, wherever the text was, and leaves what it did not
 // redact; the marker's own words are not found. Guard search_redact.
@@ -174,23 +244,26 @@ func TestRedacted(t *testing.T) {
 	testenv.ForEach(t, func(t *testing.T, engine store.Engine) {
 		x := newWorld(t, engine)
 		k := x.call("ticket.create", "", body{"type": "bug", "title": "Título Señora Núñez", "summary": body{"goal": "Goal Núñez",
-			"status": "Status Núñez", "next_step": "Next Núñez", "notes": "Notes Núñez"}})
+			"status": "Status Núñez", "next_step": "Next Núñez", "notes": "Notes Núñez"}, "fields": body{"approval_comment": "Comment Núñez"}})
 		note := x.call("entry.append", k, body{"type": "note", "body": "Body Núñez"})
 		hand := x.call("entry.append", k, body{"type": "handoff", "body": "Kept words.", "fields": body{"stopped_at": "At Núñez",
 			"next": []string{"Ask Núñez", "Rambutan stays"}}})
 		step := x.call("item.add", k, body{"text": "Step Núñez", "done_when": "Done Núñez", "detail": "Detail Núñez"})
+		x.call("entry.set_state", k, body{"id": note, "expected_version": 1, "state": "withdrawn", "reason": "Reason Núñez"})
+		x.call("item.update", k, body{"id": step, "expected_version": 1, "state": "dropped", "reason": "Dropped Núñez"})
 		x.finds("nunez", k)
 		holds := func() (n int64) {
 			x.scan(&n, "SELECT COUNT(*) FROM search_text WHERE folded LIKE '%nunez%'")
 			return n
 		}
-		if n := holds(); n != 8 {
-			t.Fatalf("%d rows hold the name; want 8", n)
+		if n := holds(); n != 10 {
+			t.Fatalf("%d rows hold the name; want 10", n)
 		}
 		var targets []any
 		for _, f := range [][3]string{{"ticket", k, "title"}, {"summary", k, "goal"}, {"summary", k, "status"}, {"summary", k, "next_step"},
 			{"summary", k, "notes"}, {"entry", note, "body"}, {"entry", hand, "fields.stopped_at"}, {"entry", hand, "fields.next[0]"},
-			{"item", step, "text"}, {"item", step, "done_when"}, {"item", step, "detail"}} {
+			{"item", step, "text"}, {"item", step, "done_when"}, {"item", step, "detail"}, {"item", step, "drop_reason"},
+			{"entry", note, "reason"}, {"ticket", k, "fields.approval_comment"}} {
 			targets = append(targets, body{"object": f[0], "id": f[1], "field": f[2]})
 			// Each alone, so no other target brings the ticket.
 			var plan api.RedactionPlanOut
@@ -214,7 +287,7 @@ func TestRedacted(t *testing.T) {
 // TestFill: tickets with no copy, as after the upgrade, are filled in
 // slices that a stop does not begin again, Filled says when a workspace is
 // done, a text written meanwhile is right, a row that differs, is missing
-// or is too many is reported, and a rebuild mends it. Guard search_check.
+// or is too many is reported, and Anew has it mended. Guard search_check.
 func TestFill(t *testing.T) {
 	testenv.ForEach(t, func(t *testing.T, engine store.Engine) {
 		x := newWorld(t, engine)
@@ -257,13 +330,22 @@ func TestFill(t *testing.T) {
 			}
 		}
 		reported("a ticket never filled", "title  has no copy")
-		rebuild := func() {
+		anew := func() {
 			t.Helper()
-			if n, err := search.Rebuild(x.ctx, st); err != nil || int64(n) != tickets {
-				t.Fatalf("the rebuild went over %d tickets, %v; want %d", n, err, tickets)
+			x.exec("INSERT INTO search_fill (workspace_id, ticket_id) SELECT workspace_id, id FROM ticket WHERE number = 1") // one named before
+			tx, err := st.W.BeginTx(x.ctx, nil)
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer tx.Rollback()
+			if err := errors.Join(search.Anew(x.ctx, tx), tx.Commit()); err != nil {
+				t.Fatal(err)
+			}
+			if n, err := search.Fill(x.ctx, st, true); err != nil || int64(n) != tickets {
+				t.Fatalf("made anew, the fill went over %d tickets, %v; want %d", n, err, tickets)
 			}
 		}
-		rebuild()
+		anew()
 		x.finds("persimmon quince", keys...)
 		x.finds("medlar", keys[4])
 		x.exec("UPDATE search_text SET folded = 'other' WHERE folded = 'medlar'")
@@ -272,7 +354,8 @@ func TestFill(t *testing.T) {
 		reported("a row too many", "has a copy and no text")
 		x.exec("INSERT INTO search_text (workspace_id, ticket_id, place, source_id, folded) VALUES (?, 't_0', 'title', '', 'x')", ws)
 		reported("a row of no ticket", "1 rows are of no ticket")
-		rebuild()
+		x.exec("DELETE FROM search_text WHERE ticket_id = 't_0'") // no operation takes a ticket away
+		anew()
 		x.finds("medlar", keys[4])
 	})
 }
@@ -401,7 +484,7 @@ func TestFieldTexts(t *testing.T) {
 		}
 		set(reflect.ValueOf(v).Elem(), "")
 		raw, _ := json.Marshal(v)
-		got, err := search.FieldTexts(typ, string(raw))
+		got, err := search.FieldTexts(typ, string(raw), "")
 		if err != nil {
 			t.Fatal(err)
 		}
