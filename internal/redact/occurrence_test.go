@@ -156,9 +156,9 @@ type counting struct {
 }
 
 func (c *counting) count(query string) {
-	if strings.Contains(query, "FROM event") && strings.Contains(query, "payload LIKE") {
+	if strings.Contains(query, "FROM event") && strings.Contains(query, redact.Holding("payload")) {
 		c.events.Add(1)
-	} else if strings.Contains(query, " LIKE ") {
+	} else if strings.Contains(query, "replace(") {
 		c.column.Add(1)
 	}
 }
@@ -230,8 +230,8 @@ func TestPlanSearchesOncePerPlan(t *testing.T) {
 		for _, c := range textstore.Columns() {
 			cols[c.Table+"."+c.Column] = true
 		}
-		if got := q.column.Load(); got > int64(len(cols)) {
-			t.Errorf("%d queries searched the registered columns for %d targets; want at most one a column, %d", got, n, len(cols))
+		if got := q.column.Load(); got != int64(len(cols)) {
+			t.Errorf("%d queries searched the registered columns for %d targets; want one a column, %d", got, n, len(cols))
 		}
 		t.Logf("%s: %d targets over %d events: %d event queries, %d column queries, %s", engine, n, filler+2*n, q.events.Load(), q.column.Load(), took)
 
