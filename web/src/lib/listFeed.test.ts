@@ -171,6 +171,13 @@ describe('ListFeed when a workspace is gone (ui_feed_gone)', () => {
     const out = await follow(undefined, after, [gone, page([], 'PA:11'), page([], 'PA:11'), page([ev('PA', 12)], 'PA:12')])
     expect(out.afters).toEqual([after, '', '', 'PA:11'])
     expect([out.resets, out.got]).toEqual([1, [12]])
+    expect(out.states).not.toContain('reconnecting')
+  })
+
+  it('a 404 of the heads, as a proxy’s own page, is an error like any other: it does not say live', async () => {
+    const out = await follow(undefined, '', [gone, page([], 'PA:11'), page([ev('PA', 12)], 'PA:12')])
+    expect(out.states).toEqual(['connecting', 'reconnecting', 'live', 'stopped'])
+    expect([out.resets, out.got]).toEqual([0, [12]])
   })
 })
 
