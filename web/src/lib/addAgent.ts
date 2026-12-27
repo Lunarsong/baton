@@ -74,9 +74,10 @@ export function levelRefusal(p: ProblemDoc, x: { agent: string; host: string; sc
   }
 }
 
-/** "ada", or "ada, bo or cy". */
+/** "ada", or "ada, bo or cy": whom to ask, at most five, as many as a refusal names. */
 export function orList(names: readonly string[]): string {
-  return names.length < 2 ? (names[0] ?? '') : `${names.slice(0, -1).join(', ')} or ${names.at(-1)}`
+  const some = names.slice(0, 5)
+  return some.length < 2 ? (some[0] ?? '') : `${some.slice(0, -1).join(', ')} or ${some.at(-1)}`
 }
 
 /** Whom to ask: "ada, Atlas’s admin,", "ada or bo, Atlas’s admins," or, with nobody known, "an admin of Atlas". */

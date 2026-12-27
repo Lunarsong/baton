@@ -10,6 +10,8 @@ describe('adminOnly and halfAdded (R278)', () => {
       'A separate connection needs plan-9 added as a member, and only an admin of Atlas adds a member there: leave the permissions as box-w holds them, or ask ada, Atlas’s admin, to add plan-9.',
     )
     expect(adminOnly({ agent: 'plan-9', wsName: 'Atlas', admins: ['ada', 'bo'] })).toContain('ask ada or bo, Atlas’s admins, to add plan-9.')
+    // At most five are named, as a refusal names them.
+    expect(adminOnly({ agent: 'plan-9', wsName: 'Atlas', admins: ['a', 'b', 'c', 'd', 'e', 'f'] })).toContain('ask a, b, c, d or e, Atlas’s admins, to add plan-9.')
   })
   it('says a cancelled half add left the agents members with no connection', () => {
     expect(halfAdded(['plan-10'], 'Beta')).toBe('plan-10 is now a member of Beta with no connection: its connection was not made. Remove it from Beta, or keep it for another try.')
