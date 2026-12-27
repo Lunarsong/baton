@@ -92,6 +92,19 @@ test('Cancel asks first when anything was typed, and the whole text instead carr
   expect(made).toMatchObject({ version: 1, title: 'Saved carts: the design', headings: ['The problem', 'Building it'] })
 })
 
+// Back has moved the address, and the page puts it back while it asks: Discard pressed before that is done leaves all the same.
+test('Discard pressed the moment it is asked leaves New document @webkit', async ({ leadPage: page }) => {
+  await arriveWithHistory(page, () => page.getByTestId('docs-page').getByRole('link', { name: 'New document' }).first().click(), /\/w\/PA\/docs\/new$/)
+  await page.getByRole('textbox', { name: 'Title' }).fill('Typed, not created')
+  await page.getByTestId('leave-discard').evaluate((d: HTMLDialogElement) => {
+    new MutationObserver(() => d.open && Array.from(d.querySelectorAll('button')).find((b) => b.textContent === 'Discard')!.click()).observe(d, { attributes: true })
+    setTimeout(() => history.back(), 0)
+  })
+  await expect(page).toHaveURL(/\/w\/PA\/docs$/)
+  await expect(page.getByTestId('docs-page')).toBeVisible()
+  await expect(page.getByTestId('leave-discard')).toBeHidden()
+})
+
 test('leaving New document after typing asks first, by a link, Back, Forward, a reload or closing the tab', async ({ leadPage: page }) => {
   await arriveWithHistory(page, () => page.getByTestId('docs-page').getByRole('link', { name: 'New document' }).first().click(), /\/w\/PA\/docs\/new$/)
   const title = page.getByRole('textbox', { name: 'Title' })

@@ -30,6 +30,8 @@ export function LeaveGuard() {
   const here = useRef<{ path: string; idx?: number }>({ path: '' })
   // Pops the guard makes itself, to put the page's place back; the router never sees them.
   const own = useRef(0)
+  // Discard pressed while such a pop is under way: the browser drops a second one, so it goes on after the first.
+  const after = useRef<(() => void) | null>(null)
 
   useLayoutEffect(() => {
     here.current = { path: location.pathname + location.search, idx: idxOf() }
@@ -56,6 +58,9 @@ export function LeaveGuard() {
       if (own.current > 0) {
         own.current--
         e.stopImmediatePropagation()
+        const then = after.current
+        after.current = null
+        then?.()
         return
       }
       const path = window.location.pathname + window.location.search
@@ -96,7 +101,8 @@ export function LeaveGuard() {
     going.current = true
     ref.current?.close()
     discardDrafts()
-    go?.()
+    if (own.current > 0) after.current = go
+    else go?.()
   }
 
   return (
