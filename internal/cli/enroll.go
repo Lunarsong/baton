@@ -239,7 +239,7 @@ forgotten.`,
 				if !sameServer(before.Server, srv) {
 					at = " at " + before.Server
 				}
-				fmt.Fprintf(cmd.ErrOrStderr(), "This directory was %s's, as %s in %s%s. It is now %s's, as %s, and the token it held for the first is gone.\nTo run both here, enrol the first again with --config-dir DIR, a directory of its own.\n",
+				fmt.Fprintf(cmd.ErrOrStderr(), "This directory was %s's, as %s in %s%s. It is now %s's, as %s, and the token it held for the first is gone.\nTo run both here, enrol the first again with --config-dir DIR, a directory of its own. This did not revoke the first's connection: its human or an admin can.\n",
 					was.Agent, was.HostLabel, andMore(was.Workspaces, was.WorkspacesCount), at, out.Connection.Agent, out.Connection.HostLabel)
 			}
 			e := enrolled{Connection: out.Connection, Server: srv, InstallID: installID, ConfigDir: d.path, EventSeq: out.EventSeq, EndedSession: ended,

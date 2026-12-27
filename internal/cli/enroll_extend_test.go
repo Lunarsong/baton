@@ -322,7 +322,7 @@ func TestEnrollBesideAnotherAgent(t *testing.T) {
 		}
 		mustRun(t, "--config-dir", cfg, "session", "end")
 		r = enrolByRequest(t, w, cfg, second...)
-		if want := "This directory was coord-1's, as box-k in PA. It is now coord-2's, as box-m, and the token it held for the first is gone.\nTo run both here,"; r.code != 0 || !strings.HasPrefix(r.stderr, want) || secretRe.MatchString(r.stderr) {
+		if want := "This directory was coord-1's, as box-k in PA. It is now coord-2's, as box-m, and the token it held for the first is gone.\nTo run both here,"; r.code != 0 || !strings.HasPrefix(r.stderr, want) || !strings.Contains(r.stderr, "This did not revoke the first's connection") || secretRe.MatchString(r.stderr) {
 			t.Errorf("the second enrolment: exit %d: %s\nwant %q", r.code, r.stderr, want)
 		}
 		// Its connection revoked, coord-2 is enrolled here anew: its own old
