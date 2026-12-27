@@ -95,6 +95,7 @@ describe('what a folded list may leave to its count (BAT-298)', () => {
     [c('states.doing.wip', '3', '2'), true],
     [c('moves.ready->done.guards.human_only', '', 'true'), true],
     [c('moves.ready->done.guards.allowed_roles', '["lead","qa"]', '["lead"]'), true],
+    [c('moves.ready->done.guards.allowed_roles', '', '["lead"]'), true],
     [c('moves.ready->done', 'ready->done', ''), true],
     [c('moves.ready->done', '', 'ready->done', 'guards.human_only'), true],
     [c('arc_workflow.moves.idea->ready', '', 'idea->ready', 'guards.human_only'), true],

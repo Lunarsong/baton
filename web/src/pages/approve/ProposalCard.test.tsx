@@ -184,10 +184,15 @@ describe('a config change’s list, as its review has it (BAT-298)', () => {
   it('reads the card whole when a row of it is cut short', async () => {
     const whole = { data: { proposal: { ...config, changes: [{ path: 'agent_rules', before: '"Claim."', after: '"Claim first."' }] } } } as unknown as { data: { items: typeof items } }
     get.mockImplementation(async (path: unknown) => (path === '/v1/proposals/{key}' ? whole : { data: { items } }))
-    const host = mount({ ...config, changes: [{ path: 'agent_rules', before: '"Cla…', after: '"Cla…', cut: true }] }, 'page')
+    const short: ProposalView['changes'] = [{ path: 'agent_rules', before: '"Cla…', after: '"Cla…', cut: true }]
+    const host = mount({ ...config, changes: short }, 'page')
     expect(host.textContent).toContain('Cut short')
     await act(async () => {})
     expect(list(host)).toEqual(['~Changed: Agent rules: Claim. → Claim first.'])
+    // A whole read of another version is not this card's.
+    const later = mount({ ...config, version: config.version + 1, changes: short }, 'page')
+    await act(async () => {})
+    expect(later.textContent).toContain('Cut short')
     get.mockImplementation(async () => ({ data: { items } }))
   })
 
