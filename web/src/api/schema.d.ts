@@ -12051,6 +12051,53 @@ export interface components {
             /** @description What was kept but is worth a look: unknown_mention, on body or on a finding's findings[N].text, names the @handles that text writes that name no member of the workspace, which stay text */
             warnings?: components["schemas"]["Violation"][] | null;
         };
+        RowPlan: {
+            /**
+             * @description Who holds the arc, or held it last, by handle
+             * @example plan-1
+             */
+            by?: string;
+            /**
+             * Format: int64
+             * @description Its steps, open and done
+             */
+            steps: number;
+            /**
+             * Format: int64
+             * @description The tickets directly under the arc that are no arc
+             */
+            tickets: number;
+            /**
+             * Format: int64
+             * @description Its open steps no ticket is made from
+             */
+            without_ticket: number;
+        };
+        RowProject: {
+            /**
+             * @description In Plan review or Checking: the party its open approval waits on, a handle or arcs_approvers
+             * @example lead
+             */
+            approval_owed_by?: string;
+            /**
+             * Format: int64
+             * @description When its last change was recorded, in UTC milliseconds: ticket.get's changed.at
+             */
+            changed_at?: number;
+            /**
+             * @description Its parent's key, an arc or not; the row's arc is the nearest arc above it
+             * @example PA-20
+             */
+            parent?: string;
+            /** @description In Plan review: its plan counted */
+            plan?: components["schemas"]["RowPlan"];
+            /** @description Its children in brief, as ticket.get's rollup */
+            rollup?: components["schemas"]["ArcRollup"];
+            /** @description As ticket.get's since_seen: for a person with a marker on it alone */
+            since_seen?: components["schemas"]["ArcSinceSeen"];
+            /** @description Its title whole, when the row's is cut */
+            title?: string;
+        };
         SaidDoneDismissBody: {
             /**
              * @description The said-done row's id (a behind row whose code is done_unmoved): the agent's note that said the work is done
@@ -13868,6 +13915,8 @@ export interface components {
             owed_by_me?: "decide" | "ratify" | "approve" | "answer" | "unblock" | "lean";
             /** @example high */
             priority: string;
+            /** @description With with=project, on an arc's row only: what ticket.get reads of it */
+            project?: components["schemas"]["RowProject"];
             /** @example ready */
             state: string;
             /**
@@ -36864,9 +36913,11 @@ export interface operations {
                 changed_since?: string;
                 /** @description Only the tickets whose nearest arc is this one; none: those with no arc above them, arcs themselves left out */
                 arc?: string;
+                /** @description project: each arc's row carries project, what ticket.get reads of it as the caller, for a page that shows many arcs; a page then stops at 64 KB instead of 8. Send it with type, the workspace's arc type: other rows carry none */
+                with?: "project";
                 /** @description The next_cursor of the previous page */
                 cursor?: string;
-                /** @description At most this many rows; a page also stops at 8 KB, keeping at least one row, and then carries next_cursor */
+                /** @description At most this many rows; a page also stops at 8 KB (with=project: 64 KB), keeping at least one row, and then carries next_cursor */
                 limit?: number;
             };
             header?: never;

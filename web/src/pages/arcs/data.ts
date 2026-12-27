@@ -1,8 +1,8 @@
 // The arcs screens' reads (arcs plan section 6), each under one cache key so
 // a write or a feed event can invalidate it by name. Every arc's rollup,
-// parent and last change come from ticket.get, six at a time, since no list
-// carries them (B2-G2); the viewer's arcs level from the session's
-// membership (R257 G1); the focus's versions from focus.get's history.
+// parent and last change come with the list of arcs, in one read (BAT-293);
+// the viewer's arcs level from the session's membership (R257 G1); the
+// focus's versions from focus.get's history.
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { api, ApiError, call } from '../../api/client'
 import type { CurrentApproval, FeedEvent, WaitBrief } from '../../api/types'
@@ -12,12 +12,11 @@ import { ListFeed } from '../../lib/listFeed'
 import { openEventStream, readEventList } from '../../lib/stream'
 import { ARC_ASK_UNREAD, arcAsk, onePerson, type ArcAsk } from '../../lib/arcApproval'
 import { hasNone, type PlanTally } from '../../lib/arcPage'
-import { approvalOf, arcAbove, arcsLevel, arcWalk, arcWorkflowOf, listedLane, type ArcInfo, type ArcLook, type ArcsLevel, type Focus, type SinceSeen } from '../../lib/arcs'
+import { approvalOf, arcsLevel, arcWalk, arcWorkflowOf, listedLane, type ArcInfo, type ArcLook, type ArcsLevel, type Focus, type SinceSeen } from '../../lib/arcs'
 import { keys as queryKeys } from '../../api/queries'
 import { actorShort } from '../../lib/format'
 import { bodyOf, draftOf, othersProposals } from '../../lib/focusDraft'
 import { allPages, inBatches } from '../../lib/pages'
-import { approvalWait } from '../../lib/review'
 import { useSession } from '../../session'
 import { useApprovalWait } from '../ticket/ApprovalCall'
 
@@ -115,59 +114,34 @@ export async function readPlanTally(ws: string, key: string, type: string): Prom
   return { tickets: (kids.tickets ?? []).filter((c) => c.type !== type).length, steps: steps.length, none: steps.filter(hasNone).length }
 }
 
-/** A plan waiting on its approval: its tickets and live steps, and the planner who wrote it (the arc's last holder). */
-async function readPlan(ws: string, key: string, type: string): Promise<PlanTally & { by?: string }> {
-  const [tally, hold] = await Promise.all([readPlanTally(ws, key, type), readHold(key).catch(() => undefined)])
-  return { ...tally, by: hold?.actor }
-}
-
-/** Every arc of the workspace, whatever its state, with its rollup, parent and last change. */
+/** Every arc of the workspace, whatever its state, with its rollup, parent and last change: one list, whose rows carry what each arc's own read says (with=project). */
 export async function readArcs(ws: string): Promise<ArcsRead> {
   const cfg = await call(() => api.GET('/v1/workspaces/{ws}/config', { params: { path: { ws } } }))
   const type = cfg.config.arc_type || 'arc'
   const states = arcWorkflowOf(cfg).states ?? []
   const labels = Object.fromEntries(states.map((st) => [st.name, st.label || st.name]))
   const categories = Object.fromEntries(states.map((st) => [st.name, st.category]))
-  const list = await allPages((cursor?: string) => call(() => api.GET('/v1/workspaces/{ws}/tickets', { params: { path: { ws }, query: { type, limit: 200, cursor } } })), 'tickets')
-  const rows = list.tickets ?? []
-  const get = (key: string, view?: 'current') => call(() => api.GET('/v1/tickets/{key}', { params: { path: { key }, query: view ? { view } : {} } }))
-  // One that waits for approval is read with its waits: the person it waits on (BAT-245). A view cut for size gives up its rollup, which its own read has.
-  const got = await inBatches(rows, 6, async (r) => {
-    if (!approvalOf(states, r.state)) return get(r.key).catch(() => undefined)
-    const g = await get(r.key, 'current').catch(() => undefined)
-    return g?.current?.omitted?.arc ? { ...(await get(r.key).catch(() => g)), current: g.current } : g
-  })
-  const waiting = rows.filter((r) => approvalOf(states, r.state) === 'plan')
-  const plans = new Map(await inBatches(waiting, 6, async (r) => [r.key, await readPlan(ws, r.key, type).catch(() => undefined)] as const))
-  // A parent that isn't an arc is walked past, as the claim check walks (review 44): each such ticket's own parent, read
-  // once, up to the server's 100 steps. When every parent is an arc, as is usual, nothing more is read.
-  const isArc = new Set(rows.map((r) => r.key))
-  const ups = new Map<string, string | undefined>()
-  const notArc = (ps: (string | undefined)[]) => [...new Set(ps.filter((p): p is string => !!p && !isArc.has(p) && !ups.has(p)))]
-  for (let todo = notArc(got.map((g) => g?.ticket.parent)), steps = 0; todo.length && steps < 100; steps++) {
-    const read = await inBatches(todo, 6, (k) => call(() => api.GET('/v1/tickets/{key}', { params: { path: { key: k } } })).then((g) => g.ticket.parent, () => undefined))
-    todo.forEach((k, i) => ups.set(k, read[i]))
-    todo = notArc(read)
-  }
-  const arcs = rows.map((r, i): ArcInfo => {
-    const g = got[i]
+  const list = await allPages((cursor?: string) => call(() => api.GET('/v1/workspaces/{ws}/tickets', { params: { path: { ws }, query: { type, with: 'project', limit: 200, cursor } } })), 'tickets')
+  const arcs = (list.tickets ?? []).map((r): ArcInfo => {
+    const p = r.project
     return {
       key: r.key,
-      title: g?.ticket.title ?? r.title,
+      title: p?.title ?? r.title,
       state: r.state,
-      category: g?.ticket.category ?? categories[r.state] ?? 'backlog',
+      category: r.category ?? categories[r.state] ?? 'backlog',
       createdBy: r.created_by ? { handle: actorShort(r.created_by), kind: r.created_by.kind ?? 'human' } : undefined,
-      parent: g?.ticket.parent,
-      above: arcAbove(g?.ticket.parent, (k) => isArc.has(k), (k) => ups.get(k)),
-      changedAt: g?.ticket.changed.at,
-      rollup: g?.rollup,
+      parent: p?.parent,
+      // Past a parent that isn't an arc, as the claim check walks (review 44).
+      above: r.arc,
+      changedAt: p?.changed_at,
+      rollup: p?.rollup,
       owedByMe: r.owed_by_me,
       approval: approvalOf(states, r.state),
-      waitsOn: onePerson(approvalWait(g?.current)?.owed_by),
+      waitsOn: onePerson(p?.approval_owed_by),
       held: !!r.holder,
-      plan: plans.get(r.key),
+      plan: p?.plan && { tickets: p.plan.tickets, steps: p.plan.steps, none: p.plan.without_ticket, by: p.plan.by },
       finished: r.state_entered_at ? { at: r.state_entered_at, by: r.state_entered_by?.handle } : undefined,
-      since: g?.since_seen,
+      since: p?.since_seen,
     }
   })
   return { arcs, labels, type, asOf: list.as_of_seq }

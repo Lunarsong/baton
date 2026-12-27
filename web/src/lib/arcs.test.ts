@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { agentsWords, approvalOf, arcAbove, arcUp, arcWalk, arcsLevel, arcWorkflowOf, atWorkWords, countsIn, goesWith, heldForWords, looseWords, owesWords, capacityPlaces, everyArcOrder, finishedExceptWords, finishedRecently, finishedWords, focusLanes, hasBuilt, placeOf, placeWords, progressParts, releaseLine, shapeWords, ticketsWords, versionByWords, type ArcInfo, type Focus, type Place } from './arcs'
+import { agentsWords, approvalOf, arcUp, arcWalk, arcsLevel, arcWorkflowOf, atWorkWords, countsIn, goesWith, heldForWords, looseWords, owesWords, capacityPlaces, everyArcOrder, finishedExceptWords, finishedRecently, finishedWords, focusLanes, hasBuilt, placeOf, placeWords, progressParts, releaseLine, shapeWords, ticketsWords, versionByWords, type ArcInfo, type Focus, type Place } from './arcs'
 
 const NOW = Date.parse('2026-10-19T10:30:00')
 const DAY = 86_400_000
@@ -299,16 +299,7 @@ describe('countsIn (where an arc\u2019s tickets count for agents, as the claim c
 })
 
 describe('a parent that isn’t an arc is walked past, as the claim check walks (ticket/arcs.go, Above; review 44, N2)', () => {
-  // PA-70, PA-71 and PA-80 are tasks: PA-71 under PA-70 under the arc PA-30.
-  const tasks: Record<string, string | undefined> = { 'PA-70': 'PA-30', 'PA-71': 'PA-70', 'PA-80': undefined }
-  const isArc = (k: string) => !(k in tasks)
-  it('arcAbove is the parent when it is an arc, else the first arc past the tickets that aren’t; none when none is', () => {
-    expect(arcAbove('PA-30', isArc, (k) => tasks[k])).toBe('PA-30')
-    expect(arcAbove('PA-71', isArc, (k) => tasks[k])).toBe('PA-30')
-    expect(arcAbove('PA-80', isArc, (k) => tasks[k])).toBeUndefined()
-    expect(arcAbove(undefined, isArc, (k) => tasks[k])).toBeUndefined()
-    expect(arcAbove('PA-90', () => false, () => 'PA-90')).toBeUndefined()
-  })
+  // PA-70 and PA-71 are tasks: PA-71 under PA-70 under the arc PA-30.
   it('an arc under a task under a paused arc is held inside that pause on the Arcs page, and its tickets count in Paused', () => {
     const under = arc('PA-72', 'active', { parent: 'PA-71', above: 'PA-30' })
     expect(focusLanes(focus, [arc('PA-30', 'active'), under], NOW).paused[0]!.inside).toEqual([{ arc: 'PA-72', running: false }])

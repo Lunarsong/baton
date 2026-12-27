@@ -21840,6 +21840,80 @@
         ],
         "type": "object"
       },
+      "RowPlan": {
+        "additionalProperties": false,
+        "properties": {
+          "by": {
+            "description": "Who holds the arc, or held it last, by handle",
+            "examples": [
+              "plan-1"
+            ],
+            "type": "string"
+          },
+          "steps": {
+            "description": "Its steps, open and done",
+            "format": "int64",
+            "type": "integer"
+          },
+          "tickets": {
+            "description": "The tickets directly under the arc that are no arc",
+            "format": "int64",
+            "type": "integer"
+          },
+          "without_ticket": {
+            "description": "Its open steps no ticket is made from",
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "tickets",
+          "steps",
+          "without_ticket"
+        ],
+        "type": "object"
+      },
+      "RowProject": {
+        "additionalProperties": false,
+        "properties": {
+          "approval_owed_by": {
+            "description": "In Plan review or Checking: the party its open approval waits on, a handle or arcs_approvers",
+            "examples": [
+              "lead"
+            ],
+            "type": "string"
+          },
+          "changed_at": {
+            "description": "When its last change was recorded, in UTC milliseconds: ticket.get's changed.at",
+            "format": "int64",
+            "type": "integer"
+          },
+          "parent": {
+            "description": "Its parent's key, an arc or not; the row's arc is the nearest arc above it",
+            "examples": [
+              "PA-20"
+            ],
+            "type": "string"
+          },
+          "plan": {
+            "$ref": "#/components/schemas/RowPlan",
+            "description": "In Plan review: its plan counted"
+          },
+          "rollup": {
+            "$ref": "#/components/schemas/ArcRollup",
+            "description": "Its children in brief, as ticket.get's rollup"
+          },
+          "since_seen": {
+            "$ref": "#/components/schemas/ArcSinceSeen",
+            "description": "As ticket.get's since_seen: for a person with a marker on it alone"
+          },
+          "title": {
+            "description": "Its title whole, when the row's is cut",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
       "SaidDoneDismissBody": {
         "additionalProperties": false,
         "properties": {
@@ -25872,6 +25946,10 @@
               "high"
             ],
             "type": "string"
+          },
+          "project": {
+            "$ref": "#/components/schemas/RowProject",
+            "description": "With with=project, on an arc's row only: what ticket.get reads of it"
           },
           "state": {
             "examples": [
@@ -65527,6 +65605,19 @@
             }
           },
           {
+            "description": "project: each arc's row carries project, what ticket.get reads of it as the caller, for a page that shows many arcs; a page then stops at 64 KB instead of 8. Send it with type, the workspace's arc type: other rows carry none",
+            "explode": false,
+            "in": "query",
+            "name": "with",
+            "schema": {
+              "description": "project: each arc's row carries project, what ticket.get reads of it as the caller, for a page that shows many arcs; a page then stops at 64 KB instead of 8. Send it with type, the workspace's arc type: other rows carry none",
+              "enum": [
+                "project"
+              ],
+              "type": "string"
+            }
+          },
+          {
             "description": "The next_cursor of the previous page",
             "explode": false,
             "in": "query",
@@ -65538,13 +65629,13 @@
             }
           },
           {
-            "description": "At most this many rows; a page also stops at 8 KB, keeping at least one row, and then carries next_cursor",
+            "description": "At most this many rows; a page also stops at 8 KB (with=project: 64 KB), keeping at least one row, and then carries next_cursor",
             "explode": false,
             "in": "query",
             "name": "limit",
             "schema": {
               "default": 20,
-              "description": "At most this many rows; a page also stops at 8 KB, keeping at least one row, and then carries next_cursor",
+              "description": "At most this many rows; a page also stops at 8 KB (with=project: 64 KB), keeping at least one row, and then carries next_cursor",
               "format": "int64",
               "maximum": 200,
               "minimum": 1,
