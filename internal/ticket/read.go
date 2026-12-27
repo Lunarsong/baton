@@ -447,6 +447,9 @@ func queryPrint(wsKey string, in *api.TicketListIn) string {
 	if in.Arc != "" {
 		m["arc"] = in.Arc
 	}
+	if in.With != "" {
+		m["with"] = in.With
+	}
 	return printOf(m)
 }
 
@@ -728,6 +731,16 @@ func listThrough(ctx context.Context, c *core.ReadCmd, in *api.TicketListIn,
 		// The page stops at core.PageBudget bytes as well as at limit
 		// (appendix C2; slice 1 ruling R14); its cursor carries on from
 		// the last row it holds.
+		budget := core.PageBudget
+		if in.With == WithProject {
+			budget = projectPageBudget
+			n, err := rowProjects(ctx, q, c, sp, list, listed)
+			if err != nil {
+				return err
+			}
+			more = more || n < len(listed)
+			list, listed = list[:n], listed[:n]
+		}
 		page := func(p *api.TicketListOut, k int) {
 			p.Tickets, p.NextCursor = listed[:k], ""
 			if k < len(listed) || more {
@@ -742,7 +755,7 @@ func listThrough(ctx context.Context, c *core.ReadCmd, in *api.TicketListIn,
 				p.NextCursor = next.encode()
 			}
 		}
-		n := core.FitPage(len(listed), core.PageBudget, func(k int) int {
+		n := core.FitPage(len(listed), budget, func(k int) int {
 			p := *out
 			page(&p, k)
 			return core.EncodedLen(&p)

@@ -699,26 +699,61 @@ func sharesView(n Named) []api.ApprovalShare {
 // oldest open approval wait, who owes it whole, its shares and its
 // leanings, as wait.get gives them; nil when it has none.
 func (source) Approval(ctx context.Context, q store.Queryer, ws int64, ticketID string) (*api.CurrentApproval, error) {
-	if guardApprovalInView.Off() {
-		return nil, nil
-	}
-	open, err := list(ctx, q, "SELECT "+columns+from+" WHERE w.workspace_id = ? AND w.ticket_id = ? AND w.state = 'open' AND w.kind = ? ORDER BY w.created_seq, w.id",
-		ws, ticketID, KindApproval)
+	open, named, err := openApprovals(ctx, q, ws, []string{ticketID})
 	if err != nil || len(open) == 0 {
 		return nil, err
 	}
-	w := &open[0]
-	named, err := resolve(ctx, q, ws, open[:1])
-	if err != nil {
-		return nil, err
-	}
-	n := named[w.ID]
+	w, n := &open[0], named[open[0].ID]
 	ls, err := approvalLeanings(ctx, q, ws, w.ID)
 	if err != nil {
 		return nil, err
 	}
 	return &api.CurrentApproval{Wait: w.ID, OwedBy: api.OwedBy{Party: n.By.Party, Actors: n.By.Actors, Parties: n.By.Parties}, AskedBy: n.AskedBy,
 		Shared: sharesView(n), Leanings: leaningsView(ls)}, nil
+}
+
+// ApprovalParties gives, by ticket id, the party the approval that Approval
+// reads is owed by, for a page of tickets at once (BAT-293).
+func (source) ApprovalParties(ctx context.Context, q store.Queryer, ws int64, ticketIDs []string) (map[string]string, error) {
+	open, named, err := openApprovals(ctx, q, ws, ticketIDs)
+	if err != nil {
+		return nil, err
+	}
+	out := map[string]string{}
+	for _, w := range open {
+		out[w.TicketID] = named[w.ID].By.Party
+	}
+	return out, nil
+}
+
+// openApprovals lists the oldest open approval wait of each ticket named
+// that has one, and names who owes each, by the wait's id. It starts at the
+// tickets, each by its id (ticket.fromArcs says why), then their waits.
+func openApprovals(ctx context.Context, q store.Queryer, ws int64, ticketIDs []string) ([]Wait, map[string]Named, error) {
+	if len(ticketIDs) == 0 || guardApprovalInView.Off() {
+		return nil, nil, nil
+	}
+	args := []any{ws}
+	for _, id := range ticketIDs {
+		args = append(args, id)
+	}
+	open, err := list(ctx, q, "SELECT "+columns+" FROM ticket t CROSS JOIN wait w JOIN workspace ws ON ws.id = w.workspace_id"+
+		" WHERE +t.workspace_id = ? AND t.id IN ("+placeholders(len(ticketIDs))+") AND w.workspace_id = t.workspace_id AND w.ticket_id = t.id"+
+		" AND w.state = 'open' AND w.kind = ? ORDER BY w.created_seq, w.id", append(args, KindApproval)...)
+	if err != nil {
+		return nil, nil, err
+	}
+	seen := map[string]bool{}
+	open = slices.DeleteFunc(open, func(w Wait) bool {
+		later := seen[w.TicketID]
+		seen[w.TicketID] = true
+		return later
+	})
+	if len(open) == 0 {
+		return nil, nil, nil
+	}
+	named, err := resolve(ctx, q, ws, open)
+	return open, named, err
 }
 
 // leaningsView is wait.get's leanings of an approval wait.

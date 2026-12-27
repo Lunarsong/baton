@@ -23,47 +23,80 @@ var guardArcSinceSeen = guard.Declare("arc_since_seen",
 // counts the arc and its direct children whose updated_seq is past the
 // person's marker on the arc, and lists up to SinceSeenKeys of their keys,
 // the newest change first. A ticket's updated_seq moves with its moves,
-// entries and waits, never with a claim's events (lastEventAt), so a
+// entries and waits, never with a claim's events (lastEventsAt), so a
 // claim's renewal is no change. A ticket whose newest change is the
 // person's own is left out: the event at its updated_seq names them. Neither
 // for an agent nor on a ticket that is no arc; no since_seen while the
-// person has no marker on the arc. It reads the marker by its primary key,
-// then with one, counts and lists in one statement through ticket_parent,
-// with each changed ticket's newest event read by its primary key.
+// person has no marker on the arc.
 func sinceSeen(ctx context.Context, q store.Queryer, ws int64, a *core.Actor, sp *space, r *row) (*api.ArcSinceSeen, int64, error) {
 	if a == nil || a.Kind != core.KindHuman || r.Type != sp.forType("").ArcType() {
 		return nil, 0, nil
 	}
-	if guardArcSinceSeen.Off() {
-		return nil, sp.EventSeq, nil
-	}
-	var mark int64
-	err := q.QueryRowContext(ctx, `SELECT COALESCE(seq, 0) FROM read_marker
-		WHERE actor_id = ? AND workspace_id = ? AND scope = ? AND object = ?`, a.ID, ws, "ticket", r.ID).Scan(&mark)
-	if store.IsNoRows(err) {
-		return nil, sp.EventSeq, nil
-	}
+	seen, err := sinceSeens(ctx, q, ws, a, sp, []*row{r})
 	if err != nil {
 		return nil, 0, err
 	}
-	rows, err := q.QueryContext(ctx, `SELECT t.number, COUNT(*) OVER () FROM ticket t
-		JOIN event e ON e.workspace_id = t.workspace_id AND e.seq = t.updated_seq
-		WHERE t.workspace_id = ? AND (t.id = ? OR t.parent_id = ?) AND t.updated_seq > ? AND e.actor_id <> ?
-		ORDER BY t.updated_seq DESC, t.number DESC LIMIT ?`, ws, r.ID, r.ID, mark, a.ID, SinceSeenKeys)
+	return seen[r.ID], sp.EventSeq, nil
+}
+
+// sinceSeens is sinceSeen's since_seen for each arc of list, by its id. It
+// reads the person's markers by their primary key; then, for those there
+// are, the arcs' changed tickets in one statement, each one's newest event
+// by its primary key.
+func sinceSeens(ctx context.Context, q store.Queryer, ws int64, a *core.Actor, sp *space, list []*row) (map[string]*api.ArcSinceSeen, error) {
+	if a == nil || a.Kind != core.KindHuman || guardArcSinceSeen.Off() {
+		return nil, nil
+	}
+	arcType := sp.forType("").ArcType()
+	args := []any{a.ID, ws, "ticket"}
+	for _, r := range list {
+		if r.Type == arcType {
+			args = append(args, r.ID)
+		}
+	}
+	if len(args) == 3 {
+		return nil, nil
+	}
+	marks, err := q.QueryContext(ctx, `SELECT object, COALESCE(seq, 0) FROM read_marker
+		WHERE actor_id = ? AND workspace_id = ? AND scope = ? AND object IN (`+placeholders(len(args)-3)+")", args...)
 	if err != nil {
-		return nil, 0, err
+		return nil, err
+	}
+	defer marks.Close()
+	out := map[string]*api.ArcSinceSeen{}
+	var arcs []string
+	for marks.Next() {
+		var arc string
+		s := &api.ArcSinceSeen{Keys: []string{}}
+		if err := marks.Scan(&arc, &s.SinceSeq); err != nil {
+			return nil, err
+		}
+		out[arc], arcs = s, append(arcs, arc)
+	}
+	if err := marks.Err(); err != nil || len(arcs) == 0 {
+		return nil, err
+	}
+	marks.Close()
+	ids := arcArgs(ws, arcs)
+	rows, err := q.QueryContext(ctx, "SELECT x.arc, x.number"+fromArcsAndKids(arcs)+`CROSS JOIN read_marker m CROSS JOIN event e
+		WHERE m.actor_id = ? AND m.workspace_id = x.workspace_id AND m.scope = ? AND m.object = x.arc AND x.updated_seq > COALESCE(m.seq, 0)
+			AND e.workspace_id = x.workspace_id AND e.seq = x.updated_seq AND e.actor_id <> m.actor_id
+		ORDER BY x.updated_seq DESC, x.number DESC`, append(append(ids, ids...), a.ID, "ticket")...)
+	if err != nil {
+		return nil, err
 	}
 	defer rows.Close()
-	out := &api.ArcSinceSeen{Keys: []string{}, SinceSeq: mark}
 	for rows.Next() {
+		var arc string
 		var n int64
-		if err := rows.Scan(&n, &out.Count); err != nil {
-			return nil, 0, err
+		if err := rows.Scan(&arc, &n); err != nil {
+			return nil, err
 		}
-		out.Keys = append(out.Keys, fmt.Sprintf("%s-%d", sp.Key, n))
+		if s := out[arc]; s != nil {
+			if s.Count++; len(s.Keys) < SinceSeenKeys {
+				s.Keys = append(s.Keys, fmt.Sprintf("%s-%d", sp.Key, n))
+			}
+		}
 	}
-	if err := rows.Err(); err != nil {
-		return nil, 0, err
-	}
-	return out, sp.EventSeq, nil
+	return out, rows.Err()
 }

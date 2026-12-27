@@ -237,13 +237,15 @@ type TicketListIn struct {
 	ChangedSince string `query:"changed_since" format:"date-time" maxLength:"64" doc:"Only tickets changed at or after this RFC 3339 time, resolved under server time to a sequence number; a future time is refused" example:"2026-11-02T09:00:00Z"`
 	// Arc is the arcs step's (arcs plan, section 2); none is for tidying a
 	// board (BAT-186).
-	Arc    string `query:"arc" pattern:"^(none|[A-Z][A-Z0-9]{1,9}-[1-9][0-9]{0,17})$" doc:"Only the tickets whose nearest arc is this one; none: those with no arc above them, arcs themselves left out" example:"PA-20"`
+	Arc string `query:"arc" pattern:"^(none|[A-Z][A-Z0-9]{1,9}-[1-9][0-9]{0,17})$" doc:"Only the tickets whose nearest arc is this one; none: those with no arc above them, arcs themselves left out" example:"PA-20"`
+	// With is the Projects page's, which reads every project at once (BAT-293).
+	With   string `query:"with" enum:"project" doc:"project: each arc's row carries project, what ticket.get reads of it as the caller, for a page that shows many arcs; a page then stops at 64 KB instead of 8. Send it with type, the workspace's arc type: other rows carry none"`
 	Cursor string `query:"cursor" maxLength:"512" doc:"The next_cursor of the previous page"`
-	Limit  int    `query:"limit" minimum:"1" maximum:"200" default:"20" doc:"At most this many rows; a page also stops at 8 KB, keeping at least one row, and then carries next_cursor"`
+	Limit  int    `query:"limit" minimum:"1" maximum:"200" default:"20" doc:"At most this many rows; a page also stops at 8 KB (with=project: 64 KB), keeping at least one row, and then carries next_cursor"`
 }
 
-// TicketListOut is one page: up to limit rows or 8 KB, whichever comes
-// first; next_cursor carries on from its last row.
+// TicketListOut is one page: up to limit rows or 8 KB (with=project: 64
+// KB), whichever comes first; next_cursor carries on from its last row.
 type TicketListOut struct {
 	Tickets    []TicketRow `json:"tickets"`
 	NextCursor string      `json:"next_cursor,omitempty" doc:"Absent on the last page"`
@@ -302,6 +304,31 @@ type TicketRow struct {
 	Step      int    `json:"step,omitempty" doc:"The step it was made from, by its place among the open and done steps of arc's plan, from 1, as the project page numbers them; absent when it was made from none, and when item is a step the plan has dropped or another arc's" example:"3"`
 	Item      string `json:"item,omitempty" doc:"The step it was made from, by id, its fields.from_item. Cut whole, before the title, from a row over its size that has step, and last from one that has none; the row says truncated" example:"i_01JA6Z3E4M7Q8R2S5T6V7W8X9Y"`
 	Truncated bool   `json:"truncated,omitempty" doc:"Some text was cut; ticket.get returns it whole"`
+	// Project is outside the row's 360 bytes (BAT-293).
+	Project *RowProject `json:"project,omitempty" doc:"With with=project, on an arc's row only: what ticket.get reads of it"`
+}
+
+// RowProject is what an arc's list row carries under with=project
+// (BAT-293), so that the Projects page reads every project in one request:
+// each part as ticket.get, item.list and snapshot.get answer the caller.
+type RowProject struct {
+	Title     string        `json:"title,omitempty" doc:"Its title whole, when the row's is cut"`
+	Parent    string        `json:"parent,omitempty" doc:"Its parent's key, an arc or not; the row's arc is the nearest arc above it" example:"PA-20"`
+	ChangedAt int64         `json:"changed_at,omitempty" doc:"When its last change was recorded, in UTC milliseconds: ticket.get's changed.at"`
+	Rollup    *ArcRollup    `json:"rollup,omitempty" doc:"Its children in brief, as ticket.get's rollup"`
+	SinceSeen *ArcSinceSeen `json:"since_seen,omitempty" doc:"As ticket.get's since_seen: for a person with a marker on it alone"`
+	// ApprovalOwedBy is read in a state its approvers approve only.
+	ApprovalOwedBy string   `json:"approval_owed_by,omitempty" doc:"In Plan review or Checking: the party its open approval waits on, a handle or arcs_approvers" example:"lead"`
+	Plan           *RowPlan `json:"plan,omitempty" doc:"In Plan review: its plan counted"`
+}
+
+// RowPlan is a plan that waits for its approval, counted as the arc's page
+// counts it, and its planner.
+type RowPlan struct {
+	Tickets       int    `json:"tickets" doc:"The tickets directly under the arc that are no arc"`
+	Steps         int    `json:"steps" doc:"Its steps, open and done"`
+	WithoutTicket int    `json:"without_ticket" doc:"Its open steps no ticket is made from"`
+	By            string `json:"by,omitempty" doc:"Who holds the arc, or held it last, by handle" example:"plan-1"`
 }
 
 // The list row's short claim values (R200).
