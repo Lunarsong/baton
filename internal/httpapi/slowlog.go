@@ -136,13 +136,23 @@ func keyShaped(s string) bool {
 // before it was answered: no answer has it.
 const statusCallerLeft = 499
 
+// usage is what the server's process has used since it started (readUsage).
+type usage struct {
+	cpu       time.Duration
+	diskPages int64
+}
+
 // slowLog writes one line to the server's log for each request that runs
 // longer than slowAfter: its operation, status, duration and workspace
 // key, the caller's kind (person, agent, cli or anonymous; core.RequestNote)
 // and the milliseconds its reads waited for a reader connection, a long
-// read's wait for its turn included (pool_ms), and no id, path or text. A
-// needs.get's line says what it asked for too (needsAsk). A request whose
-// caller left before its answer has status 499.
+// read's wait for its turn included (pool_ms), and no id, path or text.
+// cpu_ms and disk_pages are what the whole server used while the request
+// ran, the requests beside it included, where the system tells: a line whose
+// cpu_ms is far under its ms, with no disk_pages, waited for a computer that
+// was busy with something else. A needs.get's line says what it asked for
+// too (needsAsk). A request whose caller left before its answer has status
+// 499.
 // Reads that wait by design are left out: a request whose wait is above 0,
 // and an event stream.
 func slowLog(log *slog.Logger, next http.Handler) http.Handler {
@@ -151,6 +161,7 @@ func slowLog(log *slog.Logger, next http.Handler) http.Handler {
 	}
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		start := time.Now()
+		used, known := readUsage()
 		n := &slowNote{}
 		sw := &statusWriter{ResponseWriter: w}
 		ctx := core.WithRequestNote(context.WithValue(r.Context(), slowNoteKey{}, n), &n.req)
@@ -168,6 +179,9 @@ func slowLog(log *slog.Logger, next http.Handler) http.Handler {
 		}
 		line := []any{"op", n.op, "status", status, "ms", d.Milliseconds(), "workspace", n.ws,
 			"caller", n.req.Caller(), "pool_ms", n.req.PoolWait().Milliseconds()}
+		if now, ok := readUsage(); known && ok {
+			line = append(line, "cpu_ms", (now.cpu - used.cpu).Milliseconds(), "disk_pages", now.diskPages-used.diskPages)
+		}
 		if n.op == "needs.get" {
 			line = append(line, needsAsk(r.URL.Query())...)
 		}
