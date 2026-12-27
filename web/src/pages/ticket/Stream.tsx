@@ -36,7 +36,7 @@ import { stateLabel } from '../../lib/workflow'
 import { cx } from '../../lib/cx'
 import { askedAutomatically } from '../../lib/autoAssign'
 import { ACTIVITY_CHIPS, answeredBy, answeredQuestions, answerShown, chipOf, drawnCollapsed, entryName, entryTitle, evidenceName, filterQuery, filtersOn, groupStream, NO_FILTERS, repliesTo, runText, STATE_CHOICES, timeline, TYPE_LABELS, whyText, writerOf, type EntryFilters, type StreamItem } from '../../lib/entries'
-import { ago, agoShort, dateTime, dayClock, plural, shortId } from '../../lib/format'
+import { ago, agoTight, dateTime, dayClock, plural, shortId } from '../../lib/format'
 import { useOverflow } from '../../lib/hooks'
 import { plainText } from '../../lib/markdown'
 import { limiter } from '../../lib/queue'
@@ -829,7 +829,7 @@ export function EntryCard(p: CardProps) {
         <span className={cx(s.headEnd, replyTo && s.withReply)}>
           <time className={s.when} dateTime={new Date(r.created_at).toISOString()} title={dateTime(r.created_at)}>
             <span className={s.long}>{ago(r.created_at, Date.now())}</span>
-            {replyTo && <span className={s.short}>{agoShort(r.created_at, Date.now())}</span>}
+            {replyTo && <span className={s.short}>{agoTight(r.created_at, Date.now())}</span>}
           </time>
           {replyTo && (
             <Button size="sm" variant="ghost" className={s.reply} onClick={() => p.onReplyTo?.(replyTo)} aria-label={`Reply to ${replyTo}`} title="Reply" aria-keyshortcuts="r" data-testid="entry-reply-to" icon={<Reply size={14} />} />

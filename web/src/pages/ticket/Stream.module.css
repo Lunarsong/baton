@@ -269,7 +269,7 @@
 /* With Reply (BAT-78) the time, Reply and the "…" wrap as one, on a basis
    (84 less the gap it takes, 44 + 44 - 12) no wider than "2 h ago" and the
    "…", so no head gains a line, nor height; where the line leaves them
-   little, the time is short ("2h") and Reply narrower, only a date is cut. */
+   little, the time is short ("2h", "5w") and Reply narrower. */
 .withReply {
   container: entry-end / inline-size;
   display: flex;
@@ -299,7 +299,7 @@
   display: none;
 }
 
-@container entry-end (max-width: 149px) {
+@container entry-end (max-width: 154px) {
   .long {
     display: none;
   }
