@@ -126,9 +126,10 @@ func TestWorkspaceProposed(t *testing.T) {
 }
 
 // TestWorkspaceProposalAdminGone (BAT-4): once the person a proposal names
-// no longer runs the server, no one may approve it, which its proposer and
-// another operator read on it; that operator, trying, is told to deny it so
-// that it is proposed again; and it stays open to be denied.
+// no longer runs the server, or is disabled, no one may approve it, which
+// its proposer and another operator read on it; that operator, trying, is
+// told to deny it so that it is proposed again; and it stays open to be
+// denied.
 func TestWorkspaceProposalAdminGone(t *testing.T) {
 	testenv.ForEach(t, func(t *testing.T, engine store.Engine) {
 		w := newWSWorld(t, engine)
@@ -166,15 +167,24 @@ func TestWorkspaceProposalAdminGone(t *testing.T) {
 			t.Errorf("ops is still owed it")
 		}
 		w.lead.Call("proposal.deny", apitest.P{"key": key}, body{"reason": "ops no longer runs this."}).WantStatus(t, http.StatusOK)
+		w.Human("off", apitest.Member, apitest.PA)
+		w.operator("off", true)
+		key = w.proposed(w.coord, apitest.PA, "workspace.create", nil, newSpace("NEW", "New port", "off"))
+		w.disable("off")
+		for who := range readers {
+			if !w.get(who, key).ApproverGone || !listed(who) {
+				t.Errorf("%s does not read that off, disabled, can't approve it", who.Handle)
+			}
+		}
 	})
 }
 
 // TestWorkspaceProposalRefused (BAT-4): what is wrong with a proposed
 // workspace is said when it is filed. An admin who couldn't approve it gets
 // one answer, a stranger's handle the same but for the handle; a key is
-// refused as used only when the agent sees the workspace that has it, and
-// a used key it does not see is told to the approver alone, whose failed
-// approval leaves the proposal open.
+// refused as used only when the agent sees the workspace that has it, as a
+// member whose own connection lists it; and a used key it does not see is
+// told to the approver alone, whose failed approval leaves the proposal open.
 func TestWorkspaceProposalRefused(t *testing.T) {
 	testenv.ForEach(t, func(t *testing.T, engine store.Engine) {
 		w := newWSWorld(t, engine)
@@ -215,6 +225,8 @@ func TestWorkspaceProposalRefused(t *testing.T) {
 		if v := w.get(w.ops, key); v.State != "pending" {
 			t.Errorf("a failed approval left it %s", v.State)
 		}
+		w.lead.Call("member.add", apitest.P{"ws": apitest.PB}, body{"handle": "coord-1", "access": "agent", "roles": []string{"coordinator"}}).WantSuccess(t)
+		w.proposed(w.coord, apitest.PA, "workspace.create", nil, newSpace(apitest.PB, "Second", "ops"))
 	})
 }
 

@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"strings"
 	"time"
+	"unicode"
 
 	"baton/internal/api"
 	"baton/internal/core"
@@ -209,8 +210,17 @@ func factsOf(key, name string, all []api.WorkspaceLike) *api.WorkspaceFacts {
 // readsAs is a key with each letter that reads as a digit made that digit.
 var readsAs = strings.NewReplacer("O", "0", "I", "1", "S", "5", "B", "8", "Z", "2").Replace
 
-// plainName is a name without its letter case and spacing.
-func plainName(s string) string { return strings.ToLower(strings.Join(strings.Fields(s), " ")) }
+// plainName is a name without its letter case, its spacing and what no
+// reader sees in it: joiners, which a new name may hold, and blank letters.
+func plainName(s string) string {
+	s = strings.Map(func(r rune) rune {
+		if unicode.In(r, unicode.Cf, unicode.Other_Default_Ignorable_Code_Point) {
+			return -1
+		}
+		return r
+	}, s)
+	return strings.ToLower(strings.Join(strings.Fields(s), " "))
+}
 
 // oneApart reports whether one character changed, added or left out makes
 // a of b. Keys are ASCII.
