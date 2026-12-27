@@ -1,7 +1,7 @@
 // Critique C-22: a link opened while signed out says, on the sign-in page,
 // what waits there, so it does not read like a session that timed out.
 import { describe, expect, it } from 'vitest'
-import { nextText } from './Login'
+import { nextText, safeNext } from './Login'
 
 describe('nextText', () => {
   it('names an approval link’s code, written as the device shows it', () => {
@@ -19,5 +19,16 @@ describe('nextText', () => {
     expect(nextText('/')).toBe('')
     expect(nextText('/w/PA/board')).toBe('')
     expect(nextText('/p/not-a-key')).toBe('')
+  })
+})
+
+describe('safeNext', () => {
+  it('keeps a path of this site, with its search and its place on the page', () => {
+    for (const p of ['/', '/w/PA/board?view=all', '/t/PA-1#e_1', '/d/PA-D16', '/docs?q=a%5Cb']) expect(safeNext(p)).toBe(p)
+  })
+
+  it('goes to the Dashboard for a path a browser reads as another site, or cannot read', () => {
+    for (const p of [null, '', 'w/PA', 'https://evil.invalid/x', 'javascript:alert(1)', '//evil.invalid/x', '/\\evil.invalid/x', '/\t/evil.invalid/x', '/\n/evil.invalid/x', '/.//evil.invalid/x', '/\\['])
+      expect(safeNext(p), JSON.stringify(p)).toBe('/')
   })
 })

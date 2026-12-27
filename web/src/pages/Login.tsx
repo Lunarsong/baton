@@ -31,9 +31,19 @@ export function nextText(next: string): string {
   return ''
 }
 
-/** A next path that stays on this site. */
-function safeNext(next: string | null): string {
-  return next && next.startsWith('/') && !next.startsWith('//') ? next : '/'
+/**
+ * A next path that stays on this site, else the Dashboard. The path is read as
+ * a browser reads it: "/\host" and "/<tab>/host" name another site too, and a
+ * move there fails and leaves the page empty.
+ */
+export function safeNext(next: string | null): string {
+  if (!next?.startsWith('/')) return '/'
+  try {
+    const u = new URL(next, 'http://next.invalid')
+    return u.origin === 'http://next.invalid' && !u.pathname.startsWith('//') ? u.pathname + u.search + u.hash : '/'
+  } catch {
+    return '/'
+  }
 }
 
 export function LoginPage() {
