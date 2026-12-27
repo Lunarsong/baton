@@ -44,6 +44,12 @@ func (s script) text(tag string, n int) string {
 	return string(r[:n])
 }
 
+// called is text for a workspace's name, which holds no control character: a
+// quote stands in for each.
+func (s script) called(tag string, n int) string {
+	return strings.ReplaceAll(s.text(tag, n), "\x01", "\"")
+}
+
 // long is a 40-character handle, host label or role label: their patterns
 // are Latin.
 func long(tag string) string { return tag + strings.Repeat("x", 40-len(tag)) }
@@ -100,7 +106,7 @@ func newLimits(t *testing.T, w *apitest.World) *limits {
 	lead := w.Lead()
 	for i := 0; i < 48; i++ {
 		key := fmt.Sprintf("WS%08d", i)
-		lead.Call("workspace.create", nil, body{"key": key, "name": scripts[i%3].text(fmt.Sprintf("n%02d", i), 80), "admin": "lead"}).
+		lead.Call("workspace.create", nil, body{"key": key, "name": scripts[i%3].called(fmt.Sprintf("n%02d", i), 80), "admin": "lead"}).
 			WantStatus(t, http.StatusCreated)
 		g.keys = append(g.keys, key)
 	}

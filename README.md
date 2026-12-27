@@ -54,6 +54,8 @@ One read runs at most `--read-timeout` seconds (5 unless set, 1 to 60), then ans
 
 On SQLite the server's reads can map the database file into memory, up to `--sqlite-map` MB of it (0 to 2047; 1024 on macOS unless set, elsewhere 0, which maps none). A Mac short of memory then keeps the parts in use, where it drops parts read without a map within seconds and each Dashboard waits for the disk. The mapped parts are in memory once, and the system takes them back when it needs to, but the server's resident size (`ps`'s `rss`) counts them once for each of its eight read connections, so it can show several times the file's size. If the disk fails, or another program cuts the file short, under a mapped part, the server stops instead of answering an error; `--sqlite-map 0` maps none.
 
+At each start the server reads the SQLite database file into memory once, beside its first requests, so that the first Dashboard does not wait for the disk at every part it reads: up to 1 GB of it, from its beginning. A Mac short of memory can drop within seconds the parts no read has mapped by then. The log says how much and how long: `msg="database file read into memory" read_bytes=231211008 of_bytes=231211008 ms=80`.
+
 The server's log notes each request that runs longer than 500 ms in one line, with its operation, status, duration in milliseconds, the workspace key its path names, the caller's kind and how many milliseconds its reads waited for a reader connection: `msg="slow request" op=board.get status=200 ms=612 workspace=PA caller=person pool_ms=0`. The caller's kind is `person` (a web session), `agent` (an agent's session or connection token), `cli` (a person's CLI session or personal token) or `anonymous` (no credential, one that identified nobody, a link, or an enrolment code or request). `pool_ms` is the time the request's read transactions took to begin, which is the wait for one of the read pool's connections (on PostgreSQL, with its `BEGIN`'s round trip), a long read's wait for its turn included; it does not count the reads that identify the caller, and a write's is 0. A `status` of 499 is a caller that left before its answer, as one that leaves a page does to its long read. A `needs.get`'s line ends with what it asked for: its `fields`, `section` and `limit`, `""` or 0 for one it left out, so `fields="" section=""` is the whole Dashboard's read and `fields=counts` the count an open page asks for every 15 s. The line holds no id, path or text. Reads that wait by design are left out: a request whose `wait` is above 0, or left out where the operation's `wait` defaults above 0 (`event.list`), and an event stream.
 
 ## Builds for Linux, Windows and macOS
@@ -155,6 +157,14 @@ baton call provision.connection_add --body '{"idempotency_key":"PA:provision:box
 ```
 
 A human approves a proposal on its card (`/p/PA-P3`, or under *Approve* in the Dashboard's *Decisions*), which sends the proposed operation with the body exactly as shown; *Deny* takes a reason the agent reads. `proposal.collect` hands the proposer the enrolment code of a `connection.add` it proposed, once, within an hour of the approval. Grants live under `/w/PA/admin/grants`: the switch, the ceiling, each use ("box-m for impl-4 · by coord-1 under G3") and *Revoke*, with "also revoke what it made" ticked. Nothing here passes the human-only floor: an agent sending the operation with a proposal gets `403 human_only`.
+
+**Proposing a workspace.** Only a person who runs the server makes a workspace, so an agent that needs one proposes it, in a workspace it shares with such a person, whom it names as the new one's admin; it doesn't ask in chat:
+
+```sh
+baton call proposal.create ws=PA --body '{"idempotency_key":"PA:propose:PORT","operation":"workspace.create","body":{"key":"PORT","name":"The port","admin":"lead"},"reason":"The port needs its own board: 14 tickets, two agents."}'
+```
+
+That person alone approves it, and the card says when the key is used already or looks like another's. Approving makes the workspace with the Basic workflow and that one member; the page then offers to add the agent. An agent proposes at most three workspaces in 24 hours. If `proposal.get` shows `approver_gone`, no one can approve it any more: withdraw it and propose it again, naming another person.
 
 **Proposing a move it may not make.** A move along a human-only edge (Basic's backlog to wont-fix, say) is refused to an agent with `403 human_only`, whose fix gives the `proposal.create` line for that move. With the `propose` scope the agent proposes it, waits once, and reads whether a person approved or denied it:
 

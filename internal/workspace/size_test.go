@@ -38,6 +38,12 @@ func (s script) text(tag string, n int) string {
 	return string(r[:n])
 }
 
+// called is text for a workspace's name, which holds no control character: a
+// quote stands in for each.
+func (s script) called(tag string, n int) string {
+	return strings.ReplaceAll(s.text(tag, n), "\x01", "\"")
+}
+
 // long is a 40-character handle, host label or role label: their patterns
 // are Latin.
 func long(tag string) string { return tag + strings.Repeat("x", 40-len(tag)) }
@@ -101,10 +107,10 @@ func goldenSizes(t *testing.T, engine store.Engine, s script) {
 	agent := w.Agent(agentHandle, long("box-"), long("role-"))
 
 	key, key2 := "ABCDEFGHIJ", "ABCDEFGHIK"
-	body := map[string]any{"idempotency_key": strings.Repeat("k", 128), "key": key, "name": s.text("n", 80), "admin": handles[0]}
+	body := map[string]any{"idempotency_key": strings.Repeat("k", 128), "key": key, "name": s.called("n", 80), "admin": handles[0]}
 	acks["workspace.create"] = lead.Call("workspace.create", nil, body).WantStatus(t, http.StatusCreated)
 	acks["workspace.create replayed"] = lead.Call("workspace.create", nil, body).WantStatus(t, http.StatusOK)
-	lead.Call("workspace.create", nil, map[string]any{"key": key2, "name": s.text("m", 80), "admin": handles[0]}).WantStatus(t, http.StatusCreated)
+	lead.Call("workspace.create", nil, map[string]any{"key": key2, "name": s.called("m", 80), "admin": handles[0]}).WantStatus(t, http.StatusCreated)
 
 	a0 := admins[0]
 	for i := 1; i < 6; i++ {

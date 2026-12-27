@@ -169,7 +169,7 @@ func listsAtLimits(t *testing.T, engine store.Engine, s script) {
 	keys := []string{apitest.PA}
 	for i := 0; i < 26; i++ {
 		key := fmt.Sprintf("W%09d", i)
-		lead.Call("workspace.create", nil, map[string]any{"key": key, "name": s.text(fmt.Sprintf("n%02d", i), 80), "admin": "lead"}).
+		lead.Call("workspace.create", nil, map[string]any{"key": key, "name": s.called(fmt.Sprintf("n%02d", i), 80), "admin": "lead"}).
 			WantStatus(t, http.StatusCreated)
 		lead.Call("member.add", apitest.P{"ws": key}, map[string]any{"handle": h, "access": "member", "roles": roles}).
 			WantStatus(t, http.StatusCreated)
@@ -195,7 +195,7 @@ func listsAtLimits(t *testing.T, engine store.Engine, s script) {
 	}
 	var full api.WorkspaceGetOut
 	member.Call("workspace.get", apitest.P{"ws": keys[1]}, nil).WantStatus(t, http.StatusOK).JSON(t, &full)
-	if full.Workspace.Name != s.text("n00", 80) || full.Workspace.Membership == nil || len(full.Workspace.Membership.Roles) != 20 {
+	if full.Workspace.Name != s.called("n00", 80) || full.Workspace.Membership == nil || len(full.Workspace.Membership.Roles) != 20 {
 		t.Errorf("workspace.get of %s: name %q, membership %+v", keys[1], full.Workspace.Name, full.Workspace.Membership)
 	}
 }

@@ -124,8 +124,9 @@ var guardProposalAsker = guard.Declare("proposal_asker",
 func approverRows(ctx context.Context, q store.Queryer, actor string, human bool, ws, now int64) ([]api.OwedRow, map[string]proposalAsker, error) {
 	askers := map[string]proposalAsker{}
 	var access, arcs, labels string
-	err := q.QueryRowContext(ctx, `SELECT m.access, m.arcs, COALESCE(m.role_labels, '[]') FROM membership m JOIN actor a ON a.id = m.actor_id
-		WHERE m.workspace_id = ? AND m.actor_id = ? AND a.disabled_at IS NULL`, ws, actor).Scan(&access, &arcs, &labels)
+	var operator int64
+	err := q.QueryRowContext(ctx, `SELECT m.access, m.arcs, COALESCE(m.role_labels, '[]'), a.operator FROM membership m JOIN actor a ON a.id = m.actor_id
+		WHERE m.workspace_id = ? AND m.actor_id = ? AND a.disabled_at IS NULL`, ws, actor).Scan(&access, &arcs, &labels, &operator)
 	if store.IsNoRows(err) {
 		return nil, nil, nil
 	}
@@ -141,6 +142,12 @@ func approverRows(ctx context.Context, q store.Queryer, actor string, human bool
 	if human {
 		if arcs == core.ArcsEdit {
 			agentOps = []string{arcsMove, focusChange}
+		}
+		// The operator a new workspace's proposal names as admin approves
+		// it, whatever their access where it was proposed (namedAdmin);
+		// approvable keeps it for them alone.
+		if operator == 1 {
+			agentOps = append(agentOps, workspaceCreate)
 		}
 	} else {
 		// An agent is owed the approval table's operations that a live

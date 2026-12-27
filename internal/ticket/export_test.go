@@ -141,3 +141,11 @@ func StandsOn(wc *workflow.Config, states ...string) string {
 	}
 	return ""
 }
+
+// SetProjectPageBudget has a page of projects hold n bytes, for a test of
+// one that is full; the func it returns puts ProjectPageBudget back.
+func SetProjectPageBudget(n int) (restore func()) {
+	was := projectPageBudget
+	projectPageBudget = n
+	return func() { projectPageBudget = was }
+}

@@ -84,7 +84,7 @@ export function arcsLevel(access: string | undefined, arcs: string | undefined):
   return arcs === 'propose' ? 'propose' : 'none'
 }
 
-/** One arc as the Arcs page reads it: its row from ticket.list, and from ticket.get its rollup, parent and last change. */
+/** One arc as the Arcs page reads it: its row from ticket.list, whose project block has its rollup, parent and last change. */
 export interface ArcInfo {
   key: string
   title: string
@@ -92,7 +92,7 @@ export interface ArcInfo {
   category: string
   createdBy?: { handle: string; kind: string }
   parent?: string
-  /** The nearest arc above it, past a parent that isn't an arc (arcAbove); the walks up go by it, as the claim check's does. */
+  /** The nearest arc above it, past a parent that isn't an arc (the row's arc); the walks up go by it, as the claim check's does. */
   above?: string
   changedAt?: number
   rollup?: Rollup
@@ -108,7 +108,7 @@ export interface ArcInfo {
   plan?: PlanTally & { by?: string }
   /** A done or dropped arc's entry into its state, and who moved it there (the row's state_entered_at and state_entered_by). */
   finished?: { at: number; by?: string }
-  /** What changed on it since the viewer last opened it (ticket.get's since_seen, R410); none before a first look. */
+  /** What changed on it since the viewer last opened it (since_seen, R410); none before a first look. */
   since?: SinceSeen
 }
 
@@ -195,20 +195,6 @@ export function countsIn(focus: Focus, key: string, parentOf: (key: string) => s
     if (lane) return lane
   }
   return 'later'
-}
-
-/**
- * The nearest arc above a ticket whose parent is parent, as the claim
- * check walks it (internal/ticket/arcs.go, Above): the parent when it is an
- * arc, else the first arc past the tickets that aren't arcs; undefined when
- * none is, or after 100 steps, the server's bound (review 44).
- */
-export function arcAbove(parent: string | undefined, isArc: (key: string) => boolean, parentOf: (key: string) => string | undefined): string | undefined {
-  for (let steps = 0; parent && steps < 100; steps++) {
-    if (isArc(parent)) return parent
-    parent = parentOf(parent)
-  }
-  return undefined
 }
 
 /**

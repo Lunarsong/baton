@@ -117,6 +117,9 @@ type Store struct {
 	gate chan struct{}
 	// connects counts connections opened to the server (PostgreSQL only).
 	connects atomic.Int64
+	// lockTimeout and nonDurable are Options', for a connection of Warm's.
+	lockTimeout time.Duration
+	nonDurable  bool
 	// backupKeep and backupFreeRatio are Options' backup settings.
 	backupKeep      int
 	backupFreeRatio float64
@@ -149,7 +152,7 @@ func Open(ctx context.Context, o Options) (*Store, error) {
 	if err != nil {
 		return nil, err
 	}
-	s.dsn = o.DSN
+	s.dsn, s.lockTimeout, s.nonDurable = o.DSN, o.LockTimeout, o.NonDurable
 	s.backupKeep, s.backupFreeRatio = o.BackupKeep, o.BackupFreeRatio
 	if s.log = o.Logger; s.log == nil {
 		s.log = slog.Default()

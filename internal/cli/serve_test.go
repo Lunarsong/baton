@@ -127,6 +127,12 @@ func TestServeAnswersHealthzAndRefusesASecond(t *testing.T) {
 		if code, body := get(first.url + "/v1/no-such-thing"); code != 404 || !strings.Contains(body, `"code":"not_found"`) {
 			t.Fatalf("an unknown path: %d %s", code, body)
 		}
+		// On SQLite a start reads the database file into memory once (BAT-293).
+		for warmed := eng != store.SQLite; !warmed; time.Sleep(20 * time.Millisecond) {
+			if warmed = strings.Contains(first.stderr.String(), `msg="database file read into memory" read_bytes=`); !warmed && time.Now().After(deadline) {
+				t.Fatalf("the database file was not read into memory: %s", first.stderr.String())
+			}
+		}
 
 		second := serve(t, args)
 		select {

@@ -61,7 +61,7 @@ var plan = map[string]planOp{
 	"agent.update":         {"PATCH", "/v1/agents/{handle}", registry.Web, registry.Operator, []string{"agent.updated", "credential.revoked", "session.ended"}},
 	"password.link_accept": {"POST", "/v1/password-links/accept", registry.Link, registry.Self, []string{"person.password_changed", "session.started"}},
 
-	"workspace.create":  {"POST", "/v1/workspaces", registry.Web, registry.Operator, []string{"workspace.created", "config.changed", "member.added"}},
+	"workspace.create":  {"POST", "/v1/workspaces", registry.Web, registry.Operator, []string{"workspace.created", "config.changed", "member.added", "proposal.approved"}},
 	"workspace.archive": {"POST", "/v1/workspaces/{ws}/archive", registry.Web, registry.Operator, []string{"workspace.archived", "session.ended", "claim.revoked", "claim.expired"}},
 	"workspace.restore": {"POST", "/v1/workspaces/{ws}/restore", registry.Web, registry.Operator, []string{"workspace.restored"}},
 	"workspace.list":    {"GET", "/v1/workspaces", readCreds, registry.Viewer, nil},
@@ -330,7 +330,7 @@ var (
 	// approves by sending them with "proposal" (follow-up plan, section 4):
 	// the admin operations, item.update (BAT-65), ticket.transition
 	// (BAT-42) and focus.change (arcs plan, section 2).
-	proposable = []string{"arcs.move", "agent.create", "member.add", "member.update", "member.remove", "connection.add", "connection.update",
+	proposable = []string{"arcs.move", "agent.create", "workspace.create", "member.add", "member.update", "member.remove", "connection.add", "connection.update",
 		"connection.revoke", "config.change", "template.edit", "lint_allow.add", "item.update", "ticket.transition", "focus.change",
 		// doc.save (design-docs plan, section 2): an agent's edit is a
 		// proposal, approved by sending doc.save with it.

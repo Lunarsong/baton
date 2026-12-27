@@ -20,9 +20,11 @@ import { ItemProposal } from './ItemProposal'
 import { MoveProposal } from './MoveProposal'
 import { ArcsProposal, tickedMoves } from './ArcsProposal'
 import { DocSaveProposal } from './DocSaveProposal'
+import { WorkspaceProposal, WsKey } from './WorkspaceProposal'
 import { proposalLink } from '../../lib/docProposal'
 import { proposalHeading, scopesWas } from '../../lib/proposalWhy'
-import { ApprovalWhy } from './ApprovalWhy'
+import { newWorkspace, workspaceDenial, workspaceStop } from '../../lib/newWorkspace'
+import { ApprovalWhy, whole } from './ApprovalWhy'
 import { bodyCut, bodyFields, confirmWords, FIELD_WORDS, focusFields, leftText, operationLabel, paramsText, POWER_WORDS, powerName, proposalApproveProblem, proposalChanges, SCOPE_WORDS, sortScopes, type MoveConfirm } from '../../lib/approvals'
 import { Checkbox } from '../../ui/Check'
 import { cx } from '../../lib/cx'
@@ -48,6 +50,9 @@ export interface ProposalDraft {
 
 /** A fresh draft: '' in a batch, where a card chooses; 'approve' or 'deny' on /p/:key (ruling R92). */
 export const newProposalDraft = (choice: ProposalDraft['choice'] = ''): ProposalDraft => ({ choice, reason: '' })
+
+/** A draft with this choice; a denial of a workspace no one can approve starts with the reason why. */
+export const chooseFor = (p: ProposalView, dr: ProposalDraft, choice: ProposalDraft['choice']): ProposalDraft => ({ ...dr, choice, reason: choice === 'deny' ? dr.reason || workspaceDenial(p) : dr.reason })
 
 export interface ProposalCardProps {
   p: ProposalView
@@ -77,9 +82,9 @@ export interface ProposalCardProps {
   asks?: MoveConfirm[]
 }
 
-/** Whether a pending proposal can be approved at all: not stale, its proposer still there. */
-export function approvable(p: Pick<ProposalView, 'stale' | 'proposer_gone'>): boolean {
-  return !p.stale && !p.proposer_gone
+/** Whether a pending proposal can be approved at all: not stale, its proposer still there, and a new workspace's admin there and its key free. */
+export function approvable(p: ProposalView): boolean {
+  return !p.stale && !p.proposer_gone && !workspaceStop(p)
 }
 
 /** A proposal's state now: a pending one past its expiry is expired. */
@@ -94,6 +99,7 @@ export function proposalProblem(p: ProposalView, dr: ProposalDraft, now: number)
   if (dr.choice === 'deny') return dr.reason.trim() ? '' : 'Say why: the proposer is shown it.'
   if (p.stale) return 'It is stale: approving would apply nothing. Deny it, and ask for a fresh proposal.'
   if (p.proposer_gone) return 'Its proposer is no longer active, so it cannot be approved. Deny it.'
+  if (workspaceStop(p)) return workspaceStop(p)
   if (p.operation === 'arcs.move' && p.arcs && tickedMoves(p.arcs, dr.skip).length === 0) return 'Tick at least one move, or deny it.'
   return ''
 }
@@ -121,6 +127,7 @@ export function ProposalFacts({ p, now, linkKey = false }: { p: ProposalView; no
       <Badge {...stateLook(state)}>{state}</Badge>
       {p.stale && <Badge tone="warning">stale</Badge>}
       {p.proposer_gone && open && <Badge tone="warning">proposer gone</Badge>}
+      {p.approver_gone && open && <Badge tone="warning">approver gone</Badge>}
       {open && <span className={cx(d.muted, d.nowrap)}>{leftText(p.expires_at, now)}</span>}
     </>
   )
@@ -155,7 +162,7 @@ export function ProposalCard({ p, draft, onDraft, now, locked, focused, result, 
   // Approving is the Send bar's on a page and in place; a batch's card chooses.
   const barSends = mode !== 'batch'
   useDenyFocus(root, barSends && open && draft.choice === 'deny')
-  const bar = typeof footer === 'function' ? footer(open && barSends ? <DenyChoice choice={draft.choice} canApprove={approvable(p) && !cannotApprove} locked={locked} onChoice={(choice) => set({ choice })} /> : null) : footer
+  const bar = typeof footer === 'function' ? footer(open && barSends ? <DenyChoice choice={draft.choice} canApprove={approvable(p) && !cannotApprove} locked={locked} onChoice={(choice) => onDraft(chooseFor(p, draft, choice))} /> : null) : footer
 
   return (
     <>
@@ -177,7 +184,7 @@ export function ProposalCard({ p, draft, onDraft, now, locked, focused, result, 
         {open && !mayNot && <ApprovalWhy p={p} />}
         {open && mayNot && (
           <Alert tone="neutral" role="none" testid="proposal-cannot-approve">
-            {mayNot}
+            {whole(mayNot, p.proposed.by?.handle, newWorkspace(p)?.admin)}
           </Alert>
         )}
         <p className={s.sub}>
@@ -197,6 +204,12 @@ export function ProposalCard({ p, draft, onDraft, now, locked, focused, result, 
         {p.proposer_gone && open && (
           <Alert tone="warning" role="alert" testid="proposal-proposer-gone" title="Its proposer is no longer active.">
             <p>{actorShort(p.proposed.by)} is disabled, no longer a member here, or has no live connection with the propose permission, so this cannot be approved. Deny it to clear it.</p>
+          </Alert>
+        )}
+
+        {p.workspace_facts?.key_in_use && open && (
+          <Alert tone="warning" role="alert" testid="proposal-key-used" title={<><WsKey>{newWorkspace(p)?.key}</WsKey> is already used.</>}>
+            <p>{whole(workspaceStop(p), p.proposed.by?.handle)}</p>
           </Alert>
         )}
 
@@ -286,6 +299,7 @@ export function ProposalCard({ p, draft, onDraft, now, locked, focused, result, 
           </>
         )}
 
+        {p.operation === 'workspace.create' && <WorkspaceProposal p={p} open={open} Title={PartTitle} />}
         {p.operation === 'template.edit' && <TemplateProposal ws={p.params?.ws} tkey={p.params?.key} body={p.body} Title={PartTitle} />}
         {p.operation === 'lint_allow.add' && <AllowProposal body={p.body} Title={PartTitle} />}
         {p.operation === 'item.update' && <ItemProposal tkey={p.params?.key} id={p.params?.id} body={p.body} open={open} Title={PartTitle} />}
@@ -294,7 +308,7 @@ export function ProposalCard({ p, draft, onDraft, now, locked, focused, result, 
         {p.operation === 'arcs.move' && p.arcs && (
           <ArcsProposal arcs={p.arcs} skip={draft.skip} onSkip={(skip) => set({ skip })} open={open} locked={locked} Title={PartTitle} />
         )}
-        {fields.length > 0 && p.operation !== 'doc.save' && p.operation !== 'template.edit' && p.operation !== 'lint_allow.add' && p.operation !== 'item.update' && p.operation !== 'ticket.transition' && p.operation !== 'arcs.move' && (
+        {fields.length > 0 && p.operation !== 'workspace.create' && p.operation !== 'doc.save' && p.operation !== 'template.edit' && p.operation !== 'lint_allow.add' && p.operation !== 'item.update' && p.operation !== 'ticket.transition' && p.operation !== 'arcs.move' && (
           <>
             <PartTitle className={s.partTitle}>{p.operation === 'config.change' ? 'Sent with it' : 'What it sends'}</PartTitle>
             <dl className={s.factsDl} data-testid="proposal-fields">
@@ -360,7 +374,7 @@ export function ProposalCard({ p, draft, onDraft, now, locked, focused, result, 
               <Button aria-pressed={draft.choice === 'approve'} disabled={locked || !approvable(p) || !!proposalApproveProblem(p)} onClick={() => set({ choice: draft.choice === 'approve' ? '' : 'approve' })} data-testid="choose-approve">
                 Approve
               </Button>
-              <Button data-tone="danger" aria-pressed={draft.choice === 'deny'} disabled={locked} onClick={() => set({ choice: draft.choice === 'deny' ? '' : 'deny' })} data-testid="choose-deny">
+              <Button data-tone="danger" aria-pressed={draft.choice === 'deny'} disabled={locked} onClick={() => onDraft(chooseFor(p, draft, draft.choice === 'deny' ? '' : 'deny'))} data-testid="choose-deny">
                 Deny
               </Button>
             </div>

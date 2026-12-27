@@ -1,6 +1,7 @@
 package attach_test
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"math"
@@ -66,8 +67,12 @@ func TestAdminStorage(t *testing.T) {
 			for f := []rune(scripts[i%3]); len(name) < 80; {
 				name = append(name, f[len(name)%len(f)])
 			}
-			w.lead.Call("workspace.create", nil, body{"key": fmt.Sprintf("WS%08d", i), "name": string(name), "admin": "lead"}).
-				WantStatus(t, http.StatusCreated)
+			key := fmt.Sprintf("WS%08d", i)
+			w.lead.Call("workspace.create", nil, body{"key": key, "name": key, "admin": "lead"}).WantStatus(t, http.StatusCreated)
+			// A new name holds no control character; one made by an older build may.
+			if _, err := w.Store().W.ExecContext(context.Background(), "UPDATE workspace SET name = ? WHERE key = ?", string(name), key); err != nil {
+				t.Fatal(err)
+			}
 		}
 		seen, pages, largest, cut := map[string]int{}, []int{}, 0, 0
 		total := 0

@@ -101,7 +101,7 @@ func TestUnknownSchemaRefused(t *testing.T) {
 			t.Errorf("the tables changed:\nbefore %s\nafter  %s", before, after)
 		}
 
-		fresh := testenv.Open(t, eng)
+		fresh := testenv.OpenEmpty(t, eng)
 		must(t, fresh.CheckSchema(ctx))
 	})
 }

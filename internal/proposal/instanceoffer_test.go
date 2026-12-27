@@ -33,6 +33,10 @@ func TestInstanceProposalNotOffered(t *testing.T) {
 				created++
 				return nil, body{"handle": fmt.Sprintf("helper-%d", created)}
 			},
+			"workspace.create": func(*apitest.Client) (map[string]string, body) {
+				created++
+				return nil, newSpace(fmt.Sprintf("NEW%d", created), "New port", apitest.LeadHandle)
+			},
 			"connection.add": func(by *apitest.Client) (map[string]string, body) {
 				return map[string]string{"handle": by.Handle}, body{"host_label": "box-new", "workspaces": []string{apitest.PA},
 					"scopes": []string{"read", "write"}, "responsible": apitest.LeadHandle}

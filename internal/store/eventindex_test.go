@@ -148,7 +148,7 @@ func TestEventQueryScan(t *testing.T) {
 // TestEventObjectIndex asks SQLite itself: with the bare type it takes
 // event_type, and with type || ” event_object, in each form the source uses.
 func TestEventObjectIndex(t *testing.T) {
-	st := testenv.Open(t, store.SQLite)
+	st := testenv.OpenEmpty(t, store.SQLite)
 	for _, form := range []string{
 		`SELECT seq, payload FROM event WHERE workspace_id = 1 AND object_id = 'a' AND %s = 'x' ORDER BY seq DESC`,
 		`SELECT seq FROM event WHERE workspace_id = 1 AND object_id = 'a' AND %s = 'x' ORDER BY seq LIMIT 1`,

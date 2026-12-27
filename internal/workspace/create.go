@@ -4,10 +4,14 @@ import (
 	"baton/internal/lint"
 	"fmt"
 	"strings"
+	"unicode"
 
 	"baton/internal/api"
 	"baton/internal/core"
+	"baton/internal/guard"
 	"baton/internal/problem"
+	"baton/internal/registry"
+	"baton/internal/store"
 	"baton/internal/workflow"
 )
 
@@ -94,7 +98,7 @@ func (Maker) KeyTaken(c *core.Cmd, key string) (bool, error) {
 
 // KeyRules adds to v the rules a new workspace's key and name break,
 // naming the body's fields: the key's pattern, that no workspace has it,
-// and a name that is not blank.
+// and a name that is not blank and hides no character (hiddenIn).
 func (Maker) KeyRules(v *core.Violations, keyField, nameField, key, name string, taken bool) {
 	switch {
 	case !keyPattern.MatchString(key):
@@ -107,6 +111,68 @@ func (Maker) KeyRules(v *core.Violations, keyField, nameField, key, name string,
 	if strings.TrimSpace(name) == "" {
 		v.Add(problem.Validation(nameField, "A workspace needs a name."))
 	}
+	if r, hidden := hiddenIn(name); hidden && !guardNameHidden.Off() {
+		p := problem.Validation(nameField, fmt.Sprintf("The name holds the character U+%04X, which a reader does not see and which could make it read as another name.", r))
+		p.Fix = "Write the name without it."
+		v.Add(p)
+	}
+}
+
+var guardNameHidden = guard.Declare("workspace_name_hidden",
+	"a workspace's name may hold characters a reader does not see, so it may read as another workspace's")
+
+// hiddenIn returns the first character of a workspace's name that a reader
+// does not see and that could make the name read otherwise: a control
+// character, a formatting one (Unicode's category Cf: the soft hyphen,
+// zero-width spaces, bidi marks, overrides and isolates, tag characters),
+// or a blank letter. The joiners U+200C and U+200D stay allowed: emoji and
+// some scripts need them.
+func hiddenIn(name string) (rune, bool) {
+	for _, r := range name {
+		if unicode.IsControl(r) || unicode.Is(unicode.Cf, r) && r != 0x200c && r != 0x200d || strings.ContainsRune(blankLetters, r) {
+			return r, true
+		}
+	}
+	return 0, false
+}
+
+// blankLetters are drawn as nothing though Unicode counts them as letters
+// or symbols: the Hangul fillers, and braille's cell without dots.
+const blankLetters = "\u115f\u1160\u3164\uffa0\u2800"
+
+// checkProposed checks a proposal of workspace.create when it is filed. It
+// tells the agent no more of the instance than it needs to file one that
+// can be approved (finding r-24):
+//   - its admin, who alone approves it, is one who may
+//     (core.WorkspaceApprover). Any other handle gets one answer, whether
+//     or not it names anyone;
+//   - its key is refused as used only when the agent's own session reaches
+//     the workspace that has it. The approver's card says the rest.
+func checkProposed(c *core.Cmd, in any) ([]*problem.Problem, error) {
+	b := &in.(*api.WorkspaceCreateIn).Body
+	var ws int64
+	err := c.Q.QueryRowContext(c.Ctx, `SELECT w.id FROM workspace w JOIN membership m ON m.workspace_id = w.id
+		WHERE w.key = ? AND m.actor_id = ? AND w.archived_at IS NULL`, b.Key, c.Actor.ID).Scan(&ws)
+	if err != nil && !store.IsNoRows(err) {
+		return nil, err
+	}
+	var v core.Violations
+	Maker{}.KeyRules(&v, "key", "name", b.Key, b.Name, err == nil && core.Reaches(c.Actor, ws, registry.Read))
+	var out []*problem.Problem
+	for _, p := range v.Problems() {
+		out = append(out, core.OnApproval(p))
+	}
+	approver, err := core.WorkspaceApprover(c.Ctx, c.Q, c.WS, b.Admin)
+	if err != nil {
+		return nil, err
+	}
+	if approver == "" {
+		p := problem.InvalidReference(fmt.Sprintf("%s can't approve a new workspace from %s. The admin is the person who approves it: one who runs this server and is a member of %s.", b.Admin, c.WSKey, c.WSKey),
+			fmt.Sprintf("Name such a person as body.admin; if you don't know who runs this server, ask %s's admin.", c.WSKey))
+		p.Field = "admin"
+		out = append(out, p)
+	}
+	return out, nil
 }
 
 // Make makes a workspace with the Basic config in c, recorded as by, and

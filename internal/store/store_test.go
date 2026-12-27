@@ -87,7 +87,7 @@ func insertEvent(t *testing.T, st *store.Store, seq int64) {
 // marker's shape (H1 17 to 20).
 func TestEventsAppendOnly(t *testing.T) {
 	testenv.ForEach(t, func(t *testing.T, eng store.Engine) {
-		st := testenv.Open(t, eng)
+		st := testenv.OpenEmpty(t, eng)
 		insertEvent(t, st, 1)
 		insertEvent(t, st, 2)
 		refused := func(what, q string) {
@@ -173,7 +173,7 @@ var unversioned = map[string]bool{
 // checked too.
 func TestEveryMutableTableHasVersion(t *testing.T) {
 	testenv.ForEach(t, func(t *testing.T, eng store.Engine) {
-		s := describe(t, testenv.Open(t, eng))
+		s := describe(t, testenv.OpenEmpty(t, eng))
 		if len(s) < 15 {
 			t.Fatalf("only %d tables: %v", len(s), keys(s))
 		}
@@ -196,9 +196,9 @@ func TestEveryMutableTableHasVersion(t *testing.T) {
 // Both engines produce the same tables, columns (name, type and nullability),
 // indexes and uniqueness rules after migrating (plan section 3).
 func TestSchemaSameOnBothEngines(t *testing.T) {
-	lite := describe(t, testenv.Open(t, store.SQLite))
+	lite := describe(t, testenv.OpenEmpty(t, store.SQLite))
 	testenv.NeedPG(t)
-	pg := describe(t, testenv.Open(t, store.Postgres))
+	pg := describe(t, testenv.OpenEmpty(t, store.Postgres))
 	if a, b := strings.Join(keys(lite), ","), strings.Join(keys(pg), ","); a != b {
 		t.Fatalf("tables differ:\nsqlite:   %s\npostgres: %s", a, b)
 	}
@@ -371,7 +371,7 @@ func describe(t *testing.T, st *store.Store) map[string]*table {
 // does, but what follows one that is not. An empty stream gives 0.
 func TestSeqBefore(t *testing.T) {
 	testenv.ForEach(t, func(t *testing.T, eng store.Engine) {
-		st := testenv.Open(t, eng)
+		st := testenv.OpenEmpty(t, eng)
 		if seq, err := store.SeqBefore(ctx, st.R, 0, 1); err != nil || seq != 0 {
 			t.Fatalf("an empty stream: %d, %v; want 0", seq, err)
 		}

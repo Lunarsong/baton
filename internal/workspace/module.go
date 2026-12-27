@@ -26,6 +26,7 @@ func Module() deps.Module {
 
 func bind(r *registry.Registry, _ deps.Deps) {
 	core.BindWrite(r, "workspace.create", createHandler())
+	core.UseProposedCheck("workspace.create", checkProposed)
 	core.BindRead(r, "workspace.list", listWorkspaces)
 	core.BindRead(r, "workspace.get", getWorkspace)
 	core.BindRead(r, "config.get", getConfig)

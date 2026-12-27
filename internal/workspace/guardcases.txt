@@ -136,3 +136,7 @@ fail postgres floor_warning ./internal/workspace TestValidateWarnsFloorLowered
 # workspace, as pick-up judges it.
 fail sqlite member_live_connection ./internal/workspace TestMemberLiveConnection
 fail postgres member_live_connection ./internal/workspace TestMemberLiveConnection
+
+# BAT-4: a workspace's name hides no character, however it is made.
+fail sqlite workspace_name_hidden ./internal/workspace TestWorkspaceNameHidden
+fail postgres workspace_name_hidden ./internal/workspace TestWorkspaceNameHidden

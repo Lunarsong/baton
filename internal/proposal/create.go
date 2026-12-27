@@ -189,6 +189,12 @@ func (m *module) creating(prefix string) core.Write[api.ProposalCreateIn, create
 			if p != nil {
 				ct.probs = append(ct.probs, p)
 			}
+			if p, err = tooManyWorkspaces(c, spec.Name); err != nil {
+				return nil, err
+			}
+			if p != nil {
+				ct.probs = append(ct.probs, p)
+			}
 			// The operation's own rules over its input, as its approval
 			// will run them (R158).
 			if check := core.ProposedCheckFor(spec.Name); check != nil && !guardProposedRules.Off() {

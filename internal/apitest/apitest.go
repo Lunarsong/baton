@@ -213,6 +213,9 @@ func start(t testing.TB, engine store.Engine, real bool, opts []Option) *World {
 	for _, f := range o.config {
 		f(&cfg)
 	}
+	if cfg.Engine() == string(store.SQLite) {
+		testenv.MigratedSQLite(t, cfg.DSN())
+	}
 	fake := clock.NewFake(clock.TestEpoch)
 	w := &World{T: t, Engine: engine, URL: url, ws: map[string]int64{}, actors: map[string]string{}, passwords: map[string]string{}, real: real,
 		dataDir: cfg.Data, cfg: cfg, built: map[string]bool{}}

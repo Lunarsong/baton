@@ -1851,7 +1851,7 @@ export interface paths {
         /** List the caller's workspaces, with their open-ticket counts, paged; an operator's lists all */
         get: operations["workspace.list"];
         put?: never;
-        /** Create a workspace with the Basic config; its first admin holds role owner */
+        /** Create a workspace with the Basic config; its first admin holds role owner; an agent may propose it, for the person it names as admin to approve */
         post: operations["workspace.create"];
         delete?: never;
         options?: never;
@@ -11339,7 +11339,7 @@ export interface components {
              * @example config.change
              * @enum {string}
              */
-            operation: "agent.create" | "member.add" | "member.update" | "member.remove" | "connection.add" | "connection.update" | "connection.revoke" | "config.change" | "template.edit" | "lint_allow.add" | "item.update" | "ticket.transition" | "focus.change" | "arcs.move";
+            operation: "agent.create" | "workspace.create" | "member.add" | "member.update" | "member.remove" | "connection.add" | "connection.update" | "connection.revoke" | "config.change" | "template.edit" | "lint_allow.add" | "item.update" | "ticket.transition" | "focus.change" | "arcs.move";
             /**
              * @description The operation's path parameters by name: ws, handle, id or key
              * @example {
@@ -11405,6 +11405,8 @@ export interface components {
             version: number;
         };
         ProposalRow: {
+            /** @description For workspace.create: the person it names as admin, who alone approves it, no longer runs this server, is disabled or has left the proposal's workspace, so no one can approve it; deny or withdraw it, and propose it again naming another */
+            approver_gone?: boolean;
             /**
              * @description For a document's edit (doc.save): the document's key; never cut
              * @example PA-40
@@ -11457,6 +11459,8 @@ export interface components {
             what: string;
         };
         ProposalView: {
+            /** @description For workspace.create: the person it names as admin, who alone approves it, no longer runs this server, is disabled or has left the proposal's workspace, so no one can approve it; deny or withdraw it, and propose it again naming another */
+            approver_gone?: boolean;
             /** @description For arcs.move: each move in order, with its arc's title, the state it leaves and the state it enters by their labels */
             arcs?: components["schemas"]["ProposalArc"][] | null;
             /** @description The body an approval sends, without proposal and idempotency_key; cut to 6 KB in the card */
@@ -11527,6 +11531,8 @@ export interface components {
              * @example Add the state review to PA's workflow
              */
             what: string;
+            /** @description For a pending workspace.create: whether its key is used, and a workspace it could be taken for; shown to an operator in a web session alone */
+            workspace_facts?: components["schemas"]["WorkspaceFacts"];
         };
         ProposalWithdrawBody: {
             /**
@@ -12044,6 +12050,53 @@ export interface components {
             findings_count?: number;
             /** @description What was kept but is worth a look: unknown_mention, on body or on a finding's findings[N].text, names the @handles that text writes that name no member of the workspace, which stay text */
             warnings?: components["schemas"]["Violation"][] | null;
+        };
+        RowPlan: {
+            /**
+             * @description Who holds the arc, or held it last, by handle
+             * @example plan-1
+             */
+            by?: string;
+            /**
+             * Format: int64
+             * @description Its steps, open and done
+             */
+            steps: number;
+            /**
+             * Format: int64
+             * @description The tickets directly under the arc that are no arc
+             */
+            tickets: number;
+            /**
+             * Format: int64
+             * @description Its open steps no ticket is made from
+             */
+            without_ticket: number;
+        };
+        RowProject: {
+            /**
+             * @description In Plan review or Checking: the party its open approval waits on, a handle or arcs_approvers
+             * @example lead
+             */
+            approval_owed_by?: string;
+            /**
+             * Format: int64
+             * @description When its last change was recorded, in UTC milliseconds: ticket.get's changed.at
+             */
+            changed_at?: number;
+            /**
+             * @description Its parent's key, an arc or not; the row's arc is the nearest arc above it
+             * @example PA-20
+             */
+            parent?: string;
+            /** @description In Plan review: its plan counted */
+            plan?: components["schemas"]["RowPlan"];
+            /** @description Its children in brief, as ticket.get's rollup */
+            rollup?: components["schemas"]["ArcRollup"];
+            /** @description As ticket.get's since_seen: for a person with a marker on it alone */
+            since_seen?: components["schemas"]["ArcSinceSeen"];
+            /** @description Its title whole, when the row's is cut */
+            title?: string;
         };
         SaidDoneDismissBody: {
             /**
@@ -13862,6 +13915,8 @@ export interface components {
             owed_by_me?: "decide" | "ratify" | "approve" | "answer" | "unblock" | "lean";
             /** @example high */
             priority: string;
+            /** @description With with=project, on an arc's row only: what ticket.get reads of it */
+            project?: components["schemas"]["RowProject"];
             /** @example ready */
             state: string;
             /**
@@ -14636,7 +14691,7 @@ export interface components {
         };
         WorkspaceCreateBody: {
             /**
-             * @description The handle of a human who becomes its first admin, with role owner
+             * @description The handle of a human who becomes its first admin, with role owner; in a proposal, the person who will approve it: one who runs this server and is a member of the proposal's workspace
              * @example lead
              */
             admin: string;
@@ -14648,10 +14703,15 @@ export interface components {
              */
             key: string;
             /**
-             * @description Free text
+             * @description Free text, without control characters, formatting ones or blank letters, which a reader does not see, but for the joiners U+200C and U+200D
              * @example Project A
              */
             name: string;
+            /**
+             * @description Approves this proposal: the body must be the one proposed (422 proposal_mismatch), and admin the approver (403 access_required)
+             * @example PA-P7
+             */
+            proposal?: string;
         };
         WorkspaceCreateOut: {
             /**
@@ -14661,8 +14721,22 @@ export interface components {
             event_seq: number;
             workspace: components["schemas"]["WorkspaceRef"];
         };
+        WorkspaceFacts: {
+            /** @description A workspace has this key, so approving fails: deny it, naming another key */
+            key_in_use: boolean;
+            /** @description A workspace it could be taken for; absent when there is none, or when its key is used */
+            looks_like?: components["schemas"]["WorkspaceLike"];
+        };
         WorkspaceGetOut: {
             workspace: components["schemas"]["WorkspaceView"];
+        };
+        WorkspaceLike: {
+            /** @example P8 */
+            key: string;
+            /** @example Project 8 */
+            name: string;
+            /** @description It has the same name, letter case and spacing aside */
+            same_name?: boolean;
         };
         WorkspaceListOut: {
             /** @description Absent on the last page */
@@ -28843,6 +28917,15 @@ export interface operations {
                     "application/problem+json": components["schemas"]["ProblemDocument"];
                 };
             };
+            /** @description Conflict: request_closed */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDocument"];
+                };
+            };
             /** @description Request Entity Too Large: too_large */
             413: {
                 headers: {
@@ -28861,7 +28944,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["ProblemDocument"];
                 };
             };
-            /** @description Unprocessable Entity: idempotency_key_reused, invalid_reference, redaction_lint */
+            /** @description Unprocessable Entity: idempotency_key_reused, invalid_reference, not_proposable, proposal_mismatch, redaction_lint */
             422: {
                 headers: {
                     [name: string]: unknown;
@@ -36830,9 +36913,11 @@ export interface operations {
                 changed_since?: string;
                 /** @description Only the tickets whose nearest arc is this one; none: those with no arc above them, arcs themselves left out */
                 arc?: string;
+                /** @description project: each arc's row carries project, what ticket.get reads of it as the caller, for a page that shows many arcs; a page then stops at 64 KB instead of 8. Send it with type, the workspace's arc type: other rows carry none */
+                with?: "project";
                 /** @description The next_cursor of the previous page */
                 cursor?: string;
-                /** @description At most this many rows; a page also stops at 8 KB, keeping at least one row, and then carries next_cursor */
+                /** @description At most this many rows; a page also stops at 8 KB (with=project: 64 KB), keeping at least one row, and then carries next_cursor */
                 limit?: number;
             };
             header?: never;

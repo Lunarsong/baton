@@ -64,7 +64,7 @@ import { StateChip } from '../ui/StateChip'
 import { Tip } from '../ui/Tip'
 import { Avatar } from '../ui/Who'
 import { LiveMark } from '../ui/LiveMark'
-import { readFocus, useAgentsNow, useArcKidStates, useArcs, useArcsFeed, useArcsLevel, useFocus, useFocusProposals, type Holding } from './arcs/data'
+import { mayNotRead, readFocus, useAgentsNow, useArcKidStates, useArcs, useArcsFeed, useArcsLevel, useFocus, useFocusProposals, type Holding } from './arcs/data'
 import s from './arcs/Arcs.module.css'
 import { ShapeThis, useShapeMove } from './arcs/ShapeThis'
 import { RemoveFinished, useMayRemoveFinished } from './arcs/RemoveFinished'
@@ -95,10 +95,14 @@ export function ArcsPage() {
     </>
   )
   const sub = `The focus decides what agents are offered next. Every project in ${name} is listed below.`
-  if (focus.error || arcs.error) return <Page title="Projects" docTitle={`Projects · ${wsLabel}`} sub={sub}><ErrorState error={focus.error ?? arcs.error} what="the projects" onRetry={() => void (focus.reload(), arcs.reload())} /></Page>
+  // A read again that failed keeps the figures already read under its notice; one that says the workspace is no longer this person's to see keeps none.
+  const failed = focus.error ?? arcs.error
+  const again = () => void (focus.reload(), arcs.reload())
+  if (failed && (!focus.data || !arcs.data || [focus.error, arcs.error].some(mayNotRead))) return <Page title="Projects" docTitle={`Projects · ${wsLabel}`} sub={sub}><ErrorState error={failed} what="the projects" onRetry={again} /></Page>
   if (!focus.data || !arcs.data) return <Page title="Projects" docTitle={`Projects · ${wsLabel}`} sub={sub} actions={actions}><Skeleton what="the projects" kind="rows" rows={6} /></Page>
   return (
     <Page title={<span className={s.titleLive}>Projects{live}</span>} docTitle={`Projects · ${wsLabel}`} sub={sub} actions={actions} testid="arcs-page">
+      <ErrorState error={failed} what="the projects" title="The projects could not be read again. The page shows what was read before." onRetry={again} />
       <ProposalBanner ws={ws} now={now} />
       <ArcsBody ws={ws} focus={focus.data} arcs={arcs.data.arcs} labels={arcs.data.labels} now={now} admin={access === 'admin'} />
     </Page>

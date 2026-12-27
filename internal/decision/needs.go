@@ -112,7 +112,9 @@ func Owes(ctx context.Context, q store.Queryer, ws int64, cfg *workflow.Config, 
 	for _, id := range ids {
 		args = append(args, id)
 	}
-	list, err := rowsIn(ctx, q, ws, "d.workspace_id = ? AND d.id IN ("+placeholders(len(ids))+")", args...)
+	// + keeps SQLite on the ids: to have them by number it would walk the
+	// workspace's every decision.
+	list, err := rowsIn(ctx, q, ws, "+d.workspace_id = ? AND d.id IN ("+placeholders(len(ids))+")", args...)
 	if err != nil || len(list) == 0 {
 		return nil, err
 	}

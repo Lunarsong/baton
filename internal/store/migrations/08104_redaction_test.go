@@ -21,7 +21,7 @@ import (
 func TestTemplateVersionsInsertOnly(t *testing.T) {
 	ctx := context.Background()
 	testenv.ForEach(t, func(t *testing.T, eng store.Engine) {
-		st := testenv.Open(t, eng)
+		st := testenv.OpenEmpty(t, eng)
 		exec := func(q string, args ...any) error {
 			_, err := st.W.ExecContext(ctx, q, args...)
 			return err
@@ -115,7 +115,7 @@ func TestTemplateVersionsInsertOnly(t *testing.T) {
 func TestTriggersAcceptOnlyMarker(t *testing.T) {
 	ctx := context.Background()
 	testenv.ForEach(t, func(t *testing.T, eng store.Engine) {
-		st := testenv.Open(t, eng)
+		st := testenv.OpenEmpty(t, eng)
 		exec := func(q string, args ...any) error {
 			_, err := st.W.ExecContext(ctx, q, args...)
 			return err
