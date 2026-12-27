@@ -74,8 +74,8 @@ func NewRoot(stdout, stderr io.Writer) *cobra.Command {
 		SilenceUsage:  true,
 		SilenceErrors: true,
 	}
-	root.SetOut(stdout)
-	root.SetErr(stderr)
+	root.SetOut(peopleWriter{stdout, func() bool { return g.JSON }})
+	root.SetErr(people(stderr))
 	root.PersistentFlags().StringVar(&g.ConfigDir, "config-dir", g.ConfigDir, "client configuration directory (env "+EnvConfigDir+")")
 	root.PersistentFlags().StringVar(&g.Session, "session", "", "act as the session started under this name (baton session start --name NAME)")
 	root.PersistentFlags().BoolVar(&g.JSON, "json", g.JSON, "print JSON (the default off a terminal)")
@@ -146,7 +146,7 @@ func Main(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 	if err == nil {
 		return 0
 	}
-	fmt.Fprintln(stderr, "baton:", err)
+	fmt.Fprintln(root.ErrOrStderr(), "baton:", err)
 	return ExitCode(err)
 }
 

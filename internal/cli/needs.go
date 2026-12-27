@@ -191,7 +191,7 @@ func (n *needsRun) run(ctx context.Context) error {
 		}
 		err = printBody(n.stdout, n.g, res.Body)
 	} else {
-		_, err = io.WriteString(n.stdout, needsText(out, rows, left, replies, notes, n.person()))
+		_, err = io.WriteString(people(n.stdout), needsText(out, rows, left, replies, notes, n.person()))
 	}
 	if err != nil {
 		return err
