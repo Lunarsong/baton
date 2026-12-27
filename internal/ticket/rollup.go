@@ -226,9 +226,11 @@ func arcRollups(ctx context.Context, q store.Queryer, ws, now int64, a *core.Act
 // id, as p, and the CROSS JOIN after it keeps SQLite there: with the ids in
 // an IN list on the table read, SQLite, which has no statistics, walks the
 // workspace's every event to have them in order, or its every wait of a
-// kind. Its arguments are arcArgs'.
+// kind. The + keeps PostgreSQL from carrying the workspace over to the rows
+// joined, and reading all of the workspace's to merge them with the arcs.
+// Its arguments are arcArgs'.
 func fromArcs(arcs []string) string {
-	return " FROM (SELECT p.id, p.workspace_id, p.number, p.updated_seq FROM ticket p WHERE p.workspace_id = ? AND p.id IN (" + placeholders(len(arcs)) + ")) p "
+	return " FROM (SELECT p.id, p.workspace_id, p.number, p.updated_seq FROM ticket p WHERE +p.workspace_id = ? AND p.id IN (" + placeholders(len(arcs)) + ")) p "
 }
 
 // arcArgs is fromArcs' arguments, after those given.
