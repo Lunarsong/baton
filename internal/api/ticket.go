@@ -312,8 +312,8 @@ type TicketRow struct {
 }
 
 // RowChild is what each list row carries under with=child (BAT-293), so
-// that a project's page reads its tickets in one request, however many:
-// each part as ticket.get answers the caller.
+// that a project's page asks for no ticket by itself: each part as
+// ticket.get answers the caller.
 type RowChild struct {
 	CreatedAt int64 `json:"created_at" doc:"When it was filed, in UTC milliseconds"`
 	// Tickets is a pointer, so that an effort with none says 0.
