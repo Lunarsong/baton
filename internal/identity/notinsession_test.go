@@ -91,8 +91,9 @@ func TestWorkspaceNotInSession(t *testing.T) {
 }
 
 // TestSessionStartNamesTheWorkspaceGone: a start that names a workspace
-// unknown, archived or left, or a role not held there, says which in its refusal's workspace member,
-// so the agent starts in the others (BAT-303). Guard session_start_gone.
+// unknown, archived or left, or a role not held there, says which in its
+// refusal's workspace member, so the agent starts in the others (BAT-303).
+// Guard session_start_gone.
 func TestSessionStartNamesTheWorkspaceGone(t *testing.T) {
 	testenv.ForEach(t, func(t *testing.T, engine store.Engine) {
 		w := realWorld(t, engine)
