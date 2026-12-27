@@ -171,7 +171,7 @@ func goldenSizes(t *testing.T, engine store.Engine, s script) {
 	many := cfg
 	many.Labels = nil
 	for i := 0; i < 41; i++ {
-		many.Labels = append(many.Labels, s.called("dup", 40))
+		many.Labels = append(many.Labels, s.text("dup", 40))
 	}
 	refusals["config_invalid (forty problems)"] = a0.Call("config.change", apitest.P{"ws": key}, map[string]any{"expected_version": 2, "config": many})
 	if p := refusals["config_invalid (forty problems)"].WantProblem(t, 422, "config_invalid"); !strings.Contains(p.Fix, "config.validate") {

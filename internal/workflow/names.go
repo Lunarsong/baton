@@ -113,6 +113,10 @@ func configNames(cfg Config) []configName {
 	if cfg.Grants != nil && cfg.Grants.ClaimTakeover != nil {
 		list("grants.claim_takeover", "role", *cfg.Grants.ClaimTakeover)
 	}
+	if a := cfg.ApproveByReview; a != nil {
+		list("approve_by_review.exclude_labels", "label name", a.ExcludeLabels)
+		list("approve_by_review.reviewer_roles", "role", a.ReviewerRoles)
+	}
 	if cfg.Limits != nil {
 		keys("limits.roles", "role", cfg.Limits.Roles)
 		keys("limits.agents", "agent", cfg.Limits.Agents)

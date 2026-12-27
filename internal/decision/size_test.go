@@ -114,6 +114,9 @@ func newSizes2b(t *testing.T, engine store.Engine, s script) *sizes2b {
 	}
 	// Stored past config.change, which takes no new name with a control
 	// character: a config that has one keeps it, and the budgets hold for it.
+	if vs := workflow.Validate(c); len(vs) > 0 {
+		t.Fatalf("the stored config is not valid: %+v", vs)
+	}
 	raw, err := json.Marshal(c)
 	if err != nil {
 		t.Fatal(err)
