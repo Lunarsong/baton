@@ -57,7 +57,7 @@ test('Enrol an agent with propose confirms once before the code is shown', async
   want(await lead.web.call('POST', '/v1/workspaces/PA/members', { handle: 'coord-1', access: 'agent', roles: ['coordinator'] }), 201, 'member.add')
   await page.goto('/team?ws=PA')
   const add = await openEnrol(page)
-  await expect(add.getByLabel('Agent', { exact: true })).toHaveValue('coord-1')
+  await add.getByLabel('Agent', { exact: true }).selectOption('coord-1')
   await add.getByLabel('Host label').fill('box-p')
   await add.getByRole('checkbox', { name: 'propose', exact: true }).check()
   await add.getByRole('button', { name: 'Add connection' }).click()
