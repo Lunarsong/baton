@@ -114,3 +114,19 @@ func fitProposal(p *problem.Problem) {
 		p.FixCall = nil
 	}
 }
+
+// proposeWorkspaceFix is the way left to an agent refused a new workspace,
+// which no call can carry: the refusal can't know which workspace to
+// propose it in, or whom to name as admin.
+const proposeWorkspaceFix = "Propose it with proposal.create, operation workspace.create, in a workspace you share with a person who runs this server, and name them as admin: they approve it under Approve. Don't ask in chat."
+
+// proposeWorkspace is the fix of a refused workspace.create for agent a:
+// proposeWorkspaceFix, or without the propose scope how an admin adds it;
+// "" for anyone else.
+func proposeWorkspace(a *Actor) string {
+	way := ProposeWay(a, "", "workspace.create", nil, nil, "", "")
+	if way.Call == nil {
+		return way.Fix
+	}
+	return proposeWorkspaceFix
+}

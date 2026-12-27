@@ -303,3 +303,13 @@ fail sqlite admin_first_grant ./internal/proposal TestAdminFirstGrant
 fail postgres admin_first_grant ./internal/proposal TestAdminFirstGrant
 fail sqlite admin_floor_batch ./internal/proposal TestFloorLoweringBatchRefused
 fail postgres admin_floor_batch ./internal/proposal TestFloorLoweringBatchRefused
+
+# BAT-4: a workspace an agent proposes. The operator it names as admin
+# alone approves it; an agent proposes three in 24 hours; and which keys
+# exist is an operator's to read.
+fail sqlite workspace_named_admin ./internal/proposal TestWorkspaceProposed
+fail postgres workspace_named_admin ./internal/proposal TestWorkspaceProposed
+fail sqlite workspace_proposals ./internal/proposal TestWorkspaceProposalsBounded
+fail postgres workspace_proposals ./internal/proposal TestWorkspaceProposalsBounded
+fail sqlite workspace_facts ./internal/proposal TestWorkspaceProposalRefused
+fail postgres workspace_facts ./internal/proposal TestWorkspaceProposalRefused

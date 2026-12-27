@@ -41,7 +41,8 @@ const (
 
 // canApprove reports whether the actor, a human on the web, could approve
 // the proposal: an admin of its workspace for a workspace operation; an
-// operator for agent.create; for a connection, an admin of every
+// operator for agent.create; the operator it names as admin for
+// workspace.create (namedAdmin); for a connection, an admin of every
 // workspace it lists (connection.revoke: of the proposal's), or an
 // operator, unless it gives, changes or removes an arcs level, which only
 // an admin of every workspace it lists approves (arcsChanged; R279's
@@ -62,6 +63,8 @@ func canApprove(ctx context.Context, q store.Queryer, a *core.Actor, r *row) (bo
 	switch r.Operation {
 	case "agent.create":
 		return a.Operator, nil
+	case workspaceCreate:
+		return namedAdmin(ctx, q, a, r)
 	case "connection.add":
 		d, err := decodeStored(r.Operation, r.Body)
 		if err != nil {
@@ -241,6 +244,9 @@ func sessionReads(ctx context.Context, q store.Queryer, a *core.Actor, r *row) (
 func whoCanApprove(c *core.Cmd, r *row) problem.WhoCan {
 	if r.Operation == "agent.create" {
 		return c.WhoCan(core.WhoCanQuery{Operators: true, Credential: core.CredWebSession})
+	}
+	if r.Operation == workspaceCreate {
+		return whoIsNamed(c, r)
 	}
 	if r.Operation == focusChange {
 		return c.WhoCan(core.WhoCanQuery{Workspace: r.WS, Kind: core.KindHuman, Credential: core.CredWebSession, Arcs: core.ArcsEdit})
@@ -640,6 +646,9 @@ func viewOf(ctx context.Context, q store.Queryer, a *core.Actor, r *row, now int
 		if v.MayApprove, err = mayApprove(ctx, q, a, r); err != nil {
 			return api.ProposalView{}, err
 		}
+	}
+	if v.WorkspaceFacts, err = workspaceFacts(ctx, q, a, r, now); err != nil {
+		return api.ProposalView{}, err
 	}
 	if r.Operation == "config.change" {
 		if v.Diff, err = configDiff(ctx, q, r); err != nil {

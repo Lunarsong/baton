@@ -1,0 +1,235 @@
+package proposal_test
+
+import (
+	"context"
+	"fmt"
+	"net/http"
+	"net/url"
+	"strings"
+	"testing"
+	"time"
+
+	"baton/internal/api"
+	"baton/internal/apitest"
+	"baton/internal/problem"
+	"baton/internal/store"
+	"baton/internal/testenv"
+)
+
+// wsWorld is a world with a second operator, ops, a member of PA.
+type wsWorld struct {
+	*world
+	ops *apitest.Client
+}
+
+func newWSWorld(t *testing.T, engine store.Engine) *wsWorld {
+	t.Helper()
+	w := newWorld(t, engine)
+	ops := w.Human("ops", apitest.Member, apitest.PA)
+	x := &wsWorld{world: w, ops: ops}
+	x.operator("ops", true)
+	return x
+}
+
+// operator gives or takes a person's right to run the server.
+func (w *wsWorld) operator(handle string, on bool) {
+	w.t.Helper()
+	var p api.PersonGetOut
+	w.lead.Call("person.get", apitest.P{"handle": handle}, nil).WantStatus(w.t, http.StatusOK).JSON(w.t, &p)
+	w.lead.Call("person.update", apitest.P{"handle": handle}, body{"expected_version": p.Person.Version, "operator": on}).
+		WantStatus(w.t, http.StatusOK)
+}
+
+// disable disables a person's account.
+func (w *wsWorld) disable(handle string) {
+	w.t.Helper()
+	var p api.PersonGetOut
+	w.lead.Call("person.get", apitest.P{"handle": handle}, nil).WantStatus(w.t, http.StatusOK).JSON(w.t, &p)
+	w.lead.Call("person.update", apitest.P{"handle": handle}, body{"expected_version": p.Person.Version, "disabled": true}).
+		WantStatus(w.t, http.StatusOK)
+}
+
+func newSpace(key, name, admin string) body { return body{"key": key, "name": name, "admin": admin} }
+
+// owed says who's Approve list holds key.
+func (w *wsWorld) owed(who *apitest.Client, key string) bool {
+	w.t.Helper()
+	r := who.CallQuery("needs.get", nil, url.Values{}, nil).WantStatus(w.t, http.StatusOK)
+	return strings.Contains(string(r.Body), `"`+key+`"`)
+}
+
+// TestWorkspaceProposed (BAT-4): coord-1's proposal of a workspace makes
+// nothing; ops, the operator it names, a plain member of PA, has it on
+// their Approve list and approves it in one call, and its three events name
+// the proposal and its proposer. The agents, an admin of PA who runs no
+// server, and lead, an operator it does not name, can't approve it; lead
+// reads it and may deny it, the admin does not read it.
+func TestWorkspaceProposed(t *testing.T) {
+	testenv.ForEach(t, func(t *testing.T, engine store.Engine) {
+		w := newWSWorld(t, engine)
+		dan := w.Human("dan", apitest.Admin, apitest.PA)
+		key := w.proposed(w.coord, apitest.PA, "workspace.create", nil, newSpace("NEW", "New port", "ops"))
+		if n := w.count("SELECT COUNT(*) FROM workspace WHERE key = 'NEW'"); n != 0 {
+			t.Fatalf("the proposal made the workspace")
+		}
+		if v := w.get(w.ops, key); v.What != "Create the workspace NEW, New port" || !v.MayApprove {
+			t.Errorf("ops reads %q, may_approve %v", v.What, v.MayApprove)
+		}
+		if w.get(w.lead, key).MayApprove {
+			t.Errorf("lead, whom it does not name, may approve it")
+		}
+		for who, want := range map[*apitest.Client]bool{w.ops: true, w.lead: false, dan: false} {
+			if got := w.owed(who, key); got != want {
+				t.Errorf("%s's Approve list holds it %v, want %v", who.Handle, got, want)
+			}
+		}
+		dan.Call("proposal.get", apitest.P{"key": key}, nil).WantProblem(t, http.StatusNotFound, problem.CodeNotFound)
+		send := w.approval(key)
+		w.coord.Call("workspace.create", nil, send).WantProblem(t, http.StatusForbidden, problem.CodeHumanOnly)
+		dan.Call("workspace.create", nil, send).WantProblem(t, http.StatusForbidden, problem.CodeAccessRequired)
+		p := w.lead.Call("workspace.create", nil, send).WantProblem(t, http.StatusForbidden, problem.CodeAccessRequired)
+		if p.WhoCan == nil || fmt.Sprint(p.WhoCan.Actors) != "[ops]" {
+			t.Errorf("lead's refusal names %+v, want ops", p.WhoCan)
+		}
+		for field, v := range map[string]string{"key": "NEW2", "name": "Newer port", "admin": "lead"} {
+			other := w.approval(key)
+			other[field] = v
+			w.ops.Call("workspace.create", nil, other).WantProblem(t, http.StatusUnprocessableEntity, problem.CodeProposalMismatch)
+		}
+		w.ops.Call("workspace.create", nil, send).WantStatus(t, http.StatusCreated)
+		ws := w.count("SELECT id FROM workspace WHERE key = 'NEW'")
+		coord := w.ActorID("coord-1")
+		for _, e := range []struct {
+			stream int64
+			typ    string
+		}{{0, "workspace.created"}, {ws, "config.changed"}, {ws, "member.added"}} {
+			var got struct {
+				Proposal   string `json:"proposal"`
+				ProposedBy string `json:"proposed_by"`
+			}
+			w.payload(e.stream, e.typ, &got)
+			if got.Proposal != key || got.ProposedBy != coord {
+				t.Errorf("%s names %+v, want %s and coord-1", e.typ, got, key)
+			}
+		}
+		if n := w.count("SELECT COUNT(*) FROM membership WHERE workspace_id = ? AND actor_id = ?", ws, coord); n != 0 {
+			t.Errorf("coord-1 is in the workspace it proposed")
+		}
+		if v := w.get(w.ops, key); v.State != "approved" || v.WorkspaceFacts != nil {
+			t.Errorf("after the approval: state %s, facts %+v", v.State, v.WorkspaceFacts)
+		}
+		second := w.proposed(w.coord, apitest.PA, "workspace.create", nil, newSpace("NEW3", "Third", "ops"))
+		w.lead.Call("proposal.deny", apitest.P{"key": second}, body{"reason": "Not yet."}).WantStatus(t, http.StatusOK)
+		w.Audit(t)
+	})
+}
+
+// TestWorkspaceProposalAdminGone (BAT-4): once the person a proposal names
+// no longer runs the server, no one may approve it, another operator who
+// tries is told whose it was, and it stays open to be denied.
+func TestWorkspaceProposalAdminGone(t *testing.T) {
+	testenv.ForEach(t, func(t *testing.T, engine store.Engine) {
+		w := newWSWorld(t, engine)
+		key := w.proposed(w.coord, apitest.PA, "workspace.create", nil, newSpace("NEW", "New port", "ops"))
+		w.operator("ops", false)
+		send := w.approval(key)
+		w.ops.Call("workspace.create", nil, send).WantProblem(t, http.StatusForbidden, problem.CodeAccessRequired)
+		if p := w.lead.Call("workspace.create", nil, send).WantProblem(t, http.StatusForbidden, problem.CodeAccessRequired); len(p.WhoCan.Actors) != 0 {
+			t.Errorf("who_can names %v", p.WhoCan.Actors)
+		}
+		if w.owed(w.ops, key) {
+			t.Errorf("ops is still owed it")
+		}
+		w.lead.Call("proposal.deny", apitest.P{"key": key}, body{"reason": "ops no longer runs this."}).WantStatus(t, http.StatusOK)
+	})
+}
+
+// TestWorkspaceProposalRefused (BAT-4): what is wrong with a proposed
+// workspace is said when it is filed. An admin who couldn't approve it gets
+// one answer, a stranger's handle the same but for the handle; a key is
+// refused as used only when the agent sees the workspace that has it, and
+// a used key it does not see is told to the approver alone, whose failed
+// approval leaves the proposal open.
+func TestWorkspaceProposalRefused(t *testing.T) {
+	testenv.ForEach(t, func(t *testing.T, engine store.Engine) {
+		w := newWSWorld(t, engine)
+		w.Human("dan", apitest.Admin, apitest.PA)
+		w.Human("far", apitest.Admin, apitest.PB)
+		w.operator("far", true)
+		w.Human("off", apitest.Member, apitest.PA)
+		w.operator("off", true)
+		w.disable("off")
+		answers := map[string]bool{}
+		for _, h := range []string{"dan", "far", "off", "impl-1", "nobody"} {
+			p := w.propose(w.coord, apitest.PA, "workspace.create", nil, newSpace("NEW", "New port", h)).
+				WantProblem(t, http.StatusUnprocessableEntity, problem.CodeInvalidReference)
+			if p.Field != "body.admin" {
+				t.Errorf("%s: field %q", h, p.Field)
+			}
+			answers[strings.ReplaceAll(p.Detail+p.Fix, h, "X")] = true
+		}
+		if len(answers) != 1 {
+			t.Errorf("the refusals differ: %v", answers)
+		}
+		p := w.propose(w.coord, apitest.PA, "workspace.create", nil, newSpace(apitest.PA, "Again", "ops")).
+			WantProblem(t, http.StatusBadRequest, problem.CodeValidationFailed)
+		if p.Field != "body.key" {
+			t.Errorf("a key it sees: field %q", p.Field)
+		}
+		w.propose(w.coord, apitest.PA, "workspace.create", nil, newSpace("NEW", "Ne\u200bw", "ops")).
+			WantProblem(t, http.StatusBadRequest, problem.CodeValidationFailed)
+
+		key := w.proposed(w.coord, apitest.PA, "workspace.create", nil, newSpace(apitest.PB, "Second", "ops"))
+		if f := w.get(w.ops, key).WorkspaceFacts; f == nil || !f.KeyInUse {
+			t.Errorf("ops's card: %+v, want the key in use", f)
+		}
+		if f := w.get(w.coord, key).WorkspaceFacts; f != nil {
+			t.Errorf("coord-1 reads %+v", f)
+		}
+		w.ops.Call("workspace.create", nil, w.approval(key)).WantProblem(t, http.StatusBadRequest, problem.CodeValidationFailed)
+		if v := w.get(w.ops, key); v.State != "pending" {
+			t.Errorf("a failed approval left it %s", v.State)
+		}
+	})
+}
+
+// TestWorkspaceProposalsBounded (BAT-4): an agent proposes three workspaces
+// in 24 hours, withdrawn ones counted, wherever it proposes them; another
+// agent has its own three, and a day later there is room again.
+func TestWorkspaceProposalsBounded(t *testing.T) {
+	testenv.ForEach(t, func(t *testing.T, engine store.Engine) {
+		w := newWSWorld(t, engine)
+		two := w.Agent("coord-2", "box-z", "coordinator", apitest.WithScopes("read", "write", "propose"), apitest.OnWorkspaces(apitest.PA, apitest.PB))
+		for i := range 3 {
+			key := w.proposed(two, apitest.PA, "workspace.create", nil, newSpace(fmt.Sprintf("NEW%d", i), "New port", "lead"))
+			two.Call("proposal.withdraw", apitest.P{"key": key}, body{"expected_version": 1}).WantStatus(t, http.StatusOK)
+		}
+		for _, ws := range []string{apitest.PA, apitest.PB} {
+			w.propose(two, ws, "workspace.create", nil, newSpace("NEW4", "New port", "lead")).
+				WantProblem(t, http.StatusUnprocessableEntity, problem.CodeNotProposable)
+		}
+		w.proposed(two, apitest.PA, "agent.create", nil, body{"handle": "helper"})
+		w.proposed(w.coord, apitest.PA, "workspace.create", nil, newSpace("NEW4", "New port", "lead"))
+		// A day on, in the rows alone: a session lasts no longer than that.
+		if _, err := w.Store().W.ExecContext(context.Background(), "UPDATE proposal SET created_at = created_at - ? WHERE proposed_by = ?",
+			(24*time.Hour + time.Minute).Milliseconds(), w.ActorID("coord-2")); err != nil {
+			t.Fatal(err)
+		}
+		w.proposed(two, apitest.PA, "workspace.create", nil, newSpace("NEW4", "New port", "lead"))
+	})
+}
+
+// TestWorkspaceRefusalSaysPropose (BAT-4): an agent that calls
+// workspace.create is told to propose it, or, without the propose scope,
+// how it gets one; no call is offered, since it could not be whole.
+func TestWorkspaceRefusalSaysPropose(t *testing.T) {
+	testenv.ForEach(t, func(t *testing.T, engine store.Engine) {
+		w := newWorld(t, engine)
+		for who, want := range map[*apitest.Client]string{w.coord: "Propose it with proposal.create", w.impl: "needs the propose scope"} {
+			p := who.Call("workspace.create", nil, newSpace("NEW", "New port", "lead")).WantProblem(t, http.StatusForbidden, problem.CodeHumanOnly)
+			if !strings.Contains(p.Fix, want) || p.FixCall != nil {
+				t.Errorf("%s: fix %q, call %+v", who.Handle, p.Fix, p.FixCall)
+			}
+		}
+	})
+}
