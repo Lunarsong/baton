@@ -1,10 +1,9 @@
 // A proposal's card (slice 2b follow-up plan, section 6; rulings 5 to 7):
 // an enrolled agent proposed an admin operation, and a human approves
 // exactly what it does. The card gives the operation in words, the
-// proposer and why, a config change's diff marked + and − (one column on a
-// phone; each value as written, a text with line breaks line by line), the
-// body as fields and as JSON, and a banner when the object
-// has moved since, so that approving would apply nothing. Approve sends
+// proposer and why, a config change's list as its review has it
+// (ConfigProposal), the body as fields and as JSON, and a banner when the
+// object has moved since, so that approving would apply nothing. Approve sends
 // the stored body unchanged (lib/approvals.ts approvalRequest); there is
 // nothing to edit. A connection's permissions are each said with its
 // consequence, and Approve confirms each power they give (R95(a)). The
@@ -14,18 +13,18 @@
 import { useRef, type ReactNode } from 'react'
 import { Link } from 'react-router'
 import type { ProposalView } from '../../api/types'
-import { Diff } from '../../ui/Diff'
 import { AllowProposal, TemplateProposal } from './TemplateProposal'
 import { ItemProposal } from './ItemProposal'
 import { MoveProposal } from './MoveProposal'
 import { ArcsProposal, tickedMoves } from './ArcsProposal'
+import { ConfigProposal } from './ConfigProposal'
 import { DocSaveProposal } from './DocSaveProposal'
 import { WorkspaceProposal, WsKey } from './WorkspaceProposal'
 import { proposalLink } from '../../lib/docProposal'
 import { proposalHeading, scopesWas } from '../../lib/proposalWhy'
 import { newWorkspace, workspaceDenial, workspaceStop } from '../../lib/newWorkspace'
 import { ApprovalWhy, whole } from './ApprovalWhy'
-import { bodyCut, bodyFields, confirmWords, FIELD_WORDS, focusFields, leftText, operationLabel, paramsText, POWER_WORDS, powerName, proposalApproveProblem, proposalChanges, SCOPE_WORDS, sortScopes, type MoveConfirm } from '../../lib/approvals'
+import { bodyCut, bodyFields, confirmWords, FIELD_WORDS, focusFields, leftText, operationLabel, paramsText, POWER_WORDS, powerName, proposalApproveProblem, SCOPE_WORDS, sortScopes, type MoveConfirm } from '../../lib/approvals'
 import { Checkbox } from '../../ui/Check'
 import { cx } from '../../lib/cx'
 import { actorShort, ago, plural } from '../../lib/format'
@@ -136,7 +135,6 @@ export function ProposalFacts({ p, now, linkKey = false }: { p: ProposalView; no
 export function ProposalCard({ p, draft, onDraft, now, locked, focused, result, linkKey = true, testid = 'proposal-card', mode = 'batch', cannotApprove = '', footer, asks = [] }: ProposalCardProps) {
   const state = proposalState(p, now)
   const open = state === 'pending'
-  const lines = proposalChanges(p.diff)
   // A connection's permissions, each in the words /approve and Team use,
   // with the consequence of a powerful one and the new ones marked (round 2,
   // R2-42); the server's sentence names the set it replaces.
@@ -148,7 +146,6 @@ export function ProposalCard({ p, draft, onDraft, now, locked, focused, result, 
   const fields = (p.operation === 'config.change' ? bodyFields(p.body).filter((f) => !f.path.startsWith('config')) : p.operation === 'focus.change' ? focusFields(p.body) : bodyFields(p.body)).filter((f) => f.path !== 'expected_version' && !(scopes && f.path === 'scopes'))
   const set = (x: Partial<ProposalDraft>) => onDraft({ ...draft, ...x })
   const madeAgainst = (p.body as { expected_version?: unknown } | null)?.expected_version as number | undefined
-  const omittedDiff = p.omitted?.diff_changes ?? 0
   const params = Object.entries(p.params ?? {})
   const heading = proposalHeading(p)
   // The page's words, or in a batch the server's may_approve (R281).
@@ -233,45 +230,7 @@ export function ProposalCard({ p, draft, onDraft, now, locked, focused, result, 
           {p.reason}
         </p>
 
-        {/* Approved with no diff to show (read again after the approval): say
-            what it became rather than leave the section out (round 1, R1-29). */}
-        {lines.length === 0 && state === 'approved' && p.operation === 'config.change' && (
-          <>
-            <PartTitle className={s.partTitle}>Changed</PartTitle>
-            <p className={d.muted} data-testid="proposal-applied">
-              {appliedText(p)}
-              {p.params?.ws && (
-                <>
-                  {' '}
-                  <Link to={`/w/${p.params.ws}/admin/workflow`}>Open the workflow</Link>
-                </>
-              )}
-            </p>
-          </>
-        )}
-        {lines.length > 0 && (
-          <>
-            <PartTitle className={s.partTitle}>{state === 'approved' ? 'Changed' : 'Changes'}</PartTitle>
-            {/* The workflow editor's review draws it as the map, with what it does to tickets (slice 2d, R64). */}
-            {p.operation === 'config.change' && state === 'pending' && p.params?.ws && (
-              <p className={d.muted}>
-                <Link to={`/w/${p.params.ws}/admin/workflow?proposal=${p.key}`} data-testid="proposal-in-editor">
-                  Review it in the workflow editor
-                </Link>
-              </p>
-            )}
-            {/* The kit's Diff: two columns on a desktop, one on a phone (templates.md);
-                the server sends only changes, so what folds is a text's unchanged lines (BAT-176). */}
-            <Diff
-              changes={lines}
-              label={state === 'approved' ? 'Changed' : 'Changes'}
-              paths
-              unit={['line', 'lines']}
-              testId="proposal-diff"
-            />
-            {omittedDiff > 0 && <p className={d.muted}>And {plural(omittedDiff, 'more change')}: the page with the whole proposal lists every one.</p>}
-          </>
-        )}
+        {p.operation === 'config.change' && <ConfigProposal p={p} state={state} batch={mode === 'batch'} Title={PartTitle} />}
 
         {scopes && (
           <>
@@ -397,10 +356,4 @@ export function ProposalCard({ p, draft, onDraft, now, locked, focused, result, 
       </article>
     </>
   )
-}
-
-/** "Applied as config version 3.": the version it was made against, plus one, as the server applies it. */
-function appliedText(p: Pick<ProposalView, 'body'>): string {
-  const made = Number((p.body as { expected_version?: unknown } | null)?.expected_version)
-  return Number.isInteger(made) ? `Applied as config version ${made + 1}.` : 'Applied to the config.'
 }

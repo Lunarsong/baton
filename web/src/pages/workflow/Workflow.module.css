@@ -150,6 +150,7 @@
 .diff > li:first-child { border-top: 0; }
 .dmark { grid-row: 1 / span 2; display: inline-grid; place-items: center; width: 22px; height: 22px; border-radius: var(--radius-xs); background: var(--surface-2); font-family: var(--mono); font-size: 14px; font-weight: 600; }
 .dsub { grid-column: 2; font-size: 13px; line-height: 18px; color: var(--text-muted); }
+.dlines { grid-column: 2; min-width: 0; margin-top: 4px; }
 .dmore { grid-column: 1 / -1; justify-self: start; }
 /* A coordinator_move_added warning beside the move it names. */
 .dnote { grid-column: 2; display: flex; gap: 6px; font-size: 13px; line-height: 18px; color: var(--text); }

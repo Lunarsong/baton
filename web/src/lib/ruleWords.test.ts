@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest'
 import type { Change, Config } from '../api/types'
 import { listChange, moveRules, RULE, sectionWords, WAIT_KINDS } from './ruleWords'
 import { reviewLabel } from './workflow'
-import { changeWords, everyChange, ofProjects, theirChanges, meanwhileWords } from './workflowDraft'
+import { changeWords, dropsRule, everyChange, ofProjects, theirChanges, meanwhileWords } from './workflowDraft'
 
 const cfg = {
   workflow: { initial: 'ready', states: [{ name: 'ready', label: 'Ready' }, { name: 'doing', label: 'Doing' }, { name: 'qa', label: 'Doing' }, { name: 'done', label: 'Done' }], transitions: [] },
@@ -57,6 +57,30 @@ describe('a rule in the words of its dialog', () => {
     expect(said({ path: 'arc_workflow.moves.idea->done', after: 'idea->done' })).toBe('Allows Idea → Built | No rules of its own: the projects permission decides who makes it.')
     expect(moveRules([{ name: 'label', value: 'close' }], 'Ready')).toBe('Label: close. No rules: anyone who may move tickets can make it.')
   })
+})
+
+describe('a rule taken away (BAT-298)', () => {
+  const c = (path: string, before: unknown, after: unknown, json = true): Change => ({ path, before: before === undefined ? '' : json ? JSON.stringify(before) : String(before), after: after === undefined ? '' : json ? JSON.stringify(after) : String(after) })
+  it.each([
+    [c('moves.ready->done.guards.human_only', true, undefined), true],
+    [c('arc_workflow.moves.idea->ready.guards.requires_reason', true, undefined), true],
+    [c('moves.ready->done.guards.allowed_roles', ['lead'], undefined), true],
+    [c('moves.ready->done.guards.no_open', { items: 'mover', questions: true }, { items: 'mover' }), true],
+    [c('states.doing.awaits_human', true, undefined), true],
+    [c('states.doing.required_fields', 'goal, owner', 'goal', false), true],
+    [c('states.doing.required_one_of', [['pr'], ['commit']], undefined), true],
+    [c('states.doing.approvers', 'arcs', undefined, false), true],
+    [{ path: 'states.qa', before: 'qa', after: '', with: [{ name: 'awaits_human', value: 'true' }] }, true],
+    [{ path: 'moves.ready->done.guards.no_open', before: '…{"items"…', after: '…{"que…', cut: true }, true],
+    [c('moves.ready->done.guards.human_only', undefined, true), false],
+    [c('moves.ready->done.guards.allowed_roles', ['lead'], ['lead', 'owner']), false],
+    [c('moves.ready->done.label', 'Ship', undefined, false), false],
+    [c('states.doing.required_fields', 'goal', 'goal, owner', false), false],
+    [c('states.doing.label', 'Doing', 'At work', false), false],
+    [{ path: 'states.qa', before: 'qa', after: '' }, false],
+    [{ path: 'moves.ready->done', before: 'ready->done', after: '' }, false],
+    [c('labels', ['a'], undefined), false],
+  ])('%j: %s', (change, drops) => expect(dropsRule(change)).toBe(drops))
 })
 
 describe('the rest of a config', () => {

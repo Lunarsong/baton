@@ -70,6 +70,42 @@ describe('ChangeList (R195)', () => {
     expect(list.querySelector('[data-testid="wf-changes-more"]')).toBeNull()
   })
 
+  it('never folds a rule that is taken away, and counts only what it folds (BAT-298)', () => {
+    const drop: Change = { path: 'moves.awaiting-approval->approved.guards.human_only', before: 'true', after: '' }
+    const host = document.createElement('div')
+    document.body.append(host)
+    const root = createRoot(host)
+    act(() => root.render(<ChangeList changes={[...changes, drop]} more={3} label={label} fold />))
+    cleanup.push(() => act(() => root.unmount()))
+    const list = host.querySelector<HTMLUListElement>('[data-testid="wf-changes"]')!
+    expect(rows(list).map((li) => li.textContent).at(-1)).toBe('~Changed: Awaiting approval → approved: drops “Human only”')
+    expect(rows(list)).toHaveLength(5)
+    expect(list.querySelector('[data-testid="wf-changes-more"]')!.textContent).toBe('7 more changes')
+    // Its note stays beside a row that is drawn, whatever its place.
+    expect(splitNotes([...changes, drop], [{ code: 'coordinator_move_added', field: drop.path, detail: '' }], true).placed).toHaveLength(1)
+  })
+
+  it('says a text’s change line by line, what the page left out of it not counted (BAT-176, BAT-298)', () => {
+    const [before, after] = ['…at a time.\nKeep it short.\nSay "why".\nAsk first.\nRun the…', '…at a time.\nKeep it under a day.\nSay "why".\nAsk first.\nThen go.\nRun the…']
+    const host = document.createElement('div')
+    document.body.append(host)
+    const root = createRoot(host)
+    act(() => root.render(<ChangeList changes={[{ path: 'agent_rules', before: JSON.stringify(before), after: JSON.stringify(after) }, { path: 'states.in-review.description', before: 'Read it.\nSay so.', after: 'Read it.\nAnswer.' }]} more={0} label={label} />))
+    cleanup.push(() => act(() => root.unmount()))
+    const [rules, state] = [...host.querySelectorAll<HTMLElement>('[data-testid="wf-changes"] > li')]
+    expect(rules.textContent).toMatch(/^~Changed: Agent rules/)
+    expect(rules.textContent).not.toMatch(/\\n|\\"/)
+    const signs = (li: HTMLElement, sign: string) => [...li.querySelectorAll(`[data-sign="${sign}"]`)].map((e) => e.textContent?.replace(/^.(added|removed): /, ''))
+    expect(signs(rules, '-')).toEqual(['Keep it short.'])
+    expect(signs(rules, '+')).toEqual(['Keep it under a day.', 'Then go.'])
+    expect(rules.textContent).toContain('2 unchanged lines')
+    expect(rules.textContent).not.toContain('1 unchanged line')
+    expect(state.textContent).toMatch(/^~Changed: In review: description/)
+    expect([signs(state, '-'), signs(state, '+')]).toEqual([['Say so.'], ['Answer.']])
+    // A whole text says how many lines stay at its ends.
+    expect(state.textContent).toContain('1 unchanged line')
+  })
+
   it('shows a coordinator_move_added warning beside the move it names, while that row is drawn', () => {
     const warn = (field: string, power: string): Violation => ({ code: 'coordinator_move_added', field, detail: `the new people-only move from "x" to "y" falls under the coordinator power ${power}, on in this config: coordinators make it while that power is on` })
     const doing = warn('moves.in-progress->awaiting-approval', 'review_moves')

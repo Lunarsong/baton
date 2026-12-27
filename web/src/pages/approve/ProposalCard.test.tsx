@@ -41,14 +41,14 @@ afterEach(() => {
   cleanup = []
 })
 
-function mount(p: ProposalView): HTMLElement {
+function mount(p: ProposalView, mode: 'batch' | 'page' = 'batch'): HTMLElement {
   const host = document.createElement('div')
   document.body.append(host)
   const root = createRoot(host)
   act(() =>
     root.render(
       <MemoryRouter>
-        <ProposalCard mode="batch" p={p} draft={newProposalDraft()} onDraft={() => undefined} now={NOW} />
+        <ProposalCard mode={mode} p={p} draft={newProposalDraft()} onDraft={() => undefined} now={NOW} />
       </MemoryRouter>,
     ),
   )
@@ -130,29 +130,49 @@ describe('a connection’s permissions', () => {
   })
 })
 
-describe('a config change’s Changes (BAT-176)', () => {
-  it('reads as the text, line by line, with no JSON escapes', () => {
-    const rules = (third: string) => `# Rules\n\nKeep "claims" short.\n${third}\nAsk first.\nRun the checks.\nSay why.`
-    const host = mount({
-      ...pending,
-      operation: 'config.change',
-      params: { ws: 'PA' },
-      body: { expected_version: 3, config: {} },
-      what: 'Change the workflow config of PA',
-      diff: [
-        { path: 'agent_rules', before: rules('Claim one ticket.'), after: `${rules('Claim "one" ticket at a time.')}\nHand off by noon.` },
-        { path: 'decision_kinds[0].roles', after: ['owner', 'lead'] },
-        { path: 'labels[2]', after: 'web-ui' },
-      ],
-    } as unknown as ProposalView)
-    const diff = host.querySelector<HTMLElement>('[data-testid="proposal-diff"]')!
-    const text = diff.textContent ?? ''
-    expect(text).not.toMatch(/\\n|\\"/)
-    expect(text).toContain('3 unchanged lines')
-    const added = [...diff.querySelectorAll('[data-sign="+"]')].map((e) => e.textContent?.replace(/^\+added: /, ''))
-    // The roles, a list added whole, as their entries.
-    expect(added).toEqual(['Claim "one" ticket at a time.', 'Hand off by noon.', 'owner', 'lead', 'web-ui'])
-    expect([...diff.querySelectorAll('[data-sign="-"]')].map((e) => e.textContent?.replace(/^−removed: /, ''))).toEqual(['Claim one ticket.'])
+describe('a config change’s list, as its review has it (BAT-298)', () => {
+  const proposed = { workflow: { initial: 'ready', states: [{ name: 'ready', label: 'Ready' }, { name: 'doing', label: 'Doing' }, { name: 'done', label: 'Done' }], transitions: [] } }
+  const config = {
+    ...pending,
+    operation: 'config.change',
+    params: { ws: 'PA' },
+    body: { expected_version: 3, config: proposed },
+    what: 'Change PA’s config: workflow, agent rules and labels',
+    changes: [
+      { path: 'states.ready.label', before: 'To do', after: 'Ready' },
+      { path: 'moves.ready->doing.guards.requires_claim', before: 'true', after: '' },
+      { path: 'agent_rules', before: JSON.stringify('Claim one ticket.\nSay "why".'), after: JSON.stringify('Claim "one" ticket at a time.\nSay "why".') },
+      { path: 'labels', before: '["web"]', after: '["web","api"]' },
+      { path: 'priorities', before: '["low"]', after: '["low","high"]' },
+      { path: 'moves.doing->done.guards.human_only', before: 'true', after: '' },
+    ],
+  } as unknown as ProposalView
+  const list = (host: HTMLElement) => [...host.querySelectorAll('[data-testid="wf-changes"] > li')].map((li) => li.textContent ?? '')
+
+  it('says each change in the review’s words, never by position or in JSON', () => {
+    const host = mount(config, 'page')
+    const rows = list(host)
+    expect(rows).toHaveLength(6)
+    expect(rows[0]).toBe('~Changed: Ready: display name To do → Ready')
+    expect(rows[1]).toBe('~Changed: Ready → Doing: drops “A claim on the ticket, for an agent”')
+    expect(rows[2]).toContain('Agent rules')
+    expect(rows[3]).toBe('~Changed: Labels: adds api')
+    expect(host.querySelector('[data-testid="wf-changes"]')!.textContent).not.toMatch(/\\n|\\"|\[\d+\]|guards/)
+    expect(host.querySelector('[data-testid="proposal-against"]')).toBeNull()
+  })
+
+  it('folds in Approve together, a rule taken away drawn whatever its place, and says how many more', () => {
+    const host = mount({ ...config, omitted: { changes: 2 } })
+    const rows = list(host)
+    expect(rows.slice(-2)).toEqual(['~Changed: Doing → Done: drops “Human only”', '3 more changes'])
+    expect(rows).toHaveLength(6)
+  })
+
+  it('says what a config changed since is compared with, and that a list with nothing in it changes nothing', () => {
+    const host = mount({ ...config, stale: true })
+    expect(host.querySelector('[data-testid="proposal-against"]')!.textContent).toBe('Compared with the config in force now. It was made against version 3, so what was saved since shows here as undone.')
+    expect(mount({ ...config, changes: undefined }).querySelector('[data-testid="proposal-no-change"]')!.textContent).toBe('Nothing: the config in force says the same already.')
+    expect(mount({ ...config, changes: undefined, state: 'approved' }).querySelector('[data-testid="proposal-applied"]')!.textContent).toBe('Applied as config version 4. Open the workflow')
   })
 })
 

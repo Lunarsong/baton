@@ -7,10 +7,11 @@ import { Info, Warning } from '../../icons'
 import { plural } from '../../lib/format'
 import { appliesWords } from '../../lib/limits'
 import { REVIEW_BY, RULE, unlisted, WAIT_KINDS, type Label } from '../../lib/ruleWords'
-import { changeWords, edgeOf, ofProjects } from '../../lib/workflowDraft'
+import { changeWords, dropsRule, edgeOf, ofProjects } from '../../lib/workflowDraft'
 import { Button } from '../../ui/Button'
 import { Checkbox, Switch } from '../../ui/Check'
 import { Dialog } from '../../ui/Dialog'
+import { Diff } from '../../ui/Diff'
 import { TextField } from '../../ui/TextField'
 import { projectWords } from '../../lib/problem'
 import { COORDINATOR_MOVE_ADDED, moveAddedWords } from '../../lib/coordinators'
@@ -364,14 +365,17 @@ export function WarningList({ warnings, more, testid = 'wf-warnings' }: { warnin
 /** The rows a phone's review shows before "N more changes" (workflow-editor-phone.html). */
 const FOLDED_ROWS = 4
 
+/** The rows a folded list shows: the first four, and every later one that takes a rule away. */
+const foldedRows = (changes: readonly Change[]) => changes.filter((c, i) => i < FOLDED_ROWS || dropsRule(c))
+
 /**
  * config.validate's coordinator_move_added warnings whose move is a row
- * the change list draws (the first four when folded), to show beside it,
+ * the change list draws (foldedRows when folded), to show beside it,
  * a project workflow's among them; the rest, a move past the list's end,
  * stay with the other warnings.
  */
 export function splitNotes(changes: readonly Change[], warnings: readonly Violation[], fold?: boolean): { placed: Violation[]; rest: Violation[] } {
-  const rows = new Set((fold && changes.length > FOLDED_ROWS ? changes.slice(0, FOLDED_ROWS) : changes).map((c) => c.path))
+  const rows = new Set((fold ? foldedRows(changes) : changes).map((c) => c.path))
   const placed = warnings.filter((v) => v.code === COORDINATOR_MOVE_ADDED && rows.has(v.field ?? ''))
   return { placed, rest: warnings.filter((v) => !placed.includes(v)) }
 }
@@ -382,14 +386,15 @@ export function splitNotes(changes: readonly Change[], warnings: readonly Violat
  * effects, with the moves removed with it beneath, not counted again; an
  * edit to a rule several moves share is one row, with those moves beneath;
  * a state or a move added has what it is made with beneath. The project
- * workflow's changes come last, under its name. fold, on a phone's review,
- * shows the first four and then "N more changes", as drawn, which shows the
- * rest.
+ * workflow's changes come last, under its name. A text with line breaks is
+ * said line by line (BAT-176). fold, on a phone's review and in Approve
+ * together, shows the first four, and any later one that takes a rule away
+ * (BAT-298), then "N more changes", as drawn, which shows the rest.
  */
-export function ChangeList({ changes, more, label, effects, fold, notes = [] }: { changes: readonly Change[]; more: number; label: Label; effects?: readonly StateEffect[]; fold?: boolean; notes?: readonly Violation[] }) {
+export function ChangeList({ changes, more, label, effects, fold, notes = [], Heading = 'h4' }: { changes: readonly Change[]; more: number; label: Label; effects?: readonly StateEffect[]; fold?: boolean; notes?: readonly Violation[]; Heading?: 'h3' | 'h4' }) {
   const [open, setOpen] = useState(false)
-  const folded = !!fold && !open && changes.length > FOLDED_ROWS
-  const shown = folded ? changes.slice(0, FOLDED_ROWS) : changes
+  const shown = fold && !open ? foldedRows(changes) : changes
+  const folded = shown.length < changes.length
   const projects = shown.filter(ofProjects)
   const others = shown.filter((c) => !ofProjects(c))
   const row = (c: Change) => {
@@ -401,8 +406,13 @@ export function ChangeList({ changes, more, label, effects, fold, notes = [] }: 
         </span>
         <span>
           <span className="sr-only">{w.mark === '+' ? 'Added: ' : w.mark === '−' ? 'Removed: ' : 'Changed: '}</span>
-          {w.text}
+          {w.lines?.head ?? w.text}
         </span>
+        {w.lines && (
+          <div className={s.dlines}>
+            <Diff changes={w.lines.rows} label={`${w.lines.head}, line by line`} layout="one" testId="wf-change-lines" />
+          </div>
+        )}
         {w.sub && <span className={s.dsub}>{w.sub}</span>}
         {notes
           .filter((v) => v.field === c.path)
@@ -418,7 +428,7 @@ export function ChangeList({ changes, more, label, effects, fold, notes = [] }: 
   const rest = folded ? (
     <li>
       <Button variant="ghost" size="sm" className={s.dmore} onClick={() => setOpen(true)} data-testid="wf-changes-more">
-        {plural(changes.length + more - FOLDED_ROWS, 'more change')}
+        {plural(changes.length + more - shown.length, 'more change')}
       </Button>
     </li>
   ) : (
@@ -434,7 +444,7 @@ export function ChangeList({ changes, more, label, effects, fold, notes = [] }: 
       )}
       {projects.length > 0 && (
         <>
-          <h4 className={s['rv-h']}>Project workflow</h4>
+          <Heading className={s['rv-h']}>Project workflow</Heading>
           <ul className={s.diff} aria-label="Changes to the project workflow" data-testid="wf-changes-project">
             {projects.map(row)}
             {rest}

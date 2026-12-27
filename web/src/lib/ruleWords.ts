@@ -3,6 +3,7 @@
 // reads a rule there in the words they set it with (BAT-298). Two values
 // that differ never read the same.
 import type { components } from '../api/schema'
+import { isChange, lineChanges, type DiffChange } from './diff'
 import { plural } from './format'
 import { listWords } from './rebase'
 
@@ -63,6 +64,18 @@ export function textChange(before: string | undefined, after: string | undefined
 }
 
 /**
+ * A text's change line by line, as the kit's Diff draws it. Where the
+ * server left out what both sides share at an end ("…"), so do the rows:
+ * how many lines that is, they do not know.
+ */
+export function textLines(before: string, after: string): DiffChange[] {
+  const rows = lineChanges(before.split(/\r?\n/), after.split(/\r?\n/))
+  const from = before.startsWith('…') ? rows.findIndex(isChange) : 0
+  const to = before.endsWith('…') ? rows.findLastIndex(isChange) + 1 : rows.length
+  return rows.slice(Math.max(from, 0), to || rows.length)
+}
+
+/**
  * What changed in a list: "adds triager; takes away lead". Its whole new
  * order is said when the new entries are not simply at its end; "…" stands
  * for entries both sides share.
@@ -82,6 +95,15 @@ function read(v: string | undefined): unknown {
   } catch {
     return undefined
   }
+}
+
+/** JSON cut short to fit the page, as text: with no escapes in it. */
+const asCut = (v: string) => v.replace(/\\n/g, '\n').replace(/\\(["\\])/g, '$1')
+
+/** A section that is a text, both sides; undefined where one is not, or was cut short. */
+export function sectionTexts(before: string, after: string): [string, string] | undefined {
+  const [a, b] = [read(before), read(after)]
+  return typeof a === 'string' && typeof b === 'string' ? [a, b] : undefined
 }
 
 /** A rule's value as the dialog's lines that are ticked for it. */
@@ -122,6 +144,16 @@ export function ruleChange(member: string, before: string, after: string, from: 
   return [said('adds', is.filter((x) => !was.includes(x))), said('drops', was.filter((x) => !is.includes(x)))].filter(Boolean).join('; ')
 }
 
+/** Whether a move's rule changed takes one of the dialog's lines away, or its limit to some roles; one cut short may. */
+export function ruleDrops(member: string, before: string, after: string): boolean {
+  const guard = member.replace(/^guards\./, '')
+  const [a, b] = [read(before), read(after)]
+  if ((before && a === undefined) || (after && b === undefined)) return true
+  if (guard === 'allowed_roles') return !!(a as string[] | undefined)?.length && !(b as string[] | undefined)?.length
+  const is = lines(guard, b, '')
+  return lines(guard, a, '').some((x) => !is.includes(x))
+}
+
 /** What a move is allowed with, beneath its row, in the dialog's two parts; a move with no rule says who may make it. */
 export function moveRules(made: readonly Setting[] | null | undefined, from: string, project?: boolean): string {
   const of = (n: string) => made?.find((x) => x.name === n)?.value ?? ''
@@ -150,6 +182,13 @@ export function stateChange(member: string, before: string, after: string): stri
   if (member === 'approvers') return `${what} ${approvers(before)} → ${approvers(after)}`
   if (member === 'required_fields') return `${what} ${listChange(fields(before), fields(after))}`
   return `${what}${textChange(before, after)}`
+}
+
+/** Whether a state's setting changed takes a rule away: it no longer awaits a human, says who approves or requires a field. */
+export function stateDrops(member: string, before: string, after: string): boolean {
+  if (member === 'awaits_human') return after !== 'true'
+  if (member === 'required_fields') return fields(before).some((f) => !fields(after).includes(f))
+  return (member === 'approvers' || member === 'required_one_of') && !after
 }
 
 /** What a state is added with, beneath its row: its place, then each setting. shown is the name its row has. */
@@ -214,7 +253,7 @@ function differences(at: string, a: unknown, b: unknown): string[] {
 export function sectionWords(path: string, before: string, after: string): string {
   const head = SECTION[path] ?? plain(path).replace(/^./, (c) => c.toUpperCase())
   const [a, b] = [read(before), read(after)]
-  if ((before && a === undefined) || (after && b === undefined)) return `${head}: ${before || 'none'} → ${after || 'none'}`
+  if ((before && a === undefined) || (after && b === undefined)) return `${head}: ${asCut(before) || 'none'} → ${asCut(after) || 'none'}`
   if ((typeof a === 'string' || a === undefined) && (typeof b === 'string' || b === undefined)) return `${head}:${textChange(a, b)}`
   const said = differences('', a, b)
   return `${head}: ${said.length ? said.join('; ') : `${valueWords(a)} → ${valueWords(b)}`}`

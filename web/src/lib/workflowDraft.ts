@@ -9,7 +9,8 @@ import { plural } from './format'
 import { guard } from './guard'
 import { sectionChangeWords } from './limits'
 import { listWords } from './rebase'
-import { moveRules, ruleChange, sectionWords, stateChange, stateMade, STATE_SETTING, type Label } from './ruleWords'
+import type { DiffChange } from './diff'
+import { moveRules, ruleChange, ruleDrops, sectionTexts, sectionWords, stateChange, stateDrops, stateMade, STATE_SETTING, textLines, type Label } from './ruleWords'
 
 const roundtrip = guard('ui_roundtrip', "the editor writes each state back with its defaults filled in, so a save with no edit changes the stored config")
 const sharedSplit = guard('ui_shared_rule_split', "splitting one move off a rule several moves share changes the rule for all of them")
@@ -354,7 +355,24 @@ export function changeWords(c: SaidChange, names: Label, effects?: readonly Stat
   return c.cut ? { ...w, sub: [w.sub, 'Cut short: too long to show whole here, so more of it may differ.'].filter(Boolean).join('\n') } : w
 }
 
-type Row = { mark: '+' | '−' | '~'; text: string; sub?: string }
+/** A change's row in words; lines says a changed text line by line instead, under its head. */
+type Row = { mark: '+' | '−' | '~'; text: string; sub?: string; lines?: { head: string; rows: DiffChange[] } }
+
+/**
+ * Whether a change takes a rule away: a rule of a move dropped, or its
+ * roles no longer limited; a state no longer waiting for a person, or
+ * removed though it did; a field no longer required. One cut short counts,
+ * since what it drops may be past the cut.
+ */
+export function dropsRule(c: Change): boolean {
+  const { state, move, member } = parts(c.path)
+  if (state && !member) return !c.after && !!c.with?.some((x) => x.name === 'awaits_human')
+  if (state) return stateDrops(member!, c.before ?? '', c.after ?? '')
+  return !!move && !!member?.startsWith('guards.') && ruleDrops(member, c.before ?? '', c.after ?? '')
+}
+
+/** A text's change line by line, when both sides are there and one has a line break. */
+const byLine = (head: string, before: string, after: string): Pick<Row, 'lines'> => (before && after && /\n/.test(before + after) ? { lines: { head, rows: textLines(before, after) } } : {})
 
 function words(c: SaidChange, names: Label, effects?: readonly StateEffect[]): Row {
   const mark = !c.before ? '+' : !c.after ? '−' : '~'
@@ -370,7 +388,7 @@ function words(c: SaidChange, names: Label, effects?: readonly StateEffect[]): R
     const moves = c.moves ?? []
     return row(fx ? `State ${label(state)}, its ${plural(fx.remapped!, 'ticket')} to ${label(fx.remap_to!)}` : `${State} ${label(state)} removed`, moves.length ? `With its ${plural(moves.length, 'move')}: ${removedMoves(state, moves, label)}` : undefined)
   }
-  if (state) return { mark: '~', text: `${label(state)}: ${stateChange(member!, before, after)}` }
+  if (state) return { mark: '~', text: `${label(state)}: ${stateChange(member!, before, after)}`, ...(member === 'description' ? byLine(`${label(state)}: description`, before, after) : {}) }
   if (c.path === `${at}states.order`) return { mark: '~', text: `${project ? 'Step' : 'Column'} order: ${after.split(', ').map(label).join(', ')}` }
   if (c.path === 'workflow.initial') return { mark: '~', text: `New tickets start in ${label(after)}, not ${label(before)}` }
   if (c.path === 'arc_workflow.initial') return { mark: '~', text: `New projects start in ${label(after)}, not ${label(before)}` }
@@ -381,7 +399,8 @@ function words(c: SaidChange, names: Label, effects?: readonly StateEffect[]): R
     const said = ruleChange(member!, before, after, on.length > 1 ? `the ${State.toLowerCase()} it leaves` : label(move[0]), project)
     return on.length > 1 ? { mark: '~', text: `${on.length} moves that share a rule: ${said}`, sub: `On ${listWords(on)}` } : { mark: '~', text: `${label(move[0])} → ${label(move[1])}: ${said}` }
   }
-  return { mark: '~', text: (c.cut ? undefined : sectionChangeWords(c.path, before, after)) ?? sectionWords(c.path, before, after) }
+  const rules = c.path === 'agent_rules' ? sectionTexts(before, after) : undefined
+  return { mark: '~', text: (c.cut ? undefined : sectionChangeWords(c.path, before, after)) ?? sectionWords(c.path, before, after), ...(rules ? byLine('Agent rules', ...rules) : {}) }
 }
 
 /**

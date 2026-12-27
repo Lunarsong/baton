@@ -8,15 +8,13 @@
 // it waiting (R91, R92). /p/:key stays the proposal's one detail page (R86).
 
 import { useEffect, useState } from 'react'
-import { api, call } from '../../api/client'
-import type { Config, ConfigValidateOut, ProposalView } from '../../api/types'
+import type { Config, ProposalView } from '../../api/types'
 import { Page } from '../../components/Page'
 import { proposalHeading } from '../../lib/proposalWhy'
 import { ago } from '../../lib/format'
 import { useNow, usePhone } from '../../lib/hooks'
 import { useSubmit } from '../../lib/useSubmit'
 import { reviewLabel } from '../../lib/workflow'
-import { everyChange } from '../../lib/workflowDraft'
 import { Alert } from '../../ui/Alert'
 import { Button } from '../../ui/Button'
 import { ErrorState } from '../../ui/ErrorState'
@@ -30,14 +28,8 @@ import { getProposal } from '../approve/requests'
 import { SendBar } from '../decide/SendBar'
 import { ChangeList, EffectList, movesWords, splitNotes, violationWords, WarningList } from './dialogs'
 import { WorkflowMap } from './Map'
+import { useProposalCheck, type ProposedConfig } from './proposalCheck'
 import s from './Workflow.module.css'
-
-/** A config.change proposal's body: the config proposed, its map and the version it was made against. */
-export interface ProposedConfig {
-  config: Config
-  state_map?: Record<string, string>
-  expected_version?: number
-}
 
 export interface ProposalReviewProps {
   ws: string
@@ -89,22 +81,8 @@ function Review({ p, setP, draft, setDraft, crumbs, ...props }: ProposalReviewPr
   const body = p.body as ProposedConfig | undefined
   // A state's name as proposed, or as stored for one the proposal removes.
   const label = reviewLabel(body?.config ?? base.cfg, base.cfg, props.steps)
-  const [check, setCheck] = useState<ConfigValidateOut>()
   // Its changes against the config stored now, from the check a save runs.
-  useEffect(() => {
-    if (!body?.config) return
-    let live = true
-    const sent = { config: body.config, ...(body.state_map ? { state_map: body.state_map } : {}) }
-    everyChange((full) => call(() => api.POST('/v1/workspaces/{ws}/config/validate', { params: { path: { ws }, ...(full ? { query: { full } } : {}) }, body: sent }))).then(
-      (r) => live && setCheck(r),
-      () => live && setCheck(undefined),
-    )
-    return () => {
-      live = false
-    }
-    // The proposal's body and the stored version decide the answer.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [p.key, ws, base.version])
+  const check = useProposalCheck(ws, p.key, body, base.version)
 
   const made = body?.expected_version
   const moved = made !== undefined && made !== base.version
