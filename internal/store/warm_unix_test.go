@@ -46,7 +46,7 @@ func TestLockProbe(t *testing.T) {
 // control that shows the probe tells.
 func TestWarmKeepsTheLocks(t *testing.T) {
 	t.Run(string(store.SQLite), func(t *testing.T) {
-		dsn := testenv.MigratedDSN(t, store.SQLite)
+		dsn := testenv.DSN(t, store.SQLite)
 		st, err := store.Open(ctx, store.Options{Engine: store.SQLite, DSN: dsn, MapSize: 64 << 20})
 		must(t, err)
 		defer st.Close()
