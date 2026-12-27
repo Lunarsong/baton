@@ -32,7 +32,7 @@ type SearchBody struct {
 	WS     string `json:"ws,omitempty" lint:"identifier" pattern:"^[A-Z][A-Z0-9]{1,9}$" doc:"Only this workspace; every workspace of the caller's when absent" example:"PA"`
 	Status string `json:"status,omitempty" lint:"identifier" enum:"any,open,closed" doc:"any (when absent), open or closed: closed is a done or a closed state" example:"any"`
 	Limit  int    `json:"limit,omitempty" minimum:"1" maximum:"20" doc:"Rows to return: 10 when absent, at most 20; a page also stops at 8 KB" example:"10"`
-	Cursor string `json:"cursor,omitempty" lint:"identifier" maxLength:"128" pattern:"^[A-Za-z0-9._:-]{1,128}$" doc:"The next_cursor of the previous page"`
+	Cursor string `json:"cursor,omitempty" lint:"identifier" maxLength:"128" pattern:"^[A-Za-z0-9._:-]{1,128}$" doc:"The next_cursor of the previous page. A ticket that changes between two pages may be on both, and one it moves past on neither"`
 }
 
 // SearchRow is a ticket that has the words, and one place that has them.
@@ -46,7 +46,7 @@ type SearchRow struct {
 	ID         string `json:"id,omitempty" doc:"The entry's or the step's id; absent for a place the ticket's page has no line for, such as a dropped step or a field: link to the ticket alone" example:"e_01JA6Z3E4M7Q8R2S5T6V7W8X9Y"`
 	Type       string `json:"type,omitempty" doc:"The entry's type" example:"finding"`
 	EntryState string `json:"entry_state,omitempty" doc:"The entry's state when it is neither current nor open: what a superseded entry says may not hold any more" example:"superseded"`
-	By         string `json:"by,omitempty" doc:"Who wrote the entry" example:"impl-1"`
+	By         string `json:"by,omitempty" doc:"Who wrote the entry; absent, as at is, when the sentence is why it was declined or withdrawn" example:"impl-1"`
 	At         int64  `json:"at,omitempty" doc:"When the entry was written (UTC milliseconds)"`
 	Text       string `json:"text,omitempty" doc:"The sentence around the word, as the ticket has it now, at most 240 bytes; absent when the title, shown whole, or the key is what has the words" example:"The total is wrong when the gift card is applied before the discount."`
 }

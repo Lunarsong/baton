@@ -134,6 +134,56 @@ func TestQuery(t *testing.T) {
 	})
 }
 
+// TestQuerySeveral: the tickets of several workspaces come in one order,
+// titles first and then the one changed last, page by page; one whose text
+// no longer has the word its copy has is left out; and why somebody declined
+// an entry is not said to be its author's words.
+func TestQuerySeveral(t *testing.T) {
+	testenv.ForEach(t, func(t *testing.T, engine store.Engine) {
+		x := newWorld(t, engine)
+		var keys []string
+		for i, ws := range []string{apitest.PB, apitest.PA, apitest.PB, apitest.PB, apitest.PA, apitest.PA} {
+			title := "Row"
+			if i == 0 {
+				title = "Damson"
+			}
+			var out struct{ Ticket struct{ Key string } }
+			x.lead.Call("ticket.create", apitest.P{"ws": ws}, body{"type": "bug", "title": title, "summary": body{"goal": "A damson"}, "idempotency_key": fmt.Sprintf("several:%d", i)}).
+				WantStatus(t, http.StatusCreated).JSON(t, &out)
+			keys = append(keys, out.Ticket.Key)
+			x.w.Clock.Advance(time.Second)
+		}
+		x.exec("UPDATE summary SET goal = 'A plum' WHERE ticket_id = (SELECT id FROM ticket WHERE number = 3 AND workspace_id = ?)", x.w.WS(apitest.PA)) // keys[5]
+		var got []string
+		b := body{"words": "damson", "limit": 2}
+		for page := 0; page < 9; page++ {
+			out := x.search(x.lead, b)
+			for _, r := range out.Rows {
+				got = append(got, r.Key)
+			}
+			if b["cursor"] = out.NextCursor; out.NextCursor == "" {
+				break
+			}
+		}
+		if want := []string{keys[0], keys[4], keys[3], keys[2], keys[1]}; strings.Join(got, " ") != strings.Join(want, " ") {
+			t.Errorf("the pages hold %v; want %v", got, want)
+		}
+		x.exec("UPDATE summary SET goal = 'A damson' WHERE goal = 'A plum'")
+
+		impl := x.w.Agent("impl-1", "box-a", "implementer")
+		var out api.EntryAppendOut
+		impl.Call("entry.append", apitest.P{"key": keys[1]}, body{"type": "finding", "body": "The medlar is hard.", "fields": body{"severity": "minor"}, "idempotency_key": "several:f"}).
+			WantStatus(t, http.StatusCreated).JSON(t, &out)
+		x.call("entry.set_state", keys[1], body{"id": out.Entry.ID, "expected_version": 1, "state": "declined", "reason": "A medlar is eaten bletted"})
+		if r := x.keys(x.lead, body{"words": "bletted"}, keys[1]+":entry")[0]; r.By != "" || r.At != 0 || r.EntryState != "declined" || r.ID != out.Entry.ID {
+			t.Errorf("the lead's reason reads as its entry's author's: %+v", r)
+		}
+		if r := x.keys(x.lead, body{"words": "hard"}, keys[1]+":entry")[0]; r.By != "impl-1" || r.At == 0 {
+			t.Errorf("a declined entry's own words: %+v; want by impl-1", r)
+		}
+	})
+}
+
 // TestQueryAccess: a word that only somebody else's workspace has answers as
 // a word nobody has, and so do its key and its name; the statement itself
 // finds nothing for one who is no member; a connection limited to some

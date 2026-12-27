@@ -503,9 +503,13 @@ func (s *query) row(h *hit) (*api.SearchRow, bool, error) {
 			r.ID = "" // no page of a ticket lists it, so there is no line to link to
 		}
 		if object == ticket.TextEntry {
-			if err := s.q.QueryRowContext(s.ctx, `SELECT e.type, e.state, COALESCE(a.handle, ''), e.created_at FROM entry e LEFT JOIN actor a ON a.id = e.author_id
-				WHERE e.workspace_id = ? AND e.id = ?`, h.sp.id, r.ID).Scan(&r.Type, &r.EntryState, &r.By, &r.At); err != nil {
+			var why string
+			if err := s.q.QueryRowContext(s.ctx, `SELECT e.type, e.state, COALESCE(a.handle, ''), e.created_at, COALESCE(e.reason, '') FROM entry e LEFT JOIN actor a ON a.id = e.author_id
+				WHERE e.workspace_id = ? AND e.id = ?`, h.sp.id, r.ID).Scan(&r.Type, &r.EntryState, &r.By, &r.At, &why); err != nil {
 				return nil, false, err
+			}
+			if best.at.Place == PlaceEntryField && r.Text == sentence(why, s.words, api.SearchTextMax) {
+				r.By, r.At = "", 0 // another may have written why it was declined, and later
 			}
 			if r.EntryState == "current" || r.EntryState == "open" {
 				r.EntryState = ""

@@ -22035,7 +22035,7 @@
         "additionalProperties": false,
         "properties": {
           "cursor": {
-            "description": "The next_cursor of the previous page",
+            "description": "The next_cursor of the previous page. A ticket that changes between two pages may be on both, and one it moves past on neither",
             "maxLength": 128,
             "pattern": "^[A-Za-z0-9._:-]{1,128}$",
             "type": "string"
@@ -22121,7 +22121,7 @@
             "type": "integer"
           },
           "by": {
-            "description": "Who wrote the entry",
+            "description": "Who wrote the entry; absent, as at is, when the sentence is why it was declined or withdrawn",
             "examples": [
               "impl-1"
             ],

@@ -12181,7 +12181,7 @@ export interface components {
             dismissed: number;
         };
         SearchBody: {
-            /** @description The next_cursor of the previous page */
+            /** @description The next_cursor of the previous page. A ticket that changes between two pages may be on both, and one it moves past on neither */
             cursor?: string;
             /**
              * Format: int64
@@ -12221,7 +12221,7 @@ export interface components {
              */
             at?: number;
             /**
-             * @description Who wrote the entry
+             * @description Who wrote the entry; absent, as at is, when the sentence is why it was declined or withdrawn
              * @example impl-1
              */
             by?: string;
