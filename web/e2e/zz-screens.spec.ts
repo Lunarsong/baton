@@ -1953,8 +1953,8 @@ for (const look of ARC_LOOKS) {
   })
 
   // Add agent's separate way is the workspace admin's alone (R278): before
-  // Add, an operator outside ATLAS is told "an admin of Atlas", and a member
-  // is told its admin by name; a separate add refused after its membership
+  // Add, an operator outside ATLAS and a member of it are both told its admin
+  // by name (BAT-84); a separate add refused after its membership
   // says so at Cancel and offers Remove.
   test(`arcs screens add agent admin only ${theme}`, async ({ leadPage: page, lead }, info) => {
     test.setTimeout(180_000)
@@ -1975,7 +1975,7 @@ for (const look of ARC_LOOKS) {
       await part.getByTestId('add-agent-admin-only').scrollIntoViewIfNeeded()
     }
     await changed('/team?ws=ATLAS')
-    await expect(part.getByTestId('add-agent-admin-only')).toContainText('ask an admin of Atlas')
+    await expect(part.getByTestId('add-agent-admin-only')).toContainText('ask ada, Atlas’s admin,')
     await shot('add-agent-admin-only')
     want(await ada.call('POST', '/v1/workspaces/ATLAS/members', { handle: 'lead', access: 'member' }), 201, 'member.add lead')
     await changed('/team?ws=ATLAS')

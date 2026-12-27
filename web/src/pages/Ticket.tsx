@@ -79,7 +79,7 @@ import { ApprovedByReview } from './ticket/ApprovedByReview'
 import { planPlaceOf } from './ticket/FromPlan'
 import { moveIsPrimary, TicketHeader } from './ticket/TicketHeader'
 import { ArcCall, ArcDecisionCall, ArcDropDialog, ArcOutsideNow, useBuiltMove } from './arcs/ArcActions'
-import { ArcBrief, ArcDecisionsNone, ArcGoing, ArcMore, ArcPlan, ArcStrip, ArcSummary, useArcSteps } from './arcs/ArcPage'
+import { ArcBrief, ArcDecisionsNone, ArcGoing, ArcMore, ArcPlan, ArcReadAgain, ArcStrip, ArcSummary, useArcSteps } from './arcs/ArcPage'
 import { ArcDroppedBand } from './arcs/ArcRestore'
 import { landOnStep, useFlowLanding } from './arcs/landing'
 import { ArcPictures, namesPictures, picturesKey } from './arcs/ArcPictures'
@@ -803,6 +803,7 @@ function Ticket({ ticketKey: key }: { ticketKey: string }) {
         // is going, the plan full width, its side panels folded into one row
         // under it, then its pictures, pages, activity and history.
         <div className={s.arcLayout} data-testid="top-screen">
+          <ArcReadAgain t={arcProps.t} ws={arcProps.ws} />
           <ArcGoing {...arcProps} />
           <ArcPlan {...arcProps} approved={approved} />
           {arcMore}

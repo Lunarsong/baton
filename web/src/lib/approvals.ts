@@ -15,8 +15,7 @@
 // exactly as stored; adding a connection or changing its permissions also
 // confirms each power it adds (R95(a)).
 import { workspaceOthers, workspaceStop } from './newWorkspace'
-import type { Config, ConfigDiff, EnrolmentApproveBody, EnrolmentRequestRow, EnrolmentRequestView, EnrolmentWorkspace, GrantCreateBody, GrantUse, GrantView, MemberView, ProposalRow, ProposalView } from '../api/types'
-import { isChange, lineChanges, type DiffChange } from './diff'
+import type { Config, EnrolmentApproveBody, EnrolmentRequestRow, EnrolmentRequestView, EnrolmentWorkspace, GrantCreateBody, GrantUse, GrantView, MemberView, ProposalRow, ProposalView } from '../api/types'
 import { dayClock, fieldLabel } from './format'
 import { guard } from './guard'
 import { projectWords } from './problem'
@@ -776,8 +775,10 @@ export function proposalTitle(p: Pick<ProposalView, 'what' | 'operation'> & { di
     const move = m && !m[1].includes(' to ') && !m[2].includes(' to ') ? m : null
     return `Lower who must be a person${move ? `: ${move[1]} → ${move[2]}` : lowers.length > 1 ? `: ${lowers.length} rules` : ''}`
   }
-  if (p.operation !== 'config.change' || !p.diff || p.diff.length !== 1) return p.what
-  const c = p.diff[0]
+  if (p.operation !== 'config.change') return p.what
+  const c = p.diff?.length === 1 ? p.diff[0] : undefined
+  // A workflow's change has no words here: its list says it (BAT-298).
+  if (!c || /^(arc_workflow|workflow|columns)\b/.test(c.path)) return projectWords(p.what)
   const leaf = c.path.replace(/\[\d+\]$/, '').split('.').pop() ?? ''
   const noun = leaf.endsWith('s') ? leaf.slice(0, -1) : leaf
   const word = (v: unknown) => (typeof v === 'string' ? v : JSON.stringify(v))
@@ -865,70 +866,6 @@ export function grantRoleChoices(config: Config | undefined, members: readonly P
  */
 export function unheldRoleText(where: string, role: string, who: string | undefined, named: ReadonlySet<string>): string {
   return named.has(role) ? `No one ${where} holds ${role} yet; ${who ? `${who} would be the first` : 'this would be the first'}.` : `Nobody ${where} holds ${role}: check the spelling.`
-}
-
-/** A changed value as it is written: a string as its text, a number or a boolean as is, a list or an object as JSON indented two spaces; nothing for none. */
-export function changeText(v: unknown): string | undefined {
-  if (v === undefined || v === null) return undefined
-  if (typeof v === 'string') return v
-  if (typeof v === 'number' || typeof v === 'boolean') return String(v)
-  return JSON.stringify(v, null, 2)
-}
-
-/**
- * A value's leaves, each under its path as the server's diff names paths
- * ("states[2].label"): an object's keys in order, a list's entries by
- * index. A scalar, an empty object and an empty list are leaves.
- */
-function leaves(path: string, v: unknown, out: [string, unknown][] = []): [string, unknown][] {
-  if (Array.isArray(v) && v.length > 0) v.forEach((x, i) => leaves(`${path}[${i}]`, x, out))
-  else if (v !== null && typeof v === 'object' && !Array.isArray(v) && Object.keys(v).length > 0)
-    for (const k of Object.keys(v).sort()) leaves(path ? `${path}.${k}` : k, (v as Record<string, unknown>)[k], out)
-  else out.push([path, v])
-  return out
-}
-
-/**
- * A config diff as the kit's Diff rows (BAT-176): each change's old and new
- * value as written (changeText), and two values that read alike each as its
- * JSON. An object or a list added or removed whole is its leaves, each a
- * row under its own path and as written, so a text inside it reads as text.
- * A value on both sides whose text has line breaks (agent rules, a
- * description) is diffed line by line (lib/diff): its unchanged lines are
- * left for the Diff to fold, and its path names the first line of each run
- * of changes. Added or removed whole, a text is one row that keeps its line
- * breaks.
- */
-export function proposalChanges(diff: readonly ConfigDiff[] | null | undefined): DiffChange[] {
-  const out: DiffChange[] = []
-  for (const d of diff ?? []) {
-    let before = changeText(d.before)
-    let after = changeText(d.after)
-    if (before === undefined && after === undefined) continue
-    const whole = before === undefined ? d.after : after === undefined ? d.before : undefined
-    if (whole !== null && typeof whole === 'object') {
-      for (const [path, v] of leaves(d.path, whole)) {
-        const text = changeText(v) ?? 'null'
-        out.push(before === undefined ? { path, after: text } : { path, before: text })
-      }
-      continue
-    }
-    if (before === after) {
-      before = JSON.stringify(d.before)
-      after = JSON.stringify(d.after)
-    }
-    if (before !== undefined && after !== undefined && /\n/.test(before + after)) {
-      let run = false
-      for (const r of lineChanges(before.split(/\r?\n/), after.split(/\r?\n/))) {
-        const changed = isChange(r)
-        out.push(changed && !run ? { path: d.path, ...r } : r)
-        run = changed
-      }
-      continue
-    }
-    out.push({ path: d.path, before, after })
-  }
-  return out
 }
 
 /** A proposal row's line under its title (its what): "coord-1 · 6 d left". */

@@ -99,6 +99,7 @@ func findHooks() deps.Module {
 		ticket.UseMerger(merge.Merger{})
 		core.UseRefusalRecorder(ticket.RefusalRecorder(d.Store))
 		redact.Observe("similar", similarRedacted)
+		redact.UseSearchRebuild(decision.SearchAnew)
 	}}
 }
 

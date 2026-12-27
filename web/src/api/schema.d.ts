@@ -938,7 +938,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Read a proposal's card: what it does, its body as approval sends it, its hash and, for a config, a diff; on the web one the caller may approve, or the person's own focus change in any state; for an agent its own, or one it may approve, as a coordinator too */
+        /** Read a proposal's card: what it does, its body as approval sends it, its hash and, for a config, its changes and a diff; on the web one the caller may approve, or the person's own focus change in any state; for an agent its own, or one it may approve, as a coordinator too */
         get: operations["proposal.get"];
         put?: never;
         post?: never;
@@ -4182,6 +4182,9 @@ export interface components {
             summary_behind?: boolean;
             /** @example Checkout flow: wrong total when a discount code and a gift card are combined */
             title: string;
+            /** @description With truncated: the title is whole, and what was cut is something else */
+            title_whole?: boolean;
+            /** @description Something was cut or left out to fit; ticket.get returns the ticket whole */
             truncated?: boolean;
             /** @example bug */
             type: string;
@@ -4214,6 +4217,11 @@ export interface components {
              * @example lead
              */
             responsible?: string;
+            /**
+             * Format: int64
+             * @description When the hold began: the start of its live claim, which a renewal does not move, as snapshot.get's claim.active.taken_at has it. Always there but on a card that would pass its budget with it, which leaves it out first, whole, and is not marked truncated for that: snapshot.get has it
+             */
+            taken_at?: number;
         };
         CardWait: {
             /** @enum {string} */
@@ -4226,17 +4234,26 @@ export interface components {
             truncated?: boolean;
         };
         Change: {
+            /** @description The proposed value, as before is written */
             after: string;
+            /** @description The stored value, empty for none: a text or a number as it is, a rule's list or object and a section as JSON. In a change over 200 characters only what differs: a text or a list leaves out what both sides share at its start and end, each marked with an ellipsis, and an object the members that are the same */
             before: string;
+            /** @description The change is too long for the page: before, after and with are cut, and what differs goes on past them */
+            cut?: boolean;
             /**
-             * @description On a removed state's change: the moves removed with it, by from and to, listed here and not counted as changes
+             * @description The moves the change covers, by from and to, listed here and not counted as changes. On a removed state's change: the moves removed with it. On a change to a rule that several moves share: every move it is made on, path's own first, with the same before and after on each; absent when it is made on path's move alone
              * @example [
              *       "in-review->in-progress"
              *     ]
              */
             moves?: string[] | null;
-            /** @example states.in-review.label */
+            /**
+             * @description What changed: a state or a move by key, or a section of the config by name; an arc workflow's under arc_workflow. (arc_workflow.states.<name>, arc_workflow.moves.<from>-><to>); a state's approve_to, the state its Approve leads to, empty for no Approve, when a new order, a move or a rule changed that; arc_workflow itself, default or own, when the config starts or stops writing that workflow out
+             * @example states.in-review.label
+             */
             path: string;
+            /** @description On a state or a move added or removed: its settings, each by the name a change to it has after the path; absent for a move with no label and no rule */
+            with?: components["schemas"]["Setting"][] | null;
         };
         Changed: {
             /**
@@ -11389,6 +11406,11 @@ export interface components {
             body_bytes?: number;
             /**
              * Format: int64
+             * @description Changes left out of changes
+             */
+            changes?: number;
+            /**
+             * Format: int64
              * @description Changes of the diff left out
              */
             diff_changes?: number;
@@ -11467,6 +11489,8 @@ export interface components {
             body: unknown;
             /** @description SHA-256 of the params and body, hexadecimal */
             body_hash: string;
+            /** @description What a config change changes, against the config in force, each state and move by its key, as config.validate lists the same config's changes; at most 40 in the card, and none once it is approved */
+            changes?: components["schemas"]["Change"][] | null;
             /**
              * Format: int64
              * @description When the proposer collected the connection's enrolment code
@@ -11475,7 +11499,7 @@ export interface components {
             /** @description Who approved, denied or withdrew it, and when */
             decided?: components["schemas"]["Changed"];
             deny_reason?: string;
-            /** @description A config change's changes; at most 40 in the card */
+            /** @description A config change's changed values, each by its path in the config, a list's entries by position, against the config in force, none once it is approved; at most 40 in the card. changes says the same by state and move */
             diff?: components["schemas"]["ConfigDiff"][] | null;
             /** Format: int64 */
             expires_at: number;
@@ -12051,6 +12075,33 @@ export interface components {
             /** @description What was kept but is worth a look: unknown_mention, on body or on a finding's findings[N].text, names the @handles that text writes that name no member of the workspace, which stay text */
             warnings?: components["schemas"]["Violation"][] | null;
         };
+        RowChild: {
+            /**
+             * @description As ticket.get's assignee_responsible: by agent assignee, the responsible humans its live connections to this workspace name
+             * @example {
+             *       "impl-1": [
+             *         "lead"
+             *       ]
+             *     }
+             */
+            assignee_responsible?: {
+                [key: string]: string[] | null;
+            };
+            /**
+             * Format: int64
+             * @description When it was filed, in UTC milliseconds
+             */
+            created_at: number;
+            /** @description In a closed state: those of its fields the state requires, each cut as ticket.get cuts it */
+            fields?: {
+                [key: string]: unknown;
+            };
+            /**
+             * Format: int64
+             * @description On an arc's row only: how many tickets are directly under it, the sum of its rollup's states
+             */
+            tickets?: number;
+        };
         RowPlan: {
             /**
              * @description Who holds the arc, or held it last, by handle
@@ -12492,6 +12543,15 @@ export interface components {
             started_at: number;
             /** @description Cut to fit its budget; session.get returns the session whole */
             truncated?: boolean;
+        };
+        Setting: {
+            /**
+             * @description The setting, as a change's path names it; a state's after is the state before it in the order, empty for the first
+             * @example guards.human_only
+             */
+            name: string;
+            /** @example true */
+            value: string;
         };
         SetupCompleteBody: {
             /**
@@ -13873,6 +13933,8 @@ export interface components {
              * @enum {string}
              */
             category?: "backlog" | "ready" | "active" | "review" | "done" | "closed";
+            /** @description With with=child: what ticket.get reads of it that a row leaves out */
+            child?: components["schemas"]["RowChild"];
             /** @description Who filed it, by handle and kind, as ticket.get's created_by reads it */
             created_by?: components["schemas"]["Actor"];
             /**
@@ -14809,6 +14871,13 @@ export interface components {
              * @enum {string}
              */
             access?: "admin" | "member" | "viewer" | "agent";
+            /**
+             * @description Whom to ask there: its admins, by handle, at most five and as many as fit the row. Sent only to an operator who is not a member, in a web session, as a refusal's who_can names them
+             * @example [
+             *       "ada"
+             *     ]
+             */
+            admins?: string[] | null;
             /**
              * Format: int64
              * @description When an operator archived it, in Unix milliseconds; sent only in an archived=true list
@@ -21461,7 +21530,7 @@ export interface operations {
     "proposal.get": {
         parameters: {
             query?: {
-                /** @description The body and diff whole, past the card's 8 KB */
+                /** @description The body and diff whole, and every change in 64 KB, past the card's 8 KB */
                 full?: boolean;
             };
             header?: never;
@@ -36913,11 +36982,11 @@ export interface operations {
                 changed_since?: string;
                 /** @description Only the tickets whose nearest arc is this one; none: those with no arc above them, arcs themselves left out */
                 arc?: string;
-                /** @description project: each arc's row carries project, what ticket.get reads of it as the caller, for a page that shows many arcs; a page then stops at 64 KB instead of 8. Send it with type, the workspace's arc type: other rows carry none */
-                with?: "project";
+                /** @description For a page that shows many tickets whole; a page then stops at 64 KB instead of 8. project: each arc's row carries project, what ticket.get reads of it as the caller; send it with type, the workspace's arc type: other rows carry none. child: no row is cut, its created_by has the host label, and it carries child, what else ticket.get reads of a ticket that its project's page shows; send it with parent */
+                with?: "project" | "child";
                 /** @description The next_cursor of the previous page */
                 cursor?: string;
-                /** @description At most this many rows; a page also stops at 8 KB (with=project: 64 KB), keeping at least one row, and then carries next_cursor */
+                /** @description At most this many rows; a page also stops at 8 KB (64 KB when with is sent), keeping at least one row, and then carries next_cursor */
                 limit?: number;
             };
             header?: never;

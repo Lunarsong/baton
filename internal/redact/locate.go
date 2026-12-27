@@ -433,11 +433,10 @@ func encoded(text string) string {
 	return string(b[1 : len(b)-1])
 }
 
-// likeContaining is a LIKE pattern for values holding s, with \ escaping.
-func likeContaining(s string) string {
-	r := strings.NewReplacer(`\`, `\\`, `%`, `\%`, `_`, `\_`)
-	return "%" + r.Replace(s) + "%"
-}
+// holding is the condition that a column's text holds the one bound, as
+// written and of any length: SQLite refuses a LIKE pattern over 50,000 bytes,
+// and a document's text may be five times as long.
+func holding(column string) string { return `replace(` + column + `, ?, '') <> ` + column }
 
 // carriers lists the events of objects whose payloads hold text, not yet
 // redacted.
@@ -451,9 +450,9 @@ func carriers(ctx context.Context, q store.Queryer, ws int64, objects []string, 
 		args = append(args, o)
 		marks[i] = "?"
 	}
-	args = append(args, likeContaining(encoded(text)))
+	args = append(args, encoded(text))
 	rows, err := q.QueryContext(ctx, `SELECT seq, payload_hash, type, object_type, object_id FROM event WHERE workspace_id = ? AND object_id IN (`+
-		strings.Join(marks, ", ")+`) AND redacted = 0 AND payload LIKE ? ESCAPE '\' ORDER BY seq`, args...)
+		strings.Join(marks, ", ")+`) AND redacted = 0 AND `+holding("payload")+` ORDER BY seq`, args...)
 	if err != nil {
 		return nil, err
 	}

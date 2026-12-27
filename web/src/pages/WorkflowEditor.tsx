@@ -23,7 +23,7 @@ import { clock, plural } from '../lib/format'
 import { limitsField, limitsName, typoFields } from '../lib/limits'
 import { droppedWords, pathWords, rebaseDraft, rebaseWords, saversWords } from '../lib/rebase'
 import { useSubmit } from '../lib/useSubmit'
-import { stateLabel } from '../lib/workflow'
+import { reviewLabel, stateLabel } from '../lib/workflow'
 import { problemAt, problemsByState } from '../lib/workflowProblems'
 import {
   addState,
@@ -44,6 +44,7 @@ import {
   setState,
   setWip,
   splitMove,
+  everyChange,
   theirChanges,
   type Draft,
   type SavedMeanwhile,
@@ -64,7 +65,8 @@ import { AddDialog, ConfirmDialog, RemoveDialog, ReviewSheet, RulesDialog, Split
 import { floorOf } from '../lib/configCards'
 import { WorkflowMap } from './workflow/Map'
 import { ArcTab } from './workflow/ArcTab'
-import { ProposalReview, type ProposedConfig } from './workflow/ProposalReview'
+import type { ProposedConfig } from './workflow/proposalCheck'
+import { ProposalReview } from './workflow/ProposalReview'
 import { PreparedChange } from './workflow/PreparedChange'
 import { preparedFrom } from '../lib/prepared'
 import { approveKeys, useProposals } from './approve/requests'
@@ -210,12 +212,12 @@ export function WorkflowEditorPage() {
     const said = saves ?? (await savesSince(base.version))
     if (stale()) return false
     // A state by the name you knew it by: the draft's base, else the new version.
-    const named = (k: string) => ((base.cfg.workflow.states ?? []).some((x) => x.name === k) ? stateLabel(base.cfg, k) : stateLabel(fresh.config, k))
+    const named = reviewLabel(base.cfg, fresh.config, fresh.arc_workflow_effective)
     const words = meanwhileWords({ saves: said, version: fresh.config_version, changes: theirs, label: named, clock })
     const { draft: next, both, lost, dropped } = rebaseDraft(base.cfg, fresh.config, from)
     const savers = saversWords(said, fresh.config_version)
     // A state they removed stays removed, and what of yours went with it is listed (R191).
-    const gone = droppedWords({ who: savers.whom, lost: lost.map(named), dropped: dropped.map((p) => pathWords(p, named)) })
+    const gone = droppedWords({ who: savers.whom, lost: lost.map((k) => named(k)), dropped: dropped.map((p) => pathWords(p, named)) })
     keepDraft(ws, base.version, undefined)
     setBase({ cfg: fresh.config, version: fresh.config_version })
     setDraft(next)
@@ -245,7 +247,7 @@ export function WorkflowEditorPage() {
     let gone = false
     setChecking(true)
     const t = setTimeout(() => {
-      call(() => api.POST('/v1/workspaces/{ws}/config/validate', { params: { path: { ws } }, body: sendable(draft) }))
+      everyChange((full) => call(() => api.POST('/v1/workspaces/{ws}/config/validate', { params: { path: { ws }, ...(full ? { query: { full } } : {}) }, body: sendable(draft) })))
         .then(async (r) => {
           if (gone) return
           setRefused([])
@@ -362,7 +364,8 @@ export function WorkflowEditorPage() {
   const nChanges = changes.length + (check?.changes_more ?? 0)
   // What the draft lowers of the human-only floor: Save asks first, naming each (R398).
   const floor = floorOf(check?.warnings)
-  const confirm = needsConfirm(changes, effects, draft.map, floor)
+  const confirm = needsConfirm(changes, effects, draft.map, floor, (check?.changes_more ?? 0) + (check?.effects_more ?? 0))
+  const inReview = reviewLabel(cfg, base.cfg, loaded.arc_workflow_effective)
 
   const shift = (key: string, by: -1 | 1) => {
     const i = states.findIndex((x) => x.name === key)
@@ -391,6 +394,7 @@ export function WorkflowEditorPage() {
   if (pkey)
     return (
       <ProposalReview
+        steps={loaded.arc_workflow_effective}
         key={pkey}
         ws={ws}
         wsLabel={wsLabel}
@@ -670,10 +674,12 @@ export function WorkflowEditorPage() {
           changes={changes}
           changesMore={check.changes_more ?? 0}
           effects={effects}
+          effectsMore={check.effects_more}
           warnings={check.warnings ?? []}
+          warningsMore={check.warnings_more}
           violations={violations}
           onGo={(v) => goTo(problemAt(v, cfg).state)}
-          label={label}
+          label={inReview}
           phone={phone}
           confirm={confirm}
           busy={save.busy}
@@ -701,7 +707,7 @@ export function WorkflowEditorPage() {
           onSave={() => (confirm ? setOpen({ kind: 'confirm' }) : void save.run())}
         />
       )}
-      {open?.kind === 'confirm' && <ConfirmDialog changes={changes} effects={effects} label={label} busy={save.busy} onClose={() => setOpen({ kind: 'review' })} onSave={() => void save.run()} floor={floor} />}
+      {open?.kind === 'confirm' && <ConfirmDialog changes={changes} effects={effects} effectsMore={check?.effects_more} label={inReview} busy={save.busy} onClose={() => setOpen({ kind: 'review' })} onSave={() => void save.run()} floor={floor} />}
       {open?.kind === 'discard' && (
         <Dialog
           title="Discard your changes?"

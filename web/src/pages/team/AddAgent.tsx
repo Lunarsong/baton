@@ -12,7 +12,8 @@
 // applies in the workspace is confirmed once, at Add. Only an admin of the
 // workspace adds a member there, so the separate way is an admin's alone:
 // anyone else, an operator included, is told so before Add, with the admins
-// named where the dialog knows them, and is offered the extension (R278).
+// named where the dialog knows them, and is offered the extension (R278),
+// through a connection with no projects level, which only an admin gives there.
 // Add sends only what the dialog shows: it cannot be pressed until each
 // agent's details are read, and says so beside it; a read that fails is
 // offered again there; and a workspace the agent proves to be in already
@@ -24,13 +25,13 @@
 // Add tells it.
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react'
 import { api, ApiError, call } from '../../api/client'
-import { getMember, keys, rereadTeam, useConfig } from '../../api/queries'
+import { getMember, keys, rereadTeam, useConfig, useWorkspaces } from '../../api/queries'
 import type { ConnectionAddOut, ConnectionRow } from '../../api/types'
 import { useApi } from '../../api/useApi'
 import { GiveButton, PermissionConfirm } from '../../components/PermissionConfirm'
 import { ProblemNotice } from '../../components/ProblemNotice'
 import { Host } from '../../icons'
-import { adminOnly, extendable, halfAdded, isIn, joinWay, lateCode, levelRefusal, listText, notKnown, separateHost } from '../../lib/addAgent'
+import { adminOnly, extendable, halfAdded, isIn, joinWay, lateCode, levelRefusal, listText, notKnown, separateHost, throughOnly } from '../../lib/addAgent'
 import { defaultRoleOf } from '../../lib/configCards'
 import { allPages } from '../../lib/pages'
 import { LEVEL_WORDS, levelOf, NEW_CONNECTION_SCOPES, powersGiven, retick, SCOPE_ORDER, sortScopes } from '../../lib/approvals'
@@ -137,11 +138,12 @@ export function AddAgentDialog({
   // Only an admin of the workspace adds a member there, so the separate way is theirs alone (R278).
   const adminHere = isAdmin(ws)
   // The admins anyone else is told to ask: the opener's, or member.list's to a member of the workspace.
-  // An operator outside it can read none before a refusal names them.
+  // An operator outside it is told them on their row of workspace.list (BAT-84).
   const adminRows = useApi(ws && !adminHere && !knownAdmins && membership(ws) ? `${keys.members(ws)}:admins` : null, () =>
     call(() => api.GET('/v1/workspaces/{ws}/members', { params: { path: { ws }, query: { limit: 200 } } })),
   )
-  const admins = knownAdmins ?? (adminRows.data?.members ?? []).filter((m) => m.access === 'admin' && m.kind === 'human').map((m) => m.handle)
+  const outside = useWorkspaces().data?.workspaces?.find((w) => w.key === ws)?.admins
+  const admins = knownAdmins ?? outside ?? (adminRows.data?.members ?? []).filter((m) => m.access === 'admin' && m.kind === 'human').map((m) => m.handle)
   const opened = useRef(Date.now()).current
   const presetRow = useReadNow(opened, preset && ws ? `${keys.agents}:in=${ws}:q=${preset}` : null, () => call(() => api.GET('/v1/agents', { params: { query: { q: preset!, in: ws, limit: 200 } } })))
   const inAlready = !begun && !!presetRow.data?.agents?.some((a) => a.handle === preset && isIn(a))
@@ -416,7 +418,12 @@ export function AddAgentDialog({
         )}
         {step === 'pick' ? (
           <>
-            <AgentPicker ws={ws} multiple value={chosen} onChange={setChosen} onNew={onNew ? (typed) => onNew(typed, ws) : undefined} />
+            <AgentPicker ws={ws} multiple value={chosen} onChange={setChosen} onNew={onNew && adminHere ? (typed) => onNew(typed, ws) : undefined} />
+            {ws && !adminHere && (
+              <p className={s.way} data-testid="add-agent-through-only">
+                {throughOnly({ wsName, admins })}
+              </p>
+            )}
             <p className={f.muted}>Next: each agent&rsquo;s role in {wsName}, and the connection that will hold it.</p>
           </>
         ) : presetRow.failed && ws ? (
@@ -427,7 +434,7 @@ export function AddAgentDialog({
             <>
               <div className={s.joins}>
                 {chosen.map((h) => (
-                  <JoinPart key={`${ws} ${h}`} ws={ws} wsName={wsName} handle={h} join={joins[h]} set={(p) => set(h, p)} errors={checked ? errors(h, joins[h], ways.find((w) => w.h === h)!.way) : undefined} mayExtend={(c) => operator || (c.workspaces ?? []).some((w) => isAdmin(w))} separateOk={adminHere} admins={admins} opened={opened} retried={retried} onUnread={(is) => setUnread((u) => (is ? [...u, `${ws} ${h}`] : u.filter((x) => x !== `${ws} ${h}`)))} />
+                  <JoinPart key={`${ws} ${h}`} ws={ws} wsName={wsName} handle={h} join={joins[h]} set={(p) => set(h, p)} errors={checked ? errors(h, joins[h], ways.find((w) => w.h === h)!.way) : undefined} mayExtend={(c) => (operator || (c.workspaces ?? []).some((w) => isAdmin(w))) && (adminHere || levelOf(c.scopes ?? []) === 'none')} separateOk={adminHere} admins={admins} opened={opened} retried={retried} onUnread={(is) => setUnread((u) => (is ? [...u, `${ws} ${h}`] : u.filter((x) => x !== `${ws} ${h}`)))} />
                 ))}
               </div>
               <p className={f.muted}>A connection is one token on one host, with one set of permissions in every workspace it holds; one revocation ends it everywhere.</p>

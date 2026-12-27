@@ -23,7 +23,6 @@ import {
   bodyFields,
   codeProblem,
   consequences,
-  proposalChanges,
   emptyGrantDraft,
   grantBody,
   grantProblems,
@@ -402,90 +401,13 @@ describe('proposalLine and paramsText', () => {
   })
 })
 
-describe('bodyFields and proposalChanges', () => {
+describe('bodyFields', () => {
   it('flattens a body to fields', () => {
     expect(bodyFields({ agent: 'impl-1', scopes: ['read', 'write'], config: { a: { b: { c: 1 } } } })).toEqual([
       { path: 'agent', value: 'impl-1' },
       { path: 'scopes', value: 'read, write' },
       { path: 'config.a.b', value: 'see the technical details' },
     ])
-  })
-
-  it('gives each changed value as written: a string as its text, a number or a boolean as is, a list or an object added or removed whole as its leaves (BAT-176)', () => {
-    expect(
-      proposalChanges([
-        { path: 'workflow.states[3]', after: { name: 'review' } },
-        { path: 'labels[0]', before: 'ui', after: 'web' },
-        { path: 'x', before: 1 },
-        { path: 'answers_need_web', before: false, after: true },
-        { path: 'decision_kinds[0].roles', after: ['owner', 'lead'] },
-        { path: 'quote', before: 'say "yes"', after: 'say "no"' },
-        { path: 'gone', before: null, after: null },
-      ]),
-    ).toEqual([
-      { path: 'workflow.states[3].name', after: 'review' },
-      { path: 'labels[0]', before: 'ui', after: 'web' },
-      { path: 'x', before: '1' },
-      { path: 'answers_need_web', before: 'false', after: 'true' },
-      { path: 'decision_kinds[0].roles[0]', after: 'owner' },
-      { path: 'decision_kinds[0].roles[1]', after: 'lead' },
-      { path: 'quote', before: 'say "yes"', after: 'say "no"' },
-    ])
-  })
-
-  it('draws an object or a list added or removed whole as its leaves, each under its path, its text as text (BAT-176)', () => {
-    const state = { name: 'qa', category: 'active', label: 'QA', description: 'Line one.\nSay "ready".', required_fields: ['owner'], wip: 3, awaits_human: false, gates: {}, tags: [], note: null }
-    const rows = proposalChanges([
-      { path: 'workflow.states[9]', after: state },
-      { path: 'workflow.states[2]', before: { name: 'old', moves: [{ to: 'done', guards: { role: 'lead' } }] } },
-    ])
-    expect(rows).toEqual([
-      { path: 'workflow.states[9].awaits_human', after: 'false' },
-      { path: 'workflow.states[9].category', after: 'active' },
-      { path: 'workflow.states[9].description', after: 'Line one.\nSay "ready".' },
-      { path: 'workflow.states[9].gates', after: '{}' },
-      { path: 'workflow.states[9].label', after: 'QA' },
-      { path: 'workflow.states[9].name', after: 'qa' },
-      { path: 'workflow.states[9].note', after: 'null' },
-      { path: 'workflow.states[9].required_fields[0]', after: 'owner' },
-      { path: 'workflow.states[9].tags', after: '[]' },
-      { path: 'workflow.states[9].wip', after: '3' },
-      { path: 'workflow.states[2].moves[0].guards.role', before: 'lead' },
-      { path: 'workflow.states[2].moves[0].to', before: 'done' },
-      { path: 'workflow.states[2].name', before: 'old' },
-    ])
-    // No JSON escape in any row: a line break is a line break, a quote a quote.
-    for (const r of rows) expect(`${r.before ?? ''}${r.after ?? ''}`).not.toMatch(/\\n|\\"/)
-    // An empty object or list added whole is one row, as written.
-    expect(proposalChanges([{ path: 'arc_workflow', after: {} }, { path: 'labels', before: [] }])).toEqual([
-      { path: 'arc_workflow', after: '{}' },
-      { path: 'labels', before: '[]' },
-    ])
-  })
-
-  it('keeps a change between values that read alike, each as its JSON', () => {
-    expect(proposalChanges([{ path: 'p', before: 1, after: '1' }])).toEqual([{ path: 'p', before: '1', after: '"1"' }])
-  })
-
-  it('diffs a text with line breaks line by line, naming its path on the first change of each run (BAT-176)', () => {
-    const before = 'Rules.\n\nKeep claims short.\nRun the checks.\nAsk first.\nOne.\nTwo.'
-    const after = 'Rules.\n\nKeep claims under a day.\nRun the checks.\nAsk first.\nOne.\nTwo.\nThree.'
-    expect(proposalChanges([{ path: 'agent_rules', before, after }])).toEqual([
-      { before: 'Rules.', after: 'Rules.' },
-      { before: '', after: '' },
-      { path: 'agent_rules', before: 'Keep claims short.', after: 'Keep claims under a day.' },
-      { before: 'Run the checks.', after: 'Run the checks.' },
-      { before: 'Ask first.', after: 'Ask first.' },
-      { before: 'One.', after: 'One.' },
-      { before: 'Two.', after: 'Two.' },
-      { path: 'agent_rules', after: 'Three.' },
-    ])
-    // Added or removed whole, a text is one row that keeps its line breaks.
-    expect(proposalChanges([{ path: 'agent_rules', after: 'One.\r\nTwo.' }, { path: 'states[1].description', before: 'A\nB' }])).toEqual([
-      { path: 'agent_rules', after: 'One.\r\nTwo.' },
-      { path: 'states[1].description', before: 'A\nB' },
-    ])
-    expect(proposalChanges([{ path: 'agent_rules', before: 'A\r\nB', after: 'A\r\nC' }])).toEqual([{ before: 'A', after: 'A' }, { path: 'agent_rules', before: 'B', after: 'C' }])
   })
 })
 
@@ -655,6 +577,13 @@ describe('proposalTitle (R98 words)', () => {
     expect(proposalTitle({ operation: 'config.change', what, diff: [{ path: 'agent_checks', before: 'warn', after: 'refuse' }] })).toBe('Change agent check from warn to refuse')
     expect(proposalTitle({ operation: 'config.change', what, diff: [{ path: 'agent_rules', before: 'One.\nTwo.', after: 'One.\nThree.' }] })).toBe(what)
     expect(proposalTitle({ operation: 'config.change', what, diff: [{ path: 'agent_rules', after: 'One.\nTwo.' }] })).toBe(what)
+  })
+
+  it('names no config word for a lone change to a workflow: its list says it (BAT-298)', () => {
+    const title = (path: string, said: string) => proposalTitle({ operation: 'config.change', what: `Change PA's config: ${said}`, diff: [{ path, before: true }] })
+    expect(title('workflow.transitions[5].guards.human_only', 'workflow')).toBe("Change PA's config: workflow")
+    expect(title('arc_workflow.transitions[2].guards.requires_reason', 'arc workflow')).toBe("Change PA's config: project workflow")
+    expect(title('columns.in-review.wip', 'columns')).toBe("Change PA's config: columns")
   })
 
   it('says a lowering of the human-only floor in plain words, never its diff’s leaf (R444)', () => {

@@ -21,13 +21,14 @@ import (
 // (the later of the run's start and run_active_at, as claim reads it), and
 // IdleStoppedAt when the run stopped at an idle limit, 0 when it has not.
 // Responsible is its connection's responsible human as it is now, by
-// handle; empty for a person's claim.
+// handle; empty for a person's claim. TakenAt is the claim's start, which
+// a renewal does not move.
 type liveClaim struct {
-	Session, ActorID, Handle, HostLabel string
-	Responsible                         string
-	Human                               bool
-	ExpiresAt, RenewedAt, TTLS, SeenAt  int64
-	RunActive, IdleStoppedAt            int64
+	Session, ActorID, Handle, HostLabel         string
+	Responsible                                 string
+	Human                                       bool
+	TakenAt, ExpiresAt, RenewedAt, TTLS, SeenAt int64
+	RunActive, IdleStoppedAt                    int64
 }
 
 // notRenewing reports whether the holder has missed two renewals at now:
@@ -66,7 +67,7 @@ func claimedBy(c *core.ReadCmd, handle string) (cond string, args []any, empty b
 // liveClaims reads the workspace's live claims at now, by ticket id.
 func liveClaims(ctx context.Context, q store.Queryer, ws, now int64) (map[string]*liveClaim, error) {
 	rows, err := q.QueryContext(ctx, `SELECT c.ticket_id, c.session_id, c.actor_id, a.handle, COALESCE(n.host_label, ''), COALESCE(rh.handle, ''), c.human,
-		c.expires_at, c.renewed_at, c.ttl_s, COALESCE(ss.last_seen_at, 0),
+		c.taken_at, c.expires_at, c.renewed_at, c.ttl_s, COALESCE(ss.last_seen_at, 0),
 		COALESCE(c.run_started_at, c.taken_at), COALESCE(c.run_active_at, 0), CASE WHEN c.idle_stop IS NULL THEN 0 ELSE COALESCE(c.idle_stopped_at, 0) END
 		FROM claim c JOIN session s ON s.id = c.session_id JOIN actor a ON a.id = c.actor_id
 		LEFT JOIN connection n ON n.id = c.connection_id LEFT JOIN actor rh ON rh.id = n.responsible_human
@@ -81,7 +82,7 @@ func liveClaims(ctx context.Context, q store.Queryer, ws, now int64) (map[string
 		var id string
 		l := &liveClaim{}
 		var started, active int64
-		if err := rows.Scan(&id, &l.Session, &l.ActorID, &l.Handle, &l.HostLabel, &l.Responsible, &l.Human, &l.ExpiresAt, &l.RenewedAt, &l.TTLS,
+		if err := rows.Scan(&id, &l.Session, &l.ActorID, &l.Handle, &l.HostLabel, &l.Responsible, &l.Human, &l.TakenAt, &l.ExpiresAt, &l.RenewedAt, &l.TTLS,
 			&l.SeenAt, &started, &active, &l.IdleStoppedAt); err != nil {
 			return nil, err
 		}
@@ -92,9 +93,10 @@ func liveClaims(ctx context.Context, q store.Queryer, ws, now int64) (map[string
 }
 
 // cardHolder is a card's holder line and its lease ring, with the
-// holder's responsible human for its hover text (R367).
+// holder's responsible human for its hover text (R367) and when its hold
+// began.
 func cardHolder(l *liveClaim, now int64) *api.CardHolder {
-	h := &api.CardHolder{Actor: l.Handle, HostLabel: l.HostLabel, Responsible: l.Responsible, Human: l.Human, ExpiresAt: l.ExpiresAt,
+	h := &api.CardHolder{Actor: l.Handle, HostLabel: l.HostLabel, Responsible: l.Responsible, Human: l.Human, TakenAt: l.TakenAt, ExpiresAt: l.ExpiresAt,
 		LeaseS: l.TTLS, NotRenewing: l.notRenewing(now)}
 	if guardResponsible.Off() {
 		h.Responsible = ""
@@ -109,38 +111,58 @@ func cardHolder(l *liveClaim, now int64) *api.CardHolder {
 // their workspaces as JSON, so the workspace is matched here, as the
 // arcs approvers' read matches it.
 func assigneeResponsible(ctx context.Context, q store.Queryer, ws, now int64, r *row) (map[string][]string, error) {
-	if len(r.Assignees) == 0 || guardResponsible.Off() {
-		return nil, nil
+	by, err := assigneesResponsible(ctx, q, ws, now, []*row{r})
+	return by[r.ID], err
+}
+
+// assigneesResponsible is assigneeResponsible for each ticket of list, by
+// its id, in one read for all of them.
+func assigneesResponsible(ctx context.Context, q store.Queryer, ws, now int64, list []*row) (map[string]map[string][]string, error) {
+	var ids []string
+	seen := map[string]bool{}
+	for _, r := range list {
+		for _, a := range r.Assignees {
+			if !seen[a.ID] {
+				seen[a.ID] = true
+				ids = append(ids, a.ID)
+			}
+		}
 	}
-	ids := r.assigneeIDs()
-	args := append([]any{now}, make([]any, len(ids))...)
-	for i, id := range ids {
-		args[i+1] = id
+	if len(ids) == 0 || guardResponsible.Off() {
+		return nil, nil
 	}
 	rows, err := q.QueryContext(ctx, `SELECT a.handle, n.workspaces, rh.handle FROM connection n JOIN actor a ON a.id = n.agent_id
 		JOIN actor rh ON rh.id = n.responsible_human
-		WHERE n.revoked_at IS NULL AND (n.expires_at IS NULL OR n.expires_at > ?) AND n.agent_id IN (`+placeholders(len(ids))+`)`, args...)
+		WHERE n.revoked_at IS NULL AND (n.expires_at IS NULL OR n.expires_at > ?) AND n.agent_id IN (`+placeholders(len(ids))+`)`, append([]any{now}, toAny(ids)...)...)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	out := map[string][]string{}
+	humans := map[string][]string{}
 	for rows.Next() {
 		var agent, spaces, human string
 		if err := rows.Scan(&agent, &spaces, &human); err != nil {
 			return nil, err
 		}
 		var in []int64
-		if json.Unmarshal([]byte(spaces), &in) != nil || !slices.Contains(in, ws) || slices.Contains(out[agent], human) {
+		if json.Unmarshal([]byte(spaces), &in) != nil || !slices.Contains(in, ws) || slices.Contains(humans[agent], human) {
 			continue
 		}
-		out[agent] = append(out[agent], human)
+		humans[agent] = append(humans[agent], human)
 	}
-	if len(out) == 0 {
-		return nil, rows.Err()
+	for _, of := range humans {
+		sort.Strings(of)
 	}
-	for _, humans := range out {
-		sort.Strings(humans)
+	out := map[string]map[string][]string{}
+	for _, r := range list {
+		for _, a := range r.Assignees {
+			if of := humans[a.Handle]; of != nil {
+				if out[r.ID] == nil {
+					out[r.ID] = map[string][]string{}
+				}
+				out[r.ID][a.Handle] = of
+			}
+		}
 	}
 	return out, rows.Err()
 }

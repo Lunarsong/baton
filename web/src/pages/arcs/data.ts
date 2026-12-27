@@ -11,7 +11,7 @@ import { stopOnPageHide, watchNetwork, type FeedStatus } from '../../lib/feed'
 import { ListFeed } from '../../lib/listFeed'
 import { openEventStream, readEventList } from '../../lib/stream'
 import { ARC_ASK_UNREAD, arcAsk, onePerson, type ArcAsk } from '../../lib/arcApproval'
-import { hasNone, type PlanTally } from '../../lib/arcPage'
+import { hasNone, type ArcChild, type PlanTally } from '../../lib/arcPage'
 import { approvalOf, arcsLevel, arcWalk, arcWorkflowOf, listedLane, type ArcInfo, type ArcLook, type ArcsLevel, type Focus, type SinceSeen } from '../../lib/arcs'
 import { keys as queryKeys } from '../../api/queries'
 import { actorShort } from '../../lib/format'
@@ -147,6 +147,30 @@ export async function readArcs(ws: string): Promise<ArcsRead> {
   return { arcs, labels, type, asOf: list.as_of_seq }
 }
 
+/**
+ * A project's tickets, however many, in one list: its rows are whole and
+ * carry what each ticket's own read says of it (with=child), so the page
+ * asks for no ticket by itself, and a read that fails brings none of them
+ * (BAT-293).
+ */
+export async function readArcChildren(ws: string, key: string): Promise<ArcChild[]> {
+  const list = await allPages((cursor?: string) => call(() => api.GET('/v1/workspaces/{ws}/tickets', { params: { path: { ws }, query: { parent: key, with: 'child', limit: 200, cursor } } })), 'tickets')
+  return (list.tickets ?? []).map((r) => ({
+    key: r.key,
+    title: r.title,
+    state: r.state,
+    category: r.category ?? '',
+    fromItem: r.item,
+    createdBy: actorShort(r.created_by),
+    createdAt: r.child?.created_at,
+    type: r.type,
+    tickets: r.child?.tickets,
+    assignees: r.assignees ?? undefined,
+    assigneeHumans: r.child?.assignee_responsible,
+    closedFields: r.child?.fields,
+  }))
+}
+
 /** An arc's tickets' states, by key, for the tip of what changed since the viewer looked (R410); under the arcs list's key, so its feed reads them again. */
 export function useArcKidStates(ws: string, arc: string) {
   return useApi(`${arcKeys.arcs(ws)}:kids:${arc}`, async () => {
@@ -235,6 +259,11 @@ export function useArcWalk(key: string, parent: string | undefined, ws: string, 
 /** Whether a read's failure says that the workspace is not this person's to see: signed out, refused or not there. */
 export function mayNotRead(e: unknown): boolean {
   return e instanceof ApiError && [401, 403, 404].includes(e.status)
+}
+
+/** A read without what it read before, once a read again says it is not this person's to see (mayNotRead): so every part of a page drops it together. */
+export function unlessRefused<R extends { data?: unknown; error?: unknown }>(r: R): R {
+  return mayNotRead(r.error) ? { ...r, data: undefined } : r
 }
 
 /**
@@ -330,7 +359,7 @@ export interface Holding {
   title: string
   actor: string
   human: boolean
-  /** The claim's start, when its snapshot was read. */
+  /** The claim's start; absent when it could not be read. */
   since?: number
   /** The card's arc; absent for loose work and for an arc held itself. */
   arc?: string
@@ -354,41 +383,49 @@ export interface AgentsRead {
 /**
  * Who holds what now: the board's held cards and the arcs held themselves
  * (a planner shaping; the board never shows an arc), an agent's first, each
- * with its claim's start from its snapshot, six at a time. And the loose
- * row's counts from the same board read.
+ * with its claim's start. A card's holder says its own, so an open page asks
+ * for no card by itself; only one so full that the board left it out
+ * (CardHolder.taken_at) is read from its snapshot, as an arc's is, six at a
+ * time. And the loose row's counts from the same board read.
  */
+export async function readAgentsNow(ws: string, heldArcs: readonly Pick<ArcInfo, 'key' | 'title'>[]): Promise<AgentsRead> {
+  const b = await call(() => api.GET('/v1/workspaces/{ws}/board', { params: { path: { ws } } }))
+  const cards = (b.columns ?? []).flatMap((c) => c.cards ?? [])
+  const ready = (b.columns ?? []).filter((c) => c.category === 'ready').flatMap((c) => c.cards ?? [])
+  const fromCards: Holding[] = cards.flatMap((c) =>
+    c.holder
+      ? [
+          {
+            key: c.key,
+            title: c.title,
+            actor: c.holder.actor,
+            human: !!c.holder.human,
+            since: c.holder.taken_at,
+            arc: c.arc,
+            paused: c.paused,
+            host: c.holder.host_label || undefined,
+            responsible: c.holder.responsible || undefined,
+            lease: { expiresAt: c.holder.expires_at, leaseS: c.holder.lease_s, notRenewing: c.holder.not_renewing },
+          },
+        ]
+      : [],
+  )
+  const fromArcs = (await inBatches(heldArcs, 6, (a) => readHold(a.key).catch(() => undefined))).flatMap((h, i): Holding[] =>
+    h?.live ? [{ key: heldArcs[i]!.key, title: heldArcs[i]!.title, actor: h.actor, human: h.human, since: h.takenAt, shaping: true }] : [],
+  )
+  await inBatches(fromCards.filter((c) => c.since === undefined), 6, async (c) => {
+    const h = await readHold(c.key).catch(() => undefined)
+    if (h?.live) c.since = h.takenAt
+  })
+  return {
+    holdings: [...fromCards, ...fromArcs].sort((x, y) => Number(x.human) - Number(y.human)),
+    looseReady: ready.filter((c) => !c.arc && !c.paused && !c.holder).length,
+    looseAgents: new Set(fromCards.filter((c) => !c.arc && !c.human).map((c) => c.actor)).size,
+  }
+}
+
+/** readAgentsNow, kept for the page: arcs are the workspace's, of which those held are read too; none on a project's own page. */
 export function useAgentsNow(ws: string | undefined, arcs: readonly ArcInfo[] | undefined) {
   const heldArcs = (arcs ?? []).filter((a) => a.held)
-  return useApi(ws && arcs ? `${arcKeys.agents(ws)}:${heldArcs.map((a) => a.key).join(',')}` : null, async (): Promise<AgentsRead> => {
-    const b = await call(() => api.GET('/v1/workspaces/{ws}/board', { params: { path: { ws: ws! } } }))
-    const cards = (b.columns ?? []).flatMap((c) => c.cards ?? [])
-    const ready = (b.columns ?? []).filter((c) => c.category === 'ready').flatMap((c) => c.cards ?? [])
-    const fromCards: Holding[] = cards.flatMap((c) =>
-      c.holder
-        ? [
-            {
-              key: c.key,
-              title: c.title,
-              actor: c.holder.actor,
-              human: !!c.holder.human,
-              arc: c.arc,
-              paused: c.paused,
-              host: c.holder.host_label || undefined,
-              responsible: c.holder.responsible || undefined,
-              lease: { expiresAt: c.holder.expires_at, leaseS: c.holder.lease_s, notRenewing: c.holder.not_renewing },
-            },
-          ]
-        : [],
-    )
-    const fromArcs = (await inBatches(heldArcs, 6, (a) => readHold(a.key).catch(() => undefined))).flatMap((h, i): Holding[] =>
-      h?.live ? [{ key: heldArcs[i]!.key, title: heldArcs[i]!.title, actor: h.actor, human: h.human, since: h.takenAt, shaping: true }] : [],
-    )
-    const since = await inBatches(fromCards, 6, (c) => readHold(c.key).catch(() => undefined))
-    const holdings = [...fromCards.map((c, i) => ({ ...c, since: since[i]?.live ? since[i]!.takenAt : undefined })), ...fromArcs]
-    return {
-      holdings: holdings.sort((x, y) => Number(x.human) - Number(y.human)),
-      looseReady: ready.filter((c) => !c.arc && !c.paused && !c.holder).length,
-      looseAgents: new Set(fromCards.filter((c) => !c.arc && !c.human).map((c) => c.actor)).size,
-    }
-  })
+  return useApi(ws && arcs ? `${arcKeys.agents(ws)}:${heldArcs.map((a) => a.key).join(',')}` : null, () => readAgentsNow(ws!, heldArcs))
 }

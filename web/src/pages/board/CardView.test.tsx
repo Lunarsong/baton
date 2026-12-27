@@ -102,6 +102,15 @@ it('a lean chip says what it opens: the decision, the ticket’s approval, or, o
   expect(lean({ truncated: true })).toBe('You are asked your view on it: opens the ticket, where you lean')
 })
 
+// BAT-293: a card that lost something else to its size, its holder's person
+// for one, keeps its whole title and says so.
+it('ends a title in "…" when the title was cut, and not when something else on the card was', () => {
+  const title = (over: Partial<Card>) => draw(card('PA-4', { title: 'Count the discount', ...over }), '/t/PA-4').querySelector('[data-card-link]')!.textContent
+  expect(title({ truncated: true })).toBe('Count the discount…')
+  expect(title({ truncated: true, title_whole: true })).toBe('Count the discount')
+  expect(title({})).toBe('Count the discount')
+})
+
 // R465 (d17b C4): a card in a project or an effort names it, its key and
 // title, then the type word leads its steps; the card's top keeps its key
 // and type. Without the brief (a reply that names none) the line is the key alone.

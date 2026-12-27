@@ -66,6 +66,7 @@ type WorkspaceSummary struct {
 	Access      string   `json:"access,omitempty" enum:"admin,member,viewer,agent" doc:"The caller's access; absent for an operator who is not a member"`
 	Roles       []string `json:"roles,omitempty" doc:"The caller's role labels there; only the first of them when roles_count is sent"`
 	RolesCount  int      `json:"roles_count,omitempty" doc:"How many role labels the caller holds there, sent when roles lists only the first of them"`
+	Admins      []string `json:"admins,omitempty" doc:"Whom to ask there: its admins, by handle, at most five and as many as fit the row. Sent only to an operator who is not a member, in a web session, as a refusal's who_can names them" example:"[\"ada\"]"`
 	OpenTickets int      `json:"open_tickets" doc:"Tickets not in a done or closed state"`
 	Truncated   bool     `json:"truncated,omitempty" doc:"The name or the role labels were cut to fit the row; workspace.get returns them whole"`
 	ArchivedAt  int64    `json:"archived_at,omitempty" doc:"When an operator archived it, in Unix milliseconds; sent only in an archived=true list"`

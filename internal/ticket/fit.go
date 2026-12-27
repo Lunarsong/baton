@@ -18,7 +18,10 @@ import (
 // behind and fields_missing (R174, CM2D-G4) beside slice 3's claim members
 // (ruling 22, CM3-G9) and the arcs' arc and paused (CMA-G3). The holder's
 // responsible human (R367), 57 bytes at a 40-character handle, is cut
-// first, whole, from a card over it. A lean's lean_on, 43 bytes at a
+// first, whole, from a card over it, after the hold's start, taken_at, 25
+// bytes, which leaves nothing else to be cut for its sake: a card over the
+// budget is as it would be without that member, and not marked truncated
+// for it, since a holder without it says so itself. A lean's lean_on, 43 bytes at a
 // 30-character decision key, is cut whole from a card or row over its
 // budget, after the holder's human, Not moved's by and the wait's target
 // on a card, and after why on a row. A ready_for=me row adds why and carries neither an
@@ -179,15 +182,24 @@ func fitRowShape(r *api.TicketRow, budget int) {
 }
 
 // fitCard cuts a board card to CardBudget bytes the same way, cutting the
-// actor's names too; its holder's responsible human goes first, whole
-// (R367), then who made its Not moved change, whole (R386), then its first
-// wait's target, to NameBytes as encoded (slice 2c plan, section 5), then
-// a lean's lean_on, whole.
+// actor's names too; when its hold began goes first, whole and unmarked,
+// then its holder's responsible human, whole (R367), then who made its Not
+// moved change, whole (R386), then its first wait's target, to NameBytes as
+// encoded (slice 2c plan, section 5), then a lean's lean_on, whole. A card
+// that lost any of these, or a name or a label, and keeps its whole title
+// says title_whole beside truncated. One whose title is cut says truncated
+// alone, a title that would fit but for the mark's own bytes among them.
 func fitCard(c *api.Card) {
 	if guardRowFit.Off() {
 		return
 	}
 	size := func() int { return encodedLen(c) }
+	title := c.Title
+	if size() > CardBudget && c.Holder != nil {
+		h := *c.Holder
+		h.TakenAt = 0
+		c.Holder = &h
+	}
 	if size() > CardBudget && c.Holder != nil && c.Holder.Responsible != "" {
 		h := *c.Holder
 		h.Responsible = ""
@@ -208,8 +220,17 @@ func fitCard(c *api.Card) {
 		c.LeanOn, c.Truncated = "", true
 	}
 	by := &c.Changed.By
-	fitShape(size, CardBudget, &c.Truncated, &c.Title, &c.Labels, &c.Assignees, []*string{&c.Type, &c.Priority},
-		[]*string{&by.Handle, &by.HostLabel, &by.Role})
+	shape := func() {
+		fitShape(size, CardBudget, &c.Truncated, &c.Title, &c.Labels, &c.Assignees, []*string{&c.Type, &c.Priority},
+			[]*string{&by.Handle, &by.HostLabel, &by.Role})
+	}
+	shape()
+	if c.Truncated && c.Title == title {
+		// The mark's own bytes may cut the title after all; it then goes.
+		c.TitleWhole = true
+		shape()
+		c.TitleWhole = c.Title == title
+	}
 }
 
 // fitAgent cuts an Agents strip row to api.AgentRowBudget: its host label,

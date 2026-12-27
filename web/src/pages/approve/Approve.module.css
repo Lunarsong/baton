@@ -743,3 +743,6 @@ span.wsKey {
   color: var(--text-muted);
   font-size: var(--text-sm);
 }
+
+/* A config change's list, apart from what follows it. */
+.changes { margin-bottom: var(--space-3); }

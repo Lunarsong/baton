@@ -3,7 +3,8 @@ import { act } from 'react'
 import { createRoot } from 'react-dom/client'
 import { MemoryRouter } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { clearCache } from '../../api/useApi'
+import { keys } from '../../api/queries'
+import { clearCache, invalidate } from '../../api/useApi'
 import type { ProposalView } from '../../api/types'
 import { newProposalDraft, ProposalCard } from './ProposalCard'
 
@@ -29,9 +30,11 @@ const pending = {
 // An item as item.list reads it, for an item's change.
 const items = [{ id: 'i_1', version: 1, text: 'Ask the courier for its dates', done_when: 'The date is on the page', owner: 'planner-1' }]
 const get = vi.fn(async (..._a: unknown[]) => ({ data: { items } }))
+// config.validate's answer, of a config's effects on tickets.
+const post = vi.fn(async (..._a: unknown[]): Promise<{ data: unknown }> => ({ data: { changes: [] } }))
 vi.mock('../../api/client', async (orig) => {
   const real = (await orig()) as object
-  return { ...real, call: async (f: () => Promise<{ data: unknown }>) => (await f()).data, api: { GET: (...a: unknown[]) => get(...a) } }
+  return { ...real, call: async (f: () => Promise<{ data: unknown }>) => (await f()).data, api: { GET: (...a: unknown[]) => get(...a), POST: (...a: unknown[]) => post(...a) } }
 })
 
 let cleanup: (() => void)[] = []
@@ -41,14 +44,14 @@ afterEach(() => {
   cleanup = []
 })
 
-function mount(p: ProposalView): HTMLElement {
+function mount(p: ProposalView, mode: 'batch' | 'page' = 'batch'): HTMLElement {
   const host = document.createElement('div')
   document.body.append(host)
   const root = createRoot(host)
   act(() =>
     root.render(
       <MemoryRouter>
-        <ProposalCard mode="batch" p={p} draft={newProposalDraft()} onDraft={() => undefined} now={NOW} />
+        <ProposalCard mode={mode} p={p} draft={newProposalDraft()} onDraft={() => undefined} now={NOW} />
       </MemoryRouter>,
     ),
   )
@@ -130,29 +133,103 @@ describe('a connection’s permissions', () => {
   })
 })
 
-describe('a config change’s Changes (BAT-176)', () => {
-  it('reads as the text, line by line, with no JSON escapes', () => {
-    const rules = (third: string) => `# Rules\n\nKeep "claims" short.\n${third}\nAsk first.\nRun the checks.\nSay why.`
-    const host = mount({
-      ...pending,
-      operation: 'config.change',
-      params: { ws: 'PA' },
-      body: { expected_version: 3, config: {} },
-      what: 'Change the workflow config of PA',
-      diff: [
-        { path: 'agent_rules', before: rules('Claim one ticket.'), after: `${rules('Claim "one" ticket at a time.')}\nHand off by noon.` },
-        { path: 'decision_kinds[0].roles', after: ['owner', 'lead'] },
-        { path: 'labels[2]', after: 'web-ui' },
-      ],
-    } as unknown as ProposalView)
-    const diff = host.querySelector<HTMLElement>('[data-testid="proposal-diff"]')!
-    const text = diff.textContent ?? ''
-    expect(text).not.toMatch(/\\n|\\"/)
-    expect(text).toContain('3 unchanged lines')
-    const added = [...diff.querySelectorAll('[data-sign="+"]')].map((e) => e.textContent?.replace(/^\+added: /, ''))
-    // The roles, a list added whole, as their entries.
-    expect(added).toEqual(['Claim "one" ticket at a time.', 'Hand off by noon.', 'owner', 'lead', 'web-ui'])
-    expect([...diff.querySelectorAll('[data-sign="-"]')].map((e) => e.textContent?.replace(/^−removed: /, ''))).toEqual(['Claim one ticket.'])
+describe('a config change’s list, as its review has it (BAT-298)', () => {
+  const proposed = { workflow: { initial: 'ready', states: [{ name: 'ready', label: 'Ready' }, { name: 'doing', label: 'Doing' }, { name: 'done', label: 'Done' }], transitions: [] } }
+  const config = {
+    ...pending,
+    operation: 'config.change',
+    params: { ws: 'PA' },
+    body: { expected_version: 3, config: proposed },
+    what: 'Change PA’s config: workflow, agent rules and labels',
+    changes: [
+      { path: 'states.ready.label', before: 'To do', after: 'Ready' },
+      { path: 'moves.ready->doing.guards.requires_claim', before: 'true', after: '' },
+      { path: 'agent_rules', before: JSON.stringify('Claim one ticket.\nSay "why".'), after: JSON.stringify('Claim "one" ticket at a time.\nSay "why".') },
+      { path: 'labels', before: '["web"]', after: '["web","api"]' },
+      { path: 'priorities', before: '["low"]', after: '["low","high"]' },
+      { path: 'moves.doing->done.guards.human_only', before: 'true', after: '' },
+    ],
+  } as unknown as ProposalView
+  const list = (host: HTMLElement) => [...host.querySelectorAll('[data-testid="wf-changes"] > li')].map((li) => li.textContent ?? '')
+
+  it('says each change in the review’s words, never by position or in JSON', () => {
+    const host = mount(config, 'page')
+    const rows = list(host)
+    expect(rows).toHaveLength(6)
+    expect(rows[0]).toBe('~Changed: Ready: display name To do → Ready')
+    expect(rows[1]).toBe('~Changed: Ready → Doing: drops “A claim on the ticket, for an agent”')
+    expect(rows[2]).toContain('Agent rules')
+    expect(rows[3]).toBe('~Changed: Labels: adds api')
+    expect(host.querySelector('[data-testid="wf-changes"]')!.textContent).not.toMatch(/\\n|\\"|\[\d+\]|guards/)
+    expect(host.querySelector('[data-testid="proposal-against"]')).toBeNull()
+  })
+
+  it('says where a removed state’s tickets go, as the check a save runs answers', async () => {
+    post.mockResolvedValueOnce({ data: { changes: [], effects: [{ state: 'doing', remapped: 2, remap_to: 'ready' }] } })
+    const host = mount({ ...config, changes: [{ path: 'states.doing', before: 'doing', after: '' }] })
+    expect(list(host)).toEqual(['−Removed: State Doing removed'])
+    await act(async () => {})
+    expect(list(host)).toEqual(['−Removed: State Doing, its 2 tickets to Ready'])
+    expect(post).toHaveBeenLastCalledWith('/v1/workspaces/{ws}/config/validate', { params: { path: { ws: 'PA' } }, body: { config: proposed } })
+  })
+
+  const named = ['doing', 'done'].map((k) => ({ path: `states.${k}.description`, before: '', after: 'Said now' }))
+
+  it('folds in Approve together, a rule taken away and a section drawn whatever their place, and says how many more', () => {
+    const host = mount({ ...config, changes: [...config.changes!.slice(0, 4), ...named, ...config.changes!.slice(4)] })
+    expect(list(host).slice(-3)).toEqual(['~Changed: Priorities: adds high', '~Changed: Doing → Done: drops “Human only”', '2 more changes'])
+    expect(list(host)).toHaveLength(7)
+  })
+
+  it('reads the card whole when a row of it is cut short', async () => {
+    const whole = { data: { proposal: { ...config, changes: [{ path: 'agent_rules', before: '"Claim."', after: '"Claim first."' }] } } } as unknown as { data: { items: typeof items } }
+    get.mockImplementation(async (path: unknown) => (path === '/v1/proposals/{key}' ? whole : { data: { items } }))
+    const short: ProposalView['changes'] = [{ path: 'agent_rules', before: '"Cla…', after: '"Cla…', cut: true }]
+    const host = mount({ ...config, changes: short }, 'page')
+    expect(host.textContent).toContain('Cut short')
+    await act(async () => {})
+    expect(list(host)).toEqual(['~Changed: Agent rules: Claim. → Claim first.'])
+    // A whole read of another version is not this card's.
+    const later = mount({ ...config, version: config.version + 1, changes: short }, 'page')
+    await act(async () => {})
+    expect(later.textContent).toContain('Cut short')
+    get.mockImplementation(async () => ({ data: { items } }))
+  })
+
+  it('reads a card cut to its 8 KB whole, and never says a change it left out is none', async () => {
+    const whole = { data: { proposal: config } } as unknown as { data: { items: typeof items } }
+    get.mockImplementation(async (path: unknown) => (path === '/v1/proposals/{key}' ? whole : { data: { items } }))
+    const host = mount({ ...config, body: undefined, changes: undefined, omitted: { changes: 6, body_bytes: 7000 } }, 'page')
+    expect(host.querySelector('[data-testid="proposal-no-change"]')).toBeNull()
+    expect(list(host)).toEqual(['and 6 more changes'])
+    await act(async () => {})
+    expect(get).toHaveBeenCalledWith('/v1/proposals/{key}', { params: { path: { key: 'PA-P1' }, query: { full: true } } })
+    expect(list(host)).toHaveLength(6)
+    expect(list(host)[0]).toBe('~Changed: Ready: display name To do → Ready')
+    get.mockImplementation(async () => ({ data: { items } }))
+  })
+
+  it('names the version in force once the config is read again, though an older one was read first', async () => {
+    const against = (host: HTMLElement) => host.querySelector('[data-testid="proposal-against"]')?.textContent
+    const cfg = (config_version: number) => ({ data: { config: proposed, config_version } }) as unknown as { data: { items: typeof items } }
+    get.mockResolvedValueOnce(cfg(3))
+    const host = mount({ ...config, stale: true })
+    await act(async () => {})
+    expect(against(host)).toContain('Compared with the config in force now.')
+    get.mockResolvedValueOnce(cfg(5))
+    await act(async () => invalidate(keys.config('PA')))
+    // Rows read before that save are not said to be against it.
+    expect(against(mount(config))).toBeUndefined()
+    expect(against(host)).toBe('Compared with version 5, in force now. It was made against version 3, so what was saved since shows here as undone.')
+  })
+
+  it('says what a config changed since is compared with, and that a list with nothing in it changes nothing', () => {
+    const host = mount({ ...config, stale: true })
+    expect(host.querySelector('[data-testid="proposal-against"]')!.textContent).toBe('Compared with the config in force now. It was made against version 3, so what was saved since shows here as undone.')
+    expect(mount({ ...config, changes: undefined }).querySelector('[data-testid="proposal-no-change"]')!.textContent).toBe('Nothing: the config in force says the same already.')
+    const written = mount({ ...config, changes: undefined, diff: [{ path: 'workflow.transitions[0].to', before: 'doing', after: 'done' }] })
+    expect(written.querySelector('[data-testid="proposal-no-change"]')!.textContent).toBe('No changed state, move, rule or setting to list, though the config is written differently: the proposal’s JSON has it whole.')
+    expect(mount({ ...config, changes: undefined, state: 'approved' }).querySelector('[data-testid="proposal-applied"]')!.textContent).toBe('Applied as config version 4. Open the workflow')
   })
 })
 

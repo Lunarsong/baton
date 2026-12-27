@@ -12,17 +12,27 @@ import (
 	"baton/internal/workflow"
 )
 
-// TestValidatePage (R174's CM2D-G5): config.validate's changes are cut to
-// 200 characters each, ending in "…"; the first 40 are listed, or with
-// full=true as many as a 64 KB page holds, and changes_more counts the
-// rest.
+// TestValidatePage (R174's CM2D-G5; BAT-298): a change of config.validate's
+// over 200 characters says what differs, and past the page's room for long
+// ones is cut to 200, ending in "…", marked cut and still starting where
+// its sides differ; the first 40 are listed, or with full=true as many as a
+// 64 KB page holds, and changes_more counts the rest. A change's list of
+// moves is never cut.
 func TestValidatePage(t *testing.T) {
 	long := strings.Repeat("\u0001", workflow.MaxStateDescription)
-	ch := cutChange(workflow.Change{Path: "states.in-progress.description", Before: long, After: long + "x"})
-	if n := utf8.RuneCountInString(ch.Path + ch.Before + ch.After); n > changeChars || !strings.HasSuffix(ch.Before, "…") || !strings.HasSuffix(ch.After, "…") {
+	none, room := 0, workflow.LongChanges
+	ch := workflow.Change{Path: "states.in-progress.description", Before: long + "a" + long, After: long + "b" + long}.Fit(&none)
+	if n := utf8.RuneCountInString(ch.Path + ch.Before + ch.After); n > workflow.ChangeChars || !ch.Cut || !strings.HasSuffix(ch.Before, "…") || !strings.HasSuffix(ch.After, "…") ||
+		!strings.Contains(ch.Before, "a") || !strings.Contains(ch.After, "b") {
 		t.Errorf("cut to %d characters: %+v", n, ch)
 	}
-	if short := cutChange(workflow.Change{Path: "states.ready.label", After: "Ready"}); short.After != "Ready" {
+	words := strings.Repeat("the author answers ", 25)
+	ch = workflow.Change{Path: "states.in-progress.description", Before: words + "and closes it", After: words + "and reopens it"}.Fit(&room)
+	if ch.Cut || !strings.HasPrefix(ch.Before, "…") || !strings.HasSuffix(ch.Before, "answers and closes it") || !strings.HasSuffix(ch.After, "answers and reopens it") ||
+		utf8.RuneCountInString(ch.Before) > 80 || room >= workflow.LongChanges {
+		t.Errorf("a long value with a short difference: %+v, %d left", ch, room)
+	}
+	if short := (workflow.Change{Path: "states.ready.label", After: "Ready"}).Fit(&none); short.After != "Ready" || short.Cut {
 		t.Errorf("a short change was cut: %+v", short)
 	}
 	all := make([]workflow.Change, 5000)
@@ -38,6 +48,27 @@ func TestValidatePage(t *testing.T) {
 	pageAnswer(out, nil, all, nil, nil, true)
 	if n := core.EncodedLen(out); n > validatePage || out.ChangesMore == 0 || len(out.Changes)+out.ChangesMore != len(all) {
 		t.Errorf("full: %d bytes, %d listed, %d more", n, len(out.Changes), out.ChangesMore)
+	}
+	// The moves a change lists count towards the page: each change is
+	// listed with all of them, or not listed and counted.
+	name := strings.Repeat("k", workflow.MaxName)
+	moves := make([]string, workflow.MaxStates-1)
+	for i := range moves {
+		moves[i] = name + "->" + name
+	}
+	all = all[:changesListed]
+	for i := range all {
+		all[i] = workflow.Change{Path: "moves." + moves[0] + ".guards.human_only", After: "true", Moves: moves}
+	}
+	out = emptyAnswer()
+	pageAnswer(out, nil, all, nil, nil, false)
+	if n := core.EncodedLen(out); n > validatePage || len(out.Changes) == 0 || out.ChangesMore == 0 || len(out.Changes)+out.ChangesMore != len(all) {
+		t.Errorf("a rule %d moves share: %d bytes, %d listed, %d more", len(moves), n, len(out.Changes), out.ChangesMore)
+	}
+	for _, ch := range out.Changes {
+		if len(ch.Moves) != len(moves) {
+			t.Errorf("a change lists %d of its %d moves", len(ch.Moves), len(moves))
+		}
 	}
 }
 

@@ -168,7 +168,8 @@ describe('the tab’s fields (workflow-limits.html)', () => {
 
   it('a review words the limits, timings and grants it changes', () => {
     expect(sectionChangeWords('timings', '{"lease_s":900}', '{"lease_s":1200,"idle_limit_s":3600}')).toBe('Timings: Lease 15 minutes → 20 minutes; Idle limit 2 hours (the default) → 1 hour')
-    expect(sectionChangeWords('limits', '{"roles":{"reviewer":1}}', '{"workspace":9,"roles":{"reviewer":2}}')).toBe('Claim limits: this workspace none → 9; reviewer 1 → 2')
+    expect(sectionChangeWords('limits', '{"roles":{"reviewer":1}}', '{"workspace":9,"roles":{"reviewer":2}}')).toBe('Claim limits: this workspace none → 9; the role reviewer 1 → 2')
+    expect(sectionChangeWords('limits', '{"agents":{"reviewer":1}}', '{"agents":{"reviewer":2}}')).toBe('Claim limits: the agent reviewer 1 → 2')
     expect(sectionChangeWords('grants', '', '{"claim_takeover":[]}')).toBe('Grants: who may take over coordinator (the default) → none')
     expect(sectionChangeWords('fields', '{}', '{"a":1}')).toBeUndefined()
     expect(changeWords({ path: 'timings', before: '', after: '{"lease_s":1200}' } as Change, (k) => k).text).toBe('Timings: Lease 15 minutes (the default) → 20 minutes')
