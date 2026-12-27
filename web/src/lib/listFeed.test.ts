@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
+import { ApiError } from '../api/client'
 import type { EventListPage, FeedEvent } from '../api/types'
 import { stopOnPageHide, type FeedStatus } from './feed'
 import { cutBy, FeedClock, HandSight, limited, noSleep, pastItsHead } from './feedClock.test-util'
@@ -114,6 +115,62 @@ describe('ListFeed whose place is not in the server’s history (ui_feed_restart
     expect(resets).toBe(1)
     expect(got).toEqual(events)
     expect(sc.afters).toEqual([...afters, cut.next_after, 'PA:16-cccccccc,PB:4-dddddddd'])
+  })
+})
+
+describe('ListFeed when a workspace is gone (ui_feed_gone)', () => {
+  const doc = { type: 'about:blank', title: 'Not found', status: 404, code: 'not_found' as const, detail: 'Workspace PB was not found.', fix: 'Check the key or id.', retryable: false }
+  const gone = new ApiError(doc)
+  const both = page([], 'PA:10,PB:4')
+
+  /** Runs a feed over the answers; ws is the page's one workspace, whose loss ends it. */
+  async function follow(ws: string | undefined, after: string, answers: (EventListPage | Error)[], streams?: (ReadableStream<Uint8Array> | Error)[]) {
+    const sc = scripted(answers, streams)
+    const out = { got: [] as number[], states: [] as FeedStatus['state'][], resets: 0, afters: sc.afters, opens: sc.opens }
+    const f = new ListFeed({
+      read: sc.read,
+      open: streams && sc.open,
+      after,
+      ws,
+      onEvents: (es) => {
+        out.got.push(...es.map((e) => e.seq))
+        if (out.got.includes(12)) f.stop()
+      },
+      onStatus: (s) => out.states.push(s.state),
+      onReset: () => out.resets++,
+      fatal: (e) => !!ws && (e as { status?: number }).status === 404,
+      // The wait before the next read is over at once; no read is late.
+      sleep: (ms) => (ms < LATE_MS ? Promise.resolve() : new Promise(() => {})),
+    })
+    sc.bind(f)
+    await f.run()
+    return out
+  }
+
+  it.each([
+    ['at its first read', [], undefined, ['PA:10,PB:4', 'PA:10'], [12]],
+    ['on the long-poll', [page([ev('PA', 11)], 'PA:11,PB:4')], undefined, ['PA:10,PB:4', 'PA:11,PB:4', 'PA:11'], [11, 12]],
+    ['on the stream', [both], [body(frame(ev('PA', 11), 'PA:11,PB:4'), `event: problem\ndata: ${JSON.stringify(doc)}\n\n`)], ['PA:10,PB:4', 'PA:11'], [11, 12]],
+    ['as the stream opens', [both], [gone], ['PA:10,PB:4', 'PA:10'], [12]],
+  ] as [string, EventListPage[], (ReadableStream<Uint8Array> | Error)[] | undefined, string[], number[]][])('another’s, found %s: a page of one goes on from its own part of the cursor, live, and misses nothing', async (_when, before, streams, afters, events) => {
+    const last = page([ev('PA', 12)], 'PA:12')
+    const out = await follow('PA', 'PA:10,PB:4', streams ? [...before, last] : [...before, gone, last], streams)
+    expect(out.got).toEqual(events)
+    expect(out.afters).toEqual(afters)
+    expect(out.resets).toBe(0)
+    expect(out.states).toEqual(['connecting', 'live', 'stopped'])
+  })
+
+  it('its own: it ends after its own part alone is refused too', async () => {
+    const out = await follow('PA', 'PA:10', [both, gone, gone, both])
+    expect(out.afters).toEqual(['PA:10', 'PA:10,PB:4', 'PA:10'])
+    expect(out.states.at(-1)).toBe('stopped')
+  })
+
+  it.each(['PA:10,PB:4', 'PB:4'])('a page of every workspace, from %s, reads its state again, once, and follows from the heads', async (after) => {
+    const out = await follow(undefined, after, [gone, page([], 'PA:11'), page([], 'PA:11'), page([ev('PA', 12)], 'PA:12')])
+    expect(out.afters).toEqual([after, '', '', 'PA:11'])
+    expect([out.resets, out.got]).toEqual([1, [12]])
   })
 })
 

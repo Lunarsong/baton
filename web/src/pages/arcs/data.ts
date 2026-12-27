@@ -296,6 +296,7 @@ export function useArcsFeed(ws: string, asOf: number | undefined, scope?: FeedSc
     }
     const f = new ListFeed({
       after: `${ws}:${asOf}`,
+      ws,
       read: (after, signal, short) => readEventList(after, short, { limit: 500 }, signal),
       open: (after, resume, signal) => openEventStream(after, resume, { limit: 500 }, signal),
       onEvents: (all: FeedEvent[]) => {

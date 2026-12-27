@@ -298,6 +298,7 @@ export function BoardPage() {
     if (feedFrom === undefined) return
     const f = new ListFeed({
       after: `${ws}:${feedFrom}`,
+      ws,
       read: (after, signal, short) => readEventList(after, short, { limit: 500 }, signal),
       open: (after, resume, signal) => openEventStream(after, resume, { limit: 500 }, signal),
       onEvents: (all: FeedEvent[]) => {
