@@ -83,7 +83,8 @@ export function ProblemNotice({ error, title, showDetail = true, action, brief }
               <li key={i}>
                 {ownWords(v) ?? (
                   <>
-                    {v.field && <strong>{violationLabel(v.field)}</strong>} {uiText(v.detail) || (v.type ? fieldLabel(v.type) : v.code)}
+                    {/* A focus's problems name their projects themselves; their fields are places in its body, now[1].at_least. */}
+                    {v.field && p.code !== 'focus_invalid' && <strong>{violationLabel(v.field)}</strong>} {uiText(v.detail) || (v.type ? fieldLabel(v.type) : v.code)}
                   </>
                 )}
               </li>
