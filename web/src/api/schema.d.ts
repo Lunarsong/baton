@@ -4229,7 +4229,7 @@ export interface components {
             after: string;
             before: string;
             /**
-             * @description On a removed state's change: the moves removed with it, by from and to, listed here and not counted as changes
+             * @description The moves the change covers, by from and to, listed here and not counted as changes. On a removed state's change: the moves removed with it. On a change to a rule that several moves share: every move it is made on, path's own first, with the same before and after on each; absent when it is made on path's move alone
              * @example [
              *       "in-review->in-progress"
              *     ]
