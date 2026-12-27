@@ -15,7 +15,7 @@ import (
 // TestValidatePage (R174's CM2D-G5): config.validate's changes are cut to
 // 200 characters each, ending in "…"; the first 40 are listed, or with
 // full=true as many as a 64 KB page holds, and changes_more counts the
-// rest.
+// rest. A change's list of moves is never cut.
 func TestValidatePage(t *testing.T) {
 	long := strings.Repeat("\u0001", workflow.MaxStateDescription)
 	ch := cutChange(workflow.Change{Path: "states.in-progress.description", Before: long, After: long + "x"})
@@ -38,6 +38,27 @@ func TestValidatePage(t *testing.T) {
 	pageAnswer(out, nil, all, nil, nil, true)
 	if n := core.EncodedLen(out); n > validatePage || out.ChangesMore == 0 || len(out.Changes)+out.ChangesMore != len(all) {
 		t.Errorf("full: %d bytes, %d listed, %d more", n, len(out.Changes), out.ChangesMore)
+	}
+	// The moves a change lists count towards the page: each change is
+	// listed with all of them, or not listed and counted.
+	name := strings.Repeat("k", workflow.MaxName)
+	moves := make([]string, workflow.MaxStates-1)
+	for i := range moves {
+		moves[i] = name + "->" + name
+	}
+	all = all[:changesListed]
+	for i := range all {
+		all[i] = workflow.Change{Path: "moves." + moves[0] + ".guards.human_only", After: "true", Moves: moves}
+	}
+	out = emptyAnswer()
+	pageAnswer(out, nil, all, nil, nil, false)
+	if n := core.EncodedLen(out); n > validatePage || len(out.Changes) == 0 || out.ChangesMore == 0 || len(out.Changes)+out.ChangesMore != len(all) {
+		t.Errorf("a rule %d moves share: %d bytes, %d listed, %d more", len(moves), n, len(out.Changes), out.ChangesMore)
+	}
+	for _, ch := range out.Changes {
+		if len(ch.Moves) != len(moves) {
+			t.Errorf("a change lists %d of its %d moves", len(ch.Moves), len(moves))
+		}
 	}
 }
 
