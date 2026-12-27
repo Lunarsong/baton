@@ -4182,6 +4182,9 @@ export interface components {
             summary_behind?: boolean;
             /** @example Checkout flow: wrong total when a discount code and a gift card are combined */
             title: string;
+            /** @description With truncated: the title is whole, and what was cut is something else */
+            title_whole?: boolean;
+            /** @description Something was cut or left out to fit; ticket.get returns the ticket whole */
             truncated?: boolean;
             /** @example bug */
             type: string;
@@ -4214,6 +4217,11 @@ export interface components {
              * @example lead
              */
             responsible?: string;
+            /**
+             * Format: int64
+             * @description When the hold began: the start of its live claim, which a renewal does not move, as snapshot.get's claim.active.taken_at has it. Always there but on a card that would pass its budget with it, which leaves it out first, whole, and is not marked truncated for that: snapshot.get has it
+             */
+            taken_at?: number;
         };
         CardWait: {
             /** @enum {string} */
@@ -14863,6 +14871,13 @@ export interface components {
              * @enum {string}
              */
             access?: "admin" | "member" | "viewer" | "agent";
+            /**
+             * @description Whom to ask there: its admins, by handle, at most five and as many as fit the row. Sent only to an operator who is not a member, in a web session, as a refusal's who_can names them
+             * @example [
+             *       "ada"
+             *     ]
+             */
+            admins?: string[] | null;
             /**
              * Format: int64
              * @description When an operator archived it, in Unix milliseconds; sent only in an archived=true list

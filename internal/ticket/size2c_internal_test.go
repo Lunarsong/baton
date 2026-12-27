@@ -1,6 +1,7 @@
 package ticket
 
 import (
+	"reflect"
 	"strings"
 	"testing"
 
@@ -164,12 +165,13 @@ func TestCardTitleAtWriteLimits(t *testing.T) {
 	}
 	// The same card with slice 3's claim members typed and at their
 	// longest (R200, CM3-G9): an agent's holder line with a 40-character
-	// handle, host label and responsible human (R367), a two-hour lease
-	// not renewing, all five claim flags, both dates and self_reviewed;
-	// they are 373 bytes. fitCard cuts the responsible human first, its
-	// 57, and keeps 61 title characters beside the rest and the arc's.
+	// handle, host label and responsible human (R367), the hold's start, a
+	// two-hour lease not renewing, all five claim flags, both dates and
+	// self_reviewed; they are 398 bytes. fitCard cuts the hold's start, its
+	// 25, and the responsible human, its 57, first, and keeps 61 title
+	// characters beside the rest and the arc's.
 	r := card()
-	r.Holder = &api.CardHolder{Actor: h40, HostLabel: h40, Responsible: h40, ExpiresAt: 1791715443733, LeaseS: 7200, NotRenewing: true}
+	r.Holder = &api.CardHolder{Actor: h40, HostLabel: h40, Responsible: h40, TakenAt: 1791715443733, ExpiresAt: 1791715443733, LeaseS: 7200, NotRenewing: true}
 	r.ClaimFlags = []string{api.FlagStale, api.FlagUnheld, api.FlagStranded, api.FlagIdle, api.FlagParked}
 	r.IdleSince, r.StaleSince, r.SelfReviewed = 1791715443733, 1791715443733, true
 	members := encodedLen(&r) - func() int { s := card(); return encodedLen(&s) }()
@@ -182,8 +184,8 @@ func TestCardTitleAtWriteLimits(t *testing.T) {
 	}
 	fitCard(&r)
 	t.Logf("with the claim members (%d bytes): %d bytes; title %d characters", members, encodedLen(&r), len(r.Title))
-	if members != 373 {
-		t.Errorf("the claim members at their longest are %d bytes; the contract's 316 and the responsible human's 57 make 373", members)
+	if members != 398 {
+		t.Errorf("the claim members at their longest are %d bytes; the contract's 316, the responsible human's 57 and the hold's start's 25 make 398", members)
 	}
 	// handed_off goes only beside unheld and stale (R384): with them it is
 	// shorter than the five flags measured, so the measure stands.
@@ -209,6 +211,80 @@ func TestCardTitleAtWriteLimits(t *testing.T) {
 	fitCard(&lean)
 	if n := encodedLen(&lean); n > CardBudget || len(lean.Title) < 61 || lean.LeanOn != "" || lean.OwedByMe != api.OwedLean || !lean.Truncated {
 		t.Errorf("a lean card at the write limits is %d bytes with %d title characters, lean_on %q; want at most %d, at least 61, lean_on cut", n, len(lean.Title), lean.LeanOn, CardBudget)
+	}
+}
+
+// TestHoldsStartCostsACardNothing (BAT-293): a held card with room for when
+// its hold began carries it; one without leaves it out and is otherwise the
+// card it would be without the member, no word cut and none marked cut for
+// it, whatever its title's length.
+func TestHoldsStartCostsACardNothing(t *testing.T) {
+	const at = 1791715443733
+	x := func(n int) string { return strings.Repeat("x", n) }
+	card := func(title int, taken int64) api.Card {
+		c := api.Card{Key: "PA-7", Title: x(title), Type: "task", Priority: "normal", Labels: []string{x(40), x(40), x(40)}, Assignees: []string{x(40), x(40)},
+			Version: 7, Changed: api.Changed{At: at, Seq: 99, By: api.Actor{Handle: x(40), Kind: "agent", Role: x(40), HostLabel: x(40)}},
+			Wait:   &api.CardWait{Kind: "external", Target: x(200)},
+			Holder: &api.CardHolder{Actor: x(40), HostLabel: x(40), Responsible: x(40), TakenAt: taken, ExpiresAt: at, LeaseS: 7200}}
+		fitCard(&c)
+		return c
+	}
+	kept, left := 0, 0
+	for title := 1; title <= 200; title++ {
+		with, without := card(title, at), card(title, 0)
+		if encodedLen(&without)+len(`,"taken_at":1791715443733`) <= CardBudget && !without.Truncated {
+			kept++
+			if with.Holder.TakenAt != at {
+				t.Fatalf("a title of %d: the card has room for its hold's start and leaves it out", title)
+			}
+			with.Holder.TakenAt = 0
+		} else {
+			left++
+		}
+		if !reflect.DeepEqual(with, without) {
+			t.Fatalf("a title of %d: the card is %+v with its hold's start; want %+v", title, with, without)
+		}
+	}
+	if kept == 0 || left < 25 {
+		t.Fatalf("%d cards kept their hold's start and %d left it out; the titles must reach both", kept, left)
+	}
+}
+
+// TestCutCardSaysItsTitleIsWhole (BAT-293): a card says title_whole when
+// something else was cut and its title was not, and never otherwise, at every
+// length of title and of host label, those the mark's own bytes push over
+// the budget among them; it stays within the budget.
+func TestCutCardSaysItsTitleIsWhole(t *testing.T) {
+	const at = 1791715443733
+	x := func(n int) string { return strings.Repeat("x", n) }
+	whole, cut, uncut := 0, 0, 0
+	for host := 1; host <= 40; host++ {
+		for title := 1; title <= 700; title += 3 {
+			c := api.Card{Key: "PA-7", Title: x(title), Type: "task", Priority: "normal", Labels: []string{x(40), x(40), x(40)}, Assignees: []string{x(40), x(40)},
+				Version: 7, Changed: api.Changed{At: at, Seq: 99, By: api.Actor{Handle: x(40), Kind: "agent", Role: x(40), HostLabel: x(host)}},
+				Wait:   &api.CardWait{Kind: "external", Target: x(200)},
+				Holder: &api.CardHolder{Actor: x(40), HostLabel: x(host), Responsible: x(40), ExpiresAt: at, LeaseS: 7200}}
+			fitCard(&c)
+			if isWhole := len(c.Title) == title; c.TitleWhole != (c.Truncated && isWhole) || !c.Truncated && !isWhole {
+				t.Fatalf("a title of %d, a host label of %d: title_whole %v, truncated %v, %d characters kept", title, host, c.TitleWhole, c.Truncated, len(c.Title))
+			}
+			if n := encodedLen(&c); n > CardBudget {
+				t.Fatalf("a title of %d, a host label of %d: %d bytes, over %d", title, host, n, CardBudget)
+			} else if title == 700 && n != CardBudget {
+				t.Fatalf("a title of %d, a host label of %d: %d bytes; a title cut keeps every character of the %d", title, host, n, CardBudget)
+			}
+			switch {
+			case c.TitleWhole:
+				whole++
+			case c.Truncated:
+				cut++
+			default:
+				uncut++
+			}
+		}
+	}
+	if whole == 0 || cut == 0 || uncut == 0 {
+		t.Fatalf("%d cards say their title is whole, %d were cut in it, %d not cut; the lengths must reach all three", whole, cut, uncut)
 	}
 }
 

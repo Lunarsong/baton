@@ -172,7 +172,7 @@ export const CardView = memo(function CardView(p: CardViewProps) {
       >
         <span className={s.cardTitleText}>
           {c.title}
-          {c.truncated ? '…' : ''}
+          {c.truncated && !c.title_whole ? '…' : ''}
         </span>
       </Link>
       {/* Each label a small square, then its name (board.html's .lab). */}
