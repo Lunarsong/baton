@@ -56,7 +56,8 @@ func Module() deps.Module {
 			registerMoot()
 			wait.OwedFor(wait.KindDecision, owing)
 		},
-		Bind: bind,
+		Bind:  bind,
+		Start: start,
 		Jobs: func(d deps.Deps) []deps.Job {
 			return []deps.Job{{Name: JobName, Every: DeadlineTick, Run: deadlineJob(d)}}
 		},

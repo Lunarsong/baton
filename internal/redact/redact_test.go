@@ -1365,10 +1365,10 @@ func TestReplayTakesNoGap(t *testing.T) {
 	})
 }
 
-// started runs similar's part of a server's start.
+// started runs decision's and similar's part of a server's start.
 func started(t *testing.T, w *apitest.World) {
 	t.Helper()
-	for _, m := range []deps.Module{similar.Module()} {
+	for _, m := range []deps.Module{decision.Module(), similar.Module()} {
 		if err := m.Start(context.Background(), deps.Deps{Store: w.Store()}); err != nil {
 			t.Fatal(err)
 		}
@@ -1447,6 +1447,46 @@ func TestRedactAnswerTextDerived(t *testing.T) {
 		}
 		w.Check(t)
 	})
+}
+
+// TestRedactDecisionInParts: a decision's option is redacted, then its
+// question, which holds the option's words and more, in one redaction or
+// in two: the question's other words are in no column of any table, the
+// decision's search copy included. A copy an older build left with them is
+// made anew by the next start.
+func TestRedactDecisionInParts(t *testing.T) {
+	for _, once := range []bool{true, false} {
+		t.Run(fmt.Sprintf("once=%v", once), func(t *testing.T) {
+			testenv.ForEach(t, func(t *testing.T, engine store.Engine) {
+				w := apitest.New(t, engine)
+				const word = "Okaforwren"
+				var raised api.DecisionRaiseOut
+				w.Agent("impl-1", "box-a", "implementer").Call("decision.raise", apitest.P{"ws": apitest.PA}, body{"idempotency_key": "d:1",
+					"question": "Does Mirabelfox " + word + " see the draft?", "options": []any{body{"key": "A", "label": "Mirabelfox"},
+						body{"key": "B", "label": "Nobody"}}, "recommendation": body{"option": "A"}, "addressee": "role:owner"}).
+					WantStatus(t, http.StatusCreated).JSON(t, &raised)
+				label := body{"object": "decision", "id": raised.Decision.Key, "field": "options[0].label"}
+				question := body{"object": "decision", "id": raised.Decision.Key, "field": "question"}
+				if once {
+					redacts(t, w, "r:1", label, question)
+				} else {
+					redacts(t, w, "r:1", label)
+					redacts(t, w, "r:2", question)
+				}
+				if got := tablesHolding(t, w, engine, word); len(got) > 0 {
+					t.Errorf("the question's word is still in %v", got)
+				}
+				if _, err := w.Store().W.ExecContext(context.Background(), "UPDATE decision SET search_text = 'does redacted by lead okaforwren see it?'"); err != nil {
+					t.Fatal(err)
+				}
+				started(t, w)
+				if got := tablesHolding(t, w, engine, word); len(got) > 0 {
+					t.Errorf("after a start, the question's word is still in %v", got)
+				}
+				w.Check(t)
+			})
+		})
+	}
 }
 
 // redacts plans and applies a redaction of targets.
