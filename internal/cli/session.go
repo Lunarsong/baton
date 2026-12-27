@@ -152,8 +152,8 @@ session holds claims, which ending it would leave to be revoked.
 --rotate replaces an agent run's session and keeps its claims: it starts the
 new session and stores it, resumes each claim the held session holds with a
 resume: true takeover, then ends the held session. It needs a --role for each
-workspace the held session acts in, but for one archived since, or no longer
-the agent's. A claim it cannot resume is named, and the command exits non-zero.`,
+workspace the held session acts in, but for one that is no longer the agent's.
+A claim it cannot resume is named, and the command exits non-zero.`,
 		Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			acting, err := parseRoles(roles)
