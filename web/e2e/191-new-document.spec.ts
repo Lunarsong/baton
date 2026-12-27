@@ -8,7 +8,7 @@ import AxeBuilder from '@axe-core/playwright'
 import type { Page } from '@playwright/test'
 import { want, type WebClient } from './support/api'
 import { expect, test } from './support/fixtures'
-import { arriveWithHistory, leavingAsks } from './support/leaving'
+import { arriveWithHistory, crumbs, leavingAsks } from './support/leaving'
 import { savedAs } from './support/saved'
 
 interface Read {
@@ -103,6 +103,59 @@ test('Discard pressed the moment it is asked leaves New document @webkit', async
   await expect(page).toHaveURL(/\/w\/PA\/docs$/)
   await expect(page.getByTestId('docs-page')).toBeVisible()
   await expect(page.getByTestId('leave-discard')).toBeHidden()
+})
+
+// A second Back before the page has put its address back: it asks on the page typed in, and Discard goes one page back.
+test('Back pressed twice at once asks on New document, and Discard leaves it for the page before @desktop @webkit', async ({ leadPage: page }) => {
+  const nav = page.getByRole('navigation', { name: 'Main' })
+  const reach = async () => {
+    await nav.getByRole('link', { name: 'Board', exact: true }).click()
+    await nav.getByRole('link', { name: 'Docs', exact: true }).click()
+    await page.getByTestId('docs-page').getByRole('link', { name: 'New document' }).first().click()
+  }
+  await arriveWithHistory(page, reach, /\/w\/PA\/docs\/new$/)
+  await page.getByRole('textbox', { name: 'Title' }).fill('Typed, not created')
+  const ask = page.getByTestId('leave-discard')
+  // Both at once, then the second as it asks: Chromium and WebKit each drop another of the moves.
+  await page.evaluate(() => void setTimeout(() => (history.back(), history.back()), 0))
+  await expect(ask).toBeVisible()
+  await expect(page).toHaveURL(/\/w\/PA\/docs\/new$/)
+  await ask.getByRole('button', { name: 'Keep editing' }).click()
+  await expect(ask).toBeHidden()
+  await ask.evaluate((d: HTMLDialogElement) => {
+    const asked = new MutationObserver(() => {
+      asked.disconnect()
+      history.back()
+    })
+    asked.observe(d, { attributes: true })
+    setTimeout(() => history.back(), 0)
+  })
+  await expect(ask).toBeVisible()
+  await expect(page).toHaveURL(/\/w\/PA\/docs\/new$/)
+  await ask.getByRole('button', { name: 'Discard' }).click()
+  await expect(page).toHaveURL(/\/w\/PA\/docs$/)
+  await expect(page.getByTestId('docs-page')).toBeVisible()
+})
+
+// The browser tells of a close a frame later: a link pressed before that asks anew, and its Discard follows it.
+test('a link pressed the moment Keep editing closes the ask is followed on Discard @webkit', async ({ leadPage: page }) => {
+  await arriveWithHistory(page, () => page.getByTestId('docs-page').getByRole('link', { name: 'New document' }).first().click(), /\/w\/PA\/docs\/new$/)
+  await page.getByRole('textbox', { name: 'Title' }).fill('Typed, not created')
+  const link = crumbs(page).getByRole('link', { name: 'Docs', exact: true })
+  const ask = page.getByTestId('leave-discard')
+  await link.click()
+  await expect(ask).toBeVisible()
+  await link.evaluate(async (a: HTMLElement) => {
+    const d = document.querySelector('[data-testid="leave-discard"]')!
+    const told = new Promise((r) => d.addEventListener('close', r, { once: true }))
+    Array.from(d.querySelectorAll('button')).find((b) => b.textContent === 'Keep editing')!.click()
+    a.click()
+    await told
+  })
+  await expect(ask).toBeVisible()
+  await ask.getByRole('button', { name: 'Discard' }).click()
+  await expect(page).toHaveURL(/\/w\/PA\/docs$/)
+  await expect(page.getByTestId('docs-page')).toBeVisible()
 })
 
 test('leaving New document after typing asks first, by a link, Back, Forward, a reload or closing the tab', async ({ leadPage: page }) => {

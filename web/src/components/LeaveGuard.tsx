@@ -56,8 +56,11 @@ export function LeaveGuard() {
     }
     const onPop = (e: PopStateEvent) => {
       if (own.current > 0) {
-        own.current--
         e.stopImmediatePropagation()
+        // Another Back or Forward beside it may take its place, or arrive first: the page's place is put back from where that led.
+        const [at, place] = [idxOf(), here.current.idx]
+        if (at !== undefined && place !== undefined && at !== place) return window.history.go(place - at)
+        own.current--
         const then = after.current
         after.current = null
         then?.()
@@ -93,9 +96,12 @@ export function LeaveGuard() {
   // Keep editing (or Esc) puts the focus back where it was; Discard goes on.
   const going = useRef(false)
   const closed = () => {
-    setGo(null)
-    if (!going.current && from.current instanceof HTMLElement) from.current.focus()
+    const stays = !going.current
     going.current = false
+    // The browser tells of a close a frame later, when the next ask may be up: that one keeps its leave.
+    if (ref.current?.open) return
+    setGo(null)
+    if (stays && from.current instanceof HTMLElement) from.current.focus()
   }
   const discard = () => {
     going.current = true
