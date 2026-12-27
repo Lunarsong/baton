@@ -140,3 +140,7 @@ fail postgres member_live_connection ./internal/workspace TestMemberLiveConnecti
 # BAT-4: a workspace's name hides no character, however it is made.
 fail sqlite workspace_name_hidden ./internal/workspace TestWorkspaceNameHidden
 fail postgres workspace_name_hidden ./internal/workspace TestWorkspaceNameHidden
+
+# BAT-300: nor does a name a config change adds.
+fail sqlite config_name_hidden ./internal/workspace TestConfigNameHidden
+fail postgres config_name_hidden ./internal/workspace TestConfigNameHidden

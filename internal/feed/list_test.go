@@ -211,6 +211,47 @@ func TestEventListAcrossWorkspaces(t *testing.T) {
 	})
 }
 
+// TestEventListNamesTheWorkspaceGone: the 404 of a place that names a
+// workspace archived, taken from the caller, another's or unknown says
+// which in its workspace member, at once and to a read held when it went,
+// so the caller goes on with the others; the four are the same but for the
+// key (BAT-303). Guard event_list_gone.
+func TestEventListNamesTheWorkspaceGone(t *testing.T) {
+	testenv.ForEach(t, func(t *testing.T, eng store.Engine) {
+		f := newFx(t, eng)
+		for _, k := range []string{"PC", "PF"} {
+			f.workspace(k)
+			f.member(k, f.lead.actorID, "admin", "owner")
+		}
+		a := f.agent("impl-1", "box-a", "implementer", "PA", "PB", "PC")
+		gone := func(what, key string, err error) string {
+			t.Helper()
+			p, _ := err.(*problem.Problem)
+			if p == nil || p.Status != 404 || p.Extra["workspace"] != key {
+				t.Fatalf("%s: %v (%+v); want a 404 whose workspace is %s", what, err, p, key)
+			}
+			b, err := json.Marshal(p)
+			f.must(err)
+			return strings.ReplaceAll(string(b), key, "KEY")
+		}
+		place := fmt.Sprintf("PA:%d,", f.head("PA"))
+		held := a.pollList(ctx, api.EventListIn{After: place + fmt.Sprintf("PB:%d", f.head("PB")), Wait: 10})
+		waitFor(t, "the poll to wait", func() bool { return f.feed.OpenPolls(a.credentialID) == 1 })
+		f.exec("DELETE FROM membership WHERE workspace_id = ? AND actor_id = ?", f.ws["PB"], a.actorID)
+		want := gone("held, taken out of PB", "PB", within(t, 5*time.Second, "the refusal", held).err)
+		f.exec("UPDATE workspace SET archived_at = 1 WHERE id = ?", f.ws["PC"])
+		for what, key := range map[string]string{"taken out": "PB", "archived": "PC", "another's": "PF", "unknown": "ZZ"} {
+			_, err := a.list(ctx, api.EventListIn{After: place + key + ":0"})
+			if got := gone(what, key, err); got != want {
+				t.Errorf("%s: %s; want %s", what, got, want)
+			}
+		}
+		if _, err := a.list(ctx, api.EventListIn{After: strings.TrimSuffix(place, ",")}); err != nil {
+			t.Fatalf("PA alone: %v", err)
+		}
+	})
+}
+
 // TestAddressedToMe: addressed_to=me keeps only the events whose audience
 // names the caller, a role it holds, or any human for a person, on
 // event.read and event.list alike, and a long-poll so filtered holds

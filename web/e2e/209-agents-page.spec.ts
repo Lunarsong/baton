@@ -76,6 +76,7 @@ test('the enrolment code’s dialog gives one message to copy for the agent', as
   want(await lead.web.call('POST', '/v1/workspaces/PA/members', { handle: 'impl-1', access: 'agent', roles: ['implementer'] }), 201, 'member.add')
   await setLook(lead, graphiteDark, { page, path: '/team?ws=PA&chip=agents&open=all' })
   const add = await openEnrol(page)
+  await add.getByLabel('Agent', { exact: true }).selectOption('impl-1')
   await add.getByLabel('Host label').fill('box-a')
   await add.getByRole('button', { name: 'Add connection' }).click()
 

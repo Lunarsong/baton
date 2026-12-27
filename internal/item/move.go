@@ -111,6 +111,9 @@ func moveItem(c *core.Cmd, it *item, t, from *ticket.Ref, seq int64) error {
 	}
 	it.TicketID, it.Version = t.ID, it.Version+1
 	for _, id := range []string{t.ID, old} {
+		if err := ticket.CopyText(c, ticket.TextItem, id, it.ID); err != nil {
+			return err
+		}
 		if err := ticket.Touch(c, id, at, false); err != nil {
 			return err
 		}

@@ -38,6 +38,10 @@ var (
 		"baton wait retries a 401 as it retries a server that is down, so a wait whose session ended spins")
 	guardWaitNotInSession = guard.Declare("wait_not_in_session",
 		"baton wait whose saved cursor names a workspace the session no longer acts in exits on event.list's 403 every time, so an agent that narrowed its session cannot wait")
+	guardWaitGone = guard.Declare("wait_gone",
+		"baton wait whose saved cursor names a workspace archived, or no longer the agent's, exits on event.list's 404 every time, so the agent hears nothing of its other workspaces")
+	guardWaitGonePlace = guard.Declare("wait_gone_place",
+		"baton wait whose saved cursor names only workspaces archived, or no longer the agent's, keeps it, so every later wait is refused too, also once the agent has joined another workspace")
 	guardWaitFirstRun = guard.Declare("wait_first_run",
 		"baton wait with no saved cursor reads each workspace from its first event, reporting old history")
 	guardWaitBackoff = guard.Declare("wait_backoff",
@@ -263,7 +267,7 @@ only. It exits with:
 			if err != nil {
 				return err
 			}
-			w := &waiter{g: g, mode: m, c: c, dir: &configDir{path: cred.dir, name: g.Session}, server: cred.server,
+			w := &waiter{g: g, mode: m, c: c, dir: &configDir{path: cred.dir, name: g.Session, stderr: g.stderr}, server: cred.server,
 				stdout: cmd.OutOrStdout(), stderr: cmd.ErrOrStderr(), timeout: o.timeout}
 			w.self = w.dir.selfHandle(cred.kind)
 			return w.run(cmd.Context())
@@ -297,6 +301,9 @@ type waiter struct {
 	// sink, when set, receives every event of a wake, in place of print:
 	// baton listen keeps them all in its inbox before the cursor moves.
 	sink func([]waitEvent) error
+	// told, when set, takes each line tell says: baton listen's agent reads
+	// its inbox, not its log.
+	told func(line string)
 	// ended is the answer that ended the wait, when one did.
 	ended *client.Response
 	// epochChanged is whether the wait ended because the server's epoch
@@ -381,6 +388,7 @@ func (w *waiter) run(ctx context.Context) error {
 	backoff := time.Duration(0)
 	var lastFail string
 	narrowed := false // the cursor dropped workspaces the session does not act in
+	unnamed := ""     // the workspace last found gone that the cursor did not name
 	for {
 		left := time.Duration(-1)
 		if !deadline.IsZero() {
@@ -424,6 +432,32 @@ func (w *waiter) run(ctx context.Context) error {
 				}
 				fmt.Fprintf(w.stderr, "baton wait: this session does not act in %s, so the wait goes on without %s; to wait on %s again, start a session that also acts there (baton session start --replace, with a --role for each workspace), then run baton wait\n",
 					names, them, names)
+				if found {
+					if err := w.saveCursor(cur); err != nil {
+						return err
+					}
+				}
+				continue
+			}
+			after, key := w.withoutGone(cur.After, res)
+			if key != "" && after == cur.After && key != unnamed {
+				// A first wait, or one in a workspace joined since: the place
+				// does not name it yet, so the same place is asked for once
+				// more (BAT-303).
+				unnamed = key
+				w.tell(fmt.Sprintf(goneLine, key))
+				continue
+			}
+			if key != "" && after == "" && found && !guardWaitGonePlace.Off() {
+				// It would be refused at every wait (BAT-303).
+				_ = w.forgetCursor()
+				err := w.end(res)
+				return Exit(ExitCode(err), fmt.Errorf("%w This wait's saved place named only what is gone, so it was removed: read what you owe with %s, then run baton wait again, which starts at each workspace's head", err, w.owedHint(ctx)))
+			}
+			if after != "" && after != cur.After {
+				// Each turn leaves one workspace out, so these end (BAT-303).
+				cur.After = after
+				w.tell(fmt.Sprintf(goneLine, key))
 				if found {
 					if err := w.saveCursor(cur); err != nil {
 						return err
@@ -475,6 +509,13 @@ func (w *waiter) run(ctx context.Context) error {
 			_ = w.forgetCursor()
 			w.epochChanged = true
 			return Exit(ExitRefused, fmt.Errorf("the server's epoch changed since this wait's cursor was saved: it runs on other data, so the cursor is void and was removed. Fix: read what you owe with %s, then run baton wait again, which starts at each workspace's head", w.owedHint(ctx)))
+		}
+		if cur.After != "" {
+			for _, part := range strings.Split(p.NextAfter, ",") {
+				if key, _, _ := strings.Cut(part, ":"); key != "" && !strings.Contains(","+cur.After, ","+key+":") {
+					w.tell(key + " is new to this wait, or back in it, and is heard from its latest event on: read what you owe there with baton needs")
+				}
+			}
 		}
 		before := cur.After
 		cur.Epoch, found = p.Epoch, true
@@ -796,6 +837,55 @@ func (w *waiter) inSession(after string, res *client.Response) (string, []string
 		}
 	}
 	return strings.Join(kept, ","), left, len(left) > 0
+}
+
+// withoutGone reads event.list's 404 of a workspace that the cursor after
+// names, or a workspace it read from its head, archived or no longer the
+// caller's: it returns the cursor less that workspace, "" when it names no
+// other, and the workspace's key: "" for every other answer.
+func (w *waiter) withoutGone(after string, res *client.Response) (string, string) {
+	p := res.Problem
+	if guardWaitGone.Off() || w.mode.op != "event.list" || p == nil {
+		return "", ""
+	}
+	key := goneKey(p.Code, p.Detail, p.Extra["workspace"])
+	if key == "" {
+		return "", ""
+	}
+	kept := slices.DeleteFunc(strings.Split(after, ","), func(c string) bool { return strings.HasPrefix(c, key+":") })
+	return strings.Join(kept, ","), key
+}
+
+// goneLine says that a wait goes on without a workspace.
+const goneLine = "%s was not found: it was archived, or it is no longer yours. The wait goes on without it"
+
+// tell says that a workspace is no longer heard, or is heard again, on
+// standard error and, in baton listen, in the inbox.
+func (w *waiter) tell(line string) {
+	fmt.Fprintf(w.stderr, "baton wait: %s\n", line)
+	if w.told != nil {
+		w.told(line)
+	}
+}
+
+// goneText is how an older server's refusals name a workspace that is gone.
+var goneText = regexp.MustCompile(`^(?:Workspace (\S+) was not found|The workspace (\S+) is archived)\.$`)
+
+// goneKey is the key of the workspace that a refusal of this code, detail
+// and workspace member says is archived, or not the caller's; an older
+// server names it in the detail alone. It is "" for any other refusal.
+func goneKey(code, detail string, workspace any) string {
+	if code != "not_found" && code != "workspace_archived" {
+		return ""
+	}
+	if key, ok := workspace.(string); ok {
+		return key
+	}
+	m := goneText.FindStringSubmatch(detail)
+	if m == nil {
+		return ""
+	}
+	return m[1] + m[2]
 }
 
 // retryable reports whether an answer that is not a page is the server, or

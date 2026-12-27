@@ -112,7 +112,7 @@ server is busy or does not answer, it tries again after 5 s, doubling, until
 			if err != nil {
 				return err
 			}
-			n := &needsRun{waiter: waiter{g: g, c: c, dir: &configDir{path: cred.dir, name: g.Session}, server: cred.server,
+			n := &needsRun{waiter: waiter{g: g, c: c, dir: &configDir{path: cred.dir, name: g.Session, stderr: g.stderr}, server: cred.server,
 				stdout: cmd.OutOrStdout(), stderr: cmd.ErrOrStderr(), timeout: timeout},
 				answer: g.JSON && cmd.Flags().Changed("json")}
 			n.self = n.dir.selfHandle(cred.kind)
@@ -191,7 +191,7 @@ func (n *needsRun) run(ctx context.Context) error {
 		}
 		err = printBody(n.stdout, n.g, res.Body)
 	} else {
-		_, err = io.WriteString(n.stdout, needsText(out, rows, left, replies, notes, n.person()))
+		_, err = io.WriteString(people(n.stdout), needsText(out, rows, left, replies, notes, n.person()))
 	}
 	if err != nil {
 		return err

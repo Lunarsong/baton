@@ -418,6 +418,16 @@ fail ui_feed_restarted src/lib/feed.test.ts Feed > a place that is not in the se
 fail ui_feed_restarted src/lib/listFeed.test.ts ListFeed whose place is not in the server’s history (ui_feed_restarted) > once it follows
 fail ui_feed_restarted src/lib/listFeed.test.ts ListFeed whose place is not in the server’s history (ui_feed_restarted) > at its first read
 
+# Another workspace of the reader's archived, or no longer theirs: a page of
+# one goes on with its own, and any other from the heads (BAT-303).
+fail ui_feed_gone src/lib/listFeed.test.ts ListFeed when a workspace is gone (ui_feed_gone) > another’s, found at its first read
+fail ui_feed_gone src/lib/listFeed.test.ts ListFeed when a workspace is gone (ui_feed_gone) > another’s, found on the long-poll
+fail ui_feed_gone src/lib/listFeed.test.ts ListFeed when a workspace is gone (ui_feed_gone) > another’s, found on the stream
+fail ui_feed_gone src/lib/listFeed.test.ts ListFeed when a workspace is gone (ui_feed_gone) > another’s, found as the stream opens
+fail ui_feed_gone src/lib/listFeed.test.ts ListFeed when a workspace is gone (ui_feed_gone) > its own: it ends after its own part alone is refused too
+fail ui_feed_gone src/lib/listFeed.test.ts ListFeed when a workspace is gone (ui_feed_gone) > a page of every workspace, from PA:10,PB:4
+fail ui_feed_gone src/lib/listFeed.test.ts ListFeed when a workspace is gone (ui_feed_gone) > a page of every workspace, from PB:4
+
 # A page refused a held read for the limit asks every few seconds and stays
 # live, and tries for a held read again.
 fail ui_limit_asks src/lib/feed.test.ts Feed refused a held read for the limit (BAT-279) > reads every few seconds without waiting, live as of its last answer, and tries for a held read again now and then

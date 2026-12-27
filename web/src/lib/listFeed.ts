@@ -21,6 +21,7 @@ import { readFrames, type StreamFrame } from './stream'
 
 const resumeFromCursor = guard('ui_list_feed_resume', 'after a failed read or stream the feed starts again from the heads it began at, repeating every event')
 const fallBack = guard('ui_stream_fallback', 'a stream that keeps failing is opened again for ever, so the page never falls back to the long-poll')
+const goesOnWithout = guard('ui_feed_gone', 'once any workspace of the reader is archived, or no longer theirs, a page of another one says "not live" until it is reloaded, and the Dashboard asks for ever')
 const stallCut = guard('ui_stream_stall', 'a stream gone silent still says live')
 
 export interface ListFeedOptions extends HeldReadsOptions {
@@ -37,6 +38,8 @@ export interface ListFeedOptions extends HeldReadsOptions {
   open?: (after: string, resume: boolean, signal: AbortSignal) => Promise<ReadableStream<Uint8Array>>
   /** Every workspace's cursor the reader has seen ('' for the heads). */
   after: string
+  /** The page's workspace, when it is a page of one. */
+  ws?: string
   onEvents: (events: FeedEvent[]) => void
   onStatus?: (s: FeedStatus) => void
   /** A restore: the reader reads its state again, once, and the feed follows from the heads. */
@@ -116,6 +119,28 @@ export class ListFeed {
   private live(at: number) {
     if (this.status.state !== 'live') this.set({ state: 'live', asOf: at })
     else this.status = { state: 'live', asOf: at }
+  }
+
+  /**
+   * Whether the feed goes on after e: the 404 of a workspace in the cursor
+   * that was archived, or is no longer the reader's. A page of one goes on
+   * from its own part of the cursor, so it misses nothing of its own; any
+   * other from the heads, its state read again. Each time the cursor is
+   * shorter; what is left of a page of one is its own workspace, whose 404 is
+   * an error like any other.
+   */
+  private without(e: unknown): boolean {
+    if (goesOnWithout.off() || !(e instanceof ApiError) || e.code !== 'not_found' || !this.cursor) return false
+    if (!this.o.ws) {
+      // The next answer, from the heads, is then read as a new epoch's.
+      [this.cursor, this.epoch] = ['', NO_EPOCH]
+      return true
+    }
+    const places = this.cursor.split(',')
+    const own = places.find((p) => p.startsWith(`${this.o.ws}:`))
+    if (!own || places.length < 2) return false
+    this.cursor = own
+    return true
   }
 
   private deliver(events: FeedEvent[]) {
@@ -250,15 +275,17 @@ export class ListFeed {
         if (e instanceof Rested && !this.held.resting) heard = caughtUp = false
         // Given up out of sight, or refused for the limit: neither is a failure.
         if (e instanceof Rested || (wait && this.held.refused(e))) continue
-        if (this.o.fatal?.(e)) {
+        const gone = this.without(e)
+        if (!gone && this.o.fatal?.(e)) {
           this.set({ state: 'stopped', asOf: this.status.asOf })
           return
         }
-        if (resumeFromCursor.off()) this.cursor = this.start
+        if (!gone && resumeFromCursor.off()) this.cursor = this.start
         // The next answer, from the heads, is then read as a new epoch's.
         if (refusedCursor(e)) [this.cursor, this.epoch] = ['', NO_EPOCH]
         heard = caughtUp = false
-        this.set({ state: 'reconnecting', asOf: this.status.asOf })
+        // The server answered: a workspace gone is no lost connection.
+        if (!gone) this.set({ state: 'reconnecting', asOf: this.status.asOf })
         const delay = this.o.retryDelay?.(failures, e) ?? backoff[Math.min(failures, backoff.length - 1)]
         failures++
         await this.held.pause(delay, signal)

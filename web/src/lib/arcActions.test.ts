@@ -183,6 +183,11 @@ describe('placeChoice (Then put it in, as the panel and the approve call read it
     expect(placeChoice('now', 'leave', true)).toBe('leave')
     expect(placeChoice('leave', 'next', true)).toBe('leave')
   })
+  it('a pick of the lane somebody has put it in since leaves it there; a pick of another lane stands', () => {
+    expect(placeChoice('next', 'leave', false, 'next')).toBe('leave')
+    expect(placeChoice('now', 'leave', false, 'now')).toBe('leave')
+    expect(placeChoice('now', 'leave', false, 'next')).toBe('now')
+  })
 })
 
 describe('firstPlace (Then put it in before a person picks, R411)', () => {

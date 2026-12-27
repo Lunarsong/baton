@@ -131,7 +131,9 @@ func newSizes(t *testing.T, engine store.Engine, s script) *sizes {
 	for i := 0; i < 20; i++ {
 		z.labels = append(z.labels, s.text(fmt.Sprintf("l%02d", i), 40))
 	}
-	z.setConfig(apitest.PA, func(cfg map[string]any) {
+	// Stored past config.change, which takes no new name with a control
+	// character: a config that has one keeps it, and the budgets hold for it.
+	z.StoreConfig(apitest.PA, func(cfg map[string]any) {
 		for k := range cfg {
 			delete(cfg, k)
 		}
@@ -143,6 +145,10 @@ func newSizes(t *testing.T, engine store.Engine, s script) *sizes {
 		cfg["human_only_fields"] = []any{}
 		cfg["columns"] = map[string]any{z.pending: map[string]any{"wip": 6}}
 		cfg["severities"] = []any{"blocker", "major", "minor", "nit"}
+		var c workflow.Config
+		if raw, err := json.Marshal(cfg); err != nil || json.Unmarshal(raw, &c) != nil || len(workflow.Validate(c)) > 0 {
+			t.Fatalf("the stored config is not valid: %v, %+v", err, workflow.Validate(c))
+		}
 	})
 	for i := 0; i < 10; i++ {
 		h := handle(fmt.Sprintf("h%02d", i))

@@ -266,6 +266,66 @@
   margin: -6px -8px -6px -2px;
 }
 
+/* With Reply (BAT-78) the time, Reply and the "…" wrap as one, on a basis
+   (84 less the gap it takes, 44 + 44 - 12) no wider than "2 h ago" and the
+   "…", so no head gains a line, nor height; where the line leaves them
+   little, the time is short ("2h", "5w") and Reply narrower. */
+.withReply {
+  container: entry-end / inline-size;
+  display: flex;
+  flex: 1 1 84px;
+  align-items: center;
+  min-width: 0;
+  margin-block: -1px;
+  margin-left: calc(-1 * var(--space-2));
+}
+
+.withReply .when {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.withReply .menu {
+  margin-left: 0;
+}
+
+.reply {
+  flex: none;
+  margin-block: -6px;
+}
+
+.short {
+  display: none;
+}
+
+@container entry-end (max-width: 154px) {
+  .long {
+    display: none;
+  }
+
+  .short {
+    display: inline;
+  }
+}
+
+@container entry-end (max-width: 103px) {
+  .withReply .reply {
+    width: 32px;
+    min-width: 0;
+    padding-inline: 0;
+    margin-left: -6px;
+    position: relative;
+  }
+
+  /* Its target stays 44 wide (R121c), over the time. */
+  .withReply .reply::before {
+    content: '';
+    position: absolute;
+    inset: 0 0 0 -12px;
+  }
+}
+
 /* The entry's text (.ebody): body text, 15 / 22. */
 .body {
   min-width: 0;
@@ -532,6 +592,10 @@ a.ref,
 
   .menu {
     margin: -12px -12px -12px -4px;
+  }
+
+  .reply {
+    margin-block: -12px;
   }
 
   .collapsed {

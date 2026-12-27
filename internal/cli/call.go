@@ -276,7 +276,7 @@ func writeFileAnswer(cmd *cobra.Command, res *client.Response, op, out string) e
 		return err
 	}
 	if out == "" {
-		_, err := cmd.OutOrStdout().Write(f.data)
+		_, err := bare(cmd.OutOrStdout()).Write(f.data)
 		return err
 	}
 	if err := writeNew(out, f.data, false, outFix); err != nil {

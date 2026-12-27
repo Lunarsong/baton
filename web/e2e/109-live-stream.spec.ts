@@ -80,3 +80,28 @@ test('@desktop when the stream fails twice, the board keeps event.list’s long-
   await expect(mark).toHaveAttribute('data-state', 'live')
   expect(reads.streams).toHaveLength(2)
 })
+
+// BAT-303: the server ends the stream with a 404 for PB at its next read, 15 s
+// after the last at most; the page opens another from PA's own place.
+test('@desktop another workspace of the viewer’s archived: the board stays live, and shows a change made after it', async ({ leadPage: page, lead }) => {
+  test.setTimeout(60_000)
+  const reads = feedReads(page)
+  want(await lead.web.call('POST', '/v1/workspaces', { key: 'PB', name: 'Project B', admin: 'lead' }), 201, 'workspace.create')
+  const { key, rename } = await agentAndCard(lead.web)
+  const mark = page.getByTestId('live-mark')
+
+  await page.goto('/w/PA/board')
+  await expect(mark).toHaveAttribute('data-state', 'live')
+  await expect.poll(() => reads.streams.length).toBe(1)
+  expect(reads.streams[0].searchParams.get('after')).toContain('PB:')
+
+  want(await lead.web.call('POST', '/v1/workspaces/PB/archive', {}), 200, 'workspace.archive')
+  await expect.poll(() => reads.streams.length, { timeout: 25_000 }).toBe(2)
+  // The viewer's other workspace, BASIC, has its place here too, before PA's or after it.
+  expect(reads.streams[1].searchParams.get('after')).toMatch(/(^|,)PA:\d+/)
+  expect(reads.streams[1].searchParams.get('after')).not.toContain('PB:')
+
+  await rename('Checkout flow: renamed after the archive')
+  await expect(card(page, key)).toContainText('Checkout flow: renamed after the archive', { timeout: 2000 })
+  await expect(mark).toHaveAttribute('data-state', 'live')
+})

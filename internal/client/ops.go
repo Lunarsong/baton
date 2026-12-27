@@ -166,3 +166,8 @@ func (c *Client) GetSession(ctx context.Context, id string) (*api.SessionGetOut,
 func (c *Client) Similar(ctx context.Context, ws string, q api.SimilarQuery) (*api.TicketSimilarOut, *Response, error) {
 	return call[api.TicketSimilarOut](ctx, c, "ticket.similar", map[string]string{"ws": ws}, q)
 }
+
+// Search finds the tickets that have every word of q (search.query).
+func (c *Client) Search(ctx context.Context, q api.SearchBody) (*api.SearchQueryOut, *Response, error) {
+	return call[api.SearchQueryOut](ctx, c, "search.query", nil, q)
+}

@@ -17,7 +17,9 @@ test('adds a connection, shows its code once, confirms and revokes it', async ({
   await expect(page.getByRole('heading', { name: 'Team', exact: true })).toBeVisible()
   await expect(page.getByTestId('page-sub')).toContainText('PA · Project A')
   const add = await openEnrol(page)
-  await expect(add.getByLabel('Agent', { exact: true })).toHaveValue('impl-1')
+  // It opens on a new agent; impl-1, which PA has, is chosen instead.
+  await expect(add.getByLabel('Agent', { exact: true })).toHaveValue('*other')
+  await add.getByLabel('Agent', { exact: true }).selectOption('impl-1')
   await add.getByLabel('Host label').fill('box-a')
   await expect(add.getByLabel('Responsible human')).toHaveValue('lead')
   await add.getByRole('button', { name: 'Add connection' }).click()
@@ -110,7 +112,7 @@ test('adds a connection, shows its code once, confirms and revokes it', async ({
 // and once they arrive it adds the connection to the agent the dialog shows.
 test('Add connection waits for the agents, and adds the connection only when pressed with one shown', async ({ leadPage: page, lead }) => {
   want(await lead.web.call('POST', '/v1/agents', { handle: 'impl-1' }), 201, 'agent.create')
-  want(await lead.web.call('POST', '/v1/workspaces/BASIC/members', { handle: 'impl-1', access: 'agent', roles: ['implementer'] }), 201, 'member.add')
+  for (const ws of ['PA', 'BASIC']) want(await lead.web.call('POST', `/v1/workspaces/${ws}/members`, { handle: 'impl-1', access: 'agent', roles: ['implementer'] }), 201, 'member.add')
 
   // All workspaces: the dialog reads its first workspace's members, BASIC's,
   // itself, and they are held from the moment it opens until after the press.
@@ -126,6 +128,10 @@ test('Add connection waits for the agents, and adds the connection only when pre
   hold = true
   const add = await openEnrol(page)
   await expect(add.getByLabel('Workspace')).toHaveValue('BASIC')
+  // An agent chosen in PA is not kept for BASIC: none is on show there until its members arrive.
+  await add.getByLabel('Workspace').selectOption('PA')
+  await add.getByLabel('Agent', { exact: true }).selectOption('impl-1')
+  await add.getByLabel('Workspace').selectOption('BASIC')
   await add.getByLabel('Host label').fill('box-a')
   const press = add.getByRole('button', { name: 'Add connection' })
   await expect(press).toHaveAccessibleDescription('Loading the members of BASIC…')

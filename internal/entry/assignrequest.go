@@ -49,6 +49,9 @@ func (source) AppendRequest(c *core.Cmd, t *ticket.Ref, body, to string) (string
 		c.Actor.Kind, c.Actor.SessionID, c.Actor.ConnectionID, c.Now, by, c.Now, by); err != nil {
 		return "", err
 	}
+	if err := ticket.CopyText(c, ticket.TextEntry, t.ID, id); err != nil {
+		return "", err
+	}
 	if err := ticket.Touch(c, t.ID, seq, false); err != nil {
 		return "", err
 	}

@@ -1,6 +1,7 @@
 package cli_test
 
 import (
+	"context"
 	"encoding/json"
 	"encoding/pem"
 	"fmt"
@@ -762,5 +763,54 @@ func TestConcurrentStartsStartOne(t *testing.T) {
 	}
 	if h := heldSession(t, cfg); !issued[h] {
 		t.Fatalf("the directory holds %q, not the session started", h)
+	}
+}
+
+// A command that finds an enrolment request waiting in its directory says
+// at once what it waits for and how to go on without it (BAT-304); once
+// that request's command is stopped, the next one waits for nothing.
+func TestSessionStartSaysWhatItWaitsFor(t *testing.T) {
+	cli.SetPollUnit(t, 10*time.Millisecond)
+	cli.SetLockWait(t, 500*time.Millisecond)
+	polled := make(chan struct{}, 1)
+	rs := newRequestServer(t, func(w http.ResponseWriter) {
+		pending(5)(w)
+		select {
+		case polled <- struct{}{}:
+		default:
+		}
+	})
+	cfg := newConfigDir(t)
+	ctx, stop := context.WithCancel(context.Background())
+	defer stop()
+	asked := make(chan result, 1)
+	go func() { asked <- runCtx(t, ctx, nil, requestArgs(cfg, rs.URL)...) }()
+	select {
+	case <-polled:
+	case r := <-asked:
+		t.Fatalf("the request ended before it was polled: exit %d: %s", r.code, r.stderr)
+	}
+	start := func() string {
+		return run(t, "--config-dir", cfg, "session", "start", "--role", "PA=coordinator").stderr
+	}
+	said, _, _ := strings.Cut(start(), "\n")
+	for _, want := range []string{"Waiting up to 500ms for " + cfg, "a human to approve coord-1 at " + rs.URL + "/approve", "stop that command", "--config-dir DIR"} {
+		if !strings.Contains(said, want) {
+			t.Errorf("a start beside a waiting request said %q first, want %q in it", said, want)
+		}
+	}
+	stop()
+	<-asked
+	if said := start(); strings.Contains(said, "Waiting") {
+		t.Errorf("a start after the request's command was stopped: %s", said)
+	}
+	// Ctrl-C kills that command, so its note stays: the next command removes it, and no later wait is told of it.
+	note := filepath.Join(cfg, ".lock-note")
+	if err := os.WriteFile(note, []byte("until 12:00:00, baton enroll --request waits there"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	start()
+	if _, err := os.Stat(note); !os.IsNotExist(err) {
+		t.Errorf("a killed command's note after the next one: %v, want it removed", err)
 	}
 }

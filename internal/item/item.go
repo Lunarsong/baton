@@ -453,6 +453,9 @@ func changeAs(c *core.Cmd, it *item, state, reason string, f *fields, closeSeq i
 	} else if n != 1 {
 		return 0, fmt.Errorf("item %s: the conditional update changed %d rows under the lock", it.ID, n)
 	}
+	if err := ticket.CopyText(c, ticket.TextItem, it.TicketID, it.ID); err != nil {
+		return 0, err
+	}
 	if _, changed := set["evidence"]; changed {
 		if err := ticket.ResolveRefs(c, core.RefPlace{Object: RefObject, ID: it.ID, Ticket: it.TicketKey}, "fields.", nil, next.Evidence, true,
 			len(it.Evidence)); err != nil {

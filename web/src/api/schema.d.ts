@@ -1067,6 +1067,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/search": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Find the tickets that have every word typed, each anywhere in the title, summary, entries or steps, closed tickets too, in the caller's workspaces or one of them; each row says where and shows the sentence around the word. Search before filing. The body is neither stored nor logged */
+        post: operations["search.query"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/security-events": {
         parameters: {
             query?: never;
@@ -4241,14 +4258,14 @@ export interface components {
             /** @description The change is too long for the page: before, after and with are cut, and what differs goes on past them */
             cut?: boolean;
             /**
-             * @description The moves the change covers, by from and to, listed here and not counted as changes. On a removed state's change: the moves removed with it. On a change to a rule that several moves share: every move it is made on, path's own first, with the same before and after on each; absent when it is made on path's move alone
+             * @description The moves the change covers, by from and to, listed here and not counted as changes. On a removed state's change: the moves removed with it. On a change to a rule that several moves share: every move it is made on, path's own first, with the same before and after on each, and so for a coordinator_power that several moves gain or lose; absent when it is made on path's move alone
              * @example [
              *       "in-review->in-progress"
              *     ]
              */
             moves?: string[] | null;
             /**
-             * @description What changed: a state or a move by key, or a section of the config by name; an arc workflow's under arc_workflow. (arc_workflow.states.<name>, arc_workflow.moves.<from>-><to>); a state's approve_to, the state its Approve leads to, empty for no Approve, when a new order, a move or a rule changed that; arc_workflow itself, default or own, when the config starts or stops writing that workflow out
+             * @description What changed: a state or a move by key, or a section of the config by name; an arc workflow's under arc_workflow. (arc_workflow.states.<name>, arc_workflow.moves.<from>-><to>); a state's approve_to, the state its Approve leads to, empty for no Approve, when a new order, a move or a rule changed that; a move's coordinator_power, the coordinator power that lets a coordinator make that people-only move, empty while none does, when a new order, a category or an approval changed that, or the move is new; arc_workflow itself, default or own, when the config starts or stops writing that workflow out
              * @example states.in-review.label
              */
             path: string;
@@ -4748,7 +4765,7 @@ export interface components {
             workflow: components["schemas"]["Workflow"];
         };
         ConfigChangeBody: {
-            /** @description The whole config; every string in it is linted as text */
+            /** @description The whole config; every string in it is linted as text. A name it adds or edits, such as a state's key or label, a move's label or a type, holds no character a reader does not see, as a workspace's name (config_invalid, naming the field); one the config in force has in that place stays */
             config: components["schemas"]["Config"];
             /**
              * Format: int64
@@ -12163,6 +12180,97 @@ export interface components {
              */
             dismissed: number;
         };
+        SearchBody: {
+            /** @description The next_cursor of the previous page. A ticket that changes between two pages may be on both, and one it moves past on neither */
+            cursor?: string;
+            /**
+             * Format: int64
+             * @description Rows to return: 10 when absent, at most 20; a page also stops at 8 KB
+             * @example 10
+             */
+            limit?: number;
+            /**
+             * @description any (when absent), open or closed: closed is a done or a closed state
+             * @example any
+             * @enum {string}
+             */
+            status?: "any" | "open" | "closed";
+            /**
+             * @description The words to find, each anywhere in the ticket: case, accents and width do not count. A word of up to 3 letters is found at the start of a word, a longer one also inside. A ticket's key puts that ticket first
+             * @example gift card total
+             */
+            words: string;
+            /**
+             * @description Only this workspace; every workspace of the caller's when absent
+             * @example PA
+             */
+            ws?: string;
+        };
+        SearchQueryOut: {
+            /** @description True while the server still prepares its texts for searching after an upgrade: a ticket that has the words may be missing, so search again in some minutes */
+            filling?: boolean;
+            /** @description Set when more tickets have the words; they are not counted */
+            next_cursor?: string;
+            /** @description The ticket whose key was typed, then those whose title has every word, then the rest, each the one changed last first; a row is at most 600 bytes */
+            rows: components["schemas"]["SearchRow"][] | null;
+        };
+        SearchRow: {
+            /**
+             * Format: int64
+             * @description When the entry was written (UTC milliseconds)
+             */
+            at?: number;
+            /**
+             * @description Who wrote the entry; absent, as at is, when the sentence is why it was declined or withdrawn
+             * @example impl-1
+             */
+            by?: string;
+            /**
+             * @description For a ticket in a done or closed state: its state's category
+             * @example done
+             */
+            closed_as?: string;
+            /**
+             * @description The entry's state when it is neither current nor open: what a superseded entry says may not hold any more
+             * @example superseded
+             */
+            entry_state?: string;
+            /**
+             * @description The entry's or the step's id; absent for a place the ticket's page has no line for, such as a dropped step or a field: link to the ticket alone
+             * @example e_01JA6Z3E4M7Q8R2S5T6V7W8X9Y
+             */
+            id?: string;
+            /**
+             * @description Where the words are, in words: the place that has the most of them; field is one of the ticket's own fields
+             * @example entry
+             * @enum {string}
+             */
+            in: "key" | "title" | "goal" | "status" | "next step" | "notes" | "field" | "entry" | "step" | "dropped step";
+            /** @example PA-42 */
+            key: string;
+            /** @example done */
+            state: string;
+            /**
+             * @description The sentence around the word, as the ticket has it now, at most 240 bytes; absent when the title, shown whole, or the key is what has the words
+             * @example The total is wrong when the gift card is applied before the discount.
+             */
+            text?: string;
+            /**
+             * @description Cut to fit the row's budget
+             * @example Checkout flow: wrong total when a discount code and a gift card are combined
+             */
+            title: string;
+            /**
+             * @description The entry's type
+             * @example finding
+             */
+            type?: string;
+            /**
+             * Format: int64
+             * @description When the ticket last changed (UTC milliseconds): the order of the rows, after the key and the titles that have every word
+             */
+            updated_at: number;
+        };
         SecurityEvent: {
             actor?: string;
             address?: string;
@@ -14765,7 +14873,7 @@ export interface components {
              */
             key: string;
             /**
-             * @description Free text, without control characters, formatting ones or blank letters, which a reader does not see, but for the joiners U+200C and U+200D
+             * @description Free text, without control characters, line breaks, formatting characters or blank letters, which a reader does not see, but for the joiners U+200C and U+200D and the variation selectors
              * @example Project A
              */
             name: string;
@@ -22396,6 +22504,120 @@ export interface operations {
             };
             /** @description Not Found: not_found */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDocument"];
+                };
+            };
+            /** @description Request Entity Too Large: too_large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDocument"];
+                };
+            };
+            /** @description Unsupported Media Type: unsupported_media_type */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDocument"];
+                };
+            };
+            /** @description Too Many Requests: rate_limited */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDocument"];
+                };
+            };
+            /** @description Internal Server Error: internal */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDocument"];
+                };
+            };
+            /** @description Service Unavailable: busy */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDocument"];
+                };
+            };
+        };
+    };
+    "search.query": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SearchBody"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SearchQueryOut"];
+                };
+            };
+            /** @description Bad Request: validation_failed */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDocument"];
+                };
+            };
+            /** @description Unauthorized: session_ended, token_revoked, unauthenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDocument"];
+                };
+            };
+            /** @description Forbidden: access_required, connection_mismatch, csrf_failed, scope_missing */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDocument"];
+                };
+            };
+            /** @description Not Found: not_found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDocument"];
+                };
+            };
+            /** @description Conflict: workspace_archived */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };

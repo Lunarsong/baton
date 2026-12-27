@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -39,6 +40,10 @@ const (
 	// lockFile is locked by the commands that change session.json or
 	// credentials.json while they talk to the server.
 	lockFile = ".lock"
+	// lockNoteFile says why the lock's holder keeps it long, for the
+	// commands that wait: the lock file cannot be read on Windows while it
+	// is held.
+	lockNoteFile = ".lock-note"
 	// cfAccessFile holds this host's Cloudflare Access service token, for
 	// one https server: baton cf-access set writes it from standard input,
 	// and every client command sends its headers to that server only. It is
@@ -59,21 +64,33 @@ var lockWait = 3 * requestTimeout
 // the first's and left live with no local record (finding
 // cli-concurrent-starts-orphan). session start, session end and enroll
 // hold it from reading what the directory holds until they have written
-// what the server answered.
+// what the server answered. A wait is said on standard error: at once with
+// the holder's note, and without one after a second.
 func (d *configDir) lock() (unlock func(), err error) {
 	if guardDirLock.Off() {
 		return func() {}, nil
 	}
-	deadline := time.Now().Add(lockWait)
+	began, said := time.Now(), ""
 	for {
 		unlock, busy, err := tryLock(d.file(lockFile))
 		if err != nil {
 			return nil, fmt.Errorf("locking %s: %w", d.path, err)
 		}
 		if !busy {
+			// A note left by a command that was killed.
+			_ = d.remove(lockNoteFile)
 			return unlock, nil
 		}
-		if time.Now().After(deadline) {
+		note, _ := os.ReadFile(d.file(lockNoteFile))
+		why := string(note)
+		if why == "" && said == "" && time.Since(began) > time.Second {
+			why = "another baton command is using it."
+		}
+		if why != "" && why != said && d.stderr != nil {
+			fmt.Fprintf(d.stderr, "Waiting up to %s for %s: %s\n", lockWait, d.path, why)
+			said = why
+		}
+		if time.Since(began) > lockWait {
 			return nil, fmt.Errorf("another baton command has been using %s for over %s (it holds %s): wait for it to finish, then run this again",
 				d.path, lockWait, d.file(lockFile))
 		}
@@ -108,7 +125,10 @@ type sessionState struct {
 
 // configDir is the client's configuration directory, and the name of the
 // session a command acts as: "" for session.json.
-type configDir struct{ path, name string }
+type configDir struct {
+	path, name string
+	stderr     io.Writer
+}
 
 // sessionName is a session's name: lower-case letters, digits and '-'.
 var sessionName = regexp.MustCompile(`^[a-z0-9-]{1,32}$`)
@@ -139,7 +159,7 @@ func (g *Globals) configDir() (*configDir, error) {
 	if err != nil {
 		return nil, err
 	}
-	return &configDir{path: abs, name: g.Session}, nil
+	return &configDir{path: abs, name: g.Session, stderr: g.stderr}, nil
 }
 
 // errNoConfig is a configuration directory that does not exist.

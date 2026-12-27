@@ -8,7 +8,7 @@ import { isChange, type DiffChange } from '../../lib/diff'
 import { plural } from '../../lib/format'
 import { appliesWords } from '../../lib/limits'
 import { REVIEW_BY, RULE, unlisted, WAIT_KINDS, type Label } from '../../lib/ruleWords'
-import { changeWords, edgeOf, LONG_LINE, mayFold, newMoves, ofProjects } from '../../lib/workflowDraft'
+import { changeWords, coordinatorGains, coordinatorMovesSaid, edgeOf, LONG_LINE, mayFold, newMoves, ofProjects } from '../../lib/workflowDraft'
 import { Button } from '../../ui/Button'
 import { Checkbox, Switch } from '../../ui/Check'
 import { Dialog } from '../../ui/Dialog'
@@ -373,12 +373,15 @@ const foldedRows = (changes: readonly Change[]) => changes.filter((c, i) => i < 
  * config.validate's coordinator_move_added warnings whose move is a row
  * the change list draws (foldedRows when folded), to show beside it,
  * a project workflow's among them; the rest, a move past the list's end,
- * stay with the other warnings.
+ * stay with the other warnings. One whose move a coordinator_power row
+ * names, which never folds, is in neither: that row says it (BAT-301).
  */
 export function splitNotes(changes: readonly Change[], warnings: readonly Violation[], fold?: boolean): { placed: Violation[]; rest: Violation[] } {
   const rows = new Set((fold ? foldedRows(changes) : changes).map((c) => c.path))
-  const placed = warnings.filter((v) => v.code === COORDINATOR_MOVE_ADDED && rows.has(v.field ?? ''))
-  return { placed, rest: warnings.filter((v) => !placed.includes(v)) }
+  const said = coordinatorMovesSaid(changes)
+  const added = warnings.filter((v) => v.code === COORDINATOR_MOVE_ADDED)
+  const placed = added.filter((v) => rows.has(v.field ?? '') && !said.has(v.field ?? ''))
+  return { placed, rest: warnings.filter((v) => !placed.includes(v) && !(added.includes(v) && said.has(v.field ?? ''))) }
 }
 
 /** A text's change line by line; a long line is drawn short until its whole is asked for, and fold shows the first six changes. */
@@ -495,6 +498,7 @@ export function ConfirmDialog({ changes, effects, label, busy, onSave, onClose, 
   const fx = effects.flatMap((e) => effectWords(e, label))
   const waits = effects.reduce((a, e) => a + (e.waits_added ?? 0), 0)
   const applies = appliesWords(changes)
+  const lowers = [...floor.map(violationWords), ...coordinatorGains(changes, label)]
   return (
     <Dialog
       title="Save the workflow?"
@@ -504,17 +508,17 @@ export function ConfirmDialog({ changes, effects, label, busy, onSave, onClose, 
         <>
           <Button onClick={onClose}>Cancel</Button>
           <Button variant="primary" busy={busy} onClick={onSave} data-testid="wf-confirm-save">
-            {floor.length ? 'Save anyway' : 'Save'}
+            {lowers.length ? 'Save anyway' : 'Save'}
           </Button>
         </>
       }
     >
-      {floor.length > 0 && (
+      {lowers.length > 0 && (
         <ul className={`${s.fx} ${s.warn}`} data-testid="wf-confirm-floor">
-          {floor.map((v, i) => (
+          {lowers.map((t, i) => (
             <li key={i}>
               <Warning size={14} />
-              <span>{violationWords(v)}</span>
+              <span>{t}</span>
             </li>
           ))}
         </ul>

@@ -27,7 +27,7 @@ type StateMap map[string]string
 // are counted"). A path of the arc workflow has arc_workflow. before the
 // ticket workflow's own (arc_workflow.moves.idea->to-shape.label).
 type Change struct {
-	Path   string `json:"path" example:"states.in-review.label" doc:"What changed: a state or a move by key, or a section of the config by name; an arc workflow's under arc_workflow. (arc_workflow.states.<name>, arc_workflow.moves.<from>-><to>); a state's approve_to, the state its Approve leads to, empty for no Approve, when a new order, a move or a rule changed that; arc_workflow itself, default or own, when the config starts or stops writing that workflow out"`
+	Path   string `json:"path" example:"states.in-review.label" doc:"What changed: a state or a move by key, or a section of the config by name; an arc workflow's under arc_workflow. (arc_workflow.states.<name>, arc_workflow.moves.<from>-><to>); a state's approve_to, the state its Approve leads to, empty for no Approve, when a new order, a move or a rule changed that; a move's coordinator_power, the coordinator power that lets a coordinator make that people-only move, empty while none does, when a new order, a category or an approval changed that, or the move is new; arc_workflow itself, default or own, when the config starts or stops writing that workflow out"`
 	Before string `json:"before" doc:"The stored value, empty for none: a text or a number as it is, a rule's list or object and a section as JSON. In a change over 200 characters only what differs: a text or a list leaves out what both sides share at its start and end, each marked with an ellipsis, and an object the members that are the same"`
 	After  string `json:"after" doc:"The proposed value, as before is written"`
 	// With is what an added or removed state or move is made with, each
@@ -36,7 +36,7 @@ type Change struct {
 	With []Setting `json:"with,omitempty" doc:"On a state or a move added or removed: its settings, each by the name a change to it has after the path; absent for a move with no label and no rule"`
 	// Cut marks a change that the page had no room for whole.
 	Cut   bool     `json:"cut,omitempty" doc:"The change is too long for the page: before, after and with are cut, and what differs goes on past them"`
-	Moves []string `json:"moves,omitempty" example:"in-review->in-progress" doc:"The moves the change covers, by from and to, listed here and not counted as changes. On a removed state's change: the moves removed with it. On a change to a rule that several moves share: every move it is made on, path's own first, with the same before and after on each; absent when it is made on path's move alone"`
+	Moves []string `json:"moves,omitempty" example:"in-review->in-progress" doc:"The moves the change covers, by from and to, listed here and not counted as changes. On a removed state's change: the moves removed with it. On a change to a rule that several moves share: every move it is made on, path's own first, with the same before and after on each, and so for a coordinator_power that several moves gain or lose; absent when it is made on path's move alone"`
 }
 
 // Setting is one setting of a state or a move that a change adds or
@@ -110,8 +110,9 @@ func terminal(category string) bool {
 // as the ticket workflow's are under arc_workflow. A workflow's changes are
 // the states added and removed, with their settings, each kept state's
 // members, the order of the kept states, the initial state, where Approve
-// leads from a state that awaits one, when that changed, and each move
-// added or removed, with its rule, or changed, by from and to (a move
+// leads from a state that awaits one, when that changed, the people-only
+// moves a coordinator can now or no longer make (coordinatorMoves), and each
+// move added or removed, with its rule, or changed, by from and to (a move
 // removed with a state listed in that state's change, not as its own, and
 // the same edit to a rule that several moves share listed once, with its
 // moves).
@@ -217,6 +218,7 @@ func workflowChanges(old, new Config, at string) []Change {
 			add("states."+s.Name+".approve_to", was, is)
 		}
 	}
+	out = append(out, coordinatorMoves(old, new, at)...)
 
 	// Moves share a rule when one edge of old defines them, as the editor
 	// says it: an edit is one change on all of those that get its value.
@@ -300,6 +302,56 @@ func (c *Config) approveTo(s State) string {
 		}
 	}
 	return ""
+}
+
+var guardDiffCoordMoves = guard.Declare("diff_coord_moves",
+	"a new order, a category, an approval or a new move lets a coordinator make a people-only move, or stops one, and the review says nothing of it")
+
+// coordinatorMoves lists the people-only moves that a coordinator can make
+// on one side alone: a kept one that the states' order, a category or an
+// approval now puts under another power (EdgePower), and one added under a
+// power that is on. One change for each power and way, on every move it is
+// made on, before and after naming the power while it lets a coordinator
+// make them. Naming coordinators and turning a power on or off say so
+// themselves, in the coordinators section and the floor's warnings, and a
+// move taken away in its own change.
+func coordinatorMoves(old, new Config, at string) []Change {
+	if !old.Coordinators.Named() || !new.Coordinators.Named() || guardDiffCoordMoves.Off() {
+		return nil
+	}
+	var out []Change
+	made := map[[2]string]int{}
+	before, after := moves(old), moves(new)
+	for _, k := range union(before, after) {
+		b, kept := before[k]
+		if kept && !b.Guards.HumanOnly || !after[k].Guards.HumanOnly {
+			continue
+		}
+		from, to, _ := strings.Cut(k, "->")
+		was, is := "", EdgePower(new.Workflow, from, to)
+		if kept {
+			was = EdgePower(old.Workflow, from, to)
+		}
+		if was == is || old.PowerOn(was) == new.PowerOn(is) {
+			continue
+		}
+		way := [2]string{"", is}
+		if old.PowerOn(was) {
+			way = [2]string{was, ""}
+		}
+		i, ok := made[way]
+		if !ok {
+			made[way] = len(out)
+			out = append(out, Change{Path: at + "moves." + k + ".coordinator_power", Before: way[0], After: way[1]})
+			continue
+		}
+		if out[i].Moves == nil {
+			first := strings.TrimSuffix(strings.TrimPrefix(out[i].Path, at+"moves."), ".coordinator_power")
+			out[i].Moves = []string{first}
+		}
+		out[i].Moves = append(out[i].Moves, k)
+	}
+	return out
 }
 
 // stateMembers is each setting of a state as a change to it says it, "" or

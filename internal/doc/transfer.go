@@ -226,6 +226,9 @@ func newDocument(c *core.Cmd, cfg *workflow.Config, b newDoc, aboutT map[string]
 		return nil, err
 	}
 	// Its ticket's derived rows, as every ticket's create writes them.
+	if err := ticket.CopyText(c, ticket.TextTicket, d.TicketID, ""); err != nil {
+		return nil, err
+	}
 	if err := ticket.Index(c, d.TicketID); err != nil {
 		return nil, err
 	}

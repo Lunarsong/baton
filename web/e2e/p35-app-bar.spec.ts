@@ -224,9 +224,13 @@ test('Menu takes the focus Manage has as the nav folds, and never one it had bef
     await expect(page.locator('#appbar-manage')).toHaveCount(0)
   }
   // Manage pressed with no focus of its own, as a voice user's press or Safari's mouse does.
+  // Milliseconds after the window widened the bar may still measure itself folded, which closes the list again.
   const press = async () => {
-    await button.evaluate((el: HTMLElement) => el.click())
-    await expect(page.locator('#appbar-manage')).toBeVisible()
+    const list = page.locator('#appbar-manage')
+    await expect(async () => {
+      if (!(await list.count())) await button.evaluate((el: HTMLElement) => el.click())
+      await expect(list).toBeVisible({ timeout: 500 })
+    }).toPass({ timeout: 10_000 })
   }
   // Its button had it as the nav folded, the list closed.
   await button.focus()

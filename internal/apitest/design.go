@@ -24,7 +24,8 @@ const (
 // InsertAttachment writes an attachment's: the ticket in the design
 // workflow's one state, its summary, and the workspace's next number. No
 // event records them, so the world's checks skip the ticket group, whose
-// replay rebuilds every ticket from its events.
+// replay rebuilds every ticket from its events. Its texts have no folded
+// copy: it is one of the tickets still to be filled, which Check leaves out.
 func (w *World) DesignTicket(t testing.TB, ws, title string) string {
 	t.Helper()
 	ctx := context.Background()
@@ -54,6 +55,7 @@ func (w *World) DesignTicket(t testing.TB, ws, title string) string {
 		VALUES (?, ?, ?, ?, ?, ?, '', '{}', ?, 0, 0, 1, ?, ?, ?, ?)`, ticketID, id, next-1, typ, title, designState, now, now, by, now, by)
 	w.exec(ctx, `INSERT INTO summary (workspace_id, ticket_id, version, created_at, created_by, updated_at, updated_by)
 		VALUES (?, ?, 1, ?, ?, ?, ?)`, id, ticketID, now, by, now, by)
+	w.exec(ctx, "INSERT INTO search_fill (workspace_id, ticket_id) VALUES (?, ?)", id, ticketID)
 	w.skip = append(w.skip, "ticket")
 	return ws + "-" + strconv.FormatInt(next-1, 10)
 }

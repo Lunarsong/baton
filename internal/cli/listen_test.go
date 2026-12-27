@@ -45,7 +45,9 @@ type listenFake struct {
 	// page that is no problem document for "page"; refusals are when.
 	refuse   string
 	refusals []time.Time
-	calls    int
+	// deny is the refusal of a start in these roles, nil for none.
+	deny  func(roles map[string]string) map[string]any
+	calls int
 	// paths are every call's path and query, in order.
 	paths []string
 	// epoch is the epoch every page names.
@@ -91,6 +93,16 @@ func (f *listenFake) serve(w http.ResponseWriter, r *http.Request) {
 		}
 		var in api.SessionStartBody
 		_ = json.NewDecoder(r.Body).Decode(&in)
+		if f.deny != nil {
+			if doc := f.deny(in.ActingRoles); doc != nil {
+				f.refusals = append(f.refusals, time.Now())
+				f.mu.Unlock()
+				w.Header().Set("Content-Type", "application/problem+json")
+				w.WriteHeader(doc["status"].(int))
+				_ = json.NewEncoder(w).Encode(doc)
+				return
+			}
+		}
 		f.starts = append(f.starts, listenStart{at: time.Now(), auth: auth, body: in})
 		n := len(f.starts)
 		token := fmt.Sprintf("bt_s_listen%d", n)

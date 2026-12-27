@@ -33,7 +33,8 @@ type sizes2a struct {
 
 func newSizes2a(t *testing.T, engine store.Engine, s script) *sizes2a {
 	t.Helper()
-	z := &sizes2a{world: newWorld(t, engine), s: s, severity: s.text("blocker", 40)}
+	// A config takes no name with a character a reader does not see (BAT-300): U+20000's four bytes are the most one may take in the API's JSON.
+	z := &sizes2a{world: newWorld(t, engine), s: s, severity: strings.ReplaceAll(s.text("blocker", 40), "\x01", "\U00020000")}
 	z.setConfig(apitest.PA, func(cfg map[string]any) {
 		cfg["severities"] = []any{"blocker", z.severity, "major", "minor", "nit"}
 	})

@@ -152,8 +152,8 @@ session holds claims, which ending it would leave to be revoked.
 --rotate replaces an agent run's session and keeps its claims: it starts the
 new session and stores it, resumes each claim the held session holds with a
 resume: true takeover, then ends the held session. It needs a --role for each
-workspace the held session acts in. A claim it cannot resume is named, and the
-command exits non-zero.`,
+workspace the held session acts in, but for one that is no longer the agent's.
+A claim it cannot resume is named, and the command exits non-zero.`,
 		Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			acting, err := parseRoles(roles)
@@ -242,7 +242,7 @@ command exits non-zero.`,
 			case rotate && personal:
 				return fmt.Errorf("--rotate resumes claims on this host's connection, so it starts an agent run with the connection token baton enroll stored, not with --token-file")
 			case rotate:
-				held, err = rotateHeld(d, srv, acting)
+				held, err = rotateHeld(cmd.Context(), g, d, srv, acting)
 			default:
 				ended, err = releaseHeld(cmd, g, d, replace, "replaced by baton session start --replace", "no session was started")
 			}

@@ -238,6 +238,22 @@ test('a label change saves after the review with one more click, and no confirm'
   expect(after.config.workflow.states[1].name).toBe(key)
 })
 
+test('a new order of the columns that gives a coordinator a move names the move, and the save asks (BAT-301)', async ({ leadPage: page, lead }) => {
+  const { config: cfg, config_version: v } = await config(lead.web)
+  const [first, second]: string[] = cfg.workflow.states.map((x: { name: string }) => x.name)
+  const transitions = [...cfg.workflow.transitions, { from: [second], to: first, guards: { human_only: true } }]
+  const named = { ...cfg, workflow: { ...cfg.workflow, transitions }, coordinators: { roles: ['coordinator'], powers: { review_moves: false } } }
+  want(await lead.web.call('PUT', '/v1/workspaces/PA/config', { expected_version: v, config: named }), 200, 'config.change')
+  await openEditor(page)
+  if (info().project.name.includes('phone')) {
+    await col(page, first).click()
+    await editSelected(page)
+    await page.getByTestId('wf-state-view').getByRole('button', { name: 'Move down' }).click()
+  } else await page.getByLabel(`Display name of ${first}`).press('Alt+ArrowDown')
+  await reviewAndSave(page, true, ['Column order: ', 'A coordinator can now make ', 'by the power “Other people-only moves”'])
+  expect((await config(lead.web)).config.workflow.states[0].name).toBe(second)
+})
+
 /** Gives a state a display name in the editor, at either width. */
 async function rename(page: Page, key: string, name: string) {
   if (info().project.name.includes('phone')) {

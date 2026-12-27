@@ -22,7 +22,7 @@
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react'
 import { Link } from 'react-router'
 import { api, call } from '../../api/client'
-import { hasAccount, rereadTeam, useMembers, usePeople, useWorkspaces } from '../../api/queries'
+import { hasAccount, rereadTeam, useConfig, useMembers, usePeople, useWorkspaces } from '../../api/queries'
 import type { ConnectionAddOut, ConnectionRow, ConnectionUpdateBody, ConnectionView, SessionRow, SessionView } from '../../api/types'
 import { useApi } from '../../api/useApi'
 import { CheckList } from '../../components/CheckList'
@@ -37,6 +37,7 @@ import { allPages, moreThanShown } from '../../lib/pages'
 import { checkHandle } from '../../lib/password'
 import { BINDING_LABEL, BINDING_WORDS, CHOSEN_SCOPES, connectionConfirm, NEW_CONNECTION_SCOPES, retick, scopeChange, SCOPE_ORDER, SCOPE_WORDS, type Binding, type NewTicks } from '../../lib/approvals'
 import { lateCode, madeBefore, newAgentAdminOnly, notKnown } from '../../lib/addAgent'
+import { defaultRoleOf } from '../../lib/configCards'
 import { asksFirst, givenWords, inUse, maySlots, withScope } from '../../lib/connections'
 import { listedSessions, sharedText, sharedWorkspaces } from '../../lib/team'
 import { ARC_SCOPES, LEVEL_WORDS, levelOf, scopeName } from '../../lib/grid'
@@ -559,9 +560,10 @@ export function AddConnectionDialog({
   const all = members.data?.members ?? []
   const agents = all.filter((m) => m.kind === 'agent')
   const humans = all.filter((m) => m.kind === 'human' && (m.access === 'admin' || m.access === 'member'))
-  const [agent, setAgent] = useState(preset ?? (newHandle ? OTHER_AGENT : ''))
+  const [agent, setAgent] = useState(preset ?? (newHandle !== undefined ? OTHER_AGENT : ''))
   const [otherHandle, setOtherHandle] = useState(newHandle ?? '')
-  const [role, setRole] = useState('')
+  // Undefined until the person changes it: till then it is the workspace's default role for new agents (its config's default_role).
+  const [typedRole, setRole] = useState<string>()
   const [host, setHost] = useState('')
   const [wss, setWss] = useState<string[]>(ws ? [ws] : [])
   const [ticks, setTicks] = useState<NewTicks>({ ticked: [...NEW_CONNECTION_SCOPES] })
@@ -592,6 +594,9 @@ export function AddConnectionDialog({
   const noteId = useId()
   const powers = SCOPE_ORDER.filter((sc) => scopes.includes(sc) && CHOSEN_SCOPES.includes(sc))
   const other = agent === OTHER_AGENT
+  const config = useConfig(other && ws && (membership(ws) || isAdmin(ws)) ? ws : undefined)
+  const startRole = defaultRoleOf(config.data?.config)
+  const role = typedRole ?? startRole
   const handle = other ? otherHandle.trim() : agent
   const person = (people.data?.people ?? []).some((p) => p.handle === handle)
 
@@ -753,7 +758,7 @@ export function AddConnectionDialog({
           value={agent}
           onChange={(e) => setAgent(e.target.value)}
           options={agentOptions}
-          hint={preset ? undefined : 'An agent can also ask to join: it runs baton enroll --request where it runs, and its request waits for you under Waiting for you.'}
+          hint={preset ? undefined : 'An agent can also ask to join: it runs baton enroll --request where it runs, and its request waits for you on the Dashboard and on Team.'}
         />
         {unread && (
           <ProblemNotice
@@ -778,7 +783,7 @@ export function AddConnectionDialog({
               hint={operator ? `It joins ${ws || 'the workspace'} as an agent; a handle no account has yet makes a new agent.` : `An agent an operator created; it joins ${ws || 'the workspace'} as an agent.`}
               error={checked ? handleError || undefined : undefined}
             />
-            <RolePicker ws={ws} label="Role" name="agent_role" value={role} onChange={setRole} placeholder="e.g. implementer" hint="The role its sessions act in there: choose one in use, or type a new one." error={checked ? roleError || undefined : undefined} />
+            <RolePicker ws={ws} label="Role" name="agent_role" value={role} onChange={setRole} placeholder="e.g. implementer" hint={startRole ? `The role its sessions act in there. It starts on ${ws}’s default for new agents, ${startRole}: choose another, or type a new one.` : 'The role its sessions act in there: choose one in use, or type a new one.'} error={checked ? roleError || undefined : undefined} />
           </div>
         )}
         <TextField

@@ -132,7 +132,7 @@ func TestEnrollRequestExtends(t *testing.T) {
 				args = append(args, "--replace")
 			}
 			r := enrolByRequest(t, w, cfg, args...)
-			if r.code != 0 || !strings.Contains(r.stdout, `"extended": true`) {
+			if r.code != 0 || !strings.Contains(r.stdout, `"extended": true`) || strings.Contains(r.stderr, "This directory was") {
 				t.Fatalf("replace %v: exit %d\nstdout: %s\nstderr: %s", replace, r.code, r.stdout, r.stderr)
 			}
 			after := storedCredentials(t, cfg)
@@ -300,4 +300,46 @@ func TestEnrollRequestDamagedCredentials(t *testing.T) {
 	if got := enrolmentProofs(t, f); len(got) != 0 {
 		t.Errorf("enrolment requests sent: proofs %q, want none", got)
 	}
+}
+
+// One directory holds one agent. A request for a second agent, refused
+// while the first's session is live, says that nobody was asked and how to
+// have both; made after it has ended, it says whose token went (BAT-304).
+func TestEnrollBesideAnotherAgent(t *testing.T) {
+	cli.SetPollUnit(t, 10*time.Millisecond)
+	testenv.ForEach(t, func(t *testing.T, eng store.Engine) {
+		w := apitest.New(t, eng)
+		cfg := newConfigDir(t)
+		first := enrolByRequest(t, w, cfg, "--host-label", "box-k", "--agent", "coord-1", "--new-agent", "--role", "PA=coordinator")
+		if first.code != 0 || first.stderr != "" {
+			t.Fatalf("the first enrolment: exit %d: %s", first.code, first.stderr)
+		}
+		second := []string{"--host-label", "box-m", "--agent", "coord-2", "--new-agent", "--role", "PA=coordinator"}
+		mustRun(t, "--config-dir", cfg, "session", "start", "--role", "PA=coordinator")
+		r := run(t, append([]string{"--config-dir", cfg, "enroll", "--request", "--server", w.URL}, second...)...)
+		if want := "nobody was asked. This directory is coord-1's: to enrol coord-2 beside it, pass --config-dir DIR"; r.code != cli.ExitRefused || !strings.Contains(r.stderr, want) || strings.Contains(r.stderr, "enrolment code") {
+			t.Errorf("a request beside a live session: exit %d: %s\nwant %q", r.code, r.stderr, want)
+		}
+		mustRun(t, "--config-dir", cfg, "session", "end")
+		r = enrolByRequest(t, w, cfg, second...)
+		if want := "This directory was coord-1's, as box-k in PA. It is now coord-2's, as box-m, and the token it held for the first is gone.\nTo run both here,"; r.code != 0 || !strings.HasPrefix(r.stderr, want) || !strings.Contains(r.stderr, "This did not revoke the first's connection") || secretRe.MatchString(r.stderr) {
+			t.Errorf("the second enrolment: exit %d: %s\nwant %q", r.code, r.stderr, want)
+		}
+		// Its connection revoked, coord-2 is enrolled here anew: its own old
+		// token was dead already. Another server's enrolment says whose.
+		w.Lead().Call("connection.revoke", apitest.P{"handle": "coord-2", "id": storedCredentials(t, cfg).Connection.ID}, map[string]any{"reason": "Again"}).WantStatus(t, http.StatusOK)
+		if r = enrolByRequest(t, w, cfg, "--host-label", "box-m", "--agent", "coord-2", "--role", "PA=coordinator"); r.code != 0 || r.stderr != "" {
+			t.Errorf("coord-2 enrolled anew: exit %d: %s", r.code, r.stderr)
+		}
+		other := newFake(t)
+		r = run(t, "--config-dir", cfg, "enroll", "--server", other.URL, "--code", "bt_e_x_CODE", "--host-label", "box-m")
+		if want := "This directory was coord-2's, as box-m in PA at " + w.URL + ". It is now "; r.code != 0 || !strings.HasPrefix(r.stderr, want) {
+			t.Errorf("an enrolment at another server: exit %d: %s\nwant %q", r.code, r.stderr, want)
+		}
+		// Also when the agent there has the same name.
+		r = run(t, "--config-dir", cfg, "enroll", "--server", newFake(t).URL, "--code", "bt_e_x_CODE", "--host-label", "box-m")
+		if want := "This directory was impl-1's, as box-m in PA at " + other.URL + ". It is now impl-1's"; r.code != 0 || !strings.HasPrefix(r.stderr, want) {
+			t.Errorf("an enrolment of the same name at another server: exit %d: %s\nwant %q", r.code, r.stderr, want)
+		}
+	})
 }

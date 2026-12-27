@@ -8,6 +8,7 @@ import type { Locator, Page } from '@playwright/test'
 import { agentOn, want } from './support/api'
 import { expect, test } from './support/fixtures'
 import { openPicker } from './support/picker'
+import { opensAsNote } from './support/reply'
 import { ageSummarySignal, append, editSummary, key, newTicket, openTicket } from './support/ticket'
 
 test('the composer at rest takes one press on a bar button: Use a template… opens under it, and the tools come in as the press ends (review-46a F1) @webkit', async ({ leadPage: page, lead }) => {
@@ -114,6 +115,33 @@ test('a correction collapses its target naming it; resolve, reply and answer; fi
   const question = await append(impl.session, ticket, { type: 'question', body: 'Which applies first, the code or the card?', fields: { addressee: 'lead' } })
   await openTicket(page, ticket)
 
+  // Reply on the agent's finding (BAT-78), beside its "…": a note to impl-1,
+  // which impl-1's needs name. What the ticket's box already holds stays.
+  const box = page.getByTestId('composer-inline').getByLabel('New entry')
+  await box.fill('Half a thought.')
+  const replyTo = page.locator(`[data-entry="${finding}"]`).getByTestId('entry-reply-to')
+  const [at, dots] = [(await replyTo.boundingBox())!, (await page.locator(`[data-entry="${finding}"]`).getByTestId('entry-menu').boundingBox())!]
+  expect([at.y, at.height, Math.round(at.x + at.width) <= Math.round(dots.x)]).toEqual([dots.y, dots.height, true])
+  if (test.info().project.name === 'phone') expect(Math.min(at.width, at.height)).toBeGreaterThanOrEqual(44)
+  // Where a head is full, its time is short and whole, never cut away.
+  if (test.info().project.name === 'phone') {
+    await page.setViewportSize({ width: 360, height: 844 })
+    const time = page.locator(`[data-entry="${wrong}"] header time`)
+    expect(await time.evaluate((e: HTMLElement) => [e.innerText, e.scrollWidth <= e.clientWidth])).toEqual(['now', true])
+    await page.setViewportSize({ width: 390, height: 844 })
+  }
+  await replyTo.click()
+  const toImpl = await opensAsNote(page, 'impl-1', ticket)
+  await page.keyboard.type('which currency?')
+  await toImpl.getByTestId('composer-add').click()
+  await expect(toImpl).toBeHidden()
+  const told = page.locator('[data-testid="entry"][data-type="note"]').filter({ hasText: 'which currency?' })
+  await expect(told).toBeVisible()
+  const fyi = want(await impl.session.call('GET', '/v1/needs'), 200, 'needs.get').sections.find((x: { section: string }) => x.section === 'fyi')
+  expect(fyi.checks.map((c: { source: string; object: string }) => [c.source, c.object])).toEqual([['mention', await told.getAttribute('data-entry')]])
+  await expect(box).toHaveValue('Half a thought.')
+  await box.fill('')
+
   // Correct the agent's note: it collapses to a line naming the correction.
   const note = page.locator(`[data-entry="${wrong}"]`)
   // Correct is in the entry's "…" menu (round 1, R1-17).
@@ -181,7 +209,8 @@ test('a correction collapses its target naming it; resolve, reply and answer; fi
   await filter(page, (f) => f.getByLabel('Author').selectOption('agent'))
   await expect(page.getByTestId('stream-count')).toContainText('3 of 3 entries matching')
   await filter(page, (f) => f.getByLabel('Author').selectOption('human'))
-  await expect(page.getByTestId('stream-count')).toContainText('2 of 2 entries matching')
+  await expect(told).toBeVisible()
+  await expect(page.getByTestId('stream-count')).toContainText('3 of 3 entries matching')
 })
 
 /** Sets a filter behind Filter: under the activity's head, or on a phone in the full-screen filters dialog. */

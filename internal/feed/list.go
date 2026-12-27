@@ -23,6 +23,9 @@ var feedList = guard.Declare("event_list",
 var listAtOnce = guard.Declare("event_list_at_once",
 	"event.list with wait=0 is counted among the held long-polls, so a page that asks what is new now is refused while its browser holds four")
 
+var listGone = guard.Declare("event_list_gone",
+	"event.list's 404 of a workspace its after names says which one in its detail alone, so a caller of several cannot tell which to leave out")
+
 // workspacePattern is a workspace's key.
 var workspacePattern = regexp.MustCompile(api.PatternWorkspace)
 
@@ -170,7 +173,7 @@ func (q *listQuery) start(ctx context.Context, db store.Queryer, c *core.ReadCmd
 	}
 	for key := range q.cursors {
 		if !seen[key] {
-			return problem.NotFound("Workspace " + key)
+			return workspaceGone(key)
 		}
 	}
 	if err := findCut(ctx, db, stands); err != nil {
@@ -198,6 +201,17 @@ func (q *listQuery) start(ctx context.Context, db store.Queryer, c *core.ReadCmd
 	}
 	q.started = true
 	return nil
+}
+
+// workspaceGone is the 404 of a workspace the request's place names that is
+// not there, or not the caller's, which its workspace member names: the
+// caller can leave it out of its place and go on with the others.
+func workspaceGone(key string) error {
+	p := problem.NotFound("Workspace " + key)
+	if listGone.Off() {
+		return p
+	}
+	return p.With("workspace", key)
 }
 
 // listRow is one event a list page read, with its workspace.
@@ -280,7 +294,7 @@ func (f *Feed) recheckList(ctx context.Context, c *core.ReadCmd, q *listQuery) f
 					return err
 				}
 				if !ok {
-					return problem.NotFound("Workspace " + s.key)
+					return workspaceGone(s.key)
 				}
 			}
 			return nil

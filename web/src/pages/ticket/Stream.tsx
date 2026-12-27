@@ -16,12 +16,13 @@
 // is in the timeline (its composer among it) and no entry's action is in
 // flight; they are marked new for a moment. Otherwise they wait behind "n
 // new entries" at the end (R175; the overview's timeline items). j and k move between entries, x expands one,
-// r replies to a question, . opens its menu. It reads nothing from the
+// r replies (an open question's answer, else a note to the entry's writer,
+// as Reply beside the "…"), . opens its menu. It reads nothing from the
 // route, so the in-place ticket panel can show it.
 import { useCallback, useEffect, useImperativeHandle, useRef, useState, type ReactNode, type Ref } from 'react'
 import { api, ApiError, busyDelays, call } from '../../api/client'
 import { getEntry, useConfig } from '../../api/queries'
-import type { EntryRow, EntryView, EvidenceRef } from '../../api/types'
+import type { EntryRow, EntryView, EvidenceRef, MemberView } from '../../api/types'
 import { AttachmentRef } from '../../components/AttachmentRef'
 import { Markdown } from '../../components/Markdown'
 import { mergeRefs, refsById, type AttachmentInfo } from '../../lib/attachments'
@@ -34,8 +35,8 @@ import { wsOfTicket } from '../../lib/current'
 import { stateLabel } from '../../lib/workflow'
 import { cx } from '../../lib/cx'
 import { askedAutomatically } from '../../lib/autoAssign'
-import { ACTIVITY_CHIPS, answeredBy, answeredQuestions, answerShown, chipOf, drawnCollapsed, entryName, entryTitle, evidenceName, filterQuery, filtersOn, groupStream, NO_FILTERS, runText, STATE_CHOICES, timeline, TYPE_LABELS, whyText, type EntryFilters, type StreamItem } from '../../lib/entries'
-import { ago, dateTime, dayClock, plural, shortId } from '../../lib/format'
+import { ACTIVITY_CHIPS, answeredBy, answeredQuestions, answerShown, chipOf, drawnCollapsed, entryName, entryTitle, evidenceName, filterQuery, filtersOn, groupStream, NO_FILTERS, repliesTo, runText, STATE_CHOICES, timeline, TYPE_LABELS, whyText, writerOf, type EntryFilters, type StreamItem } from '../../lib/entries'
+import { ago, agoTight, dateTime, dayClock, plural, shortId } from '../../lib/format'
 import { useOverflow } from '../../lib/hooks'
 import { plainText } from '../../lib/markdown'
 import { limiter } from '../../lib/queue'
@@ -102,7 +103,13 @@ export interface StreamProps {
   /** Entries whose state the feed reported changed, re-read in place. */
   changed: { id: string; seq: number }[]
   onShownNew: () => void
+  /** An open question's Reply, which answers it. */
   onReply: (r: EntryRow) => void
+  /** Any other entry's Reply: a note to its writer (BAT-78). */
+  onReplyTo?: (writer: string) => void
+  /** Whose view it is, and the workspace's members: whom a Reply can tell. */
+  viewer?: string
+  members?: readonly MemberView[]
   onCorrect: (r: EntryRow) => void
   /** The entry's menu; with a move, opened on it (a finding's Resolve and Decline). */
   onMenu: (r: EntryRow, start?: EntryMoveStart) => void
@@ -188,6 +195,11 @@ export function Stream(p: StreamProps) {
     }
   }, [p.changed, p.ticket, rows])
 
+  /** Whom Reply on an entry writes to, its button and the key r alike; undefined where it offers none. */
+  const replyTo = (r: EntryRow, whole?: EntryView) => {
+    const writer = writerOf(r, whole)
+    return p.canWrite && repliesTo(r, writer, p.viewer, p.members) ? writer : undefined
+  }
   // The timeline: oldest first, each question with the answers it leads to (lib/entries).
   const tl = timeline(rows)
   // An answer that waits on the viewer is never a collapsed line (R277).
@@ -283,11 +295,20 @@ export function Stream(p: StreamProps) {
     prev: () => step(-1),
     expand: () => focused && toggle(focused),
     reply: () => {
-      if (focusedRow?.type === 'question' && focusedRow.state === 'open' && p.canWrite) {
-        p.onReply(focusedRow)
+      const r = focusedRow
+      if (r?.type === 'question' && r.state === 'open' && p.canWrite) {
+        p.onReply(r)
         return true
       }
-      return false
+      const note = (whole?: EntryView) => {
+        const to = r && replyTo(r, whole)
+        if (to) p.onReplyTo?.(to)
+        return !!to
+      }
+      if (!r || !p.canWrite || writerOf(r)) return note()
+      // Its row may have cut the writer's handle: the entry says it whole.
+      void getEntry(p.ticket, r.id).then(note, () => undefined)
+      return true
     },
     menu: () => {
       if (focusedRow && p.canWrite) {
@@ -382,6 +403,8 @@ export function Stream(p: StreamProps) {
       }}
       onFocus={() => setFocused(r.id)}
       onReply={() => p.onReply(r)}
+      replyTo={(whole) => replyTo(r, whole)}
+      onReplyTo={p.onReplyTo}
       onMenu={(start) => p.onMenu(r, start)}
       onGo={(id) => goTo(id)}
       nameOf={nameOf}
@@ -654,6 +677,9 @@ export interface CardProps {
   onOpenWhole?: () => void
   onFocus: () => void
   onReply: () => void
+  /** Whom Reply beside the "…" writes to, once the entry read whole says it where its row can't. */
+  replyTo?: (whole?: EntryView) => string | undefined
+  onReplyTo?: (writer: string) => void
   onMenu: (start?: EntryMoveStart) => void
   onGo: (id: string) => void
   /** The entry an id names, in words, when the stream holds it. */
@@ -733,6 +759,8 @@ export function EntryCard(p: CardProps) {
   const shown = answerShown(r, p.answers)
   const linkRow = (r.type === 'question' && r.addressee) || r.at || target || evidence.length > 0 || shown
   const actions = p.canWrite && (openQuestion || openFinding)
+  // An answer that waits on the viewer has its Reply under it.
+  const replyTo = p.waits ? undefined : p.replyTo?.(whole)
   const article = (
     <article
       className={cx(s.card, p.focused && s.focused)}
@@ -798,10 +826,14 @@ export function EntryCard(p: CardProps) {
         </span>
         {/* The time at the right, and the "…" after it, on the first line
             whatever wraps at the left. */}
-        <span className={s.headEnd}>
+        <span className={cx(s.headEnd, replyTo && s.withReply)}>
           <time className={s.when} dateTime={new Date(r.created_at).toISOString()} title={dateTime(r.created_at)}>
-            {ago(r.created_at, Date.now())}
+            <span className={s.long}>{ago(r.created_at, Date.now())}</span>
+            {replyTo && <span className={s.short}>{agoTight(r.created_at, Date.now())}</span>}
           </time>
+          {replyTo && (
+            <Button size="sm" variant="ghost" className={s.reply} onClick={() => p.onReplyTo?.(replyTo)} aria-label={`Reply to ${replyTo}`} title="Reply" aria-keyshortcuts="r" data-testid="entry-reply-to" icon={<Reply size={14} />} />
+          )}
           {p.canWrite && (
             // Correct is in the "…" menu, as "Correct this entry…" (round 1, R1-17).
             <Button size="sm" variant="ghost" className={s.menu} onClick={() => p.onMenu()} aria-label={`More for ${menuSubject(r)} of ${ago(r.created_at, Date.now())}`} aria-keyshortcuts="." data-testid="entry-menu" icon={<Dots size={14} />} />

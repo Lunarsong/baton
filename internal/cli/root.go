@@ -41,6 +41,8 @@ type Globals struct {
 	JSON bool
 	// terminal says whether standard output is a terminal.
 	terminal bool
+	// stderr is where a command waiting for the directory's lock says so.
+	stderr io.Writer
 	// notices are what the command's replies told its session.
 	notices *noticeBox
 }
@@ -67,15 +69,15 @@ func Exit(code int, err error) error { return &exitError{code: code, err: err} }
 // NewRoot builds the root command with every subcommand.
 func NewRoot(stdout, stderr io.Writer) *cobra.Command {
 	term := isTerminal(stdout)
-	g := &Globals{ConfigDir: os.Getenv(EnvConfigDir), JSON: !term, terminal: term, notices: &noticeBox{}}
+	g := &Globals{ConfigDir: os.Getenv(EnvConfigDir), JSON: !term, terminal: term, stderr: people(stderr), notices: &noticeBox{}}
 	root := &cobra.Command{
 		Use:           "baton",
 		Short:         "Baton: a ticket and Kanban tracker for humans and AI coding agents",
 		SilenceUsage:  true,
 		SilenceErrors: true,
 	}
-	root.SetOut(stdout)
-	root.SetErr(stderr)
+	root.SetOut(peopleWriter{stdout, func() bool { return g.JSON }})
+	root.SetErr(g.stderr)
 	root.PersistentFlags().StringVar(&g.ConfigDir, "config-dir", g.ConfigDir, "client configuration directory (env "+EnvConfigDir+")")
 	root.PersistentFlags().StringVar(&g.Session, "session", "", "act as the session started under this name (baton session start --name NAME)")
 	root.PersistentFlags().BoolVar(&g.JSON, "json", g.JSON, "print JSON (the default off a terminal)")
@@ -83,7 +85,7 @@ func NewRoot(stdout, stderr io.Writer) *cobra.Command {
 		// Local commands.
 		newServe(g), newMigrate(g), newAdmin(g), newAudit(g),
 		// Client commands.
-		newEnroll(g), newSession(g), newCall(g), newNeeds(g), newWait(g), newListen(g), newInbox(g), newHooks(g), newCFAccess(g), newAttach(g), newDownload(g), newLint(g), newDoc(g), newStep(g), newSimilar(g),
+		newEnroll(g), newSession(g), newCall(g), newNeeds(g), newWait(g), newListen(g), newInbox(g), newHooks(g), newCFAccess(g), newAttach(g), newDownload(g), newLint(g), newDoc(g), newStep(g), newSimilar(g), newSearch(g),
 		// Neither.
 		newOps(g), newSeed(g), newVersion(g),
 	)
@@ -146,7 +148,7 @@ func Main(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 	if err == nil {
 		return 0
 	}
-	fmt.Fprintln(stderr, "baton:", err)
+	fmt.Fprintln(root.ErrOrStderr(), "baton:", err)
 	return ExitCode(err)
 }
 

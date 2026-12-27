@@ -280,7 +280,7 @@ var mounts = []mount{
 	typed[api.LintAllowListIn, api.LintAllowListOut]{},
 	typed[api.LintMarkListIn, api.LintMarkListOut]{},
 	typed[api.AgentCheckCountsIn, api.AgentCheckCountsOut]{},
-	typed[api.TicketSimilarIn, api.TicketSimilarOut]{},
+	typed[api.TicketSimilarIn, api.TicketSimilarOut]{}, typed[api.SearchQueryIn, api.SearchQueryOut]{},
 	typed[api.AssigneeSuggestIn, api.AssigneeSuggestOut]{},
 	typed[api.SimilarDismissIn, api.SimilarDismissOut]{},
 	typed[api.SimilarStatsIn, api.SimilarStatsOut]{},

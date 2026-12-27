@@ -5,6 +5,7 @@
 // rest) pass through untouched. Every function here is pure: it returns a
 // new config and never changes the one it is given.
 import type { Change, Config, ConfigValidateOut, State, StateEffect, Transition, Violation } from '../api/types'
+import { coordinatorMoveWords } from './coordinators'
 import { plural } from './format'
 import { guard } from './guard'
 import { sectionChangeWords } from './limits'
@@ -296,8 +297,9 @@ const quiet = (c: Change) => quietPath.test(c.path) && !(parts(c).state && !part
  * authority. A save of labels, descriptions and the columns' order alone
  * saves after the review with one more click. A save that lowers the
  * human-only floor (floor, config.validate's floor_lowered warnings) always
- * asks (R398), and so does one with changes or effects the page did not
- * list (more).
+ * asks (R398), and so does one that lets a coordinator make a move, or
+ * stops one (coordinator_power, BAT-301), and one with changes or effects
+ * the page did not list (more).
  */
 export function needsConfirm(changes: readonly Change[], effects: readonly StateEffect[] | null | undefined, map: Record<string, string>, floor: readonly Violation[], more = 0): boolean {
   if (Object.keys(map).length || floor.length || more) return true
@@ -339,7 +341,8 @@ function parts(c: Pick<Change, 'path'> & Partial<Change>): { at: string; state?:
   if (whole && rest === `states.${whole}` && (c.with?.length || rest === 'states.order')) return { at, state: whole }
   let m = /^states\.([^.]+)(?:\.(\w+))?$/.exec(rest)
   if (m && rest !== 'states.order') return { at, state: m[1], member: m[2] }
-  m = /^moves\.(.+?)->([^.]+)(?:\.(.+))?$/.exec(rest)
+  if (whole && rest === `moves.${whole}`) m = /^(.+?)->(.+)$/.exec(whole)
+  else m = /^moves\.(.+?)->(.+?)(?:\.(label|coordinator_power|guards\..+))?$/.exec(rest)
   return m ? { at, move: [m[1], m[2]], member: m[3] } : { at }
 }
 
@@ -385,8 +388,10 @@ export function dropsRule(c: Change): boolean {
  * Whether a folded list may leave a change to its "N more changes": one
  * that lets no agent do more, a name, a description, an order, a rule or a
  * state added, a move taken away; and a move added that is Human only,
- * which the fold's own line counts (newMoves). Every other row is drawn
- * whatever its place, and so is one this does not know (BAT-298).
+ * which the fold's own line counts (newMoves), and a coordinator_power row
+ * names when a coordinator can make it. Every other row is drawn
+ * whatever its place, a coordinator's moves among them (BAT-301), and so is
+ * one this does not know (BAT-298).
  */
 export function mayFold(c: Change): boolean {
   const { state, move, member } = parts(c)
@@ -395,9 +400,26 @@ export function mayFold(c: Change): boolean {
   if (state && !member || quiet(c)) return true
   if (state) return member === 'awaits_human' || member === 'required_fields' || (['approvers', 'required_one_of', 'wip'].includes(member!) && !before) || (member === 'wip' && +after > 0 && +after < +before)
   if (move && !member) return !after || !!c.with?.some((x) => x.name === 'guards.human_only' && x.value === 'true')
+  if (member === 'coordinator_power') return false
   if (move && member === 'label') return !/^\s*approve\s*$/im.test(`${before}\n${after}`)
   return !!move && (member !== 'guards.allowed_roles' || !rolesGained(before, after))
 }
+
+/** The moves the changes say a coordinator can make now, each as a coordinator_move_added warning's field names it. */
+export const coordinatorMovesSaid = (changes: readonly Change[]): Set<string> =>
+  new Set(
+    changes.flatMap((c) => {
+      const { at, move, member } = parts(c)
+      return move && member === 'coordinator_power' && c.after ? (c.moves ?? [move.join('->')]).map((k) => `${at}moves.${k}`) : []
+    }),
+  )
+
+/** The changes that let a coordinator make a move, in words, which a save's confirm repeats (BAT-301). */
+export const coordinatorGains = (changes: readonly Change[], label: Label): string[] =>
+  changes.filter((c) => parts(c).member === 'coordinator_power' && c.after).map((c) => {
+    const w = changeWords(c, label)
+    return `${ofProjects(c) ? 'Project workflow: ' : ''}${w.text}.${w.sub ? ` ${w.sub}.` : ''}`
+  })
 
 /** How many of some changes each add a move. */
 export const newMoves = (changes: readonly Change[]) => changes.filter((c) => !!parts(c).move && !parts(c).member && !!c.after).length
@@ -427,6 +449,7 @@ function words(c: SaidChange, names: Label, effects?: readonly StateEffect[]): R
   if (move && !member) return row(`${mark === '−' ? 'Stops allowing' : 'Allows'} ${label(move[0])} → ${label(move[1])}`, mark === '+' && !c.untold ? moveRules(c.with, label(move[0]), project) : undefined)
   if (move) {
     const on = (c.moves ?? []).map((k) => k.split('->').map(label).join(' → '))
+    if (member === 'coordinator_power') return { mark: '~', ...coordinatorMoveWords(before, after, on.length ? on : [move.map(label).join(' → ')]) }
     const said = ruleChange(member!, before, after, on.length > 1 ? `the ${State.toLowerCase()} it leaves` : label(move[0]), project)
     return on.length > 1 ? { mark: '~', text: `${on.length} moves that share a rule: ${said}`, sub: `On ${listWords(on)}` } : { mark: '~', text: `${label(move[0])} → ${label(move[1])}: ${said}` }
   }

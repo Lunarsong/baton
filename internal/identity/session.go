@@ -30,6 +30,7 @@ var (
 	guardListenLapseOnce    = guard.Declare("listen_lapse_once", "the session sweep tells an agent's person again every minute of one lapse in listening, not once")
 	guardSweepSparesHolders = guard.Declare("sweep_spares_holders", "the session sweep ends a session unseen past its idle limit though it holds a live claim, so a holder quiet in a long build loses its claim")
 	guardSessionBound       = guard.Declare("session_bound", "session.start starts a session on a connection that already holds its most live sessions, so a connection's sessions are unbounded")
+	guardStartGone          = guard.Declare("session_start_gone", "session.start's refusal of a workspace archived, or not the caller's, says which one in its detail alone, so a caller that names several cannot tell which to leave out")
 	guardKeysetCursor       = guard.Declare("keyset_cursor", "session.list and connection.list find their cursor's row by equality, so a page after a row that left the list (a session ended between pages) comes back empty and says the list is complete")
 )
 
@@ -107,16 +108,16 @@ func (s *svc) bindSession(r *registry.Registry) {
 				role := b.ActingRoles[key]
 				ids, _ := byKey(t.all, []string{key})
 				if len(ids) == 0 || !containsID(c.Actor.Workspaces, ids[0]) {
-					return problem.NotFound("Workspace " + key)
+					return startGone(problem.NotFound("Workspace "+key), key)
 				}
 				if err := core.RefuseArchived(c.Ctx, c.Q, ids[0], key); err != nil {
-					return err
+					return startGone(err, key)
 				}
 				ws := ids[0]
 				var labels string
 				err := c.Q.QueryRowContext(c.Ctx, "SELECT role_labels FROM membership WHERE workspace_id = ? AND actor_id = ?", ws, c.Actor.ID).Scan(&labels)
 				if store.IsNoRows(err) {
-					return problem.NotFound("Workspace " + key)
+					return startGone(problem.NotFound("Workspace "+key), key)
 				}
 				if err != nil {
 					return err
@@ -130,7 +131,7 @@ func (s *svc) bindSession(r *registry.Registry) {
 					h := c.Actor.Handle
 					p := problem.RoleNotHeldFix(fmt.Sprintf("%s does not hold the role %s in %s; %s holds %s there.", h, role, key, h, heldWords(held)),
 						fmt.Sprintf("Start the session in a role %s holds, or have an admin of %s give %s the role %s on Team (its row's Edit, Roles)", h, key, h, role), who)
-					return s.refuse(c, p)
+					return s.refuse(c, problem.As(startGone(p, key)))
 				}
 				t.roles[ws] = role
 			}
@@ -306,6 +307,17 @@ func (s *svc) bindSession(r *registry.Registry) {
 			return &api.SessionRevokeOut{Session: api.SessionEnded{ID: sess.ID, EndReason: auth.EndRevoked}, EventSeq: seq}, nil
 		},
 	})
+}
+
+// startGone is err, the refusal of a workspace the start names, archived,
+// not the caller's or one where it does not hold the role, with its key in
+// the workspace member: the caller can leave it out and start in the others.
+func startGone(err error, key string) error {
+	p := problem.As(err)
+	if p == nil || guardStartGone.Off() {
+		return err
+	}
+	return p.With("workspace", key)
 }
 
 // startSession inserts the session and its token: bound to the client

@@ -7,17 +7,17 @@
 // its every ticket is closed, Building has a call too, with Move to Checking
 // (BAT-283). Each opens its own confirmation, and sends one ticket.transition: the plan's
 // place rides on its approval (guard approve_place_atomic).
-import { Fragment, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type ReactNode, type RefObject } from 'react'
+import { Fragment, useEffect, useId, useLayoutEffect, useRef, useState, useSyncExternalStore, type ReactNode, type RefObject } from 'react'
 import { api, call } from '../../api/client'
 import { useConfig, useMembers } from '../../api/queries'
 import type { components } from '../../api/schema'
 import { invalidate } from '../../api/useApi'
-import { ProblemNotice } from '../../components/ProblemNotice'
+import { problemOf, ProblemNotice } from '../../components/ProblemNotice'
 import { ArcMark, Calendar, Check, Close, Fork, Handoff, Note, Shield, Undo } from '../../icons'
 import { approveFootLine, arcActions, builtMove, builtWords, dropMove, firstPlace, placeChoice, placeLine, shapeMove, type ArcMove, type BuiltMove } from '../../lib/arcActions'
 import { arcAskHead, arcAskWords, arcShareChoices, mayShareArc, type ArcAsk } from '../../lib/arcApproval'
 import { callWordParts, decisionCall, firstStateNeeds, hasNone, makeWords, noneWords, planGroups, planTally, stepsWithNone, type ArcPhase } from '../../lib/arcPage'
-import { arcsLevel, countsIn, dayDate, goesWith, placeOf, placeWords, type Focus } from '../../lib/arcs'
+import { arcsLevel, countsIn, dayDate, goesWith, placeOf, placeWords, type Focus, type Place } from '../../lib/arcs'
 import { askedWhom, cap, defaultText } from '../../lib/decisions'
 import { plural } from '../../lib/format'
 import { usePhone } from '../../lib/hooks'
@@ -51,13 +51,13 @@ type Choice = 'leave' | 'next' | 'now'
 // Now picked before Now filled reads as the first place (placeChoice).
 const choices = new Map<string, Choice>()
 const heard = new Set<() => void>()
-function usePlaceChoice(key: string, first: Choice, nowFull: boolean): [Choice, (c: Choice) => void] {
+function usePlaceChoice(key: string, first: Choice, nowFull: boolean, lane: Place['lane']): [Choice, (c: Choice) => void] {
   const c = useSyncExternalStore(
     (f) => {
       heard.add(f)
       return () => heard.delete(f)
     },
-    () => placeChoice(choices.get(key), first, nowFull),
+    () => placeChoice(choices.get(key), first, nowFull, lane),
   )
   return [c, (n) => (choices.set(key, n), heard.forEach((f) => f()))]
 }
@@ -215,6 +215,10 @@ function TryAgain({ run }: { run: () => Promise<unknown> }) {
   )
 }
 
+/** The planner's name until the page has read it; `atStart` begins a sentence with it. */
+const UNREAD_PLANNER = 'the planner'
+const atStart = (planner: string) => (planner === UNREAD_PLANNER ? 'The planner' : planner)
+
 function useArcFacts(t: T, ws: string) {
   const m = useSession().membership(ws)
   const planner = usePlanner(t.key).data?.actor
@@ -243,7 +247,7 @@ function useArcFacts(t: T, ws: string) {
   const placed = focus ? up.read || up.failed : noFocus !== undefined
   const read: 'yes' | 'reading' | 'failed' = failed ? 'failed' : list.data && under.data && placed ? 'yes' : 'reading'
   const again = () => Promise.all([list.data ? undefined : list.reload(), under.data ? undefined : under.reload()])
-  return { read, again, edit: arcsLevel(m?.access, m?.arcs) === 'edit', planner: planner ?? 'the planner', tally, noneAt, onSteps, focus, place, goes, unplaced, first, nowFull }
+  return { read, again, edit: arcsLevel(m?.access, m?.arcs) === 'edit', planner: planner ?? UNREAD_PLANNER, tally, noneAt, onSteps, focus, place, goes, unplaced, first, nowFull }
 }
 
 /**
@@ -328,8 +332,13 @@ export function ArcOutsideNow({ t, ws, phase }: { t: T; ws: string; phase: ArcPh
   )
 }
 
-/** A move's confirmation: what it does, a line each with its mark (an undo by default), and the closing line about people (plan-review.html's .what and .human). */
-export type Open = { kind: 'approve' | 'back'; move: ArcMove; title: string; words: string[]; marks?: ReactNode[]; human?: string; ask?: string; note?: string; send: string; makeTickets?: boolean }
+/**
+ * A move's confirmation: what it does, a line each with its mark (an undo by
+ * default), and the closing line about people (plan-review.html's .what and
+ * .human). A line that names the planner takes the name as it is drawn: the
+ * page may read who that is only after the dialog opened.
+ */
+export type Open = { kind: 'approve' | 'back'; move: ArcMove; title: string; words: (string | ((planner: string) => string))[]; marks?: ReactNode[]; human?: string; ask?: string; note?: string; send: string; makeTickets?: boolean; /** Where approving puts the project, as the words say: fixed with them, so that a focus changed meanwhile never sends it elsewhere. */ place?: string; /** The lane it was in then: once that changes, somebody has placed it, and place is not sent. */ from?: string }
 
 /**
  * Drop…'s dialog, opened by an idea's call or by a project's ⋯ menu in any
@@ -351,7 +360,6 @@ export function ArcDropDialog({ t, ws, move, idea, onClose, onDone }: { t: T; ws
     <MoveDialog
       t={t}
       open={open}
-      place={undefined}
       onClose={onClose}
       onDone={() => {
         invalidate((k) => k === arcKeys.arcs(ws) || k === arcKeys.focus(ws))
@@ -413,7 +421,7 @@ export function ArcCall({ t, ws, wf, canWrite, onMove, asks, approval: open = {}
   const { ask: read, w, reload } = useArcAsk(t.key, ws, open)
   const acts = arcActions(wf, t.state)
   const f = useArcFacts(t, ws)
-  const [choice] = usePlaceChoice(t.key, f.first, f.nowFull)
+  const [choice] = usePlaceChoice(t.key, f.first, f.nowFull, f.place.lane)
   const [dialog, setOpen] = useState<Open>()
   const [sharing, setSharing] = useState(false)
   // What approving does: When you approve, with Then put it in, opened under the call in place (d15c, B).
@@ -440,7 +448,7 @@ export function ArcCall({ t, ws, wf, canWrite, onMove, asks, approval: open = {}
   useEffect(() => {
     if (sent.current && people.length === 0 && document.activeElement === document.body) whose.current?.focus()
   }, [people.length])
-  // Approve waits until the plan is read: its dialog says what it does, in words fixed as it opens (BAT-275).
+  // Approve waits until the plan is read: its dialog says what it does, in words fixed as it opens (BAT-275) but for the planner's name.
   const unread = plan && f.read !== 'yes'
   const offer = plan && may && !unread && f.noneAt.length > 0
   const making = offer && make
@@ -451,7 +459,7 @@ export function ArcCall({ t, ws, wf, canWrite, onMove, asks, approval: open = {}
   // Send back to shaping…, offered outside an approvers state to one at the edit level, and its dialog, which asks why.
   const back = may && !acts.approval ? acts.back : undefined
   const backOpen = (m: ArcMove): Open => ({ kind: 'back', move: m, title: `Send ${t.key} back to ${m.label.toLowerCase()}?`, ask: 'Why?', words: [`${t.key} goes back to ${m.label}, with ${f.planner}; its ready tickets are held until a plan is approved again.`, 'Your reason is kept on the project.'], send: 'Send back' })
-  const note = `${f.planner} gets your words exactly as written.`
+  const note = `${atStart(f.planner)} gets your words exactly as written.`
   const sendBack = (m: ArcMove): Open =>
     plan
       ? { kind: 'back', move: m, title: `Send the plan back to ${f.planner}?`, ask: 'What should change?', note, words: [`${t.key} goes back to ${m.label}, with ${f.planner}.`], send: 'Send back' }
@@ -522,7 +530,7 @@ export function ArcCall({ t, ws, wf, canWrite, onMove, asks, approval: open = {}
                 : `${cap(makeWords(f.noneAt, f.tally.steps))}, under ${t.key}.`
               : f.tally.tickets
                 ? `The ${plural(f.tally.tickets, 'ticket')} under ${t.key} can be started${f.tally.none ? `; ${noneWords(f.tally)} yet` : ''}.`
-                : `No ticket is under ${t.key} yet: ${f.planner} opens one for each piece of a step.`,
+                : (planner) => `No ticket is under ${t.key} yet: ${planner} opens one for each piece of a step.`,
             `${t.key} moves to ${acts.approve.label} and returns to the planners’ ready list.`,
             placeLine(f.edit ? choice : 'leave', placeWords(f.place), f.focus?.now?.at(-1)?.arc, f.focus?.version, f.goes),
           ],
@@ -530,6 +538,8 @@ export function ArcCall({ t, ws, wf, canWrite, onMove, asks, approval: open = {}
           human: 'The outcome is accepted later, once agents have built it: by a person at edit level, or an agent at edit and approve.',
           send: 'Approve plan',
           makeTickets: making,
+          place: f.edit && choice !== 'leave' ? (choice === 'now' ? `now:${nowRank}` : 'next') : undefined,
+          from: f.place.lane,
         }
       : {
           kind: 'approve',
@@ -537,7 +547,7 @@ export function ArcCall({ t, ws, wf, canWrite, onMove, asks, approval: open = {}
           title: `Accept the outcome of ${t.key}?`,
           words: [
             `${t.key} moves to ${acts.approve.label}${f.place.lane === 'now' ? ', and its place in Now is free' : ''}.`,
-            `${f.planner} is free for other planner work.`,
+            (planner) => `${atStart(planner)} is free for other planner work.`,
           ],
           marks: [<Check size={14} />, <Handoff size={14} />],
           human: 'A person at edit level accepts an outcome, or an agent at edit and approve, recorded with the agent and its session. A person can still reopen it, with a reason.',
@@ -696,7 +706,8 @@ export function ArcCall({ t, ws, wf, canWrite, onMove, asks, approval: open = {}
         <MoveDialog
           t={t}
           open={shown}
-          place={shown.kind === 'approve' && plan && f.edit && choice !== 'leave' ? (choice === 'now' ? `now:${nowRank}` : 'next') : undefined}
+          planner={f.planner}
+          moved={shown.place !== undefined && shown.from !== f.place.lane}
           onClose={() => setOpen(undefined)}
           onDone={() => {
             setOpen(undefined)
@@ -709,7 +720,7 @@ export function ArcCall({ t, ws, wf, canWrite, onMove, asks, approval: open = {}
   )
 }
 
-export function MoveDialog({ t, open, place, onClose, onDone }: { t: T; open: Open; place: string | undefined; onClose: () => void; onDone: () => void }) {
+export function MoveDialog({ t, open, planner = UNREAD_PLANNER, moved = false, onClose, onDone }: { t: T; open: Open; planner?: string; /** The project's place changed since the dialog opened: by somebody, or by an answer that was lost. */ moved?: boolean; onClose: () => void; onDone: () => void }) {
   const [reason, setReason] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<unknown>()
@@ -731,17 +742,23 @@ export function MoveDialog({ t, open, place, onClose, onDone }: { t: T; open: Op
       const out = await call(() =>
         api.POST('/v1/tickets/{key}/transition', {
           params: { path: { key: t.key } },
-          body: { to: open.move.to, expected_version: t.version, idempotency_key: idem, ...(needs ? { reason: reason.trim() } : {}), ...(place ? { place } : {}) },
+          body: { to: open.move.to, expected_version: t.version, idempotency_key: idem, ...(needs ? { reason: reason.trim() } : {}), ...(open.place ? { place: open.place } : {}) },
         }),
       )
       noteAnswer(toast, out)
       onDone()
     } catch (e) {
       dropLanding(t.key)
+      // The place was refused, so the focus this page read is old: a dialog opened next says the place there is now.
+      if (open.place) invalidate((k) => k.startsWith(arcKeys.focus('')))
       setError(e)
       setBusy(false)
     }
   }
+  const filled = open.place !== undefined && error !== undefined && problemOf(error).violations?.some((v) => v.code === 'too_many_in_now')
+  // Said beside a refusal too, which does not say why Approve plan waits: but for Now filled, whose words are these.
+  const movedId = useId()
+  const says = moved && !busy && !filled
   return (
     <Dialog
       title={open.title}
@@ -751,7 +768,7 @@ export function MoveDialog({ t, open, place, onClose, onDone }: { t: T; open: Op
       footer={
         <>
           <Button onClick={onClose}>Cancel</Button>
-          <Button variant="primary" busy={busy} disabled={needs && !reason.trim()} onClick={() => void send()} data-testid="arc-move-confirm">
+          <Button variant="primary" busy={busy} disabled={needs && !reason.trim()} blocked={moved && !busy} aria-describedby={says ? movedId : undefined} onClick={() => void send()} data-testid="arc-move-confirm">
             {open.send}
           </Button>
         </>
@@ -761,16 +778,21 @@ export function MoveDialog({ t, open, place, onClose, onDone }: { t: T; open: Op
       {needs && <TextArea label={open.ask!} hint={open.note} value={reason} onChange={(e) => setReason(e.target.value)} maxLength={1000} rows={3} data-testid="arc-move-reason" />}
       <ul className={s.dlgWords}>
         {open.words.map((w, i) => (
-          <li key={w}>
+          <li key={i}>
             <span className={s.dlgMark} aria-hidden="true">
               {open.marks?.[i] ?? <Undo size={14} />}
             </span>
-            <span>{w}</span>
+            <span>{typeof w === 'string' ? w : w(planner)}</span>
           </li>
         ))}
       </ul>
       {open.human && <p className={s.dlgNote}>{open.human}</p>}
-      {error !== undefined && <ProblemNotice error={error} />}
+      {says && (
+        <Alert tone="warning" id={movedId} testid="arc-move-moved">
+          {t.key}’s place changed while this was open. Cancel, then approve again to see where it goes now.
+        </Alert>
+      )}
+      {error !== undefined && <ProblemNotice error={error} brief={filled ? `${t.key} did not move: Now filled while this was open. Cancel, then approve again to see where it goes now.` : undefined} />}
     </Dialog>
   )
 }
@@ -779,7 +801,7 @@ export function MoveDialog({ t, open, place, onClose, onDone }: { t: T; open: Op
 export function ArcWhenApproved({ t, ws, wf, canWrite }: Omit<Props, 'onMove'>) {
   const acts = arcActions(wf, t.state)
   const f = useArcFacts(t, ws)
-  const [choice, setChoice] = usePlaceChoice(t.key, f.first, f.nowFull)
+  const [choice, setChoice] = usePlaceChoice(t.key, f.first, f.nowFull, f.place.lane)
   if (acts.approval !== 'plan' || !acts.approve) return null
   const now = f.focus?.now ?? []
   const next = f.focus?.next ?? []

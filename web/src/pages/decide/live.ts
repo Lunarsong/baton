@@ -61,7 +61,9 @@ export function useDecisionFeed(workspaces: string[], onEvents: (ws: string, es:
     // From the page's sequence (one workspace), else from every head now:
     // earlier events are in what the page read.
     const from = fromRef.current
+    const only = names.length === 1 ? names[0] : undefined
     const f = new ListFeed({
+      ws: only,
       after: typeof from === 'number' && names.length === 1 ? `${names[0]}:${from}` : '',
       read: (after, signal, short) => readEventList(after, short, { limit: 200, types: ['decision.*'] }, signal),
       open: (after, resume, signal) => openEventStream(after, resume, { limit: 200, types: ['decision.*'] }, signal),
@@ -72,7 +74,7 @@ export function useDecisionFeed(workspaces: string[], onEvents: (ws: string, es:
         }
       },
       onStatus: setStatus,
-      fatal: (e) => e instanceof ApiError && e.status === 401,
+      fatal: (e) => e instanceof ApiError && (e.status === 401 || (!!only && e.status === 404)),
     })
     void f.run()
     const stops = [stopOnPageHide(f), watchNetwork(f)]

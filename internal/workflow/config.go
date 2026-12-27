@@ -302,15 +302,15 @@ const PeopleSeeProjects = "People see an arc as a Project, and a smaller arc ins
 // its workspaces' agent rules and outside their AgentRulesMax (R408): a
 // plan's outcome steps, a ticket for each piece, a step settled on itself
 // with its evidence (R394), and a rewritten plan's tickets moved onto its
-// new steps (BAT-183), and PeopleSeeProjects (R459). It is at most 1,024
-// bytes as session.start sends it, a JSON string with its newlines and
-// quotes escaped.
+// new steps (BAT-183), a search before a ticket is filed (BAT-296), and
+// PeopleSeeProjects (R459). It is at most 1,024 bytes as session.start sends
+// it, a JSON string with its newlines and quotes escaped.
 const ArcGuide = "- A plan is 3 to 8 outcome steps. A step is done when a person outside the work can tell, without reading code.\n" +
 	"- One pull request is a ticket under a step, never a step. While shaping, open a ticket for each piece (ticket.create: parent the arc, fields.from_item the step); they start once the plan is approved.\n" +
 	"- baton step ticket <arc> <step> --title \"…\" makes a ticket from a step, named by its place in the plan or its id.\n" +
 	"- A step's Done when is its finish line, not its status. Settle a finished step on itself, with item.update (state done) or item.settle, and its evidence: a pull request's address with url_kind pull_request.\n" +
 	"- After rewriting a plan, move its tickets onto the new steps with ticket.update fields.from_item.\n" +
-	"- The work's tickets are Baton's, not issues in another tracker.\n" +
+	"- File tickets in Baton, not another tracker; first run baton search WORDS.\n" +
 	"- " + PeopleSeeProjects
 
 // The values of arc_finished (R409).
