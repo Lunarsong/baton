@@ -127,6 +127,17 @@ func TestConfigChanges(t *testing.T) {
 		if got, want := same("a new order"), []string{"states.order", "moves." + back + ".coordinator_power"}; !slices.Equal(got, want) {
 			t.Fatalf("a new order's changes are of %v, want %v", got, want)
 		}
+
+		// So does a new people-only move, under a power that is on.
+		cfg, v = w.config(apitest.PA)
+		wf = cfg["workflow"].(map[string]any)
+		states = wf["states"].([]any)
+		from, to := states[0].(map[string]any)["name"].(string), states[2].(map[string]any)["name"].(string)
+		wf["transitions"] = append(wf["transitions"].([]any), body{"from": []any{from}, "to": to, "guards": body{"human_only": true}})
+		key = w.proposed(w.coord, apitest.PA, "config.change", nil, body{"expected_version": v, "config": cfg})
+		if got, want := same("a new people-only move"), []string{"moves." + from + "->" + to + ".coordinator_power", "moves." + from + "->" + to}; !slices.Equal(got, want) {
+			t.Fatalf("a new people-only move's changes are of %v, want %v", got, want)
+		}
 		w.Check(t)
 	})
 }
