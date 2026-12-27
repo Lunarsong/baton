@@ -2,6 +2,8 @@ module baton
 
 go 1.27
 
+toolchain go1.27.5
+
 // Node's packages hold Go files of their own; keep them out of ./...
 ignore ./web/node_modules
 
