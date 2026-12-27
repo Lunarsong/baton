@@ -761,6 +761,11 @@ func (a *App) Serve(ctx context.Context, ln net.Listener) error {
 	}
 	errc := make(chan error, 1)
 	go func() { errc <- srv.Serve(ln) }()
+	jobs.Add(1)
+	go func() {
+		defer jobs.Done()
+		a.warm(jobsCtx)
+	}()
 	var err error
 	select {
 	case err = <-errc:
@@ -780,6 +785,23 @@ func (a *App) Serve(ctx context.Context, ln net.Listener) error {
 		err = nil
 	}
 	return err
+}
+
+// warm reads the SQLite database file into the system's memory once, beside
+// the first requests, and logs what it read. A server that cannot goes on:
+// its first pages then wait for the disk.
+func (a *App) warm(ctx context.Context) {
+	start := time.Now()
+	read, size, err := a.Deps.Store.Warm(ctx, store.WarmLimit)
+	if ctx.Err() != nil || err == nil && size == 0 {
+		return
+	}
+	took := time.Since(start).Milliseconds()
+	if err != nil {
+		a.Logger.Warn("the database file could not be read into memory, so the first pages wait for the disk", "read_bytes", read, "of_bytes", size, "ms", took, "err", err)
+		return
+	}
+	a.Logger.Info("database file read into memory", "read_bytes", read, "of_bytes", size, "ms", took)
 }
 
 // saveUptime stores when the server was away and that it runs now, or stops,

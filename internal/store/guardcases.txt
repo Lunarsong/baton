@@ -34,3 +34,7 @@ fail none backup_first ./internal/store TestBackupBeforeMigrate
 # less is read whole.
 fail sqlite seq_margin ./internal/store TestSeqBefore
 fail postgres seq_margin ./internal/store TestSeqBefore
+
+# BAT-293: a start reads the database file into memory once, so that its
+# first pages do not wait for the disk.
+fail sqlite file_warm ./internal/store TestWarmReadsTheFile
