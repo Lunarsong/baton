@@ -217,21 +217,23 @@ function RemoveMenu({ ticket, version, blocks, blockCount, childCount, onPick }:
   )
 }
 
-/** "2 children": the children listed on demand, each a link (ticket.list's parent=). */
+/** "2 children": every child listed on demand, by its whole title, each a link (ticket.list's parent=, with=child). */
 function Children({ ticket, count }: { ticket: string; count: number }) {
   const [rows, setRows] = useState<{ key: string; title: string }[]>()
+  const [failed, setFailed] = useState(false)
   async function read() {
     if (rows) return
     const ws = ticket.split('-')[0]
-    const r = await call(() => api.GET('/v1/workspaces/{ws}/tickets', { params: { path: { ws }, query: { parent: ticket, limit: 50 } } })).catch(() => undefined)
-    setRows((r?.tickets ?? []).map((t) => ({ key: t.key, title: t.title })))
+    const r = await allPages((cursor?: string) => call(() => api.GET('/v1/workspaces/{ws}/tickets', { params: { path: { ws }, query: { parent: ticket, with: 'child', limit: 200, cursor } } })), 'tickets').catch(() => undefined)
+    setFailed(!r) // the next look reads them again
+    if (r) setRows((r.tickets ?? []).map((t) => ({ key: t.key, title: t.title })))
   }
   return (
     <span onFocusCapture={() => void read()} onPointerEnter={() => void read()}>
       <Popover label={`The children of ${ticket}`} text={plural(count, 'child', 'children')} variant="ghost" size="sm" align="start" className={s.children} testid="link-children">
         {() =>
           !rows ? (
-            <p className={s.reading}>Reading…</p>
+            <p className={s.reading}>{failed ? 'The children could not be read.' : 'Reading…'}</p>
           ) : (
             <ul className={s.childList}>
               {rows.map((c) => (
