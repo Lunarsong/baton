@@ -379,8 +379,8 @@ func TestQueryTurns(t *testing.T) {
 				n++
 			}
 		}
-		if n != 2 {
-			t.Errorf("of a search that was left, the newest one and a third caller's, %d are answered; want 2", n)
+		if n != 2 || len(running) != 0 {
+			t.Errorf("of a search that was left, the newest one and a third caller's, %d are answered; want 2; and %d more ran, as one left while it waited", n, len(running))
 		}
 		other()
 		if err := <-ended; err == nil {
