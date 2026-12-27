@@ -12,6 +12,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"time"
 
 	"baton/internal/api"
 	"baton/internal/canon"
@@ -62,12 +63,10 @@ func bind(r *registry.Registry, d deps.Deps) {
 			return nil, err
 		}
 		if !guardSearchTurns.Off() {
-			select {
-			case turns <- struct{}{}:
-				defer func() { <-turns }()
-			case <-ctx.Done():
-				return nil, ctx.Err()
+			if err := takeTurn(ctx, c, turns); err != nil {
+				return nil, err
 			}
+			defer func() { <-turns }()
 		}
 		var out *api.SearchQueryOut
 		err = c.Read(ctx, func(rctx context.Context, q store.Queryer) error {
@@ -93,6 +92,28 @@ func bind(r *registry.Registry, d deps.Deps) {
 		}
 		return out, err
 	})
+}
+
+// takeTurn waits until fewer than atOnce searches run. As with core's long
+// reads, a caller whose credential ended while it waited is refused, and the
+// slow-request line counts the wait.
+func takeTurn(ctx context.Context, c *core.ReadCmd, turns chan struct{}) error {
+	select {
+	case turns <- struct{}{}:
+		return nil
+	default:
+	}
+	defer c.Waited(ctx, time.Now())
+	select {
+	case turns <- struct{}{}:
+	case <-ctx.Done():
+		return ctx.Err()
+	}
+	err := c.Recheck(ctx)
+	if err != nil {
+		<-turns
+	}
+	return err
 }
 
 // cursor is a page's position, opaque to the caller: how many rows earlier

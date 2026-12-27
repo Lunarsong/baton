@@ -8,7 +8,9 @@ import (
 	"fmt"
 	"math/rand/v2"
 	"net/http"
+	"regexp"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 	"unicode/utf8"
@@ -344,6 +346,75 @@ func TestQueryTurns(t *testing.T) {
 			t.Error("the second search's statement was not stopped")
 		}
 	})
+}
+
+// TestQueryTurnWait: a search that waited its turn is refused when its
+// credential ended meanwhile, and the slow-request line counts the wait; one
+// that panics gives its turn back.
+func TestQueryTurnWait(t *testing.T) {
+	testenv.ForEach(t, func(t *testing.T, engine store.Engine) {
+		var log syncBuffer
+		w := apitest.New(t, engine, apitest.WithLog(&log))
+		w.AllowInternal()
+		agent := w.Agent("impl-1", "box-a", "implementer")
+		ask := func(c *apitest.Client) <-chan int {
+			status := make(chan int, 1)
+			go func() { status <- c.Call("search.query", nil, body{"words": "plum"}).Status }()
+			return status
+		}
+		running, end := make(chan struct{}, 4), make(chan struct{})
+		restore := search.SetReading(func(context.Context, store.Queryer) error {
+			running <- struct{}{}
+			<-end
+			return nil
+		})
+		first, second := ask(w.Lead()), ask(w.Lead())
+		<-running
+		<-running
+		ended, live := ask(agent), ask(w.Lead())
+		time.Sleep(700 * time.Millisecond) // past the 500 ms that make a request slow
+		agent.Call("session.end", apitest.P{"id": agent.SessionID}, body{}).WantStatus(t, http.StatusOK)
+		close(end)
+		if a, b, c, d := <-first, <-second, <-ended, <-live; a != 200 || b != 200 || c != http.StatusUnauthorized || d != 200 {
+			t.Errorf("two searches answer %d and %d, one whose session ended as it waited %d, and one that waited %d; want 200, 200, 401 and 200", a, b, c, d)
+		}
+		waited := regexp.MustCompile(`op=search\.query .* pool_ms=([5-9]\d\d|\d{4,}) `)
+		for until := time.Now().Add(3 * time.Second); len(waited.FindAllString(log.String(), -1)) != 2; time.Sleep(10 * time.Millisecond) {
+			if time.Now().After(until) {
+				t.Fatalf("the slow-request lines count no wait for a turn, or not in two of them:\n%s", log.String())
+			}
+		}
+
+		restore()
+		restore = search.SetReading(func(context.Context, store.Queryer) error { panic("a stone") })
+		for range 2 {
+			w.Lead().Call("search.query", nil, body{"words": "plum"}).WantStatus(t, http.StatusInternalServerError)
+		}
+		restore()
+		select {
+		case <-ask(w.Lead()):
+		case <-time.After(3 * time.Second):
+			t.Fatal("two searches that panicked keep their turns")
+		}
+	})
+}
+
+// syncBuffer is a log that a test reads while the server writes it.
+type syncBuffer struct {
+	mu sync.Mutex
+	b  bytes.Buffer
+}
+
+func (s *syncBuffer) Write(p []byte) (int, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.b.Write(p)
+}
+
+func (s *syncBuffer) String() string {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.b.String()
 }
 
 // TestGoldenSizesSearch holds a row to 600 bytes, its sentence to 240 and a
