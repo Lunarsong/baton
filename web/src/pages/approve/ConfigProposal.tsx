@@ -67,15 +67,17 @@ export function ConfigProposal({ p, state, batch, Title }: { p: ProposalView; st
         </p>
       )}
       {changes.length > 0 ? (
-        <ChangeList
-          changes={changes}
-          more={p.omitted?.changes ?? 0}
-          label={label}
-          effects={check?.effects ?? []}
-          fold={batch || phone}
-          notes={(check?.warnings ?? []).filter((v) => v.code === COORDINATOR_MOVE_ADDED)}
-          Heading={Title === 'h2' ? 'h3' : 'h4'}
-        />
+        <div className={s.changes}>
+          <ChangeList
+            changes={changes}
+            more={p.omitted?.changes ?? 0}
+            label={label}
+            effects={check?.effects ?? []}
+            fold={batch || phone}
+            notes={(check?.warnings ?? []).filter((v) => v.code === COORDINATOR_MOVE_ADDED)}
+            Heading={Title === 'h2' ? 'h3' : 'h4'}
+          />
+        </div>
       ) : (
         <p className={d.muted} data-testid="proposal-no-change">
           Nothing: the config in force says the same already.

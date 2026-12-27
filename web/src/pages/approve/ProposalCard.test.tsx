@@ -29,9 +29,11 @@ const pending = {
 // An item as item.list reads it, for an item's change.
 const items = [{ id: 'i_1', version: 1, text: 'Ask the courier for its dates', done_when: 'The date is on the page', owner: 'planner-1' }]
 const get = vi.fn(async (..._a: unknown[]) => ({ data: { items } }))
+// config.validate's answer, of a config's effects on tickets.
+const post = vi.fn(async (..._a: unknown[]): Promise<{ data: unknown }> => ({ data: { changes: [] } }))
 vi.mock('../../api/client', async (orig) => {
   const real = (await orig()) as object
-  return { ...real, call: async (f: () => Promise<{ data: unknown }>) => (await f()).data, api: { GET: (...a: unknown[]) => get(...a) } }
+  return { ...real, call: async (f: () => Promise<{ data: unknown }>) => (await f()).data, api: { GET: (...a: unknown[]) => get(...a), POST: (...a: unknown[]) => post(...a) } }
 })
 
 let cleanup: (() => void)[] = []
@@ -159,6 +161,15 @@ describe('a config change’s list, as its review has it (BAT-298)', () => {
     expect(rows[3]).toBe('~Changed: Labels: adds api')
     expect(host.querySelector('[data-testid="wf-changes"]')!.textContent).not.toMatch(/\\n|\\"|\[\d+\]|guards/)
     expect(host.querySelector('[data-testid="proposal-against"]')).toBeNull()
+  })
+
+  it('says where a removed state’s tickets go, as the check a save runs answers', async () => {
+    post.mockResolvedValueOnce({ data: { changes: [], effects: [{ state: 'doing', remapped: 2, remap_to: 'ready' }] } })
+    const host = mount({ ...config, changes: [{ path: 'states.doing', before: 'doing', after: '' }] })
+    expect(list(host)).toEqual(['−Removed: State Doing removed'])
+    await act(async () => {})
+    expect(list(host)).toEqual(['−Removed: State Doing, its 2 tickets to Ready'])
+    expect(post).toHaveBeenLastCalledWith('/v1/workspaces/{ws}/config/validate', { params: { path: { ws: 'PA' } }, body: { config: proposed } })
   })
 
   it('folds in Approve together, a rule taken away drawn whatever its place, and says how many more', () => {

@@ -4,10 +4,11 @@
 import { useState, type ReactNode } from 'react'
 import type { Change, Config, StateEffect, Transition, Violation } from '../../api/types'
 import { Info, Warning } from '../../icons'
+import { isChange, type DiffChange } from '../../lib/diff'
 import { plural } from '../../lib/format'
 import { appliesWords } from '../../lib/limits'
 import { REVIEW_BY, RULE, unlisted, WAIT_KINDS, type Label } from '../../lib/ruleWords'
-import { changeWords, dropsRule, edgeOf, ofProjects } from '../../lib/workflowDraft'
+import { changeWords, dropsRule, edgeOf, LONG_LINE, ofProjects } from '../../lib/workflowDraft'
 import { Button } from '../../ui/Button'
 import { Checkbox, Switch } from '../../ui/Check'
 import { Dialog } from '../../ui/Dialog'
@@ -380,6 +381,22 @@ export function splitNotes(changes: readonly Change[], warnings: readonly Violat
   return { placed, rest: warnings.filter((v) => !placed.includes(v)) }
 }
 
+/** A text's change line by line; a long line is drawn short until its whole is asked for, and fold shows the first six changes. */
+function TextLines({ head, rows, fold }: { head: string; rows: DiffChange[]; fold?: boolean }) {
+  const long = rows.some((r) => isChange(r) && Math.max(r.before?.length ?? 0, r.after?.length ?? 0) > LONG_LINE)
+  const [whole, setWhole] = useState(!long)
+  return (
+    <div className={whole ? s.dlines : `${s.dlines} ${s.dshort}`}>
+      <Diff changes={rows} label={`${head}, line by line`} layout="one" limit={fold ? 6 : undefined} testId="wf-change-lines" />
+      {!whole && (
+        <Button variant="ghost" size="sm" className={s.dmore} onClick={() => setWhole(true)} data-testid="wf-change-whole">
+          Show the whole text
+        </Button>
+      )}
+    </div>
+  )
+}
+
 /**
  * A config's changes against the stored one, marked + and − (the review's
  * and a proposal's). A removed state says where its tickets go, from the
@@ -408,11 +425,7 @@ export function ChangeList({ changes, more, label, effects, fold, notes = [], He
           <span className="sr-only">{w.mark === '+' ? 'Added: ' : w.mark === '−' ? 'Removed: ' : 'Changed: '}</span>
           {w.lines?.head ?? w.text}
         </span>
-        {w.lines && (
-          <div className={s.dlines}>
-            <Diff changes={w.lines.rows} label={`${w.lines.head}, line by line`} layout="one" testId="wf-change-lines" />
-          </div>
-        )}
+        {w.lines && <TextLines {...w.lines} fold={fold} />}
         {w.sub && <span className={s.dsub}>{w.sub}</span>}
         {notes
           .filter((v) => v.field === c.path)

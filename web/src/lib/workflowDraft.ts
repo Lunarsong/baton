@@ -355,6 +355,9 @@ export function changeWords(c: SaidChange, names: Label, effects?: readonly Stat
   return c.cut ? { ...w, sub: [w.sub, 'Cut short: too long to show whole here, so more of it may differ.'].filter(Boolean).join('\n') } : w
 }
 
+/** A line of a text past this many characters is drawn short, with a way to see the whole of it. */
+export const LONG_LINE = 240
+
 /** A change's row in words; lines says a changed text line by line instead, under its head. */
 type Row = { mark: '+' | '−' | '~'; text: string; sub?: string; lines?: { head: string; rows: DiffChange[] } }
 
@@ -371,8 +374,8 @@ export function dropsRule(c: Change): boolean {
   return !!move && !!member?.startsWith('guards.') && ruleDrops(member, c.before ?? '', c.after ?? '')
 }
 
-/** A text's change line by line, when both sides are there and one has a line break. */
-const byLine = (head: string, before: string, after: string): Pick<Row, 'lines'> => (before && after && /\n/.test(before + after) ? { lines: { head, rows: textLines(before, after) } } : {})
+/** A text's change line by line, its old line over its new one, when both sides are there and one has a line break or is long. */
+const byLine = (head: string, before: string, after: string): Pick<Row, 'lines'> => (before && after && (/\n/.test(before + after) || Math.max(before.length, after.length) > LONG_LINE) ? { lines: { head, rows: textLines(before, after) } } : {})
 
 function words(c: SaidChange, names: Label, effects?: readonly StateEffect[]): Row {
   const mark = !c.before ? '+' : !c.after ? '−' : '~'

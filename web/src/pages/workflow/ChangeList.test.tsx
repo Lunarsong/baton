@@ -106,6 +106,22 @@ describe('ChangeList (R195)', () => {
     expect(state.textContent).toContain('1 unchanged line')
   })
 
+  it('draws a long text short until its whole is asked for, both sides of it seen (BAT-298)', () => {
+    const host = document.createElement('div')
+    document.body.append(host)
+    const root = createRoot(host)
+    const [before, after] = ['Say why. '.repeat(60), 'Say when. '.repeat(60)]
+    act(() => root.render(<ChangeList changes={[{ path: 'agent_rules', before: JSON.stringify(before), after: JSON.stringify(after) }]} more={0} label={label} />))
+    cleanup.push(() => act(() => root.unmount()))
+    expect([...host.querySelectorAll('[data-sign]')].map((e) => e.getAttribute('data-sign'))).toEqual(['-', '+'])
+    const whole = host.querySelector<HTMLButtonElement>('[data-testid="wf-change-whole"]')!
+    const box = whole.parentElement!
+    const short = box.className
+    act(() => whole.click())
+    expect(host.querySelector('[data-testid="wf-change-whole"]')).toBeNull()
+    expect(box.className).not.toBe(short)
+  })
+
   it('shows a coordinator_move_added warning beside the move it names, while that row is drawn', () => {
     const warn = (field: string, power: string): Violation => ({ code: 'coordinator_move_added', field, detail: `the new people-only move from "x" to "y" falls under the coordinator power ${power}, on in this config: coordinators make it while that power is on` })
     const doing = warn('moves.in-progress->awaiting-approval', 'review_moves')
