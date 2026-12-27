@@ -365,7 +365,8 @@ export function splitNotes(changes: readonly Change[], warnings: readonly Violat
 /**
  * A config's changes against the stored one, marked + and − (the review's
  * and a proposal's). A removed state says where its tickets go, from the
- * effects, with the moves removed with it beneath, not counted again.
+ * effects, with the moves removed with it beneath, not counted again; an
+ * edit to a rule several moves share is one row, with those moves beneath.
  * fold, on a phone's review, shows the first four and then "N more
  * changes", as drawn, which shows the rest.
  */
