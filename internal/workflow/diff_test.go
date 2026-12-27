@@ -108,7 +108,9 @@ func TestConfigDiffKeyed(t *testing.T) {
 		t.Errorf("%d changes, want %d: %+v", len(got), len(want)+1, got)
 	}
 	removed := paths(Diff(columned(), edit(func(c *Config) { drop(c, "approved") })))
-	if c, ok := removed["states.approved"]; !ok || c.After != "" || len(removed) != 1 {
+	// Approve led there, and no other move of awaiting-approval is one.
+	if c, ok := removed["states.approved"]; !ok || c.After != "" || len(removed) != 2 ||
+		removed["states.awaiting-approval.approve_to"].Before != "approved" || removed["states.awaiting-approval.approve_to"].After != "" {
 		t.Errorf("removing approved: %+v", removed)
 	}
 }
@@ -379,7 +381,8 @@ func TestDiffSaysWhatIsAdded(t *testing.T) {
 
 // TestDiffSaysWhereApproveLeads (BAT-298): of two moves that may approve,
 // the first in the config is Approve, so their order alone changes where it
-// leads; a new order that leaves Approve as it was changes nothing.
+// leads; a state's place, a move or a rule can too. A new order that leaves
+// Approve as it was changes nothing.
 func TestDiffSaysWhereApproveLeads(t *testing.T) {
 	ordered := func(targets ...string) Config {
 		c := Config{Workflow: Workflow{Initial: "ready", States: []State{{Name: "ready", Category: CategoryReady}, {Name: "in-review", Category: CategoryReview, AwaitsHuman: true},
@@ -396,6 +399,59 @@ func TestDiffSaysWhereApproveLeads(t *testing.T) {
 	}
 	if got := Diff(old, ordered("ready", "checked", "shipped")); len(got) != 0 {
 		t.Errorf("a move back put first: %+v, want no change", got)
+	}
+	// Approve leads to a later state, so a state's place alone gives it one or takes it.
+	at := func(c Config, order ...int) Config {
+		var states []State
+		for _, i := range order {
+			states = append(states, c.Workflow.States[i])
+		}
+		c.Workflow.States = states
+		return c
+	}
+	back := func(c Config) Config { return at(c, 0, 2, 3, 1) }
+	member := func(changes []Change) string {
+		var out []string
+		for _, c := range changes {
+			out = append(out, c.Path+" "+c.Before+">"+c.After)
+		}
+		return strings.Join(out, "; ")
+	}
+	agents := func(c Config, to string, guards Guards, label string) Config {
+		c.Workflow.Transitions = slices.Clone(c.Workflow.Transitions)
+		for i := range c.Workflow.Transitions {
+			if c.Workflow.Transitions[i].To == to {
+				c.Workflow.Transitions[i].Guards, c.Workflow.Transitions[i].Label = guards, label
+			}
+		}
+		return c
+	}
+	const p = "states.in-review.approve_to "
+	for name, x := range map[string]struct {
+		old, new Config
+		want     string
+	}{
+		"the state put last":              {old, back(old), "states.order ready, in-review, checked, shipped>ready, checked, shipped, in-review; " + p + "checked>"},
+		"the state put before":            {back(old), old, "states.order ready, checked, shipped, in-review>ready, in-review, checked, shipped; " + p + ">checked"},
+		"another state put first":         {old, at(old, 2, 0, 1, 3), "states.order ready, in-review, checked, shipped>checked, ready, in-review, shipped; " + p + "checked>shipped"},
+		"a new move before it":            {ordered("checked", "ready"), ordered("shipped", "checked", "ready"), p + "checked>shipped; moves.in-review->shipped >in-review->shipped"},
+		"a new move after it":             {ordered("checked", "ready"), ordered("checked", "shipped", "ready"), "moves.in-review->shipped >in-review->shipped"},
+		"its move taken away":             {old, ordered("shipped", "ready"), p + "checked>shipped; moves.in-review->checked in-review->checked>"},
+		"the other move alone a person's": {agents(agents(old, "checked", Guards{}, ""), "shipped", Guards{}, ""), agents(old, "checked", Guards{}, ""), p + "checked>shipped; moves.in-review->shipped.guards.human_only >true"},
+		"another move labelled Approve":   {old, agents(old, "shipped", Guards{HumanOnly: true}, "Approve"), p + "checked>shipped; moves.in-review->shipped.label >Approve"},
+	} {
+		if got := member(Diff(x.old, x.new)); got != x.want {
+			t.Errorf("%s: %s, want %s", name, got, x.want)
+		}
+	}
+	// A state that waits for no approval has no Approve to say.
+	quiet := func(c Config) Config {
+		c.Workflow.States = slices.Clone(c.Workflow.States)
+		c.Workflow.States[1].AwaitsHuman = false
+		return c
+	}
+	if got := Diff(quiet(old), quiet(ordered("shipped", "checked", "ready"))); len(got) != 0 {
+		t.Errorf("a state that awaits no one: %+v, want no change", got)
 	}
 }
 

@@ -69,11 +69,12 @@ const prose = (v: string) => (ENDS.test(v) ? `“${v.replace(/[“”]/g, '"')}�
 
 /**
  * A text with each character a reader does not see, or that turns the line
- * around (controls, bidirectional marks, zero-width ones, blank letters),
+ * around (controls, bidirectional marks, zero-width ones, blank letters,
+ * Unicode's own line and paragraph breaks),
  * drawn as its code: [U+202E]. The two joiners stay, as in a workspace's
  * name: emoji and some scripts need them.
  */
-export const seen = (v: string) => v.replace(/(?![\n\t\u200c\u200d]|\r\n)[\p{Cc}\p{Cf}\u115f\u1160\u3164\uffa0\u2800]/gu, (c) => `[U+${c.codePointAt(0)!.toString(16).toUpperCase().padStart(4, '0')}]`)
+export const seen = (v: string) => v.replace(/(?![\n\t\u200c\u200d]|\r\n)[\p{Cc}\p{Cf}\p{Zl}\p{Zp}\u115f\u1160\u3164\uffa0\u2800]/gu, (c) => `[U+${c.codePointAt(0)!.toString(16).toUpperCase().padStart(4, '0')}]`)
 
 /** A text's two sides, each as written; with line breaks each side starts a line. */
 export function textChange(before: string | undefined, after: string | undefined): string {
@@ -198,7 +199,7 @@ export function moveRules(made: readonly Setting[] | null | undefined, from: str
 }
 
 /** A state's setting in words: "display name", "WIP limit". */
-export const STATE_SETTING: Record<string, string> = { label: 'display name', description: 'description', category: 'category', awaits_human: 'awaits a human', approvers: 'approved by', required_fields: 'required fields', required_one_of: 'field sets', wip: 'WIP limit' }
+export const STATE_SETTING: Record<string, string> = { label: 'display name', description: 'description', category: 'category', awaits_human: 'awaits a human', approve_to: 'Approve', approvers: 'approved by', required_fields: 'required fields', required_one_of: 'field sets', wip: 'WIP limit' }
 
 const approvers = (v: string) => (v === 'arcs' ? 'the projects approvers' : textWords(v))
 const fields = (v: string) => (v ? v.split(', ') : [])
@@ -207,7 +208,7 @@ const fields = (v: string) => (v ? v.split(', ') : [])
 export function stateChange(member: string, before: string, after: string, label: (key: string) => string): string {
   const what = STATE_SETTING[member] ?? plain(member)
   if (member === 'awaits_human') return after === 'true' ? 'now awaits a human' : 'no longer awaits a human'
-  if (member === 'approve_to') return `Approve leads to ${label(after)}, not ${label(before)}`
+  if (member === 'approve_to') return !after ? `no longer has an Approve, which led to ${label(before)}` : before ? `Approve leads to ${label(after)}, not ${label(before)}` : `now has an Approve, which leads to ${label(after)}`
   if (member === 'approvers') return `${what} ${approvers(before)} → ${approvers(after)}`
   if (member === 'required_fields') return `${what} ${listChange(fields(before), fields(after))}`
   return `${what}${textChange(before, after)}`

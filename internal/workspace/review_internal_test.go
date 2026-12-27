@@ -230,7 +230,7 @@ func readChanges(t *testing.T, m map[string]string, changes []workflow.Change) {
 			}
 		}
 		if strings.HasSuffix(path, ".approve_to") {
-			continue // It follows from the moves' order, which meaning leaves out.
+			continue // It follows from the states, the moves and their order.
 		}
 		for _, k := range on {
 			if v := told(t, k, m[k], c.Before, c.After); v == "" || v == "false" && strings.HasSuffix(k, ".awaits_human") {
