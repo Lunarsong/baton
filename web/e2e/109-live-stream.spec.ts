@@ -97,7 +97,7 @@ test('@desktop another workspace of the viewer’s archived: the board stays liv
 
   want(await lead.web.call('POST', '/v1/workspaces/PB/archive', {}), 200, 'workspace.archive')
   await expect.poll(() => reads.streams.length, { timeout: 25_000 }).toBe(2)
-  // The server may hold workspaces of other tests too.
+  // The viewer's other workspace, BASIC, has its place here too, before PA's or after it.
   expect(reads.streams[1].searchParams.get('after')).toMatch(/(^|,)PA:\d+/)
   expect(reads.streams[1].searchParams.get('after')).not.toContain('PB:')
 

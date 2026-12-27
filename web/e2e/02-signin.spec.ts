@@ -77,6 +77,8 @@ test('sign in, the workspace list and switcher, sign out, a wrong password and t
   await expect(page.getByTestId('shortcuts-switch')).toBeVisible()
   await page.context().clearCookies()
   // One of the page's own first reads may find that out before the press: the page has then left already.
-  await page.getByTestId('shortcuts-switch').click({ timeout: 2000 }).catch(() => {})
-  await expect(page).toHaveURL(/\/login\?next=%2Fme%23keyboard$/)
+  await expect(async () => {
+    if (new URL(page.url()).pathname === '/me') await page.getByTestId('shortcuts-switch').click({ timeout: 1000 })
+    await expect(page).toHaveURL(/\/login\?next=%2Fme%23keyboard$/, { timeout: 1000 })
+  }).toPass({ timeout: 15_000 })
 })
