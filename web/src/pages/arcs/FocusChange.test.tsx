@@ -53,7 +53,7 @@ it('says project where the check says arc, and effort where it says smaller arc'
   // The check runs 400 ms after the last edit.
   await act(async () => new Promise((r) => setTimeout(r, 500)))
   const lines = (id: string) => [...host.querySelectorAll(`[data-testid="${id}"] li`)].map((li) => li.textContent)
-  expect(lines('fc-problems')).toEqual(['PA-9 is not a project. Fix: name a project, or take it out.', 'Now would hold 4 projects; it takes at most 3. Take 1 out of Now, or raise “Projects in Now, at most” in Change focus.'])
+  expect(lines('fc-problems')).toEqual(['PA-9 is not a project. Fix: name a project, or take it out.', 'Now would hold 4 projects; it takes at most 3. Take 1 out of Now, or raise “Projects in Now, at most”.'])
   expect(lines('fc-warnings')).toEqual(['PA-31 is not inside PA-30. Fix: except only the efforts inside the paused project.'])
   // Now's head line, as the Projects page's.
   expect(host.textContent).toContain('Each project gets its at least first; rank decides the rest · 2 of at most 3 projects')

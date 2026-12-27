@@ -138,10 +138,10 @@ export function uiText(text: string | undefined): string {
   return out.charAt(0).toUpperCase() + out.slice(1)
 }
 
-/** Violations whose detail names a field of the API's, by code, as the page that sets it says it: from their numbers, not from the detail. */
-const violationWords: Record<string, (v: Said) => string> = {
-  too_many_in_now: ({ count, limit }) => {
-    const raise = 'or raise “Projects in Now, at most” in Change focus.'
+/** Violations whose detail names a field of the API's, by code, as the page that sets it says it: from their numbers, not from the detail; onIt where that page is the one shown. */
+const violationWords: Record<string, (v: Said, onIt: boolean) => string> = {
+  too_many_in_now: ({ count, limit }, onIt) => {
+    const raise = `or raise “Projects in Now, at most”${onIt ? '' : ' in Change focus'}.`
     return count && limit ? `Now would hold ${count} projects; it takes at most ${limit}. Take ${count - limit} out of Now, ${raise}` : `Now is full. Take a project out of Now, ${raise}`
   },
 }
@@ -149,13 +149,13 @@ const violationWords: Record<string, (v: Said) => string> = {
 type Said = Partial<Pick<Violation, 'code' | 'detail' | 'count' | 'limit'>>
 
 /** A violation's own words in the web UI, whole with what to do; undefined where the server's do. */
-export function ownWords(v: Said): string | undefined {
-  return plainWords.off() ? undefined : violationWords[v.code ?? '']?.(v)
+export function ownWords(v: Said, onIt = false): string | undefined {
+  return plainWords.off() ? undefined : violationWords[v.code ?? '']?.(v, onIt)
 }
 
-/** A violation as people read it: its own words, else the server's as uiText says them. */
-export function violationText(v: Said): string {
-  return ownWords(v) ?? uiText(v.detail)
+/** A violation as people read it: its own words, else the server's as uiText says them; onIt on the page that sets what it names. */
+export function violationText(v: Said, onIt = false): string {
+  return ownWords(v, onIt) ?? uiText(v.detail)
 }
 
 /** Why a session ended, as the sign-in page says it: session_ended's end_reason. */
@@ -242,7 +242,7 @@ export function conflictText(what: string, p: ProblemDoc): string {
 
 /** The refusal's detail, then its fix, in people's words. The focus's own detail only counts its problems, so they are said after it. */
 export function problemText(p: ProblemDoc): string {
-  const problems = p.code === 'focus_invalid' ? (p.violations ?? []).map(violationText) : []
+  const problems = p.code === 'focus_invalid' ? (p.violations ?? []).map((v) => violationText(v)) : []
   return [uiText(p.detail), ...problems, uiText(p.fix)].filter(Boolean).join(' ')
 }
 
