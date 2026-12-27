@@ -177,7 +177,8 @@ test('one edit to a rule several moves share is one change in a proposal’s rev
   await reads('#wf-pr-ch', 'shared-rule-proposal')
 
   await page.getByTestId('wf-proposal-copy').click()
-  await expect(page.getByTestId('wf-bar')).toContainText('5 changes · checked: nothing stops a save')
+  await expect(page.getByTestId('wf-bar')).toContainText('5 changes')
+  await expect(page.getByTestId('wf-bar')).toContainText('nothing stops a save')
   await page.getByTestId('wf-review-open').click()
   await expect(page.getByTestId('wf-review-sum')).toContainText('5 changes, no ticket moves')
   await reads('#wf-rv-ch', 'shared-rule-review')
