@@ -4214,6 +4214,11 @@ export interface components {
              * @example lead
              */
             responsible?: string;
+            /**
+             * Format: int64
+             * @description When the hold began: the start of its live claim, which a renewal does not move, as snapshot.get's claim.active.taken_at has it. Always there but on a card that would pass its budget with it, which leaves it out first, whole, and is not marked truncated for that: snapshot.get has it
+             */
+            taken_at?: number;
         };
         CardWait: {
             /** @enum {string} */
