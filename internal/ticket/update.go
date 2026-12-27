@@ -179,6 +179,9 @@ func updateHandler() core.Write[api.TicketUpdateIn, target, api.TicketUpdateOut]
 			}
 			// Its derived rows, after the Emit and the writes they read
 			// (R429).
+			if err := CopyText(c, TextTicket, r.ID, ""); err != nil {
+				return nil, err
+			}
 			if err := Index(c, r.ID); err != nil {
 				return nil, err
 			}

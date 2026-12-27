@@ -170,3 +170,34 @@ func relatedMove(from, to string) bool {
 	}
 	return false
 }
+
+// The objects whose texts have a folded copy that a search reads (BAT-296):
+// a ticket's title and summary, an entry and a step.
+const (
+	TextTicket = "ticket"
+	TextEntry  = "entry"
+	TextItem   = "item"
+)
+
+// copier writes the folded copy of an object's texts, registered by app.
+var copier func(c *core.Cmd, object, ticketID, id string) error
+
+// UseTextCopier registers what writes the folded copy (search.Copy);
+// app.New refuses to start without one.
+func UseTextCopier(f func(c *core.Cmd, object, ticketID, id string) error) { copier = f }
+
+// TextCopierSet reports whether app has wired the copier.
+func TextCopierSet() bool { return copier != nil }
+
+// CopyText has the folded copy of an object's texts written, in the command
+// that wrote them and after it did: every write of a title, a summary, an
+// entry or a step calls it, with the entry's or the step's id, so a search
+// finds what the ticket says (search_consistent). A step that changes
+// ticket calls it for both. With no copier, as in this package's own tests,
+// it does nothing.
+func CopyText(c *core.Cmd, object, ticketID, id string) error {
+	if copier == nil {
+		return nil
+	}
+	return copier(c, object, ticketID, id)
+}

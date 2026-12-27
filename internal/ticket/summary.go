@@ -317,6 +317,9 @@ func emitSummary(c *core.Cmd, tk *row, key string, cur *summary, ch summaryChang
 		return 0, nil, err
 	}
 	// The summary is in the ticket's profile.
+	if err := CopyText(c, TextTicket, tk.ID, ""); err != nil {
+		return 0, nil, err
+	}
 	if err := Index(c, tk.ID); err != nil {
 		return 0, nil, err
 	}

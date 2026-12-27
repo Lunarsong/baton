@@ -143,6 +143,8 @@ var Exempt = map[string]string{
 	"attachment_ref.*":           "derived: what text cites, rebuilt from it",
 	"ticket_profile.*":           "derived: a ticket's terms, rebuilt when a ticket, summary, entry or link that sourced them is redacted",
 	"ticket_signal.*":            "derived: a ticket's signal rows, rebuilt when a ticket, entry or link that sourced them is redacted",
+	"search_text.*":              "derived: the folded copy of a ticket's texts, made anew when one of them is redacted",
+	"search_fill.*":              "ids: the tickets whose folded copy is still to be made",
 	"similar_pair.judged":        "distinct or dismissed",
 	"similar_pair.id":            "ids",
 	"similar_pair.ticket_a_id":   "ids",

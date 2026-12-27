@@ -191,6 +191,8 @@ var Rows = map[string]RowRules{
 	"ticket_profile": {Whole: []string{"terms"}},
 	"ticket_signal":  {Whole: []string{"value"}},
 	"similar_pair":   {Whole: []string{"because", "reason"}},
+	// The folded copy of a ticket's texts (BAT-296).
+	"search_text": {Whole: []string{"folded"}},
 }
 
 // ObjectIDText: an event's object_id is user text (a workspace key) for

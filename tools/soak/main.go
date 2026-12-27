@@ -161,6 +161,7 @@ import (
 	"baton/internal/check"
 	"baton/internal/config"
 	"baton/internal/core"
+	"baton/internal/search"
 	"baton/internal/similar"
 	"baton/internal/testenv"
 )
@@ -399,6 +400,10 @@ func run(o options) (Report, error) {
 			// Every ticket's derived rows equal its sources, and the
 			// process's postings a rebuild's.
 			if err := similar.Consistent(ctx, q, true); err != nil {
+				errs = append(errs, err)
+			}
+			// Every text's folded copy equals the text.
+			if err := search.Consistent(ctx, q); err != nil {
 				errs = append(errs, err)
 			}
 			errs = append(errs, found...)

@@ -198,5 +198,8 @@ func insertReviewEntry(c *core.Cmd, id, ticketID, typ, body, fields, state, targ
 		VALUES (?, ?, ?, ?, ?, ?, '[]', ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?, ?, ?)`,
 		id, c.WS, ticketID, typ, body, fields, nullable(target), state, nullableInt(no), seq, by, c.Actor.Kind, c.Actor.SessionID, c.Actor.ConnectionID,
 		c.Now, by, c.Now, by)
-	return err
+	if err != nil {
+		return err
+	}
+	return ticket.CopyText(c, ticket.TextEntry, ticketID, id)
 }

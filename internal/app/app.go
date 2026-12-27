@@ -47,6 +47,7 @@ import (
 	"baton/internal/redact"
 	"baton/internal/registry"
 	"baton/internal/restart"
+	"baton/internal/search"
 	"baton/internal/secevent"
 	"baton/internal/seed"
 	"baton/internal/seen"
@@ -83,7 +84,7 @@ func Modules() []deps.Module {
 	return []deps.Module{secevent.Module(), auth.Module(), identity.Module(), proposal.Module(), workspace.Module(), seed.Module(),
 		ticket.Module(), entry.Module(), wait.Module(), decision.Module(), item.Module(), link.Module(), needs.Module(), feed.Module(),
 		attach.Module(), template.Module(), redact.Module(), workflowHooks(), workspaceMaker(), claimHooks(), arcHooks(), digest.Module(), view.Module(),
-		noticeHooks(), restart.Module(), focus.Module(), docHooks(), doc.Module(), similar.Module(), merge.Module(), findHooks(),
+		noticeHooks(), restart.Module(), focus.Module(), docHooks(), doc.Module(), similar.Module(), search.Module(), merge.Module(), findHooks(),
 		assign.Module(), assignHooks(), proposalHooks(), pickup.Module()}
 }
 
@@ -99,6 +100,8 @@ func findHooks() deps.Module {
 		ticket.UseMerger(merge.Merger{})
 		core.UseRefusalRecorder(ticket.RefusalRecorder(d.Store))
 		redact.Observe("similar", similarRedacted)
+		ticket.UseTextCopier(search.Copy)
+		redact.Observe("search", func(c *core.Cmd, r redact.Redacted) ([]string, error) { return nil, search.Redact(c, r.Tickets) })
 	}}
 }
 
@@ -143,6 +146,9 @@ func findHooksMissing() []string {
 	}
 	if ticket.MergerHook() == nil {
 		missing = append(missing, "ticket's merger")
+	}
+	if !ticket.TextCopierSet() {
+		missing = append(missing, "ticket's text copier")
 	}
 	if !core.RefusalRecorderSet() {
 		missing = append(missing, "core's refusal recorder")

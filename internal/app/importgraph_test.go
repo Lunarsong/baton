@@ -88,12 +88,12 @@ var allowed = map[string][]string{
 var (
 	features = []string{"secevent", "auth", "identity", "proposal", "workspace", "seed", "ticket", "entry", "wait", "decision", "item",
 		"link", "needs", "feed", "attach", "template", "redact", "digest", "claim", "notice", "view", "restart", "ratelimit", "focus", "doc",
-		"similar", "merge", "assign", "pickup"}
+		"similar", "search", "merge", "assign", "pickup"}
 	featureDeps = []string{"deps", "core", "api", "registry", "store", "problem", "workflow", "clock", "canon", "check", "watermark", "lint", "mdref"}
 	betweenThem = map[string][]string{"identity": {"auth"}, "seed": {"workspace"}, "entry": {"ticket", "wait", "template"}, "wait": {"ticket"},
 		"decision": {"ticket", "entry", "wait", "template"}, "proposal": {"identity"}, "item": {"ticket", "decision"}, "link": {"ticket", "wait"},
 		"needs": {"ticket", "entry", "wait", "decision", "item", "secevent", "identity", "proposal", "claim", "similar", "merge", "seen"}, "feed": {"auth", "seen", "entry"},
-		"similar": {"ticket"}, "assign": {"ticket", "entry", "similar", "claim"}, "merge": {"ticket", "entry", "wait", "item", "link", "decision", "similar"},
+		"similar": {"ticket"}, "search": {"ticket"}, "assign": {"ticket", "entry", "similar", "claim"}, "merge": {"ticket", "entry", "wait", "item", "link", "decision", "similar"},
 		"attach": {"ticket", "blobstore", "thumb", "decode", "lint", "mdref"}, "template": {"proposal"}, "redact": {"textstore", "attach"},
 		"ticket": {"template"},
 		// digest reads the proposals owed under Approve (R257), and the
@@ -119,7 +119,7 @@ var (
 	// similar_consistent after each find operation, which reads the
 	// process's postings (similar). fakeaccess runs edgetest's fake of
 	// Cloudflare as a command (edgetest).
-	toolExtra     = map[string][]string{"tools/soak": {"config", "core", "check", "testenv", "similar"}, "tools/fakeaccess": {"edgetest"}}
+	toolExtra     = map[string][]string{"tools/soak": {"config", "core", "check", "testenv", "similar", "search"}, "tools/fakeaccess": {"edgetest"}}
 	nothingAbove  = []string{"cli", "apitest", "client", "testenv", "edgetest"} // app may not import these
 	appExtraLeafs = []string{"web"}
 )

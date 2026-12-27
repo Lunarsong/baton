@@ -647,6 +647,9 @@ func appendApply(c *core.Cmd, in *api.EntryAppendIn, t *appendTarget) (*api.Entr
 		c.Actor.ConnectionID, c.Now, by, c.Now, by); err != nil {
 		return nil, err
 	}
+	if err := ticket.CopyText(c, ticket.TextEntry, t.ref.ID, id); err != nil {
+		return nil, err
+	}
 	if supersede != nil {
 		if _, err := c.Q.ExecContext(c.Ctx, "UPDATE entry SET superseded_by = ? WHERE workspace_id = ? AND id = ?", id, c.WS, supersede.ID); err != nil {
 			return nil, err

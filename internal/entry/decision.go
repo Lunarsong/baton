@@ -76,6 +76,9 @@ func AppendDecision(c *core.Cmd, t *ticket.Ref, f api.DecisionEntryFields) (stri
 		c.Now, by, c.Now, by); err != nil {
 		return "", err
 	}
+	if err := ticket.CopyText(c, ticket.TextEntry, t.ID, id); err != nil {
+		return "", err
+	}
 	if err := ticket.Touch(c, t.ID, seq, false); err != nil {
 		return "", err
 	}

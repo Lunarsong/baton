@@ -210,6 +210,9 @@ func insertItem(c *core.Cmd, it *item, sourceDecision string, mentioned ...strin
 		c.Now, c.Actor.ID); err != nil {
 		return 0, err
 	}
+	if err := ticket.CopyText(c, ticket.TextItem, it.TicketID, it.ID); err != nil {
+		return 0, err
+	}
 	if err := ticket.Touch(c, it.TicketID, seq, false); err != nil {
 		return 0, err
 	}
