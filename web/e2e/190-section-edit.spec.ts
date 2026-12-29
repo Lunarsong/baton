@@ -272,8 +272,8 @@ test('a picture put in while writing a section is saved with it', async ({ leadP
   await expect.poll(async () => (await listed()).length).toBe(1)
   const kept = await listed()
   await ready(lead.web, key, kept[0]!.id)
-  await page.reload()
-  await expect(s2.locator('img')).toBeVisible()
+  // With no reload: the page finds out by itself (spec 321).
+  await expect(s2.getByRole('button', { name: 'Open the picture: The receipt' }).locator('img')).toBeVisible({ timeout: 15_000 })
 })
 
 test('a picture put in while writing a section is withdrawn when the person leaves without saving', async ({ leadPage: page, lead }) => {
