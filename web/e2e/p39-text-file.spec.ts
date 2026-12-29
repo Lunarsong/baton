@@ -22,7 +22,8 @@ test('a text file named on a decision opens in place and closes back to a half-w
   const phone = test.info().project.name === 'phone'
   const impl = await agentOn(lead.web, 'PA', 'impl-1', 'box-a', 'implementer', ['read', 'write', 'attach'])
   const t = await newTicket(lead.web, 'Turn on the new receipt')
-  const plan = await upload(impl.session, t, 'rollout-plan.md', PLAN)
+  const before = await raise(impl.session, { question: 'Is the receipt one page?', context: 'It was two.', options: [{ key: 'A', label: 'One page' }, { key: 'B', label: 'Two pages' }], about: [t] })
+  const plan = await upload(impl.session, t, 'rollout-plan.md', `${PLAN}\n${before.key} says how long it is.\n`)
   const log = await upload(impl.session, t, 'orders.log', LOG)
   const d = await raise(impl.session, {
     question: 'Do we roll the new receipt out in three steps?',
@@ -62,10 +63,27 @@ test('a text file named on a decision opens in place and closes back to a half-w
     await expect(card.getByTestId('option').filter({ hasText: 'Three steps' })).toHaveAttribute('data-chosen', '')
   }
 
-  // A log keeps its lines.
+  // A decision's key in the file opens over it, and Escape closes it alone.
+  await chip.click()
+  const peek = page.getByTestId('decision-peek')
+  await viewer.getByRole('button', { name: before.key }).click()
+  await expect(peek).toContainText('Is the receipt one page?')
+  await peek.getByRole('button', { name: 'Close' }).click()
+  await viewer.getByRole('button', { name: before.key }).click()
+  await expect(peek).toContainText('Is the receipt one page?')
+  await page.keyboard.press('Escape')
+  await expect(peek).toHaveCount(0)
+  await expect(viewer).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(viewer).toHaveCount(0)
+
+  // A log keeps its lines. The keys that send an answer send none from the viewer.
   await card.getByRole('button', { name: 'orders.log' }).click()
   await expect(viewer.locator('pre')).toContainText('10:19 order 200 paid')
+  await page.keyboard.press('ControlOrMeta+Enter')
   await page.keyboard.press('Escape')
+  await expect(page.getByTestId('undo')).toHaveCount(0)
+  await expect(comment).toHaveValue('Only if the first step')
   await expect(viewer).toHaveCount(0)
 })
 
