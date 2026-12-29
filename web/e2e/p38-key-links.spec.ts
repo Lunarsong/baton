@@ -6,7 +6,7 @@
 // not there to the page that says so.
 import AxeBuilder from '@axe-core/playwright'
 import { agentOn, want } from './support/api'
-import { raise } from './support/decision'
+import { commentBox, raise } from './support/decision'
 import { expect, test } from './support/fixtures'
 import { shot } from './support/shots'
 import { append, newTicket, openTicket, scrollsSideways, setLook } from './support/ticket'
@@ -47,8 +47,21 @@ test('a ticket’s number in a text is a link to its page, and the text copies a
   })
   expect(copied.trim()).toBe(typed)
 
+  // A half-written answer is asked about before a key leaves it.
+  const card = page.getByTestId('decision-card')
+  const link = page.getByTestId('card-context').getByRole('link', { name: first, exact: true })
+  await card.getByTestId('option').first().click()
+  const comment = await commentBox(card)
+  await comment.fill('Only if the total')
+  await link.click()
+  const ask = page.getByTestId('leave-discard')
+  await ask.getByRole('button', { name: 'Keep editing' }).click()
+  await expect(ask).toBeHidden()
+  await expect(comment).toHaveValue('Only if the total')
+
   // In the same tab, and Back leads to the decision.
-  await page.getByTestId('card-context').getByRole('link', { name: first, exact: true }).click()
+  await link.click()
+  await ask.getByRole('button', { name: 'Discard' }).click()
   await expect(page).toHaveURL(new RegExp(`/t/${first}$`))
   await expect(page.getByTestId('ticket-page')).toContainText('Split the order total')
   await page.goBack()

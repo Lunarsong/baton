@@ -7,6 +7,7 @@ import { decisionKeys, keys as queryKeys } from '../../api/queries'
 import type { DecisionAnswerOut, DecisionView } from '../../api/types'
 import { invalidate } from '../../api/useApi'
 import { answerBody, draftProblem, draftUntouched, newDraft, outcomeOf, pickOption, sendBlocked, sendingWhat, setMode, type CardDraft, type CardMode, type Purpose } from '../../lib/decisions'
+import { useDraft } from '../../lib/drafts'
 import { pickIndex, type Action } from '../../lib/keys'
 import { heldDraft, holdOf, keeps, sendHeld, tookDraft, type Hold } from '../../lib/heldSend'
 import { useIdemKey } from '../../lib/useSubmit'
@@ -151,6 +152,10 @@ export function useSingleCard(d: DecisionView | undefined, purpose: Purpose, onS
     !onHeld,
   )
   const busy = undoSend.busy
+  // Words typed and not sent are kept: a link in the question or the context,
+  // as a key's, asks before it leaves them.
+  const { text, comment: said, reasoning, evidence } = state.draft
+  useDraft(!undoSend.waiting && !busy && !state.ack && !!(text || said || reasoning || evidence).trim())
   const keyRef = useRef(d?.key)
   const onSentRef = useRef(onSent)
   onSentRef.current = onSent
