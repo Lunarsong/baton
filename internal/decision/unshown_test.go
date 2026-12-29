@@ -97,7 +97,7 @@ func TestPicturesNotInOptions(t *testing.T) {
 
 		// Named in the question, on a ticket it only blocks.
 		ask := w.request("", "role:owner", []string{tk}, body{"context": "The receipt rounds per line now."})
-		ask["question"] = "Does the receipt look as in receipt-new.png?"
+		ask["question"] = "Does the receipt look as in RECEIPT-new.png?"
 		out := w.raise(w.impl, ask)
 		d := unshown(t, out.Warnings)
 		for _, want := range []string{"The text names Receipt-new.png, a picture on " + tk + ",", "decision.amend on " + out.Decision.Key,
