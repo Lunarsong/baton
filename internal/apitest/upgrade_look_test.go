@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/url"
+	"slices"
 	"sort"
 	"strings"
 	"testing"
@@ -185,23 +186,29 @@ func TestUpgradeFromLookWorld(t *testing.T) {
 		// PA-7 or PA-8, which impl-1 and lead sent, so they are owed by
 		// impl-1's responsible person and by lead (R406). The question
 		// impl-1 asked with no addressee on PA-9, which pat is assigned,
-		// goes to pat, and not to lead (ruling 29).
-		for _, want := range []string{"approval PA-6", "approval PB-1", "question PA-9"} {
+		// goes to coord-1, the coordinator, and to no person (BAT-310).
+		for _, want := range []string{"approval PA-6", "approval PB-1"} {
 			if !owes[want] {
 				t.Errorf("pat does not owe %s: %v", want, owes)
 			}
 		}
-		for _, not := range []string{"approval PA-7", "approval PA-8"} {
+		for _, not := range []string{"approval PA-7", "approval PA-8", "question PA-9"} {
 			if owes[not] {
-				t.Errorf("pat owes %s, which was sent for approval by someone else: %v", not, owes)
+				t.Errorf("pat owes %s, which was sent for approval by someone else or is the coordinator's: %v", not, owes)
 			}
+		}
+		var coords api.OwedListOut
+		w.Lead().CallQuery("owed.list", nil, url.Values{"party": {"actor:coord-1"}, "section": {api.SectionAnswer}, "limit": {"50"}}, nil).
+			WantStatus(t, http.StatusOK).JSON(t, &coords)
+		if !slices.ContainsFunc(coords.Rows, func(r api.OwedRow) bool { return r.Ticket == "PA-9" && r.Why == api.AskedCoordinator }) {
+			t.Errorf("coord-1 does not owe the question on PA-9 as the coordinator: %+v", coords.Rows)
 		}
 		var leads api.OwedListOut
 		w.Lead().CallQuery("owed.list", nil, url.Values{"section": {api.SectionAnswer}, "limit": {"50"}}, nil).WantStatus(t, http.StatusOK).
 			JSON(t, &leads)
 		for _, r := range leads.Rows {
 			if r.Ticket == "PA-9" {
-				t.Errorf("lead owes the question on PA-9, which has no addressee and pat assigned: %+v", r)
+				t.Errorf("lead owes the question on PA-9, which has no addressee and is the coordinator's: %+v", r)
 			}
 		}
 
