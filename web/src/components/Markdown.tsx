@@ -13,6 +13,7 @@ import { Link } from 'react-router'
 import { useMembers } from '../api/queries'
 import { linkDecisionKeys } from '../lib/decisionKeys'
 import { nameSlots, type NameSlot } from '../lib/docNames'
+import { holdPlace } from '../lib/holdPlace'
 import { refMap, renderInlineMarkdown, renderMarkdown, type Refs } from '../lib/markdown'
 import { memberHref, mentionName, mentionSlots, type MentionSlot } from '../lib/mentions'
 import type { PageRef } from '../lib/interactivePages'
@@ -164,7 +165,9 @@ export function drawPictures(root: HTMLElement, refs: Refs, chips: boolean): Pic
     node.dataset.attachment = ref.id
     node.dataset.alt = alt
     drawnFrom.set(node, from)
-    ph.replaceWith(node)
+    // A picture drawn before was on the page: what is read below it stays put.
+    if (drawnFrom.has(ph)) holdPlace(ph, () => ph.replaceWith(node))
+    else ph.replaceWith(node)
   })
   return out
 }
