@@ -453,7 +453,7 @@ func answerRules(c *core.Cmd, b *api.DecisionAnswerFields, t *answerTarget, v *c
 	needOption := func() {
 		switch {
 		case b.Option == "":
-			add(problem.Validation("option", fmt.Sprintf("A %s answer names the option it picks.", b.Kind)))
+			add(problem.Validation("option", fmt.Sprintf("%s answer names the option it picks.", core.CapitalArticle(b.Kind))))
 		case d.option(b.Option) == nil:
 			add(invalidOption("option", b.Option))
 		}
@@ -590,7 +590,7 @@ func strayFields(b *api.DecisionAnswerFields, add func(*problem.Problem)) {
 	}
 	for _, f := range []struct{ name, value string }{{"option", b.Option}, {"text", b.Text}, {"reasoning", b.Reasoning}} {
 		if f.value != "" {
-			add(problem.Validation(f.name, fmt.Sprintf("A %s answer chooses nothing, so it takes no %s; say why in comment.", b.Kind, f.name)))
+			add(problem.Validation(f.name, fmt.Sprintf("%s answer chooses nothing, so it takes no %s; say why in comment.", core.CapitalArticle(b.Kind), f.name)))
 		}
 	}
 }

@@ -770,6 +770,12 @@ func TestConcurrentStartsStartOne(t *testing.T) {
 // at once what it waits for and how to go on without it (BAT-304); once
 // that request's command is stopped, the next one waits for nothing.
 func TestSessionStartSaysWhatItWaitsFor(t *testing.T) {
+	t.Run("one clock", func(t *testing.T) { sessionStartSaysWhatItWaitsFor(t, 10*time.Minute) })
+	t.Run("the server's clock an hour behind", func(t *testing.T) { sessionStartSaysWhatItWaitsFor(t, -50*time.Minute) })
+}
+
+func sessionStartSaysWhatItWaitsFor(t *testing.T, lives time.Duration) {
+	t.Helper()
 	cli.SetPollUnit(t, 10*time.Millisecond)
 	cli.SetLockWait(t, 500*time.Millisecond)
 	polled := make(chan struct{}, 1)
@@ -780,6 +786,7 @@ func TestSessionStartSaysWhatItWaitsFor(t *testing.T) {
 		default:
 		}
 	})
+	rs.lives = lives
 	cfg := newConfigDir(t)
 	ctx, stop := context.WithCancel(context.Background())
 	defer stop()
@@ -789,6 +796,10 @@ func TestSessionStartSaysWhatItWaitsFor(t *testing.T) {
 	case <-polled:
 	case r := <-asked:
 		t.Fatalf("the request ended before it was polled: exit %d: %s", r.code, r.stderr)
+	}
+	// The note reads as a sentence as it stands: a baton that knows no time in it says it whole.
+	if b, err := os.ReadFile(filepath.Join(cfg, ".lock-note")); err != nil || !regexp.MustCompile(`^until \d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(Z|[+-]\d\d:\d\d), baton enroll --request waits there for a human to approve coord-1 at `).Match(b) {
+		t.Errorf("the note is %q, %v; want a sentence that starts with its time", b, err)
 	}
 	start := func() string {
 		return run(t, "--config-dir", cfg, "session", "start", "--role", "PA=coordinator").stderr
@@ -806,11 +817,68 @@ func TestSessionStartSaysWhatItWaitsFor(t *testing.T) {
 	}
 	// Ctrl-C kills that command, so its note stays: the next command removes it, and no later wait is told of it.
 	note := filepath.Join(cfg, ".lock-note")
-	if err := os.WriteFile(note, []byte("until 12:00:00, baton enroll --request waits there"), 0o600); err != nil {
+	if err := os.WriteFile(note, noteUntil(time.Now().Add(time.Minute)), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	start()
 	if _, err := os.Stat(note); !os.IsNotExist(err) {
 		t.Errorf("a killed command's note after the next one: %v, want it removed", err)
+	}
+}
+
+// noteUntil is a waiting request's lock note, whose request expires at t.
+func noteUntil(t time.Time) []byte {
+	return fmt.Appendf(nil, "until %s, baton enroll --request waits there.", t.Format(time.RFC3339))
+}
+
+// A killed enroll --request leaves its note where the next command cannot
+// remove it. Past the request's expiry it is said of no other holder: the
+// wait is said as any other, after a second. So is one whose
+// time names no day.
+func TestLockNotePastItsExpiryIsNotSaid(t *testing.T) {
+	cli.SetLockWait(t, 1200*time.Millisecond)
+	hour := time.Now().Add(time.Hour)
+	for _, c := range []struct {
+		name string
+		note []byte
+		said string
+	}{
+		{"before its expiry", noteUntil(hour.UTC()), "until " + hour.Local().Format("15:04:05") + ", baton enroll --request waits there."},
+		{"past its expiry", noteUntil(time.Now().Add(-time.Second)), "another baton command is using it."},
+		{"with a time of no day", []byte("until 12:00:00, baton enroll --request waits there."), "another baton command is using it."},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			cfg := newConfigDir(t)
+			if err := os.MkdirAll(cfg, 0o700); err != nil {
+				t.Fatal(err)
+			}
+			cli.HoldLock(t, cfg)
+			if err := os.WriteFile(filepath.Join(cfg, ".lock-note"), c.note, 0o600); err != nil {
+				t.Fatal(err)
+			}
+			r := run(t, "--config-dir", cfg, "enroll", "--server", "http://127.0.0.1:1", "--code", "bt_e_x_CODE", "--host-label", "box-a")
+			said, _, _ := strings.Cut(r.stderr, "\n")
+			if !strings.HasPrefix(said, "Waiting up to 1.2s for "+cfg+": ") || !strings.HasSuffix(said, c.said) || strings.Count(r.stderr, "Waiting") != 1 {
+				t.Errorf("the wait said %q, want %q once", r.stderr, c.said)
+			}
+		})
+	}
+}
+
+// A request's expiry is by the server's clock: one this computer's puts in
+// the past, or later than enroll waits, is not when the wait ends.
+func TestWaitsUntilByThisComputersClock(t *testing.T) {
+	now := time.Now()
+	last := now.Add(cli.RequestWaitMax)
+	for _, c := range []struct{ expires, want time.Time }{
+		{now.Add(10 * time.Minute), now.Add(10 * time.Minute)},
+		{last, last},
+		{last.Add(time.Second), last},
+		{now, last},
+		{now.Add(-time.Hour), last},
+	} {
+		if got := cli.WaitsUntil(c.expires, now); !got.Equal(c.want) {
+			t.Errorf("a request that expires %s from now is waited for until %s from now, want %s", c.expires.Sub(now), got.Sub(now), c.want.Sub(now))
+		}
 	}
 }

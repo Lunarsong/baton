@@ -18,7 +18,7 @@ import { ListShortfall, ShowWhole } from '../components/Whole'
 import { Check, Host } from '../icons'
 import { actorShort, ago, plural } from '../lib/format'
 import { guard } from '../lib/guard'
-import { useNow } from '../lib/hooks'
+import { useNamedSection, useNow } from '../lib/hooks'
 import { applyLook, defaultPalette, palettes, type Palette, type Theme } from '../lib/look'
 import { myConnectionGroups } from '../lib/myConnections'
 import { allPages, moreThanShown } from '../lib/pages'
@@ -35,7 +35,7 @@ import { Panel } from '../ui/Panel'
 import { Loading } from '../ui/Spinner'
 import { TextField } from '../ui/TextField'
 import { useToast } from '../ui/Toast'
-import { SignInActivity } from './security/SignInActivity'
+import { readSignins, SignInActivity, SIGNINS } from './security/SignInActivity'
 import { connectionStatus } from './team/Connections'
 import s from './Me.module.css'
 
@@ -78,9 +78,10 @@ export function MePage() {
  * heading, the heading and its line in a 240-pixel column, the body beside
  * it; one column on a phone.
  */
-function Setting({ id, title, line, children }: { id: string; title: string; line?: ReactNode; children: ReactNode }) {
+function Setting({ id, title, line, ready, children }: { id: string; title: string; line?: ReactNode; /** False until what it and the sections above it list is read: the address brings it to the top then. */ ready?: boolean; children: ReactNode }) {
+  const ref = useNamedSection(id, ready)
   return (
-    <section className={s.setting} aria-labelledby={`${id}-title`} id={id} data-testid={`setting-${id}`}>
+    <section ref={ref} className={s.setting} aria-labelledby={`${id}-title`} id={id} data-testid={`setting-${id}`}>
       <div className={s.head}>
         <h2 id={`${id}-title`}>{title}</h2>
         {line && <p>{line}</p>}
@@ -405,6 +406,8 @@ function MyConnections() {
   const connections = useApi(keys.myConnections, () =>
     allPages((cursor?: string) => call(() => api.GET('/v1/connections', { params: { query: { responsible: 'me', limit: 200, cursor } } })), 'connections'),
   )
+  // The section above, whose rows push this one down as they come.
+  const signins = useApi(SIGNINS, readSignins)
   const confirm = useSubmit(async (c: ConnectionRow) => {
     await call(() => api.POST('/v1/agents/{handle}/connections/{id}/confirm', { params: { path: { handle: c.agent, id: c.id } }, body: { expected_version: c.version } }))
     toast(`You are now the confirmed responsible human for ${c.host_label}.`, 'success')
@@ -418,7 +421,7 @@ function MyConnections() {
   const groups = myConnectionGroups(list)
   return (
     // Spoken to "you", as every other heading (R3-59).
-    <Setting id="connections" title="Connections you answer for" line="Confirming one says you answer for what its agent does from there, and you are told when it is refused something.">
+    <Setting id="connections" ready={[connections, signins].every((r) => r.data || (r.error && !r.loading))} title="Connections you answer for" line="Confirming one says you answer for what its agent does from there, and you are told when it is refused something.">
       <ProblemNotice error={connections.error ?? confirm.error} />
       <ListShortfall shown={list.length} page={connections.data} />
       {connections.loading && !connections.data ? (

@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	"baton/internal/api"
+	"baton/internal/core"
 	"baton/internal/guard"
 	"baton/internal/problem"
 	"baton/internal/store"
@@ -37,8 +38,8 @@ func ForCreate(ctx context.Context, q store.Queryer, ws int64, wsKey, key, targe
 		return nil, ref(fmt.Sprintf("%s has no template %s.", wsKey, key),
 			fmt.Sprintf("Name one template.list (GET /v1/workspaces/%s/templates) lists, or leave %s out.", wsKey, field)), nil
 	case v.TargetKind != targetKind:
-		return nil, ref(fmt.Sprintf("Template %s makes a %s, not a %s.", key, v.TargetKind, targetKind),
-			fmt.Sprintf("Name a template for a %s.", targetKind)), nil
+		return nil, ref(fmt.Sprintf("Template %s makes %s, not %s.", key, core.Article(v.TargetKind), core.Article(targetKind)),
+			fmt.Sprintf("Name a template for %s.", core.Article(targetKind))), nil
 	}
 	return v, nil, nil
 }

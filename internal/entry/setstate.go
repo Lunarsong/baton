@@ -417,16 +417,16 @@ func setRules(in *api.EntrySetStateIn, t *setTarget, v *core.Violations) {
 		moves, from = []string{api.EntryOpen}, true
 	}
 	if !contains(moves, b.State) || !from {
-		detail := fmt.Sprintf("A %s entry moves from %s to %s.", e.Type, firstState(e.Type), strings.Join(moves, ", "))
+		detail := fmt.Sprintf("%s entry moves from %s to %s.", core.CapitalArticle(e.Type), firstState(e.Type), strings.Join(moves, ", "))
 		switch {
 		case !from:
-			detail = fmt.Sprintf("%s is %s already; a %s entry moves only from %s.", e.ID, e.State, e.Type, firstState(e.Type))
+			detail = fmt.Sprintf("%s is %s already; %s entry moves only from %s.", e.ID, e.State, core.Article(e.Type), firstState(e.Type))
 		case reopens(e):
 			detail = fmt.Sprintf("%s is answered already; an answered question moves only back to open.", e.ID)
 		case b.State == e.State:
 			detail = fmt.Sprintf("%s is %s already.", e.ID, e.State)
 		case !contains(moves, b.State):
-			detail = fmt.Sprintf("A %s entry cannot move to %s; it moves to %s.", e.Type, b.State, strings.Join(moves, ", "))
+			detail = fmt.Sprintf("%s entry cannot move to %s; it moves to %s.", core.CapitalArticle(e.Type), b.State, strings.Join(moves, ", "))
 		}
 		p := problem.TransitionNotAllowed(detail, e.State, b.State, moves)
 		p.Fix = "Make one of the moves listed in allowed; entry.get names who may make each."
@@ -501,7 +501,7 @@ func setRules(in *api.EntrySetStateIn, t *setTarget, v *core.Violations) {
 			// An open finding or question is superseded only by a newer one
 			// that restates it, so no_open is never cleared without a
 			// record of why (the review of slice 2a).
-			invalid("superseded_by", fmt.Sprintf("%s is a %s %s; an open %s is superseded only by a newer %s that stands.", b.SupersededBy, t.other.State, t.other.Type, e.Type, e.Type),
+			invalid("superseded_by", fmt.Sprintf("%s is %s %s; an open %s is superseded only by a newer %s that stands.", b.SupersededBy, core.Article(t.other.State), t.other.Type, e.Type, e.Type),
 				fmt.Sprintf("Name a newer %s that restates it; otherwise %s.", e.Type, closeOtherwise(e.Type)))
 		}
 	case api.EntryAnswered:

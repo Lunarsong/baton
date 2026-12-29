@@ -753,7 +753,7 @@ export function EntryCard(p: CardProps) {
   const evidence = (whole?.evidence ?? []) as EvidenceRef[]
   // The pictures its text and evidence cite: from the read that gave the text.
   const refs = whole ? whole.refs : p.listRefs
-  // An answer names its question in its head, as ticket.html's does; a correction names its entry in the link row.
+  // An answer names its question in its head, as ticket.html's does; a correction names its entry, and a review's finding its review, in the link row.
   const answerTo = r.type === 'answer' ? r.target : undefined
   const target = r.type !== 'answer' ? r.target : undefined
   const shown = answerShown(r, p.answers)
@@ -910,7 +910,8 @@ export function EntryCard(p: CardProps) {
           )}
           {target && (
             <span>
-              corrects{' '}
+              {/* A review's finding points at its review; a correction at what it corrects. */}
+              {r.type === 'finding' ? 'from' : 'corrects'}{' '}
               {/* The entry it points at by its type, author and time, its
                   id only in the title (round 1, R1-31). */}
               <a
@@ -921,7 +922,7 @@ export function EntryCard(p: CardProps) {
                   p.onGo(target)
                 }}
               >
-                {p.nameOf(target) ?? 'an earlier entry'}
+                {p.nameOf(target) ?? (r.type === 'finding' ? 'an earlier review' : 'an earlier entry')}
               </a>
             </span>
           )}

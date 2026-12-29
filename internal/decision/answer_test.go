@@ -2,6 +2,7 @@ package decision_test
 
 import (
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"strings"
 	"testing"
@@ -297,6 +298,9 @@ func TestRatifyAndDelegateChooseNothing(t *testing.T) {
 	testenv.ForEach(t, func(t *testing.T, engine store.Engine) {
 		w := newWorld(t, engine)
 		ratify := w.raise(w.impl, w.request("technical", "role:reviewer", nil, body{"requires_ratification": true})).Decision.Key
+		if p := w.answer(w.rev, ratify, body{"kind": "option"}).WantProblem(t, http.StatusBadRequest, problem.CodeValidationFailed); p.Detail != "An option answer names the option it picks." {
+			t.Errorf("an answer without its option: %q", p.Detail)
+		}
 		w.answered(w.rev, ratify, body{"kind": "option", "option": "A"})
 		delegate := w.raise(w.impl, w.request("scope", "role:owner", nil, nil)).Decision.Key
 		answers := w.count("SELECT COUNT(*) FROM decision_answer")
@@ -308,6 +312,9 @@ func TestRatifyAndDelegateChooseNothing(t *testing.T) {
 			{delegate, body{"kind": "delegate", "delegate_to": "role:reviewer", "option": "B", "text": "Pick B.", "reasoning": "Because."}},
 		} {
 			p := w.answer(w.lead, c.key, c.b).WantProblem(t, http.StatusBadRequest, problem.CodeValidationFailed)
+			if want := fmt.Sprintf("A %s answer chooses nothing, so it takes no option; say why in comment.", c.b["kind"]); p.Detail != want {
+				t.Errorf("a %s with an option: %q, want %q", c.b["kind"], p.Detail, want)
+			}
 			b, _ := json.Marshal(p)
 			for _, f := range []string{`"option"`, `"text"`, `"reasoning"`} {
 				if !strings.Contains(string(b), f) {

@@ -53,6 +53,8 @@ func PlaceArc(c *core.Cmd, arc, section string, rank int) (*ticket.Placement, er
 	}
 	if len(k.problems) > 0 {
 		p := invalid(c.WhoCan(core.WhoCanQuery{Workspace: c.WS, Kind: core.KindHuman, Arcs: core.ArcsEdit}), c.WSKey, k.problems)
+		// The web says both sentences in its own words (web/src/lib/problem.ts,
+		// operationWords): change them there too.
 		p.Detail = fmt.Sprintf("Placing %s at %s leaves the focus with %d %s.", arc, is[arc], len(k.problems), plural(len(k.problems), "problem", "problems"))
 		p.Fix = "Make room with focus.change, or send the move with another place."
 		return &ticket.Placement{Refusal: p}, nil

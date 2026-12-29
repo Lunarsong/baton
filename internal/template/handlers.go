@@ -106,7 +106,7 @@ func validate(cfg *workflow.Config, existing *tmpl, kind, target string, fields 
 		vs = append(vs, problem.Violation{Code: problem.CodeTemplateInvalid, Field: field, Detail: detail})
 	}
 	if existing != nil && existing.TargetKind != kind {
-		add("target_kind", fmt.Sprintf("Template %s makes a %s; a version of it makes one too.", existing.Key, existing.TargetKind))
+		add("target_kind", fmt.Sprintf("Template %s makes %s; a version of it makes one too.", existing.Key, core.Article(existing.TargetKind)))
 	}
 	if existing != nil && existing.State == StateRetired {
 		add("key", fmt.Sprintf("Template %s is retired; nothing more is made from it, and it takes no new version.", existing.Key))
@@ -164,7 +164,7 @@ func validate(cfg *workflow.Config, existing *tmpl, kind, target string, fields 
 		if c, ok := cfg.Fields[f.Name]; ok && f.Type != api.FieldChecklist {
 			if c.Type != f.Type || (c.Type == workflow.FieldEnum && strings.Join(c.Values, "\x00") != strings.Join(f.Values, "\x00")) ||
 				(c.Type == workflow.FieldTable && strings.Join(c.Columns, "\x00") != strings.Join(f.Columns, "\x00")) {
-				add(at, fmt.Sprintf("The config defines %s as a %s field; a template's field of that name matches it.", f.Name, c.Type))
+				add(at, fmt.Sprintf("The config defines %s as %s field; a template's field of that name matches it.", f.Name, core.Article(c.Type)))
 			}
 		}
 		// A field the config makes human-only, by writable_by or by naming

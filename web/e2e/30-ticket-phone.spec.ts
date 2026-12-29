@@ -6,7 +6,7 @@
 // even with wide code, tables and long addresses. It runs only in the
 // 390x844 touch project.
 import type { Locator } from '@playwright/test'
-import { agentOn } from './support/api'
+import { agentOn, want } from './support/api'
 import { expect, test } from './support/fixtures'
 import { append, newTicket, openTicket, scrollsSideways } from './support/ticket'
 
@@ -15,6 +15,22 @@ async function height(l: Locator): Promise<number> {
 }
 
 test.describe('@phone', () => {
+  test('a finding’s “from” and the review it leads to stand a space apart', async ({ leadPage: page, lead }) => {
+    const rev = await agentOn(lead.web, 'PA', 'rev-1', 'box-r', 'reviewer')
+    const ticket = await newTicket(lead.web, 'Phone: a review with a finding')
+    want(await rev.session.call('POST', `/v1/tickets/${ticket}/reviews`, { idempotency_key: 'phone-review', verdict: 'NOT-READY', body: 'Ran the suite.', findings: [{ severity: 'minor', text: 'The empty list has no words.' }] }), 200, 'review.submit')
+    await openTicket(page, ticket)
+    const link = page.getByTestId('entry-refs').getByRole('link', { name: /^the review of/ })
+    await expect(link).toBeVisible()
+    const gap = await link.evaluate((a) => {
+      const word = document.createRange()
+      word.setStart(a.parentNode!, 0)
+      word.setEndBefore(a)
+      return a.getBoundingClientRect().left - word.getBoundingClientRect().right
+    })
+    expect(gap, 'a space between from and the review').toBeGreaterThan(2)
+  })
+
   test('phone order, collapsed blocks, full-screen composer and filters, 44-pixel targets, no sideways scroll', async ({ leadPage: page, lead }) => {
     const impl = await agentOn(lead.web, 'PA', 'impl-1', 'box-a', 'implementer')
     const long = `https://ci.example.org/runs/${'a'.repeat(220)}`

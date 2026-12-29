@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"path/filepath"
 	"reflect"
 	"slices"
 	"strings"
@@ -123,6 +124,22 @@ func SetLockWait(t testing.TB, d time.Duration) {
 	old := lockWait
 	lockWait = d
 	t.Cleanup(func() { lockWait = old })
+}
+
+// WaitsUntil is waitsUntil, and RequestWaitMax the longest it waits.
+var WaitsUntil = waitsUntil
+
+const RequestWaitMax = requestWaitMax
+
+// HoldLock holds the configuration directory's lock until the test ends, as
+// a command that writes no note does.
+func HoldLock(t testing.TB, dir string) {
+	t.Helper()
+	unlock, busy, err := tryLock(filepath.Join(dir, lockFile))
+	if err != nil || busy {
+		t.Fatalf("holding %s's lock: busy %v, %v", dir, busy, err)
+	}
+	t.Cleanup(unlock)
 }
 
 // SetEdgeDelay makes the client's first wait before retrying a proxy's

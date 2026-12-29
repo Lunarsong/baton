@@ -151,8 +151,8 @@ func appendHandler() core.Write[api.EntryAppendIn, appendTarget, api.EntryAppend
 					return nil, err
 				}
 				if p == nil && v.Target != "" && v.Target != b.Type {
-					p = problem.InvalidReference(fmt.Sprintf("Template %s makes a %s entry, and this one is a %s.", v.Key, v.Target, b.Type),
-						fmt.Sprintf("Send type %s, or name a template for a %s.", v.Target, b.Type))
+					p = problem.InvalidReference(fmt.Sprintf("Template %s makes %s entry, and this one is of type %s.", v.Key, core.Article(v.Target), b.Type),
+						fmt.Sprintf("Send type %s, or name a template for %s entries.", v.Target, b.Type))
 					p.Field = "template"
 				}
 				if p != nil {
@@ -461,7 +461,7 @@ func appendRules(c *core.Cmd, in *api.EntryAppendIn, t *appendTarget, v *core.Vi
 		v.Add(p)
 	}
 	if b.Type != api.EntryHandoff && workflow.Blank(b.Body) {
-		missing("body", fmt.Sprintf("A %s entry needs a body.", b.Type))
+		missing("body", fmt.Sprintf("%s entry needs a body.", core.CapitalArticle(b.Type)))
 	}
 	tf := typeFields[b.Type]
 	// assign_reason is the server's: only a client's own counts here.
@@ -473,15 +473,15 @@ func appendRules(c *core.Cmd, in *api.EntryAppendIn, t *appendTarget, v *core.Vi
 	set, filled := given(&sent, false), given(&sent, true)
 	for _, name := range set {
 		if !contains(tf.takes, name) {
-			missing("fields."+name, fmt.Sprintf("fields.%s is not a field of a %s entry.", name, b.Type))
+			missing("fields."+name, fmt.Sprintf("fields.%s is not a field of %s entry.", name, core.Article(b.Type)))
 		}
 	}
 	for _, name := range tf.needs {
 		switch {
 		case !contains(set, name):
-			missing("fields."+name, fmt.Sprintf("A %s entry needs fields.%s.", b.Type, name))
+			missing("fields."+name, fmt.Sprintf("%s entry needs fields.%s.", core.CapitalArticle(b.Type), name))
 		case !contains(filled, name):
-			missing("fields."+name, fmt.Sprintf("A %s entry needs fields.%s with something in it; white space and invisible characters are not enough.", b.Type, name))
+			missing("fields."+name, fmt.Sprintf("%s entry needs fields.%s with something in it; white space and invisible characters are not enough.", core.CapitalArticle(b.Type), name))
 		}
 	}
 	if w := t.fields.Work; w != nil && b.Type == api.EntryHandoff {
@@ -519,7 +519,7 @@ func appendRules(c *core.Cmd, in *api.EntryAppendIn, t *appendTarget, v *core.Vi
 		case t.target == nil:
 			unknown("fields.target", t.fields.Target)
 		case t.target.Type != api.EntryQuestion:
-			p := problem.InvalidReference(fmt.Sprintf("fields.target names %s, a %s entry; an answer answers a question.", t.target.ID, t.target.Type),
+			p := problem.InvalidReference(fmt.Sprintf("fields.target names %s, %s entry; an answer answers a question.", t.target.ID, core.Article(t.target.Type)),
 				"Name a question of this ticket: entry.list (GET /v1/tickets/"+key+"/entries?type=question&state=all) lists them.")
 			p.Field = "fields.target"
 			v.Add(p)

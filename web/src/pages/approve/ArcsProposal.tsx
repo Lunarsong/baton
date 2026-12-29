@@ -5,6 +5,7 @@
 // tick one or deny it. Once approved, each row says what the approval did
 // of its move. Only the card approves; nothing here does.
 import type { components } from '../../api/schema'
+import { uiText } from '../../lib/problem'
 import { Checkbox } from '../../ui/Check'
 import s from './Approve.module.css'
 
@@ -40,7 +41,7 @@ export function arcsOutcomeLine(given?: readonly ProposalArc[] | null): string |
   const skipped = arcs.filter((a) => a.outcome === 'skipped')
   if (skipped.length > 0) parts.push(`${firstThree(skipped.map((a) => `${a.key} left in ${a.from ?? 'its state'}`))} (unticked)`)
   const refused = arcs.filter((a) => a.outcome === 'refused')
-  if (refused.length > 0) parts.push(firstThree(refused.map((a) => `${a.key} not moved: ${a.detail || a.code}`), '; '))
+  if (refused.length > 0) parts.push(firstThree(refused.map((a) => `${a.key} not moved: ${uiText(a.detail) || a.code}`), '; '))
   return parts.join('; ')
 }
 
@@ -65,7 +66,7 @@ function decidedWords(a: ProposalArc): string {
     case 'skipped':
       return `Left in ${a.from ?? 'its state'}: unticked, so not moved to ${a.to}`
     case 'refused':
-      return `Not moved to ${a.to}: ${a.detail || a.code}`
+      return `Not moved to ${a.to}: ${uiText(a.detail) || a.code}`
   }
   return from
 }

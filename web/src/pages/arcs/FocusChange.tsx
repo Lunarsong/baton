@@ -45,7 +45,7 @@ import { arcKeys, readFocus, useAgentsNow, useArcs, useArcsLevel, useFocus, type
 import s from './FocusChange.module.css'
 import { ShapeThis, useShapeMove } from './ShapeThis'
 import { FocusProposal } from './FocusProposal'
-import { projectWords } from '../../lib/problem'
+import { projectWords, violationText } from '../../lib/problem'
 
 type S = components['schemas']
 
@@ -741,7 +741,7 @@ function FocusEditor({ ws, level, stored, arcs, labels, head }: { ws: string; le
                   <Alert tone="danger" testid="fc-problems" title={`${plural(problems.length, 'problem')} to fix before you ${saveWord.toLowerCase()}`}>
                     <ul>
                       {problems.map((v, i) => (
-                        <li key={i}>{projectWords(v.detail) || v.code}</li>
+                        <li key={i}>{violationText(v, true) || v.code}</li>
                       ))}
                     </ul>
                   </Alert>
@@ -750,7 +750,7 @@ function FocusEditor({ ws, level, stored, arcs, labels, head }: { ws: string; le
                   <Alert tone="warning" testid="fc-warnings" title="Worth a look">
                     <ul>
                       {warnings.map((v, i) => (
-                        <li key={i}>{projectWords(v.detail) || v.code}</li>
+                        <li key={i}>{violationText(v, true) || v.code}</li>
                       ))}
                     </ul>
                   </Alert>

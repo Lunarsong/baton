@@ -54,7 +54,7 @@ func Validate(f Focus, arcs map[string]ArcRef) (problems, warnings []problem.Vio
 		n += len(p.Except)
 	}
 	if n > MaxArcs {
-		problems = append(problems, problem.Violation{Code: ProblemTooManyArcs, Field: "focus",
+		problems = append(problems, problem.Violation{Code: ProblemTooManyArcs, Field: "focus", Count: n, Limit: MaxArcs,
 			Detail: fmt.Sprintf("The focus names %d arcs, counting each paused arc's exceptions; it names at most %d. Fix: take %d out of Next, Paused or the exceptions, then send it again.", n, MaxArcs, n-MaxArcs)})
 		return problems, nil
 	}
@@ -106,11 +106,11 @@ func Validate(f Focus, arcs map[string]ArcRef) (problems, warnings []problem.Vio
 		}
 	}
 	if max := NowMaxOf(f); len(f.Now) > max {
-		problems = append(problems, problem.Violation{Code: ProblemTooManyInNow, Field: "now",
+		problems = append(problems, problem.Violation{Code: ProblemTooManyInNow, Field: "now", Count: len(f.Now), Limit: max,
 			Detail: fmt.Sprintf("Now holds %d arcs; now_max is %d. Fix: move %d to Next, or raise now_max.", len(f.Now), max, len(f.Now)-max)})
 	}
 	if f.Capacity > 0 && minimums > f.Capacity {
-		problems = append(problems, problem.Violation{Code: ProblemMinimumsOverCapacity, Field: "now",
+		problems = append(problems, problem.Violation{Code: ProblemMinimumsOverCapacity, Field: "now", Count: minimums, Limit: f.Capacity,
 			Detail: fmt.Sprintf("Now's arcs keep at least %d agents between them; the capacity is %d. Fix: lower at least on an arc in Now.", minimums, f.Capacity)})
 	}
 	return problems, warnings

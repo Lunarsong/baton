@@ -4,14 +4,13 @@
 // unread when the page opens, the section opens with a notice saying how
 // many, from where and when; Change password is its primary, and That was
 // me reads the row, which clears the notice and the bell's dot.
-import { useEffect, useRef, useState } from 'react'
-import { useLocation } from 'react-router'
+import { useEffect, useState } from 'react'
 import { api, call } from '../../api/client'
 import { invalidate, useApi } from '../../api/useApi'
 import { ProblemNotice } from '../../components/ProblemNotice'
 import { Check, Close, Key, Warning } from '../../icons'
 import { cx } from '../../lib/cx'
-import { useNow } from '../../lib/hooks'
+import { useNamedSection, useNow } from '../../lib/hooks'
 import { readOne, type Notification } from '../../lib/notifications'
 import { recentSignIns, signInLine, signInNotice, SIGNIN_DAYS, unreadSigninRow, type SignIn } from '../../lib/security'
 import { Alert } from '../../ui/Alert'
@@ -23,7 +22,10 @@ import s from './Security.module.css'
 const BELL = 'notification.list'
 const PAGES = 5
 
-async function readSignins(): Promise<SignIn[]> {
+/** The account's sign-ins, read as useApi(SIGNINS, readSignins). */
+export const SIGNINS = 'me.signins'
+
+export async function readSignins(): Promise<SignIn[]> {
   const rows: SignIn[] = []
   const from = Date.now() - SIGNIN_DAYS * 86400_000
   let after: number | undefined
@@ -38,10 +40,9 @@ async function readSignins(): Promise<SignIn[]> {
 
 export function SignInActivity({ onChangePassword }: { onChangePassword: () => void }) {
   const now = useNow(60_000)
-  const q = useApi('me.signins', readSignins)
+  const q = useApi(SIGNINS, readSignins)
   const bell = useApi(BELL, () => call(() => api.GET('/v1/notifications')))
-  const { hash } = useLocation()
-  const ref = useRef<HTMLElement>(null)
+  const ref = useNamedSection('signins', !!q.data)
   // The row unread when the page opened: opening it from the bell reads it
   // on the way here, and the notice still opens the section.
   const [held, setHeld] = useState<Notification>()
@@ -51,9 +52,6 @@ export function SignInActivity({ onChangePassword }: { onChangePassword: () => v
   useEffect(() => {
     if (unread && !cleared.has(unread.id) && unread.id !== held?.id) setHeld(unread)
   }, [unread, cleared, held])
-  useEffect(() => {
-    if (hash === '#signins' && q.data) ref.current?.scrollIntoView({ block: 'start' })
-  }, [hash, q.data])
 
   const rows = recentSignIns(q.data ?? [], now)
   const notice = signInNotice(held, q.data ?? [], now)

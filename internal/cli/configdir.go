@@ -40,9 +40,9 @@ const (
 	// lockFile is locked by the commands that change session.json or
 	// credentials.json while they talk to the server.
 	lockFile = ".lock"
-	// lockNoteFile says why the lock's holder keeps it long, for the
-	// commands that wait: the lock file cannot be read on Windows while it
-	// is held.
+	// lockNoteFile says why the lock's holder keeps it long, and until when
+	// (lockNote), for the commands that wait: the lock file cannot be read on
+	// Windows while it is held.
 	lockNoteFile = ".lock-note"
 	// cfAccessFile holds this host's Cloudflare Access service token, for
 	// one https server: baton cf-access set writes it from standard input,
@@ -58,6 +58,29 @@ var guardDirLock = guard.Declare("cli_dir_lock",
 // configuration directory: longer than the two requests a start makes.
 var lockWait = 3 * requestTimeout
 
+// lockNote is the note of a holder that keeps the lock until a time: that
+// time, in RFC 3339, then why, one sentence, which reads as it stands too. A
+// command that is killed leaves its note, which says nothing true of a
+// later holder past that time.
+func lockNote(until time.Time, why string) []byte {
+	return fmt.Appendf(nil, "until %s, %s", until.Local().Format(time.RFC3339), why)
+}
+
+// lockWhy is what the lock's note says at now, its time as the clock here
+// shows it: "" without a note, and for one past its time or with none.
+func (d *configDir) lockWhy(now time.Time) string {
+	b, err := os.ReadFile(d.file(lockNoteFile))
+	if err != nil {
+		return ""
+	}
+	at, why, _ := strings.Cut(strings.TrimPrefix(string(b), "until "), ", ")
+	until, err := time.Parse(time.RFC3339, at)
+	if err != nil || !now.Before(until) {
+		return ""
+	}
+	return "until " + until.Local().Format("15:04:05") + ", " + why
+}
+
 // lock takes the configuration directory's lock, waiting up to lockWait
 // while another baton command holds it, so that two commands never both
 // find no session held and each start one, the second's token written over
@@ -65,7 +88,7 @@ var lockWait = 3 * requestTimeout
 // cli-concurrent-starts-orphan). session start, session end and enroll
 // hold it from reading what the directory holds until they have written
 // what the server answered. A wait is said on standard error: at once with
-// the holder's note, and without one after a second.
+// the holder's note (lockWhy), and without one after a second.
 func (d *configDir) lock() (unlock func(), err error) {
 	if guardDirLock.Off() {
 		return func() {}, nil
@@ -81,8 +104,7 @@ func (d *configDir) lock() (unlock func(), err error) {
 			_ = d.remove(lockNoteFile)
 			return unlock, nil
 		}
-		note, _ := os.ReadFile(d.file(lockNoteFile))
-		why := string(note)
+		why := d.lockWhy(time.Now())
 		if why == "" && said == "" && time.Since(began) > time.Second {
 			why = "another baton command is using it."
 		}

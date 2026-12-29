@@ -27385,11 +27385,21 @@
           "code": {
             "type": "string"
           },
+          "count": {
+            "description": "A focus's too_many_arcs, too_many_in_now or minimums_over_capacity: how many the focus has",
+            "format": "int64",
+            "type": "integer"
+          },
           "detail": {
             "type": "string"
           },
           "field": {
             "type": "string"
+          },
+          "limit": {
+            "description": "Beside count: the most it may have",
+            "format": "int64",
+            "type": "integer"
           },
           "one_of": {
             "description": "A field of a state's required_one_of sets: each set's missing fields, each named as field is (fields.\u003cname\u003e; in handoff.write, transition.fields.\u003cname\u003e); every field of one set is enough",
