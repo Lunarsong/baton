@@ -389,6 +389,8 @@ fail postgres pictures_not_in_options_warning ./internal/decision TestPicturesNo
 fail sqlite pictures_not_in_options_told ./internal/decision TestPicturesNotInOptionsTold
 fail postgres pictures_not_in_options_told ./internal/decision TestPicturesNotInOptionsTold
 fail none pictures_not_in_options_asks ./internal/decision TestPicturesNotInOptionsAsks
+fail sqlite pictures_not_in_decision_call ./internal/decision TestPicturesNotInDecision
+fail postgres pictures_not_in_decision_call ./internal/decision TestPicturesNotInDecision
 
 # A coordinator never answers a decision it raised, and answers a kind
 # naming roles it holds none of only under pass_roles (design section 5;

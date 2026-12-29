@@ -20,14 +20,18 @@ import (
 // another decision that still shows them (BAT-229), or when its question,
 // context or options say "attached", "screenshot" or "see the ticket" and
 // it cites no picture. The warning lists each picture with the line that
-// cites it in the context and the entry for an option's images. With
-// agent_checks refuse it is refused, 422, with the same fix.
+// cites it in the context and the entry for an option's images, with the
+// decision.amend that does either, in 1 KB. With agent_checks refuse it is
+// refused, 422, with the same fix but that call: nothing is stored.
 
 var guardPicturesNotInDecision = guard.Declare("pictures_not_in_decision_warning",
 	"an agent's decision that leaves out the pictures it attached in the last 6 hours, or says attached with none cited, carries no pictures_not_in_decision warning")
 
 var guardPicturesShownElsewhere = guard.Declare("pictures_shown_elsewhere",
 	"an agent's second decision about a ticket is told to cite the pictures the first one shows")
+
+var guardPicturesCall = guard.Declare("pictures_not_in_decision_call",
+	"a kept pictures_not_in_decision does not say the decision.amend that shows the pictures")
 
 // picturesWindow is how far back an agent's pictures on an about-ticket
 // count, in milliseconds.
@@ -118,35 +122,57 @@ func picturesNotInDecision(c *core.Cmd, d *row) ([]problem.Violation, error) {
 		}
 		lead = fmt.Sprintf("The decision says %q but cites no picture, so the person answering sees none.", said)
 		if len(left) == 0 {
-			lead += " Attach each picture to a ticket it is about, then cite it in the context or an option's images."
+			lead += " Attach each picture to a ticket it is about, then cite it in the context or an option's images"
 		}
 	}
+	// Kept, it says the call that does it (BAT-309). Refused, nothing is
+	// stored: the fix is to send the write again.
+	var call string
+	refuse, err := ticket.AgentChecksRefuse(c)
+	if err != nil {
+		return nil, err
+	}
+	if !refuse && !guardPicturesCall.Off() {
+		call = fmt.Sprintf(" with decision.amend on %s, expected_version %d (send every option again)", d.Key(), d.Version)
+	}
+	warn := func(detail string) []problem.Violation {
+		return []problem.Violation{{Code: problem.CodePicturesNotInDecision, Field: "fields.context", Detail: detail}}
+	}
+	if len(left) == 0 {
+		return warn(lead + call + "."), nil
+	}
+	for n := min(len(left), picturesListed); ; n-- {
+		if out := warn(lead + picturesLines(left, n, call)); n == 1 || core.EncodedLen(out) <= ticket.AgentWarningsBudget {
+			return out, nil
+		}
+	}
+}
+
+// picturesLines are the warning's words on the pictures left out: how to
+// show one, call its decision.amend or "", the cite lines of the first n,
+// and how many more there are.
+func picturesLines(left [][3]string, n int, call string) string {
 	var b strings.Builder
-	b.WriteString(lead)
-	if len(left) > 0 {
-		first := left[0]
-		name, _ := core.CutRunes(first[1], pictureNameMax)
-		fmt.Fprintf(&b, " Write each one's line in the context, or add it to an option's images as %s:", ticket.ImageEntry(first[0], name))
-	}
-	var rest []string
-	for i, p := range left {
-		if i >= picturesListed {
-			if !slices.Contains(rest, p[2]) {
-				rest = append(rest, p[2])
-			}
-			continue
-		}
+	first := left[0]
+	name, _ := core.CutRunes(first[1], pictureNameMax)
+	fmt.Fprintf(&b, " Write each one's line in the context, or add it to an option's images as %s%s:", ticket.ImageEntry(first[0], name), call)
+	for _, p := range left[:n] {
 		name, _ := core.CutRunes(p[1], pictureNameMax)
 		fmt.Fprintf(&b, " %s", api.AttachmentCite(name, p[0]))
 	}
-	switch {
-	case len(rest) == 1 && len(left) == picturesListed+1:
+	var rest []string
+	for _, p := range left[n:] {
+		if !slices.Contains(rest, p[2]) {
+			rest = append(rest, p[2])
+		}
+	}
+	switch more := len(left) - n; {
+	case len(rest) == 1 && more == 1:
 		fmt.Fprintf(&b, " And 1 more: baton call attachment.list key=%s lists it.", rest[0])
 	case len(rest) == 1:
-		fmt.Fprintf(&b, " And %d more: baton call attachment.list key=%s lists them.", len(left)-picturesListed, rest[0])
+		fmt.Fprintf(&b, " And %d more: baton call attachment.list key=%s lists them.", more, rest[0])
 	case len(rest) > 1:
-		fmt.Fprintf(&b, " And %d more, on %d tickets: baton call attachment.list key=%s lists those on the first.",
-			len(left)-picturesListed, len(rest), rest[0])
+		fmt.Fprintf(&b, " And %d more, on %d tickets: baton call attachment.list key=%s lists those on the first.", more, len(rest), rest[0])
 	}
-	return []problem.Violation{{Code: problem.CodePicturesNotInDecision, Field: "fields.context", Detail: b.String()}}, nil
+	return b.String()
 }

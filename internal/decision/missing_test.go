@@ -2,6 +2,7 @@ package decision_test
 
 import (
 	"context"
+	"fmt"
 	"net/http"
 	"strings"
 	"testing"
@@ -54,6 +55,33 @@ func TestPicturesNotInDecision(t *testing.T) {
 		}
 		if d := missing(out.Warnings); !strings.Contains(d, "The decision does not cite the picture you attached to a ticket it is about") {
 			t.Errorf("one picture left out: %q; want it named in the singular", d)
+		}
+		// It says the call too, which works as it is written, also when the
+		// text names the picture's file (BAT-309; guard
+		// pictures_not_in_decision_call). An amendment that leaves the
+		// picture out says it again, at the version it has then.
+		if _, err := w.Store().W.ExecContext(context.Background(), "UPDATE attachment SET filename = 'panel-b.png' WHERE id = ?", fresh); err != nil {
+			t.Fatal(err)
+		}
+		out = w.raise(w.impl, w.request("", "role:owner", nil, body{"about": []string{pa7}, "context": "Panel B is panel-b.png."}))
+		call := func(version int64) string {
+			return fmt.Sprintf("decision.amend on %s, expected_version %d (send every option again)", out.Decision.Key, version)
+		}
+		if d := missing(out.Warnings); !strings.Contains(d, call(out.Decision.Version)) || unshown(t, out.Warnings) != "" {
+			t.Errorf("a decision that names the picture's file: %+v; want one warning, saying %q", out.Warnings, call(out.Decision.Version))
+		}
+		var amended api.DecisionAmendOut
+		w.impl.Call("decision.amend", apitest.P{"key": out.Decision.Key}, body{"expected_version": out.Decision.Version, "fields": body{"urgency": "high"}}).
+			WantStatus(t, http.StatusOK).JSON(t, &amended)
+		d := missing(amended.Warnings)
+		if amended.Decision.Version == out.Decision.Version || !strings.Contains(d, call(amended.Decision.Version)) {
+			t.Fatalf("an amendment that leaves the picture out: %q; want it to say %q", d, call(amended.Decision.Version))
+		}
+		entry := entriesIn(t, d)
+		w.impl.Call("decision.amend", apitest.P{"key": out.Decision.Key}, body{"expected_version": amended.Decision.Version,
+			"options": pictureOptions([]body{{"image": entry[0].Image, "caption": entry[0].Caption}}, nil)}).WantStatus(t, http.StatusOK).JSON(t, &amended)
+		if got := w.get(w.lead, out.Decision.Key).Options; len(got[0].Images) != 1 || got[0].Images[0].Image != "attachment:"+fresh || missing(amended.Warnings) != "" {
+			t.Errorf("after the call it names: options %+v, warnings %+v; want %s in the first and no more of it", got, amended.Warnings, fresh)
 		}
 		out = w.raise(w.impl, w.request("", "role:owner", nil, body{"about": []string{pa7}, "context": "Now: ![The receipt](attachment:" + fresh + ")"}))
 		if d := missing(out.Warnings); d != "" {
@@ -205,6 +233,9 @@ func TestPicturesNotInDecisionRefused(t *testing.T) {
 		p := wantRefusal(t, "pictures left out", w.tryRaise(w.impl, ask()), http.StatusUnprocessableEntity, problem.CodePicturesNotInDecision)
 		if len(p.Violations) != 1 || !strings.Contains(p.Violations[0].Detail, first) {
 			t.Errorf("the refusal's violations %+v; want the warning naming %s", p.Violations, first)
+		}
+		if strings.Contains(p.Violations[0].Detail, "decision.amend") {
+			t.Errorf("the refusal %q names a decision that is not kept", p.Violations[0].Detail)
 		}
 		if n, c := w.count("SELECT COUNT(*) FROM decision"), w.count("SELECT COUNT(*) FROM agent_check"); n != decisions || c != 0 {
 			t.Errorf("after the refusal: %d decisions, want %d; %d agent checks, want none", n, decisions, c)

@@ -81,7 +81,8 @@ func entriesIn(t *testing.T, detail string) []api.DecisionImage {
 // person's, whose question, context or options name the file of a picture
 // on a ticket it blocks or is about, with images in no option, is kept with
 // one pictures_not_in_options on options: the file, its ticket, and the
-// decision.amend that shows it, which works as it is written. It is no
+// decision.amend that shows it, which works as it is written; so is a
+// decision.amend that leaves one so. It is no
 // agent check: agent_checks refuse keeps the decision and records nothing.
 // Only a live picture on the decision's own tickets counts, by its whole
 // name, the newest of a name. Guard pictures_not_in_options_warning.
@@ -115,6 +116,23 @@ func TestPicturesNotInOptions(t *testing.T) {
 			"options": pictureOptions([]body{{"image": entry[0].Image, "caption": entry[0].Caption}}, nil)}).WantStatus(t, http.StatusOK)
 		if got := w.get(w.lead, out.Decision.Key).Options; len(got) < 2 || len(got[0].Images) != 1 || got[0].Images[0].Image != "attachment:"+receipt {
 			t.Errorf("after the amendment the options are %+v; want %s in the first", got, receipt)
+		}
+		// An amendment that leaves a named file in no option is told too, at
+		// the version it has then; one that shows it is not.
+		plainAsk := w.raise(w.impl, w.request("", "role:owner", []string{tk}, body{"context": "The receipt rounds per line now."}))
+		amend := func(version int64, more body) api.DecisionAmendOut {
+			t.Helper()
+			more["expected_version"] = version
+			var out api.DecisionAmendOut
+			w.impl.Call("decision.amend", apitest.P{"key": plainAsk.Decision.Key}, more).WantStatus(t, http.StatusOK).JSON(t, &out)
+			return out
+		}
+		named := amend(plainAsk.Decision.Version, body{"question": "Does the receipt look as in receipt-new.png?"})
+		if d := unshown(t, named.Warnings); !strings.Contains(d, fmt.Sprintf("decision.amend on %s with expected_version %d ", plainAsk.Decision.Key, named.Decision.Version)) || !strings.Contains(d, receipt) {
+			t.Errorf("an amendment that names the file: %q; want %s and version %d", d, receipt, named.Decision.Version)
+		}
+		if d := unshown(t, amend(named.Decision.Version, body{"options": pictureOptions([]body{{"image": entry[0].Image, "caption": entry[0].Caption}}, nil)}).Warnings); d != "" {
+			t.Errorf("an amendment that shows the picture: %q; want no warning", d)
 		}
 		if n := w.count("SELECT COUNT(*) FROM agent_check"); n != 0 {
 			t.Errorf("%d agent checks recorded; want none", n)

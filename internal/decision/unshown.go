@@ -15,9 +15,10 @@ import (
 	"baton/internal/ticket"
 )
 
-// Pictures named, not shown (BAT-309). A decision.raise, a person's or an
-// agent's, whose question, context or options name the file of a picture
-// on a ticket it blocks or is about, while no option has images, answers
+// Pictures named, not shown (BAT-309). A decision.raise or decision.amend,
+// a person's or an agent's, that leaves a question, context or options that
+// name the file of a picture on a ticket the decision blocks or is about,
+// while no option has images, answers
 // with one pictures_not_in_options warning on options: the file, and the
 // decision.amend that puts it into an option, with the entry for its
 // images. A picture the decision cites, or that another warning of the same
