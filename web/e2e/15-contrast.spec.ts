@@ -12,12 +12,11 @@ import { agentOn, want } from './support/api'
 import { askToEnrol } from './support/approve'
 import { answer, LINT_TEXT, queueItems, raise, undoWindow } from './support/decision'
 import { boardReady, expect, test } from './support/fixtures'
+import { settled } from './support/settled'
 import { LOOKS, lookName, pickMove, setLook } from './support/ticket'
 
 async function contrast(page: Page, what: string, atLeast = 10) {
-  // A control that has just changed eases into its colours (the kit's
-  // transitions): the colours are read once they have settled.
-  await page.waitForFunction(() => document.getAnimations().every((a) => !(a instanceof CSSTransition) || a.playState !== 'running'))
+  await settled(page)
   const r = await new AxeBuilder({ page }).withRules(['color-contrast']).analyze()
   const found = r.violations.flatMap((v) => v.nodes.map((n) => `${what}: ${n.target.join(' ')}: ${n.failureSummary?.replace(/\s+/g, ' ')}`))
   expect(found, `${what}: colour contrast`).toEqual([])
