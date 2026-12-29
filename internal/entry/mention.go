@@ -35,6 +35,9 @@ const UnknownMentionCode = ticket.UnknownMentionCode
 type mentioned struct {
 	handles, ids []string
 	unknown      []string
+	// able are those of them who can write, whom a question that names no
+	// one goes to.
+	able []recipient
 }
 
 // mentionsOf reads body's mentions against the workspace's members.
@@ -48,19 +51,23 @@ func mentionsOf(c *core.Cmd, body string) (*mentioned, error) {
 	for _, h := range handles {
 		args = append(args, h)
 	}
-	rows, err := c.Q.QueryContext(c.Ctx, `SELECT p.handle, p.id FROM membership m JOIN actor p ON p.id = m.actor_id
+	rows, err := c.Q.QueryContext(c.Ctx, `SELECT p.handle, p.id, CASE WHEN p.disabled_at IS NULL AND m.access <> 'viewer' THEN 1 ELSE 0 END,
+		CASE WHEN p.kind = 'human' THEN 1 ELSE 0 END FROM membership m JOIN actor p ON p.id = m.actor_id
 		WHERE m.workspace_id = ? AND p.handle IN (?`+strings.Repeat(", ?", len(handles)-1)+`)`, args...)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	ids := map[string]string{}
+	ids, writers := map[string]string{}, map[string]recipient{}
 	for rows.Next() {
 		var h, id string
-		if err := rows.Scan(&h, &id); err != nil {
+		var able, human bool
+		if err := rows.Scan(&h, &id, &able, &human); err != nil {
 			return nil, err
 		}
-		ids[h] = id
+		if ids[h] = id; able {
+			writers[h] = recipient{id: id, handle: h, human: human}
+		}
 	}
 	if err := rows.Err(); err != nil {
 		return nil, err
@@ -71,6 +78,9 @@ func mentionsOf(c *core.Cmd, body string) (*mentioned, error) {
 			out.unknown = append(out.unknown, h)
 		case id != c.Actor.ID:
 			out.handles, out.ids = append(out.handles, h), append(out.ids, id)
+			if r, ok := writers[h]; ok {
+				out.able = append(out.able, r)
+			}
 		}
 	}
 	return out, nil

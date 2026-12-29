@@ -52,13 +52,16 @@ func needsOf(to string) []string {
 // any writer; decline, the finding's author, a human, or a role
 // grants.finding_decline names; withdraw, the author; supersede, the author
 // or a human; answered, the asker or the one asked (D60 B): the addressee,
-// a holder of its role, or a human for any_human.
+// a holder of its role, or a human for any_human, and any writer for a
+// question that names no one, as any writer's answer closes it.
 func whoCanMove(to, author, addressee string, cfg *workflow.Config) problem.WhoCan {
 	switch to {
 	case api.EntryAnswered:
 		w := problem.WhoCan{Actors: []string{author}}
 		switch {
-		case guardAnsweredByAsked.Off() || addressee == "":
+		case guardAnsweredByAsked.Off() || addressee == "" && guardUnnamedMarked.Off():
+		case addressee == "":
+			return problem.WhoCan{Access: []string{"admin", "member", "agent"}, Actors: []string{}}
 		case addressee == "any_human":
 			w.Kind = core.KindHuman
 		case strings.HasPrefix(addressee, "role:"):
@@ -83,11 +86,13 @@ func whoCanMove(to, author, addressee string, cfg *workflow.Config) problem.WhoC
 
 // askedOf says whether a is the one a question asks (D60 B): its addressee
 // by handle, a holder of its role, or any human for any_human, which a
-// coordinator answers for people while the questions power is on.
-func askedOf(c *core.Cmd, a *core.Actor, addressee string, cfg *workflow.Config) (bool, error) {
+// coordinator answers for people while the questions power is on; one that
+// names no one asks whoever may answer it (mayAnswerUnnamed), whoever it
+// goes to.
+func askedOf(c *core.Cmd, a *core.Actor, author, addressee string, cfg *workflow.Config) (bool, error) {
 	switch {
 	case addressee == "":
-		return false, nil
+		return mayAnswerUnnamed(a, author) && !guardUnnamedMarked.Off(), nil
 	case addressee == "any_human":
 		return a.Kind == core.KindHuman || cfg != nil && !guardCoordQuestions.Off() && c.ActsForPeople(cfg, workflow.PowerQuestions), nil
 	case strings.HasPrefix(addressee, "role:"):
@@ -263,7 +268,7 @@ func setStateHandler() core.Write[api.EntrySetStateIn, setTarget, api.EntrySetSt
 				ok = mine
 				if !ok && !guardAnsweredByAsked.Off() {
 					var err error
-					if ok, err = askedOf(c, a, t.e.Addressee, t.cfg); err != nil {
+					if ok, err = askedOf(c, a, t.e.AuthorID, t.e.Addressee, t.cfg); err != nil {
 						return err
 					}
 				}
@@ -323,7 +328,7 @@ func setStateHandler() core.Write[api.EntrySetStateIn, setTarget, api.EntrySetSt
 			}
 			if b.State == api.EntryOpen {
 				var err error
-				if audience, err = reopenedAudience(c, e.Type, e.Addressee); err != nil {
+				if audience, err = reopenedAudience(c, e, &pl); err != nil {
 					return nil, err
 				}
 			}

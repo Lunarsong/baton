@@ -58,7 +58,7 @@ func questionTarget(c *core.Cmd, id string) (string, error) {
 		return "", problem.InvalidReference(fmt.Sprintf("Question %s is %s already; only an open question can be waited on.", id, e.State),
 			"Nothing to wait on: entry.get names how it closed.")
 	case e.Addressee == "":
-		return "", problem.InvalidReference(fmt.Sprintf("Question %s names no addressee, so no one owes its answer.", id),
+		return "", problem.InvalidReference(fmt.Sprintf("Question %s names no addressee, so who owes its answer may change.", id),
 			"Address the question first: ask it again with fields.addressee, then wait on that one.")
 	}
 	return e.ID, nil
@@ -123,12 +123,15 @@ func questionMoved(c *core.Cmd, questionID, to string, seq int64) error {
 }
 
 // appendAudience addresses an entry beyond its ticket's assignees (A9): a
-// question to its addressee (an actor, a role or any_human), and an answer
-// to the question's asker.
+// question to its addressee (an actor, a role or any_human), or, when it
+// names no one, to the coordinators it goes to (unnamedAudience), and an
+// answer to the question's asker.
 func appendAudience(c *core.Cmd, typ string, t *appendTarget) ([]string, error) {
 	switch {
 	case typ == api.EntryQuestion && t.fields.Addressee != "":
 		return partyOf(c, t.fields.Addressee)
+	case typ == api.EntryQuestion:
+		return unnamedAudience(t.asks), nil
 	case typ == api.EntryAnswer && t.target != nil && t.target.Type == api.EntryQuestion && t.target.AuthorID != "":
 		return []string{core.AudienceActor + t.target.AuthorID}, nil
 	}
@@ -141,11 +144,20 @@ var guardReopenedAudience = guard.Declare("reopened_audience",
 // reopenedAudience is whom an entry open again is told to: for a question
 // the one it is asked of, as when it was asked (appendAudience), but not
 // the one who opens it again.
-func reopenedAudience(c *core.Cmd, typ, addressee string) ([]string, error) {
-	if typ != api.EntryQuestion || addressee == "" || guardReopenedAudience.Off() {
+func reopenedAudience(c *core.Cmd, e *entry, pl *stateSetPayload) ([]string, error) {
+	if e.Type != api.EntryQuestion || guardReopenedAudience.Off() {
 		return nil, nil
 	}
-	to, err := partyOf(c, addressee)
+	if e.Addressee == "" {
+		x := &openQuestion{ws: c.WS, id: e.ID, ticketID: e.TicketID, author: e.AuthorID, authorKind: e.AuthorKind}
+		if err := unnamed(c.Ctx, c.Q, []*openQuestion{x}); err != nil {
+			return nil, err
+		}
+		x.to = slices.DeleteFunc(x.to, func(r recipient) bool { return r.id == c.Actor.ID })
+		pl.GoesTo = x.coordinators()
+		return unnamedAudience(x), nil
+	}
+	to, err := partyOf(c, e.Addressee)
 	if err != nil || slices.Contains(to, core.AudienceActor+c.Actor.ID) {
 		return nil, err
 	}

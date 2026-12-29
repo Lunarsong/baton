@@ -18,8 +18,9 @@ import (
 // choices_as_question warning on body, whose fix raises a decision asking
 // the question's addressee about the ticket, blocking nothing, then
 // withdraws the question. A question for open information, one whose choice is only in
-// code, a quote or a web address, one to an agent or to a role no person
-// holds, and a person's question are not warned. agent_check.counts counts
+// code, a quote or a web address, one to an agent, to a role no person
+// holds or to no one, which went to the coordinator, and a person's question
+// are not warned. agent_check.counts counts
 // each under asks. With agent_checks refuse the question is refused, 422
 // choices_as_question with the fix but no withdrawal, and nothing is
 // stored. Guards: choices_as_question_warning, agent_checks_agents_only,
@@ -56,7 +57,7 @@ func TestAgentQuestionOffersChoices(t *testing.T) {
 			{"alice", "Which rounding should the cart use?\n\n1. Per line\n2. Per cart"},
 			{"any_human", "Should the receipt round per line or per cart?"},
 			{"role:reviewer", "The cart, the receipt and the export are renamed. Yes to all?"},
-			{"", "The receipt can show the line totals, the cart total, or both. Which do you prefer?"},
+			{"", "@alice the receipt can show the line totals, the cart total, or both. Which do you prefer?"},
 		} {
 			out := ask(impl, c.to, c.text)
 			vs := choices(out.Warnings)
@@ -91,6 +92,7 @@ func TestAgentQuestionOffersChoices(t *testing.T) {
 			{impl, "alice", "Is https://example.com/round-or-cart the page you meant?"},
 			{impl, "coord-1", "Should the cart round per line or per cart?"},
 			{impl, "role:coordinator", "Should the cart round per line or per cart?"},
+			{impl, "", "Should the cart round per line or per cart?"},
 			{alice, "rev", "Should the cart round per line or per cart?"},
 		} {
 			if vs := choices(ask(c.by, c.to, c.text).Warnings); len(vs) != 0 {

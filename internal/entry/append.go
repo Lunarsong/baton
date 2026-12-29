@@ -107,6 +107,8 @@ type appendTarget struct {
 	// its writer (satisfies.go).
 	satisfies []satisfied
 	awaited   []wait.Awaited
+	// asks is a question that names no one, with whom it goes to (unnamed).
+	asks *openQuestion
 }
 
 func appendHandler() core.Write[api.EntryAppendIn, appendTarget, api.EntryAppendOut] {
@@ -364,7 +366,7 @@ func answerCloses(c *core.Cmd, q *entry, cfg *workflow.Config) (bool, error) {
 	}
 	switch {
 	case q.Addressee == "":
-		return a.ID != q.AuthorID, nil
+		return mayAnswerUnnamed(a, q.AuthorID), nil
 	case q.Addressee == "any_human":
 		return a.Kind == core.KindHuman || cfg != nil && !guardCoordQuestions.Off() && c.ActsForPeople(cfg, workflow.PowerQuestions), nil
 	case strings.HasPrefix(q.Addressee, "role:"):
@@ -588,6 +590,17 @@ func appendApply(c *core.Cmd, in *api.EntryAppendIn, t *appendTarget) (*api.Entr
 		return nil, err
 	}
 	pl.Mentions = ment.handles
+	if b.Type == api.EntryQuestion && t.fields.Addressee == "" {
+		t.asks = &openQuestion{ws: c.WS, id: id, ticketID: t.ref.ID, author: c.Actor.ID, authorKind: c.Actor.Kind,
+			responsible: c.Actor.Responsible, responsibleHandle: c.Actor.Responsible}
+		if c.Actor.Kind == core.KindAgent && !guardUnnamedMentioned.Off() {
+			t.asks.send(api.AskedMentioned, ment.able...)
+		}
+		if err := unnamed(c.Ctx, c.Q, []*openQuestion{t.asks}); err != nil {
+			return nil, err
+		}
+		pl.GoesTo = t.asks.coordinators()
+	}
 	var no int64
 	if b.Type == api.EntryFinding {
 		no = t.next
@@ -702,6 +715,9 @@ func appendApply(c *core.Cmd, in *api.EntryAppendIn, t *appendTarget) (*api.Entr
 	}
 	out := &api.EntryAppendOut{Entry: api.EntryRef{ID: id, Type: b.Type, State: state, Version: 1, QuestionState: qstate}, EventSeq: seq,
 		Marks: marks, Assigned: t.assigned}
+	if t.asks != nil && c.Actor.Kind == core.KindAgent {
+		out.WentTo = wentTo(t.asks)
+	}
 	if no > 0 {
 		out.Entry.Number = pl.Number
 	}
@@ -788,8 +804,9 @@ func appendApply(c *core.Cmd, in *api.EntryAppendIn, t *appendTarget) (*api.Entr
 	// A handle that names no member is kept as text, with a warning.
 	// An agent's question that offers a person choices is kept with a
 	// warning giving the decision.raise that asks it where people choose,
-	// or refused where the workspace refuses it (BAT-227).
-	if b.Type == api.EntryQuestion {
+	// or refused where the workspace refuses it (BAT-227). One that names
+	// no one and went to agents offers a person none.
+	if b.Type == api.EntryQuestion && (t.asks == nil || t.asks.toPerson()) {
 		addr := t.fields.Addressee
 		if t.assigned != nil && guardAssignBeforeChoices.Off() {
 			addr = ""

@@ -279,3 +279,17 @@ fail sqlite sort_steps_place ./internal/entry TestSortStepsPlace
 fail postgres sort_steps_place ./internal/entry TestSortStepsPlace
 fail sqlite sort_steps_once ./internal/entry TestSortStepsOnce
 fail postgres sort_steps_once ./internal/entry TestSortStepsOnce
+
+# A question an agent asks with no addressee goes to those it mentions,
+# else to the coordinators that can be reached, else to a person; anyone
+# but its asker marks it answered, and a coordinator is woken (BAT-310).
+fail sqlite unnamed_mentioned ./internal/entry TestUnnamedQuestionGoesTo
+fail postgres unnamed_mentioned ./internal/entry TestUnnamedQuestionGoesTo
+fail sqlite unnamed_coordinator ./internal/entry TestUnnamedQuestionGoesTo
+fail postgres unnamed_coordinator ./internal/entry TestUnnamedQuestionGoesTo
+fail sqlite unnamed_reach ./internal/entry TestUnnamedQuestionGoesTo
+fail postgres unnamed_reach ./internal/entry TestUnnamedQuestionGoesTo
+fail sqlite unnamed_marked ./internal/entry TestUnnamedQuestionMarkedAnswered
+fail postgres unnamed_marked ./internal/entry TestUnnamedQuestionMarkedAnswered
+fail sqlite unnamed_audience ./internal/entry TestUnnamedQuestionTold
+fail postgres unnamed_audience ./internal/entry TestUnnamedQuestionTold

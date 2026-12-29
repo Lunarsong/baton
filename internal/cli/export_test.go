@@ -246,3 +246,6 @@ func SetUploadTimeout(t testing.TB, d time.Duration) {
 	uploadTimeout = d
 	t.Cleanup(func() { uploadTimeout = old })
 }
+
+// OwedWords is what baton needs says of a row that waits on its reader.
+var OwedWords = owedWords

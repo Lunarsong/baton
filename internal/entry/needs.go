@@ -45,13 +45,12 @@ type openQuestion struct {
 	passedTo                                 string // the person a question to an agent was sent on to, by id (R481)
 	passedAt                                 int64
 	createdAt, createdSeq                    int64
-	assignees                                []questionMember // of the ticket of one with no addressee alone
-}
-
-// questionMember is one of a ticket's assignees, as who answers reads it.
-type questionMember struct {
-	id, kind, access string
-	disabled         bool
+	// to and why are, of one that names no one alone, whom it goes to and
+	// why, an api.Asked* reason (unnamed); responsibleHandle names
+	// responsible.
+	to                []recipient
+	why               string
+	responsibleHandle string
 }
 
 // questionParty is the member an owed read asks about, in one workspace.
@@ -81,10 +80,7 @@ func ActingRoles(a *core.Actor) map[int64]string {
 // agent holds, its session answers for the one it acts in, as answerCloses
 // has it: authority goes by the acting role, so the role shown is the role
 // used (docs/phase-1/design.md, section 6); and none an agent asked waits
-// on itself. One with no
-// addressee goes to the ticket's person assignees other than the asker,
-// and with none, to the asking agent's responsible human, or, when a person
-// asked, to any human other than the asker (ruling 29).
+// on itself. One with no addressee goes to whom unnamed finds.
 func Owed(ctx context.Context, q store.Queryer, p api.Party, dir api.OwedDir, after api.OwedCursor, limit int) ([]api.OwedRow, error) {
 	list, err := openIn(ctx, q, p.Workspaces, nil)
 	if err != nil {
@@ -143,6 +139,7 @@ type Waiting struct {
 	ID, Ticket string
 	By         string // the asker's handle
 	Addressee  string
+	Why        string // whom one that names no one goes to, an api.Asked* reason
 	Body       string
 	At         int64
 	ForPeople  bool // asked of any_human, which it answers for people
@@ -151,8 +148,9 @@ type Waiting struct {
 // WaitingOn lists, oldest first, workspace ws's open questions that wait on
 // actor a: those Owed's dir by gives it, and for an agent those
 // CoordinatorOwed does (ForPeople), under cfg, ws's config in force. It
-// reads three statements however many questions are open: no question's
-// waits and no newest entry, which Owed's rows show and the digest does not.
+// reads three statements however many questions are open, and unnamed's when
+// some name no one: no question's waits and no newest entry, which Owed's
+// rows show and the digest does not.
 func WaitingOn(ctx context.Context, q store.Queryer, ws int64, a *core.Actor, cfg *workflow.Config) ([]Waiting, error) {
 	list, err := openIn(ctx, q, []int64{ws}, nil)
 	if err != nil || len(list) == 0 {
@@ -178,7 +176,7 @@ func WaitingOn(ctx context.Context, q store.Queryer, ws int64, a *core.Actor, cf
 		if !mine && !(coordinates && forPeople(x, a)) {
 			continue
 		}
-		out = append(out, Waiting{ID: x.id, Ticket: x.ticketKey, By: x.authorHandle, Addressee: x.addressee, Body: x.body,
+		out = append(out, Waiting{ID: x.id, Ticket: x.ticketKey, By: x.authorHandle, Addressee: x.addressee, Why: x.why, Body: x.body,
 			At: x.createdAt, ForPeople: !mine})
 	}
 	return out, nil
@@ -204,24 +202,7 @@ func answers(x openQuestion, p api.Party, me questionParty) bool {
 	}
 	switch {
 	case x.addressee == "":
-		var people []string
-		for _, a := range x.assignees {
-			if a.kind == core.KindHuman && !a.disabled && a.access != "viewer" && a.id != x.author {
-				people = append(people, a.id)
-			}
-		}
-		switch {
-		case len(people) > 0:
-			for _, id := range people {
-				if id == me.id {
-					return true
-				}
-			}
-			return false
-		case x.authorKind == core.KindAgent && x.responsible != "":
-			return me.id == x.responsible
-		}
-		return human && me.id != x.author
+		return x.goesTo(me)
 	case x.addressee == core.AudienceAnyHuman:
 		return human && me.id != x.author
 	case strings.HasPrefix(x.addressee, core.AudienceRole):
@@ -301,8 +282,9 @@ func AnswersOf(ctx context.Context, q store.Queryer, ws int64, a *core.Actor, en
 }
 
 // openIn lists the open questions of the workspaces, or of those the ones
-// named by id when any are, each with its ticket's key and assignees and its
-// asker, a workspace's oldest first: needs orders them over workspaces. One
+// named by id when any are, each with its ticket's key, its asker and, when
+// it names no one, whom it goes to, a workspace's oldest first: needs orders
+// them over workspaces. One
 // statement reads them for every workspace: entry_type_state, which finds
 // them, has no workspace, so one a workspace would walk them all each time.
 func openIn(ctx context.Context, q store.Queryer, spaces []int64, only []string) ([]openQuestion, error) {
@@ -323,12 +305,13 @@ func openIn(ctx context.Context, q store.Queryer, spaces []int64, only []string)
 		}
 	}
 	rows, err := q.QueryContext(ctx, `SELECT e.workspace_id, e.id, e.ticket_id, w.key, t.number, e.body, COALESCE(e.addressee, ''), e.author_id, e.author_kind,
-		COALESCE(a.handle, ''), COALESCE(c.responsible_human, ''), e.created_at, e.created_seq, COALESCE(pk.person_id, ''),
+		COALESCE(a.handle, ''), COALESCE(rp.id, ''), COALESCE(rp.handle, ''), e.created_at, e.created_seq, COALESCE(pk.person_id, ''),
 		COALESCE(pk.passed_at, 0)
 		FROM entry e JOIN ticket t ON t.workspace_id = e.workspace_id AND t.id = e.ticket_id
 		JOIN workspace w ON w.id = e.workspace_id
 		LEFT JOIN actor a ON a.id = e.author_id
 		LEFT JOIN connection c ON c.id = e.author_connection_id
+		LEFT JOIN actor rp ON rp.id = c.responsible_human
 		LEFT JOIN pickup pk ON pk.workspace_id = e.workspace_id AND pk.item_kind = 'question' AND pk.object_id = e.id AND pk.state = 'passed'
 		WHERE e.type = ? AND e.state = ? AND `+which+` ORDER BY e.created_seq`, args...)
 	if err != nil {
@@ -340,7 +323,7 @@ func openIn(ctx context.Context, q store.Queryer, spaces []int64, only []string)
 		var key string
 		var n int64
 		if err := rows.Scan(&x.ws, &x.id, &x.ticketID, &key, &n, &x.body, &x.addressee, &x.author, &x.authorKind, &x.authorHandle,
-			&x.responsible, &x.createdAt, &x.createdSeq, &x.passedTo, &x.passedAt); err != nil {
+			&x.responsible, &x.responsibleHandle, &x.createdAt, &x.createdSeq, &x.passedTo, &x.passedAt); err != nil {
 			rows.Close()
 			return nil, err
 		}
@@ -352,33 +335,11 @@ func openIn(ctx context.Context, q store.Queryer, spaces []int64, only []string)
 	if err != nil {
 		return nil, err
 	}
-	// The assignees decide who answers a question with no addressee alone.
-	byTicket := map[string][]int{}
-	var tickets []string
-	for i, x := range out {
-		if x.addressee != "" {
-			continue
-		}
-		if byTicket[x.ticketID] == nil {
-			tickets = append(tickets, x.ticketID)
-		}
-		byTicket[x.ticketID] = append(byTicket[x.ticketID], i)
+	each := make([]*openQuestion, len(out))
+	for i := range out {
+		each[i] = &out[i]
 	}
-	return out, store.EachIn(ctx, q, `SELECT x.ticket_id, x.actor_id, p.kind, COALESCE(m.access, 'viewer'),
-		CASE WHEN p.disabled_at IS NULL THEN 0 ELSE 1 END
-		FROM ticket t CROSS JOIN ticket_assignee x JOIN actor p ON p.id = x.actor_id
-		LEFT JOIN membership m ON m.workspace_id = x.workspace_id AND m.actor_id = x.actor_id
-		WHERE x.workspace_id = t.workspace_id AND x.ticket_id = t.id AND t.id IN (?...)`, nil, tickets, func(rows *sql.Rows) error {
-		var ticket string
-		var a questionMember
-		if err := rows.Scan(&ticket, &a.id, &a.kind, &a.access, &a.disabled); err != nil {
-			return err
-		}
-		for _, i := range byTicket[ticket] {
-			out[i].assignees = append(out[i].assignees, a)
-		}
-		return nil
-	})
+	return out, unnamed(ctx, q, each)
 }
 
 // askedQuestion is one of an actor's questions to others, open or
@@ -684,6 +645,7 @@ func questionRows(ctx context.Context, q store.Queryer, list []openQuestion) ([]
 func questionRow(x openQuestion, waits []wait.Wait) api.OwedRow {
 	r := api.OwedRow{Section: api.SectionAnswer, Kind: "question", Ticket: x.ticketKey, Object: x.id, What: mdref.OwnWordsFirst(x.body), By: x.authorHandle,
 		OwedBy: x.addressee, Since: x.createdAt, Read: "entry.get"}
+	r.Why = x.why
 	if x.passedTo != "" {
 		r.PassedFrom, r.PassedAt = x.addressee, x.passedAt
 	}

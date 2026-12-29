@@ -711,3 +711,19 @@ FYI (14)
 		}
 	}
 }
+
+// TestNeedsUnnamedQuestion (BAT-310): a question that names no one tells
+// the coordinator that has it why, and how to send it on to a person; any
+// other question's row is as it was.
+func TestNeedsUnnamedQuestion(t *testing.T) {
+	r := api.OwedRow{Kind: "question", By: "impl-4", What: "Which currency does the total use?", Why: api.AskedCoordinator}
+	want := "impl-4 asks, naming no one, so it is yours as a coordinator: Which currency does the total use? (For a person to answer? " +
+		"Ask them with a question of your own that names them in fields.addressee, then answer this with what they say.)"
+	if got := cli.OwedWords(r); got != want {
+		t.Errorf("a coordinator reads %q, want %q", got, want)
+	}
+	r.Why = api.AskedMentioned
+	if got := cli.OwedWords(r); got != "impl-4 asks: Which currency does the total use?" {
+		t.Errorf("one it mentions reads %q", got)
+	}
+}
