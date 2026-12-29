@@ -26,6 +26,7 @@ import type { Page } from '@playwright/test'
 import { humanOn, want } from './support/api'
 import { expect, test } from './support/fixtures'
 import { chipValues, pickIn } from './support/picker'
+import { settled } from './support/settled'
 
 const NAMES = ['Workflow', 'Capacity', 'Labels', 'Types and priorities', 'Fields', 'Agents and claims', 'Coordinators', 'Approve by review', 'Decisions', 'Findings', 'Files and templates', 'Names']
 
@@ -127,6 +128,7 @@ test('an admin edits Capacity and Labels in their cards, sees a duplicate on its
   await page.keyboard.press('Escape')
   const ask = labels.getByTestId('cfg-discard')
   await expect(ask).toContainText('Discard your changes?')
+  await settled(page)
   await new AxeBuilder({ page }).include('[data-testid="cfg-cards"]').analyze().then((r) => expect(r.violations).toEqual([]))
   await page.keyboard.press('Escape')
   await expect(ask).toHaveCount(0)
@@ -238,6 +240,7 @@ test('an admin edits Decisions and Agents and claims in their cards; a kind no p
   await dec.getByTestId('others-may-answer').getByRole('switch').click()
   await expect(dec.getByTestId('others-may-answer')).toHaveAttribute('data-on', 'false')
   await expect(dec.getByTestId('cfg-changes')).toHaveText('2 changes')
+  await settled(page)
   await new AxeBuilder({ page }).include('[data-testid="cfg-cards"]').analyze().then((r) => expect(r.violations).toEqual([]))
   await noSidewaysScroll(page)
   await dec.getByRole('button', { name: 'Save decisions' }).click()
@@ -278,6 +281,7 @@ test('an admin edits Decisions and Agents and claims in their cards; a kind no p
   await agents.getByTestId('agent-checks').selectOption('refuse')
   await agents.getByTestId('assign-on-claim').getByRole('switch').click()
   await expect(agents.getByTestId('cfg-changes')).toHaveText('3 changes')
+  await settled(page)
   await new AxeBuilder({ page }).include('[data-testid="cfg-cards"]').analyze().then((r) => expect(r.violations).toEqual([]))
   await noSidewaysScroll(page)
   await agents.getByRole('button', { name: 'Save agents and claims' }).click()

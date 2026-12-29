@@ -480,6 +480,11 @@ fail ui_correct_window src/lib/correct.test.ts correctMinutesLeft (ui_correct_wi
 # → move along, a roving tabindex, not a Tab stop per picture.
 fail ui_strip_one_stop src/ui/Pictures.test.tsx PictureStrip (ui_strip_one_stop) > is one Tab stop that ← and → move along
 
+# A picture whose preview is being made shows itself once it is there: while
+# it is drawn, its own row is asked for (lib/previews).
+fail ui_preview_asks src/lib/previews.test.tsx a picture whose preview is being made (ui_preview_asks) > shows itself once it is made, asked for after a second and then less often, and changes nothing until then
+fail ui_preview_asks src/lib/previews.test.tsx a picture whose preview is being made (ui_preview_asks) > is not asked for in a hidden tab, and is at once when the tab is looked at again
+
 # Slice 4 (plan section 6; ruling 32): a pasted picture's reference goes in
 # at the caret only once the server has stored the file; a refused upload
 # leaves the text as typed.

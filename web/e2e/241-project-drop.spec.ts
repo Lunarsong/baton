@@ -21,6 +21,7 @@ import type { Page } from '@playwright/test'
 import { agentOn, humanOn, want, type WebClient } from './support/api'
 import { newArc, shape } from './support/arcs'
 import { claimMove, move } from './support/decision'
+import { settled } from './support/settled'
 import { setLook, type Theme } from './support/ticket'
 import { expect, test } from './support/fixtures'
 
@@ -36,7 +37,7 @@ async function shot(page: Page, name: string, theme: Theme) {
 
 /** Axe on the dialog, once no transition runs: Drop fades in as the reason is typed. */
 async function dialogAxe(page: Page) {
-  await page.waitForFunction(() => document.getAnimations().every((a) => !(a instanceof CSSTransition) || a.playState !== 'running'))
+  await settled(page)
   return (await new AxeBuilder({ page }).include('[data-testid="arc-move-dialog"]').analyze()).violations
 }
 

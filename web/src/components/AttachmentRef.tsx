@@ -2,16 +2,22 @@
 // 7): its kind in words, a small picture (or the file's mark), its name and
 // its size, never an address. A picture's name opens it in the viewer; any
 // other file's downloads from Baton's origin. Its name, size and kind are
-// the read's refs' (R223), so a chip makes no request of its own.
+// the read's refs' (R223), so a chip makes no request of its own, but for a
+// picture whose preview is being made (lib/previews).
 import { useState } from 'react'
 import { FileIcon } from '../icons'
 import { bytesText, contentPath, pictureOf, shortAttachment, thumbnailPath, type AttachmentInfo } from '../lib/attachments'
+import { usePreviews } from '../lib/previews'
 import { ImageViewer } from '../ui/ImageViewer'
 import s from './AttachmentRef.module.css'
 
-export function AttachmentRef({ id, info, label = 'Attachment' }: { id: string; info?: AttachmentInfo; label?: string }) {
+export function AttachmentRef({ id, info: read, label = 'Attachment' }: { id: string; info?: AttachmentInfo; label?: string }) {
+  const [info] = usePreviews(read ? [read] : [])
   const ticket = info?.ticket
   const [open, setOpen] = useState(false)
+  // The file's link has the focus: it stays the link until it is left, so
+  // the focus is not lost when the picture's preview is made meanwhile.
+  const [linkHeld, setLinkHeld] = useState(false)
   if (!ticket || !info) {
     return (
       <span className={s.ref} data-testid="attachment-ref" data-attachment={id}>
@@ -34,12 +40,12 @@ export function AttachmentRef({ id, info, label = 'Attachment' }: { id: string; 
       )}
       {redacted ? (
         <span className={s.nm}>Redacted</span>
-      ) : picture ? (
+      ) : picture && !linkHeld ? (
         <button type="button" className={s.link} data-picture={id} onClick={() => setOpen(true)}>
           {name}
         </button>
       ) : (
-        <a className={s.link} href={contentPath(ticket, id, info.sha256)} download>
+        <a className={s.link} href={contentPath(ticket, id, info.sha256)} download onFocus={() => setLinkHeld(true)} onBlur={() => setLinkHeld(false)}>
           {name}
         </a>
       )}

@@ -20,6 +20,7 @@ vi.mock('../../api/client', async (orig) => {
     api: {
       GET: vi.fn(async (path: string, init: { params: { query?: Record<string, unknown> } }) => {
         sent.push({ path, query: init.params.query ?? {} })
+        if (path.endsWith('/{id}')) return { data: { attachment: { state: 'ready' } } }
         return { data: { attachments: ROWS, total: ROWS.length } }
       }),
     },
@@ -51,6 +52,37 @@ describe('Gallery reads', () => {
     expect(host.querySelectorAll('[data-testid="gallery-item"]')).toHaveLength(4)
     expect(host.querySelector('[data-testid="gallery-meta"]')?.textContent).toBe('screen=checkout')
     expect(host.querySelector('a[aria-label^="at_2.png: no preview"]')?.textContent).toBe('No previewtoo large, or it cannot be drawn')
+  })
+
+  it('shows a picture once its preview is made, and leaves an open viewer at the picture it shows', async () => {
+    vi.useFakeTimers()
+    window.matchMedia = ((q: string) => ({ matches: false, media: q, addEventListener() {}, removeEventListener() {} })) as unknown as typeof window.matchMedia
+    const kept = ROWS.splice(0, ROWS.length, row('at_8', 'image', 'pending'), row('at_9', 'image', 'ready'))
+    const host = document.createElement('div')
+    document.body.append(host)
+    const root = createRoot(host)
+    cleanup.push(() => {
+      act(() => root.unmount())
+      host.remove()
+      ROWS.splice(0, ROWS.length, ...kept)
+      vi.useRealTimers()
+    })
+    await act(async () => root.render(<Gallery ticket="PA-7" canWrite={false} />))
+    await act(async () => void (await vi.advanceTimersByTimeAsync(0)))
+    const tile = (id: string) => host.querySelector(`[data-attachment="${id}"]`)!
+    expect(tile('at_8').textContent).toContain('On its way')
+    act(() => tile('at_9').querySelector('button')!.click())
+    const viewer = host.querySelector('dialog')!
+    expect(viewer.textContent).toContain('1 of 1')
+    await act(async () => void (await vi.advanceTimersByTimeAsync(1_000)))
+    expect(sent.map((x) => x.path)).toEqual(['/v1/tickets/{key}/attachments', '/v1/tickets/{key}/attachments/{id}'])
+    expect(tile('at_8').querySelector('img')!.getAttribute('src')).toBe('/v1/tickets/PA-7/attachments/at_8/thumbnail')
+    // The new one comes first on the page; the viewer stays where it was.
+    expect(viewer.textContent).toContain('1 of 1')
+    expect(viewer.querySelector('img')!.getAttribute('src')).toContain('at_9')
+    act(() => viewer.querySelector<HTMLElement>('button[aria-label^="Close"]')!.click())
+    act(() => tile('at_8').querySelector('button')!.click())
+    expect(host.querySelector('dialog')!.textContent).toContain('1 of 2')
   })
 
   // R457: the server's place for an arc's pictures reads as a project's, used or redacted.

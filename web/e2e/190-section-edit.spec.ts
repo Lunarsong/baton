@@ -13,6 +13,7 @@ import { expect, test } from './support/fixtures'
 import { arriveWithHistory, crumbs, leavingAsks } from './support/leaving'
 import { demoFile, ready } from './support/pictures'
 import { savedAs } from './support/saved'
+import { settled } from './support/settled'
 
 const TEXT = '## The problem\n\nA guest has no account.\n\n## What a guest sees\n\nAn email and the card.\n\n## Building it\n\nPA-41 builds the form.\n'
 
@@ -95,6 +96,7 @@ test('Add a section opens a new one in place and saves it after the section it s
   await expect(add.getByText('New section after section 1')).toBeVisible()
   await add.getByRole('textbox', { name: 'Heading' }).fill('Gift cards later')
   await add.getByRole('textbox', { name: 'The new section’s text' }).fill('A guest pays by card only for now.')
+  await settled(page)
   expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([])
   await add.getByRole('button', { name: 'Add section' }).click()
   await expect(add).toHaveCount(0)
@@ -270,8 +272,8 @@ test('a picture put in while writing a section is saved with it', async ({ leadP
   await expect.poll(async () => (await listed()).length).toBe(1)
   const kept = await listed()
   await ready(lead.web, key, kept[0]!.id)
-  await page.reload()
-  await expect(s2.locator('img')).toBeVisible()
+  // With no reload: the page finds out by itself (spec 321).
+  await expect(s2.getByRole('button', { name: 'Open the picture: The receipt' }).locator('img')).toBeVisible({ timeout: 15_000 })
 })
 
 test('a picture put in while writing a section is withdrawn when the person leaves without saving', async ({ leadPage: page, lead }) => {

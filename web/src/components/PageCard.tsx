@@ -13,6 +13,7 @@ import { createPortal } from 'react-dom'
 import { PageIcon } from '../icons'
 import { thumbnailPath, thumbnailSrcset } from '../lib/attachments'
 import { pageSize, pageTitle, type PageRef } from '../lib/interactivePages'
+import { usePreviews } from '../lib/previews'
 import { Button } from '../ui/Button'
 import s from './PageCard.module.css'
 import { PageViewer } from './PageViewer'
@@ -27,7 +28,8 @@ export interface PageCardProps {
   chip?: boolean
 }
 
-export function PageCard({ page, where, backLabel, chip }: PageCardProps) {
+export function PageCard({ page: read, where, backLabel, chip }: PageCardProps) {
+  const [page] = usePreviews([read])
   const [open, setOpen] = useState(false)
   const name = pageTitle(page)
   const gone = page.state === 'withdrawn' || page.state === 'redacted' ? (page.state === 'redacted' ? 'Redacted' : 'Withdrawn') : undefined

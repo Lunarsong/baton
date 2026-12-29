@@ -7,6 +7,7 @@ import { useEffect, useState } from 'react'
 import { api, call } from '../../api/client'
 import { Clip, FileIcon } from '../../icons'
 import { bytesText, thumbnailPath, type AttachmentRow } from '../../lib/attachments'
+import { usePreviews } from '../../lib/previews'
 import { Popover, PopoverItem } from '../../ui/Popover'
 import s from './CiteAttachment.module.css'
 
@@ -28,7 +29,9 @@ export function CiteAttachment({ ticket, cited, onCite }: { ticket: string; cite
 }
 
 function List({ ticket, cited, onCite }: { ticket: string; cited: readonly string[]; onCite: (id: string) => void }) {
-  const [rows, setRows] = useState<AttachmentRow[]>()
+  const [read, setRows] = useState<AttachmentRow[]>()
+  const now = usePreviews(read ?? [], ticket)
+  const rows = read && now
   const [error, setError] = useState(false)
   useEffect(() => {
     let live = true

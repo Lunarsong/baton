@@ -10,6 +10,7 @@ import { want, type WebClient } from './support/api'
 import { expect, test } from './support/fixtures'
 import { arriveWithHistory, crumbs, leavingAsks } from './support/leaving'
 import { savedAs } from './support/saved'
+import { settled } from './support/settled'
 
 interface Read {
   version: number
@@ -41,6 +42,7 @@ test('New document from the empty Docs opens a short page, and Create document m
   await page.getByRole('textbox', { name: 'Title' }).fill('Saved carts: the design')
   await page.getByRole('textbox', { name: 'First section' }).fill('The problem')
   await page.getByRole('textbox', { name: 'Its text' }).fill('A shopper who leaves checkout loses the cart.')
+  await settled(page)
   expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([])
   expect(await sideways(page)).toBe(false)
   await page.getByRole('button', { name: 'Create document' }).click()
