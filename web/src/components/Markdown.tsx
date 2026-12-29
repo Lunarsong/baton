@@ -6,12 +6,13 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type HTMLAttributes, type MouseEvent, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { Check, Copy, FullScreen, Host } from '../icons'
-import { pictureOf, pixelsText, type AttachmentInfo } from '../lib/attachments'
+import { isFileRef, pictureOf, pixelsText, type AttachmentInfo } from '../lib/attachments'
 import { Button } from '../ui/Button'
 import { cx } from '../lib/cx'
 import { Link } from 'react-router'
 import { useMembers } from '../api/queries'
 import { linkDecisionKeys } from '../lib/decisionKeys'
+import { insideControl, useReaderWorkspaces } from '../lib/keyRefs'
 import { nameSlots, type NameSlot } from '../lib/docNames'
 import { holdPlace } from '../lib/holdPlace'
 import { refMap, renderInlineMarkdown, renderMarkdown, type Refs } from '../lib/markdown'
@@ -25,6 +26,7 @@ import { offWords, type Picture } from '../ui/Thumbnail'
 import { AttachmentRef } from './AttachmentRef'
 import { DecisionPeek, type Peek } from './DecisionPeek'
 import { Diagram } from './Diagram'
+import { KeyLink } from './KeyText'
 import { PageCard } from './PageCard'
 import s from './Markdown.module.css'
 
@@ -131,7 +133,7 @@ export function drawPictures(root: HTMLElement, refs: Refs, chips: boolean): Pic
     const ref = refs.get(ph.dataset.attachment ?? '')
     // A bare id's chip (bareSlots) is React's, never redrawn here; a page
     // is its card's (pageSlots), never a picture.
-    if (!ref || ph.closest('[data-bare]') || ref.kind === 'page') return
+    if (!ref || ph.closest('[data-bare]') || ref.kind === 'page' || isFileRef(ref)) return
     const alt = ph.dataset.alt ?? ''
     const p = pictureNow(pictureOf(ref, alt, `${ref.id}#${i}`))
     out.push(p)
@@ -298,31 +300,64 @@ export function pageSlots(root: HTMLElement, refs: Refs): PageSlot[] {
 interface BareChip {
   slot: HTMLElement
   id: string
+  /** A cited file's own words for it. */
+  words?: string
 }
 
 /**
  * Each attachment id written bare that the read lists (lib/markdown's
  * <span data-bare="at_…">, R223.2) becomes an empty slot in its place,
  * which AttachmentRef fills: a picture's thumbnail and name, opening the
- * viewer, or a file's name. A slot made earlier is kept.
+ * viewer, or a file's name. So does a file cited as a picture is,
+ * `![Rollout plan](attachment:at_…)`, by those words (BAT-312). A slot made
+ * earlier is kept.
  */
 const slotBares = new WeakMap<HTMLElement, BareChip>()
-export function bareSlots(root: HTMLElement): BareChip[] {
+export function bareSlots(root: HTMLElement, refs?: Refs): BareChip[] {
   const out: BareChip[] = []
-  root.querySelectorAll<HTMLElement>('span[data-bare]').forEach((ph) => {
+  root.querySelectorAll<HTMLElement>('span[data-bare], span[data-attachment]').forEach((ph) => {
+    // A chip's own parts, drawn in its slot.
+    if (ph.parentElement?.closest('[data-bare]')) return
     const made = slotBares.get(ph)
     if (made) {
       out.push(made)
       return
     }
-    const id = ph.dataset.bare ?? ''
+    const cited = ph.dataset.bare === undefined
+    if (cited && !isFileRef(refs?.get(ph.dataset.attachment ?? ''))) return
+    const id = ph.dataset.bare ?? ph.dataset.attachment ?? ''
     const slot = el('span', s.bare, { 'data-testid': 'bare-attachment', 'data-bare': id })
-    const b = { slot, id }
+    const b = { slot, id, words: cited ? ph.dataset.alt : undefined }
     slotBares.set(slot, b)
     out.push(b)
     ph.replaceWith(slot)
   })
   return out
+}
+
+/** A key's slot, where its link is drawn. */
+interface KeySlot {
+  slot: HTMLElement
+  key: string
+}
+
+/**
+ * Each key the reader may follow (lib/markdown's <span data-ref-key>,
+ * BAT-309) becomes an empty slot in its place, which KeyLink fills. In a
+ * text that is itself inside a link or a control, the key stays its words.
+ * A slot made earlier is kept.
+ */
+const slotKeys = new WeakMap<HTMLElement, KeySlot>()
+export function keySlots(root: HTMLElement): KeySlot[] {
+  if (insideControl(root)) return []
+  return [...root.querySelectorAll<HTMLElement>('span[data-ref-key]')].map((slot) => {
+    const made = slotKeys.get(slot)
+    if (made) return made
+    const k = { slot, key: slot.dataset.refKey ?? '' }
+    slot.textContent = ''
+    slotKeys.set(slot, k)
+    return k
+  })
 }
 
 /** A path marked with its host, drawn in its slot. */
@@ -436,12 +471,16 @@ export function shiftHeadings(html: string, base: number, compact?: boolean): st
 
 export function Markdown({ text, inline, compact, headingBase = 3, place, where, refs, pictureChips, onPicture, pictureSet, pagesFrom, mentions, names: nameChips, className, ...rest }: MarkdownProps) {
   const map = useMemo(() => refMap(refs), [refs])
+  // The keys the reader may follow, but those a document draws as its chips.
+  const workspaces = useReaderWorkspaces()
+  const chipped = nameChips?.names
+  const keys = useMemo(() => workspaces && { workspaces, not: chipped && new Set(chipped) }, [workspaces, chipped])
   const { html, ms } = useMemo(() => {
     const t = performance.now()
-    const rendered = inline ? renderInlineMarkdown(text, map) : shiftHeadings(renderMarkdown(text, map), headingBase, compact)
+    const rendered = inline ? renderInlineMarkdown(text, map, keys) : shiftHeadings(renderMarkdown(text, map, keys), headingBase, compact)
     const html = where ? annotateLinks(rendered) : rendered
     return { html, ms: performance.now() - t }
-  }, [text, inline, headingBase, compact, where, map])
+  }, [text, inline, headingBase, compact, where, map, keys])
   const ref = useRef<HTMLElement>(null)
   const [peek, setPeek] = useState<Peek>()
   const [pictures, setPictures] = useState<Picture[]>([])
@@ -502,7 +541,13 @@ export function Markdown({ text, inline, compact, headingBase = 3, place, where,
   const [bares, setBares] = useState<BareChip[]>([])
   useLayoutEffect(() => {
     const root = ref.current
-    if (root) setBares(bareSlots(root))
+    if (root) setBares(bareSlots(root, map))
+  }, [html, map])
+  // Each key of a workspace the reader is in, as a link to its page (BAT-309).
+  const [refKeys, setRefKeys] = useState<KeySlot[]>([])
+  useLayoutEffect(() => {
+    const root = ref.current
+    if (root) setRefKeys(keySlots(root))
   }, [html])
   // Each mermaid block, drawn as a diagram in its place (BAT-148); before
   // the code blocks are named, so its placeholder is not counted as one.
@@ -530,7 +575,7 @@ export function Markdown({ text, inline, compact, headingBase = 3, place, where,
   useLayoutEffect(() => {
     const root = ref.current
     if (!root) return
-    linkDecisionKeys(root)
+    linkDecisionKeys(root, workspaces)
     const name = () =>
       root.querySelectorAll<HTMLElement>('pre').forEach((pre, i) => {
         if (pre.scrollWidth > pre.clientWidth + 1) {
@@ -549,7 +594,7 @@ export function Markdown({ text, inline, compact, headingBase = 3, place, where,
     const watch = new ResizeObserver(name)
     watch.observe(root)
     return () => watch.disconnect()
-  }, [html, place])
+  }, [html, place, workspaces])
   // A design document's names, each in a slot for its chip; after the
   // decision keys are buttons, so a decision key keeps its button.
   const [chips, setChips] = useState<NameSlot[]>([])
@@ -598,7 +643,8 @@ export function Markdown({ text, inline, compact, headingBase = 3, place, where,
         {...rest}
       />
       {hostPaths.map((h, i) => createPortal(<HostPathBox path={h.path} host={h.host} />, h.slot, `host-path-${i}`))}
-      {bares.map((b, i) => createPortal(<AttachmentRef id={b.id} info={map.get(b.id)} label="" />, b.slot, `bare-${i}`))}
+      {bares.map((b, i) => createPortal(<AttachmentRef id={b.id} info={map.get(b.id)} label="" words={b.words} backLabel={pictureSet} />, b.slot, `bare-${i}`))}
+      {refKeys.map((k, i) => createPortal(<KeyLink k={k.key} />, k.slot, `key-${i}`))}
       {diagrams.map((d, i) => createPortal(<Diagram source={d.source} />, d.slot, `diagram-${i}`))}
       {pageCards.map((p, i) =>
         createPortal(<PageCard page={p.page} where={pagesFrom ?? place ?? 'The text'} backLabel={pictureSet ?? p.page.ticket} chip={!!pictureChips || !!inline} />, p.slot, `page-${i}`),

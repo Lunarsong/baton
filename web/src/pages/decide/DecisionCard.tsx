@@ -17,6 +17,7 @@
 import { Fragment, useEffect, useId, useMemo, useRef, useState, type KeyboardEvent, type ReactNode, type RefObject } from 'react'
 import { Link } from 'react-router'
 import type { DecisionAnswerOut, DecisionKind, DecisionOption, DecisionView } from '../../api/types'
+import { KeyText } from '../../components/KeyText'
 import { LookFirst } from '../../components/LookFirst'
 import { ApiError, api, call } from '../../api/client'
 import { useConfig, useMembers } from '../../api/queries'
@@ -358,7 +359,7 @@ export function DecisionCard(p: DecisionCardProps) {
           )}
         </dl>
       )}
-      <DecisionEvidence refs={d.evidence ?? []} />
+      <DecisionEvidence refs={d.evidence ?? []} files={d.refs} />
       {cutNote && !cutAbove && cutLine}
     </>
   )
@@ -403,7 +404,7 @@ export function DecisionCard(p: DecisionCardProps) {
   )
   const question = p.detail || p.underRow ? null : (
     <H className={s.question} data-testid="card-question">
-      {d.question}
+      <KeyText text={d.question} />
     </H>
   )
 

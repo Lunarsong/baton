@@ -162,6 +162,21 @@ export function pixelsText(w?: number, h?: number): string {
   return w && h ? `${w} × ${h}` : ''
 }
 
+/**
+ * Whether a ref names a file that is no picture and no page, live: text, an
+ * archive or any other. A card over its budget leaves the kind out, where a
+ * picture still has its width.
+ */
+export function isFileRef(ref: LocalRef | undefined): boolean {
+  if (!ref || ref.state !== 'ready' || ref.local) return false
+  return ref.kind ? ref.kind !== 'image' && ref.kind !== 'page' : !ref.width
+}
+
+/** Whether a text file is Markdown, by its name. */
+export function isMarkdownName(name: string): boolean {
+  return /\.(md|markdown)$/i.test(name)
+}
+
 /** The file's kind in words for a tile: ".zip · 14 files", ".log · 1,204 lines". */
 export function extensionOf(name: string): string {
   const m = /\.([A-Za-z0-9]{1,8})$/.exec(name)

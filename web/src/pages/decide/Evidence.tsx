@@ -6,20 +6,23 @@
 // #6), and each link's name says where it opens and that it opens in a new
 // tab. An entry of a ticket is named by its id.
 import type { EvidenceRef } from '../../api/types'
+import { AttachmentRef } from '../../components/AttachmentRef'
 import { OutsideLink } from '../../components/OutsideLink'
 import { OpenNew } from '../../icons'
+import { refsById, type AttachmentInfo } from '../../lib/attachments'
 import { evidenceWhere, kindWords, whereOpens } from '../../lib/where'
 import s from './Decide.module.css'
 
-export function DecisionEvidence({ refs, testid = 'evidence' }: { refs: readonly EvidenceRef[]; testid?: string }) {
+export function DecisionEvidence({ refs, files, testid = 'evidence' }: { refs: readonly EvidenceRef[]; /** The read's refs: what they say of each file cited. */ files?: readonly AttachmentInfo[] | null; testid?: string }) {
   if (refs.length === 0) return null
+  const info = refsById(files)
   return (
     <div className={s.ev} data-testid={testid}>
       <span className={s.eyebrow}>Evidence</span>
       <ul className={s.evList}>
         {refs.map((r, i) => (
           <li key={i} className={s.evItem}>
-            {r.url ? <EvidenceLink href={r.url} kind={r.url_kind} /> : <a href={`#${r.entry}`}>entry {r.entry}</a>}
+            {r.url ? <EvidenceLink href={r.url} kind={r.url_kind} /> : r.attachment ? <AttachmentRef id={r.attachment} info={info.get(r.attachment)} /> : <a href={`#${r.entry}`}>entry {r.entry}</a>}
           </li>
         ))}
       </ul>

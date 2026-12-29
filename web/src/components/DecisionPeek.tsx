@@ -10,6 +10,7 @@ import type { DecisionGet } from '../api/types'
 import { STATE_WORDS } from '../lib/decisions'
 import { AnswerQuote } from '../pages/decide/Answer'
 import { Spinner } from '../ui/Spinner'
+import { KeyText } from './KeyText'
 import { ProblemNotice } from './ProblemNotice'
 import s from './DecisionPeek.module.css'
 import { Key } from '../ui/Key'
@@ -74,7 +75,7 @@ export function DecisionPeek({ peek, onClose }: { peek: Peek; onClose: () => voi
         <Spinner size={14} label={`Loading ${peek.key}`} />
       ) : (
         <>
-          <p className={s.question}>{d.question}</p>
+          <p className={s.question}><KeyText text={d.question} /></p>
           {d.effective_answer ? (
             <AnswerQuote a={d.effective_answer} options={d.options} compact testid="peek-answer" />
           ) : (

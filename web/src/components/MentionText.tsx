@@ -4,9 +4,10 @@
 // them on Team, showing their name, or the handle as typed for a member
 // whose name is their handle, as Markdown draws a mention. A handle that names no member
 // stays text.
-import { Fragment, useMemo } from 'react'
+import { useMemo } from 'react'
 import { Link } from 'react-router'
 import { useMembers } from '../api/queries'
+import { KeyText } from './KeyText'
 import { memberHref, mentionName, mentionParts } from '../lib/mentions'
 import s from './MentionText.module.css'
 
@@ -18,7 +19,7 @@ export function MentionText({ text, ws }: { text: string; ws: string }) {
     <>
       {parts.map((p, i) =>
         'text' in p ? (
-          <Fragment key={i}>{p.text}</Fragment>
+          <KeyText key={i} text={p.text} />
         ) : (
           <Link key={i} className={s.mention} to={memberHref(ws, p.handle)} title={`@${p.handle}`} data-testid="mention">
             @{mentionName(names.get(p.handle), p.handle, p.typed)}

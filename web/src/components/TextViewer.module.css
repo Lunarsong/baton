@@ -1,0 +1,48 @@
+/* The viewer's text mode (BAT-312): under the house viewer's head, the file
+   on a sheet of its own on the quiet ground, at a line a person reads, the
+   whole stage scrolling. */
+.stage {
+  overflow: auto;
+  padding: var(--space-4);
+  background: var(--surface-2);
+}
+
+.sheet {
+  box-sizing: border-box;
+  max-width: 860px;
+  margin: 0 auto;
+  padding: var(--space-4) var(--space-5, 24px);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+
+.plain {
+  margin: 0;
+  font-family: var(--mono);
+  font-size: 13px;
+  line-height: 20px;
+  white-space: pre-wrap;
+}
+
+.cut {
+  margin: 0 0 var(--space-3);
+  color: var(--text-muted);
+  font-size: 13px;
+  line-height: 18px;
+}
+
+@media (max-width: 640px) {
+  .stage {
+    padding: 0;
+  }
+
+  .sheet {
+    min-height: 100%;
+    padding: var(--space-4);
+    border: 0;
+    border-radius: 0;
+  }
+}
