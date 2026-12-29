@@ -41,6 +41,10 @@ const picturesListed = 6
 // shows in the warning, so that six fit the 1 KB the agent checks send.
 const pictureNameMax = 24
 
+// rasterOnly keeps a query on attachment a to pictures (rasterTypes),
+// listed or cited.
+const rasterOnly = ` AND a.media_type IN ('image/png', 'image/jpeg', 'image/gif', 'image/webp')`
+
 var picturesSaid = regexp.MustCompile(`(?i)\b(attached|screenshots?|see the ticket)\b`)
 
 // picturesNotInDecision is d's pictures_not_in_decision warning, after its
@@ -50,9 +54,7 @@ func picturesNotInDecision(c *core.Cmd, d *row) ([]problem.Violation, error) {
 	if c.Actor == nil || c.Actor.Kind != core.KindAgent || guardPicturesNotInDecision.Off() {
 		return nil, nil
 	}
-	// Only images are pictures, listed or cited.
-	const images = ` AND a.media_type IN ('image/png', 'image/jpeg', 'image/gif', 'image/webp')`
-	pictures := `a.workspace_id = ? AND a.withdrawn_seq IS NULL AND a.redacted_seq IS NULL` + images + `
+	pictures := `a.workspace_id = ? AND a.withdrawn_seq IS NULL AND a.redacted_seq IS NULL` + rasterOnly + `
 		AND a.ticket_id IN (SELECT ticket_id FROM decision_about WHERE workspace_id = ? AND decision_id = ?)`
 	notCited := ` AND a.id NOT IN (SELECT attachment_id FROM attachment_ref WHERE workspace_id = ? AND object = ? AND object_id = ?)`
 	list := func(where string, args ...any) ([][3]string, error) {
@@ -107,7 +109,7 @@ func picturesNotInDecision(c *core.Cmd, d *row) ([]problem.Violation, error) {
 		}
 		var cited int
 		if err := c.Q.QueryRowContext(c.Ctx, `SELECT COUNT(*) FROM attachment_ref r JOIN attachment a ON a.id = r.attachment_id
-			WHERE r.workspace_id = ? AND r.object = ? AND r.object_id = ?`+images,
+			WHERE r.workspace_id = ? AND r.object = ? AND r.object_id = ?`+rasterOnly,
 			c.WS, refObjectDecision, d.ID).Scan(&cited); err != nil || cited > 0 {
 			return nil, err
 		}

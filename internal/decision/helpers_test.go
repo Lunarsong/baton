@@ -29,6 +29,7 @@ type world struct {
 	lead       *apitest.Client
 	impl, rev  *apitest.Client
 	keys       int
+	pictures   int
 	engineName store.Engine
 }
 
