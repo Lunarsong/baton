@@ -28,7 +28,7 @@ type requestServer struct {
 	status []func(w http.ResponseWriter)
 	polls  []time.Time
 	asked  api.EnrolmentRequestBody
-	lives  time.Duration // until a request expires, as this machine's clock counts it
+	lives  time.Duration // until a request expires, as this computer's clock counts it
 }
 
 func newRequestServer(t *testing.T, status ...func(w http.ResponseWriter)) *requestServer {

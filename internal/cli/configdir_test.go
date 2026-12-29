@@ -865,9 +865,9 @@ func TestLockNotePastItsExpiryIsNotSaid(t *testing.T) {
 	}
 }
 
-// A request's expiry is by the server's clock: one this machine's puts in
+// A request's expiry is by the server's clock: one this computer's puts in
 // the past, or later than enroll waits, is not when the wait ends.
-func TestWaitsUntilByThisMachinesClock(t *testing.T) {
+func TestWaitsUntilByThisComputersClock(t *testing.T) {
 	now := time.Now()
 	last := now.Add(cli.RequestWaitMax)
 	for _, c := range []struct{ expires, want time.Time }{

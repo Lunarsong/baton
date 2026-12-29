@@ -489,7 +489,7 @@ func askToEnrol(cmd *cobra.Command, g *Globals, srv, caFile string, ask api.Enro
 }
 
 // waitsUntil is when a wait begun at now for a request ends at the latest,
-// by this machine's clock: the request's expiry, by the server's, unless
+// by this computer's clock: the request's expiry, by the server's, unless
 // the two clocks are so far apart that it is past already, or later than
 // pollApproval waits; then it is when pollApproval stops.
 func waitsUntil(expires, now time.Time) time.Time {
