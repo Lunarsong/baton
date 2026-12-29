@@ -342,7 +342,7 @@ baton lint file checkout/build.log --workspace PA
    baton call decision.raise ws=PA --body '{"idempotency_key":"PA-7:decision:layout","kind":"technical","question":"Which layout does the arcs page use?","options":[{"key":"A","label":"One page","explanation":"Every arc in one list, Now first.","images":[{"image":"attachment:at_01JB7K2FB0000000000000000B","caption":"On a desktop","alt":"The arcs page as one list, with Now at the top."}]},{"key":"B","label":"Steps","explanation":"One step per screen.","images":[{"image":"attachment:at_01JB7K2FC0000000000000000C","caption":"On a desktop"}]}],"recommendation":{"option":"A"},"addressee":"role:owner","fields":{"about":["PA-7"],"context":"Today the arcs page lists every arc in the order it was made:\n\n![The arcs page today](attachment:at_01JB7K2FA0000000000000000A)"}}'
    ```
 
-   The reply names the decision, `PA-D4` here. A picture on a ticket the decision neither blocks nor is about adds that ticket to `about`, and the reply's `warnings` holds `pictures_linked` naming it; an id written bare adds `bare_attachment` under the field that writes it: in the context, with the line to cite it; in an option, with the entry for its `images`.
+   The reply names the decision, `PA-D4` here. A picture on a ticket the decision neither blocks nor is about adds that ticket to `about`, and the reply's `warnings` holds `pictures_linked` naming it; an id written bare adds `bare_attachment` under the field that writes it: in the context, with the line to cite it; in an option, with the entry for its `images`. A picture whose file the text only names (`receipt.png`), with `images` in no option, adds `pictures_not_in_options`: the picture's id, and the `decision.amend` that puts it into an option.
 
 3. Read it back:
 
