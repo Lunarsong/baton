@@ -25,9 +25,10 @@ export const SUGGEST_WAIT = 400
 
 /**
  * The board's eligibility numbers, which AssignedView does not carry: an
- * agent is away with no session started in AWAY_DAYS days (recentMs in
- * internal/assign/rule.go), and busy with OPEN_CAP open tickets assigned to
- * it (openCap there). autoAssign.test.ts reads them from rule.go.
+ * agent is away with no session started in AWAY_DAYS days (RecentSessionMs
+ * in internal/ticket/reach.go), and busy with OPEN_CAP open tickets assigned
+ * to it (openCap in internal/assign/rule.go). autoAssign.test.ts reads them
+ * from there.
  */
 export const AWAY_DAYS = 7
 export const OPEN_CAP = 5
