@@ -9,7 +9,7 @@ import { useState } from 'react'
 import { createPortal } from 'react-dom'
 import { FileIcon } from '../icons'
 import { guard } from '../lib/guard'
-import { bytesText, contentPath, pictureOf, shortAttachment, thumbnailPath, type AttachmentInfo } from '../lib/attachments'
+import { bytesText, contentPath, isFileRef, pictureOf, shortAttachment, thumbnailPath, type AttachmentInfo } from '../lib/attachments'
 import { usePreviews } from '../lib/previews'
 import { ImageViewer } from '../ui/ImageViewer'
 import s from './AttachmentRef.module.css'
@@ -33,7 +33,8 @@ export function AttachmentRef({ id, info: read, label = 'Attachment', words, bac
   }
   const picture = info.state === 'ready' && (info.kind ?? 'image') === 'image' && !!info.width
   const name = words || info.filename || shortAttachment(id)
-  const text = info.state === 'ready' && info.kind === 'text' && !textOpens.off()
+  // A card over its budget leaves the kind out: the viewer then says what it is.
+  const text = info.state === 'ready' && (info.kind ? info.kind === 'text' : isFileRef(info)) && !textOpens.off()
   const redacted = info.state === 'redacted'
   return (
     <span className={s.ref} data-testid="attachment-ref" data-attachment={id} data-state={info.state}>

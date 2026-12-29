@@ -541,7 +541,7 @@ function Request({ d, now }: { d: DecisionView; now: number }) {
       <LookFirst looks={d.looks} items={linksNotIn(d.looks, d.context ?? '')} decisionKey={d.key} onPage level={3} pictures={(d.looks ?? []).map((_, i) => pics.pictures.find((x) => x.key === `look-${i}`))} onPicture={(i) => pics.open(`look-${i}`)} />
       {d.recommendation?.reason && (
         <p>
-          <strong>Why {d.recommendation.option}:</strong> {d.recommendation.reason}
+          <strong>Why {d.recommendation.option}:</strong> <KeyText text={d.recommendation.reason} />
         </p>
       )}
       {d.default && (d.state === 'open' || d.state === 'delegated') && (

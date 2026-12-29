@@ -7,13 +7,16 @@
 // - A Markdown file is drawn by components/Markdown, so by the same two
 //   layers as an entry's text; any other file is its characters as they are.
 // - A key in it leads away from the page, so following one closes it.
+// - What is pressed in it is its own: a card or a form it was opened from
+//   hears none of it, so Ctrl+Enter here sends no answer.
 // - Escape, Close and, on a phone, Back close it, with the focus back on
 //   what opened it. A withdrawn or redacted file says so instead.
-import { useEffect, useId, useRef, useState } from 'react'
+import { useEffect, useId, useRef, useState, type MouseEvent, type SyntheticEvent } from 'react'
 import { api, ApiError, call } from '../api/client'
 import { ChevronLeft, Close, Download } from '../icons'
 import { bytesText, contentPath, isMarkdownName, linesText, shortAttachment, type AttachmentView } from '../lib/attachments'
 import { cx } from '../lib/cx'
+import { guard } from '../lib/guard'
 import { usePhone } from '../lib/hooks'
 import { pageGone } from '../lib/interactivePages'
 import { Button } from '../ui/Button'
@@ -23,6 +26,15 @@ import { Spinner } from '../ui/Spinner'
 import { Markdown } from './Markdown'
 import p from './PageViewer.module.css'
 import s from './TextViewer.module.css'
+
+const ownKeys = guard('ui_text_viewer_keys', 'a key pressed in the text viewer also reaches the card or the form it was opened from')
+const own = (e: SyntheticEvent) => ownKeys.off() || e.stopPropagation()
+
+/** Whether a click follows a link in this tab: a key's, never one that opens in a new tab. */
+function followsHere(e: MouseEvent): boolean {
+  const a = (e.target as Element).closest('a[href]')
+  return !!a && a.getAttribute('target') !== '_blank' && e.button === 0 && !(e.metaKey || e.ctrlKey || e.shiftKey || e.altKey)
+}
 
 /** The most characters attachment.get gives of a text file. */
 export const TEXT_MAX = 65536
@@ -73,7 +85,7 @@ export function TextViewer({ ticket, id, name, backLabel, onClose }: TextViewerP
   const facts = file ? [linesText(file.lines), bytesText(file.size), `on ${ticket}`].filter(Boolean).join(' · ') : `on ${ticket}`
   const text = file?.text ?? ''
   return (
-    <dialog ref={ref} className={cx(v.dialog, phone && v.full, phone && p.phone)} aria-labelledby={titleId} data-testid="text-viewer" data-viewer="">
+    <dialog ref={ref} className={cx(v.dialog, phone && v.full, phone && p.phone)} aria-labelledby={titleId} onKeyDown={own} onClick={own} data-testid="text-viewer" data-viewer="">
       <div className={cx(v.iview, p.view)}>
         <div className={v.head}>
           {phone && (
@@ -100,7 +112,7 @@ export function TextViewer({ ticket, id, name, backLabel, onClose }: TextViewerP
           )}
         </div>
         {/* It scrolls, so the keyboard reaches it. */}
-        <div className={s.stage} tabIndex={0} role="region" onClick={(e) => (e.target as Element).closest('[data-testid="key-link"]') && onClose()} aria-label={`${title}, its text`} data-testid="text-stage">
+        <div className={s.stage} tabIndex={0} role="region" onClick={(e) => followsHere(e) && onClose()} aria-label={`${title}, its text`} data-testid="text-stage">
           {failed ? (
             <p className={p.off} role="alert" data-testid="text-failed">
               {failed}
@@ -116,7 +128,7 @@ export function TextViewer({ ticket, id, name, backLabel, onClose }: TextViewerP
                   Its first {TEXT_MAX.toLocaleString('en-US')} characters. Download has the whole file.
                 </p>
               )}
-              {text === '' ? <p className={s.cut}>The file is empty.</p> : isMarkdownName(file.filename) ? <Markdown text={text} place={title} headingBase={3} /> : <pre className={s.plain}>{text}</pre>}
+              {file.kind !== 'text' ? <p className={s.cut} data-testid="text-none">This is not a text file. Download it to open it.</p> : text === '' ? <p className={s.cut}>The file is empty.</p> : isMarkdownName(file.filename) ? <Markdown text={text} place={title} headingBase={3} /> : <pre className={s.plain}>{text}</pre>}
             </div>
           )}
         </div>

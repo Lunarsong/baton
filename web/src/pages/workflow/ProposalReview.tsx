@@ -30,6 +30,7 @@ import { ChangeList, EffectList, movesWords, splitNotes, violationWords, Warning
 import { WorkflowMap } from './Map'
 import { useProposalCheck, type ProposedConfig } from './proposalCheck'
 import s from './Workflow.module.css'
+import { KeyText } from '../../components/KeyText'
 
 export interface ProposalReviewProps {
   ws: string
@@ -122,7 +123,7 @@ function Review({ p, setP, draft, setDraft, crumbs, ...props }: ProposalReviewPr
           <b>The workflow changed after this was proposed:</b> version {base.version} is saved now, and the changes below are against it. Approving would apply nothing; deny it and ask {proposer} for a fresh one, or copy it into your draft.
         </Alert>
       )}
-      {p.reason && <p className={s.pWhy}>{p.reason}</p>}
+      {p.reason && <p className={s.pWhy}><KeyText text={p.reason} /></p>}
       {body?.config && (
         <WorkflowMap
           stored={base.cfg}

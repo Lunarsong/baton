@@ -28,9 +28,9 @@ export interface KeyRef {
   key: string
 }
 
-const KEY = /([A-Z][A-Z0-9]{1,9})-[DP]?[1-9][0-9]{0,17}(?![A-Za-z0-9_])/g
+const KEY = /([A-Z][A-Z0-9]{1,9})-[DP]?[1-9][0-9]{0,17}(?![A-Za-z0-9_\p{Nd}]|\p{Cf}+[A-Za-z0-9_])/gu
 /** What no key follows: a letter, a digit, or a mark that joins it to a longer name, a path or an address. */
-const JOINED_BEFORE = /[A-Za-z0-9_\-/\\.@#=&?%~+$]/
+const JOINED_BEFORE = /[\p{Script=Latin}\p{Script=Greek}\p{Script=Cyrillic}\p{Nd}_\-/\\.@#=&?%~+$]/u
 /** What no key comes before: a mark and then more of a longer name, a file's name or a path. */
 const JOINED_AFTER = /^(?:[-.@=][A-Za-z0-9_]|[/\\](?![A-Z][A-Z0-9]{1,9}-[DP]?[1-9]|\d|\s|$)[^\s])/
 

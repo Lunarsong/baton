@@ -7,6 +7,7 @@ import { MemoryRouter } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { AttachmentInfo } from '../lib/attachments'
 import { contextParts } from '../lib/contextParts'
+import { ReaderWorkspaces } from '../lib/keyRefs'
 import { DecisionEvidence } from '../pages/decide/Evidence'
 import { Markdown } from './Markdown'
 
@@ -74,6 +75,52 @@ describe('a text file named in a text', () => {
     await act(async () => void viewer()!.dispatchEvent(new Event('cancel', { cancelable: true })))
     expect(viewer()).toBeNull()
     expect(document.activeElement).toBe(chip())
+  })
+
+  it('keeps its keys and clicks from the form it was opened from (ui_text_viewer_keys)', async () => {
+    const heard = vi.fn()
+    draw(
+      <form onKeyDown={heard} onClick={heard}>
+        <Markdown text={`![plan](attachment:${ID})`} refs={[info()]} />
+      </form>,
+    )
+    await open()
+    heard.mockClear()
+    const stage = document.querySelector<HTMLElement>('[data-testid="text-stage"]')!
+    for (const key of ['Enter', 'Escape']) act(() => void stage.dispatchEvent(new KeyboardEvent('keydown', { key, ctrlKey: key === 'Enter', bubbles: true })))
+    act(() => stage.click())
+    expect(heard).not.toHaveBeenCalled()
+    expect(viewer()).not.toBeNull()
+  })
+
+  it('closes for a key followed here, not for one opened in a new tab; a decision’s answer is drawn over it', async () => {
+    get.mockResolvedValue(file({ text: 'PA-12 and PA-D7' }))
+    draw(
+      <ReaderWorkspaces.Provider value={new Set(['PA'])}>
+        <Markdown text={`![plan](attachment:${ID})`} refs={[info()]} />
+      </ReaderWorkspaces.Provider>,
+    )
+    await open()
+    act(() => sheet().querySelector<HTMLElement>('[data-decision-key]')!.click())
+    expect(viewer()!.querySelector('[data-testid="decision-peek"]')).not.toBeNull()
+    act(() => void viewer()!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })))
+    expect(document.querySelector('[data-testid="decision-peek"]')).toBeNull()
+    expect(viewer()).not.toBeNull()
+    const key = () => sheet().querySelector<HTMLElement>('[data-testid="key-link"]')!
+    act(() => void key().dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, metaKey: true })))
+    expect(viewer()).not.toBeNull()
+    act(() => key().click())
+    expect(viewer()).toBeNull()
+  })
+
+  it('opens one whose kind a cut card left out, and says so when it is no text', async () => {
+    draw(<Markdown text={`![plan](attachment:${ID})`} refs={[info({ kind: undefined, filename: undefined, size: undefined })]} />)
+    await open()
+    expect(sheet().querySelector('h3')?.textContent).toBe('Rollout')
+    get.mockResolvedValue(file({ kind: 'archive', filename: 'run.zip', text: undefined }))
+    draw(<Markdown text={`![the run](attachment:${ID})`} refs={[info({ kind: undefined, filename: undefined, size: undefined })]} />)
+    await open()
+    expect(document.querySelector('[data-testid="text-none"]')?.textContent).toBe('This is not a text file. Download it to open it.')
   })
 
   it('says so when the file was withdrawn meanwhile', async () => {

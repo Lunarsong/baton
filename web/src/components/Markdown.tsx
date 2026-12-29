@@ -626,7 +626,7 @@ export function Markdown({ text, inline, compact, headingBase = 3, place, where,
     e.preventDefault()
     e.stopPropagation()
     const r = b.getBoundingClientRect()
-    setPeek({ key: b.dataset.decisionKey!, at: { left: r.left, top: r.top, bottom: r.bottom } })
+    setPeek({ key: b.dataset.decisionKey!, over: b.closest('dialog[open]'), at: { left: r.left, top: r.top, bottom: r.bottom } })
   }
   const close = useCallback(() => setPeek(undefined), [])
   const Tag = inline ? 'span' : 'div'

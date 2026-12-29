@@ -17,6 +17,8 @@ import { Key } from '../ui/Key'
 
 export interface Peek {
   key: string
+  /** The modal dialog the key is in, over which the peek is drawn: under it, it could be neither seen nor pressed. */
+  over?: Element | null
   /** Where the key is on screen. */
   at: { left: number; top: number; bottom: number }
 }
@@ -39,14 +41,20 @@ export function DecisionPeek({ peek, onClose }: { peek: Peek; onClose: () => voi
 
   useEffect(() => {
     ref.current?.focus()
-    const key = (e: KeyboardEvent) => e.key === 'Escape' && onClose()
+    // Escape closes the peek alone, not the dialog under it too.
+    const key = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return
+      e.preventDefault()
+      e.stopPropagation()
+      onClose()
+    }
     const down = (e: MouseEvent) => {
       if (ref.current && !ref.current.contains(e.target as Node)) onClose()
     }
-    window.addEventListener('keydown', key)
+    window.addEventListener('keydown', key, true)
     window.addEventListener('mousedown', down)
     return () => {
-      window.removeEventListener('keydown', key)
+      window.removeEventListener('keydown', key, true)
       window.removeEventListener('mousedown', down)
     }
   }, [onClose])
@@ -85,7 +93,7 @@ export function DecisionPeek({ peek, onClose }: { peek: Peek; onClose: () => voi
         </>
       )}
     </div>,
-    document.body,
+    peek.over ?? document.body,
   )
 }
 

@@ -27,6 +27,9 @@ describe('keysIn: the keys a text writes that its reader may follow', () => {
   })
 
   it('leaves what is no key', () => {
+    // A digit or a letter of another script, or a mark not drawn, that makes it a longer one to the eye.
+    for (const t of ['PA-12\uFF13', 'PA-12\u0663', 'PA-1\u200B2', 'PA-1\u202D2', '\u0420PA-12', '\u00C9PA-12', '\u0660PA-12']) expect(found(t), JSON.stringify(t)).toEqual([])
+    expect(found('PA-12\u306F, \u200FPA-13\u200F')).toEqual(['PA-12', 'PA-13'])
     expect(found('PA-0 PA-012 pa-12 PA-X1 PA12 PA-12a XPA-12 PA-D0')).toEqual([])
   })
 

@@ -670,3 +670,4 @@ fail ui_key_links_whole src/lib/keyRefs.test.ts keysIn: the keys a text writes t
 
 # BAT-312: a text file's name opens it in the viewer.
 fail ui_text_file_opens src/components/TextViewer.test.tsx a text file named in a text > opens in the viewer from its citation, its words and the bare id (ui_text_file_opens)
+fail ui_text_viewer_keys src/components/TextViewer.test.tsx a text file named in a text > keeps its keys and clicks from the form it was opened from (ui_text_viewer_keys)

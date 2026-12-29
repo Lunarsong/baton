@@ -19,6 +19,11 @@
   overflow-wrap: anywhere;
 }
 
+/* The sheet's padding is the room over a file's first heading. */
+.sheet > [data-md] > :first-child {
+  margin-top: 0;
+}
+
 .plain {
   margin: 0;
   font-family: var(--mono);

@@ -37,6 +37,7 @@ import d from '../decide/Decide.module.css'
 import s from './Approve.module.css'
 import { DenyChoice, DENY_MAX, useDenyFocus } from './RequestCard'
 import { Key } from '../../ui/Key'
+import { KeyText } from '../../components/KeyText'
 
 export interface ProposalDraft {
   choice: '' | 'approve' | 'deny'
@@ -227,7 +228,7 @@ export function ProposalCard({ p, draft, onDraft, now, locked, focused, result, 
 
         <PartTitle className={s.partTitle}>Proposer’s reason</PartTitle>
         <p className={cx(s.note, s.reason)} data-testid="proposal-reason">
-          {p.reason}
+          <KeyText text={p.reason} />
         </p>
 
         {p.operation === 'config.change' && <ConfigProposal p={p} state={state} batch={mode === 'batch'} locked={locked} Title={PartTitle} />}

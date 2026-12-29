@@ -301,11 +301,12 @@ export function DecisionCard(p: DecisionCardProps) {
   }, [state.focus, dr.mode])
 
   function onKeyDown(e: KeyboardEvent<HTMLElement>) {
-    // A key pressed in a dialog the card opened (a picture viewer, Compare)
-    // is the dialog's: neither of them answers. A card shown in a dialog of
-    // its own still takes its keys.
+    // A key pressed in a dialog the card opened (a picture viewer, Compare,
+    // or a page's or a text file's viewer on the document's body) is the
+    // dialog's: none of them answers. A card shown in a dialog of its own
+    // still takes its keys.
     const dialog = e.target instanceof Element ? e.target.closest('dialog[open]') : null
-    if (dialog && e.currentTarget.contains(dialog)) return
+    if (dialog && !dialog.contains(e.currentTarget)) return
     if (e.key === 'Enter' && (e.metaKey || e.ctrlKey) && !e.altKey) {
       e.preventDefault()
       sendKeyAction(p)?.()
@@ -340,7 +341,7 @@ export function DecisionCard(p: DecisionCardProps) {
           {/* "Recommended: B, On the account page." (round 1, R1-71). The
               reason is on the recommended option where the card lists the
               options (R466), so it shows here only where they are not. */}
-          <strong>Recommended: {recommendedText(d.recommendation.option, opts)}.</strong> {answering && opts.some((o) => o.key === rec) ? null : d.recommendation.reason}
+          <strong>Recommended: {recommendedText(d.recommendation.option, opts)}.</strong> {answering && opts.some((o) => o.key === rec) ? null : d.recommendation.reason && <KeyText text={d.recommendation.reason} />}
         </p>
       )}
       {/* Under each option while answering; here when the options are not listed. */}
@@ -1158,7 +1159,7 @@ function Result(p: DecisionCardProps & { problem: string }) {
           }
         >
           <p>Nothing was sent. Read it again, then answer.</p>
-          {cur.question && <p className={s.verbatim}>{cur.question}</p>}
+          {cur.question && <p className={s.verbatim}><KeyText text={cur.question} /></p>}
           {(cur.options ?? []).length > 0 && <p className={s.muted}>Options now: {(cur.options ?? []).map((x) => `${x.key}: ${x.label}`).join('; ')}</p>}
         </Alert>
       )
