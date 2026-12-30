@@ -331,6 +331,27 @@ func TestWritersWaitForAClear(t *testing.T) {
 	})
 }
 
+// The files are said to be empty of old text only once the database's file
+// ends where the database does: past it, as on Windows, where a mapped file
+// cannot be made smaller, lies what was there before.
+func TestLogEmptyButFileLonger(t *testing.T) {
+	t.Run(string(store.SQLite), func(t *testing.T) {
+		st := scrap(t, 200, func(int) string { return "plain" })
+		if empty, err := st.Clear(ctx, false, nothing); err != nil || !empty {
+			t.Fatalf("the clear: %v, %v", empty, err)
+		}
+		fi, err := os.Stat(st.DSN())
+		must(t, err)
+		must(t, os.Truncate(st.DSN(), fi.Size()+4096))
+		if empty, err := st.EmptyLog(ctx); err != nil || empty {
+			t.Errorf("with a page past the database's end: %v, %v, want false", empty, err)
+		}
+		if empty, err := st.Clear(ctx, false, nothing); err != nil || !empty {
+			t.Errorf("once the file is cut to the database: %v, %v", empty, err)
+		}
+	})
+}
+
 // A save that waits for the longest clear there is beside people, and then
 // for all of its lock budget, still has two seconds of the write time-out.
 // One stopped at its hold was seen to go on for up to 3 ms for each MB.

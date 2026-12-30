@@ -320,6 +320,18 @@ func (s *Store) EmptyLog(ctx context.Context) (empty bool, err error) {
 	return s.emptyLog(ctx, logHoldAgain)
 }
 
+// fileCut says whether the database's file ends where the database does. On
+// Windows a file that a reader maps cannot be made smaller, and what lies
+// past the database's end is from before the clear.
+func (s *Store) fileCut(ctx context.Context, q Queryer) (bool, error) {
+	size, err := fileSize(ctx, q)
+	if err != nil {
+		return false, fmt.Errorf("clear: %w", err)
+	}
+	fi, err := os.Stat(s.dsn)
+	return err == nil && fi.Size() <= size, err
+}
+
 // emptyLog moves the log into the database file and cuts it to nothing, with
 // the writer held. SQLite does so only at a moment when no reader is in the
 // log. With no writer, those that begin once the log is in the file read the
@@ -343,7 +355,7 @@ func (s *Store) emptyLog(ctx context.Context, hold time.Duration) (bool, error) 
 		if err := db.QueryRowContext(ctx, "PRAGMA wal_checkpoint(TRUNCATE)").Scan(&busy, &inLog, &moved); err != nil && !IsBusy(err) {
 			return false, fmt.Errorf("clear: the log: %w", err)
 		} else if err == nil && busy == 0 {
-			return true, nil
+			return s.fileCut(ctx, db)
 		}
 		if !time.Now().Before(end) {
 			return false, nil
