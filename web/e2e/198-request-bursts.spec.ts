@@ -21,13 +21,13 @@ const FILES = ['a-desktop.png', 'a-phone.png', 'b-desktop.png', 'b-phone.png', '
  * Budgets, in requests besides the thumbnails' first loads (the browser
  * keeps each thumbnail once read): one view, one live event, and the five
  * tickets in a row. Measured on desktop and a phone: 15 and 15, 4 and 4,
- * 103 and 103. One live event has room for the bar's 15 s read of the Dashboard's
+ * 112 and 112. One live event has room for the bar's 15 s read of the Dashboard's
  * count, which a slow run's event can catch; its stream reads once.
  */
 const VIEW_MAX = 15
 const EVENT_MAX = 5
 const EVENT_ENTRY_LIST_MAX = 1
-const FIVE_MAX = 110
+const FIVE_MAX = 116
 
 /**
  * What R375 leaves, by operation: the activity's counts come with the
@@ -40,7 +40,8 @@ const FIVE_MAX = 110
  * that changes it, and the Dashboard's sections where the review's Next reads
  * them (measured 17); the ticket's feed is one long-poll, live as of the
  * history's read (event.read measured 15); the open questions are read
- * again only on an event that may change them (entry.list measured 15); the
+ * again only on an event that may change them, and the approver's own lines of
+ * the last day once a ticket, as its step opens (entry.list measured 20); the
  * decision queue once a page and on a decision's event (measured 6); and the
  * Similar section's ranking once a ticket, since an approval changes none of
  * what it reads (ticket.similar measured 5); and the Dashboard's Your tickets
@@ -52,7 +53,7 @@ const MEMBERS_FIVE_MAX = 2
 const TICKET_GET_FIVE_MAX = 12
 const NEEDS_GET_FIVE_MAX = 19
 const EVENT_READ_FIVE_MAX = 16
-const ENTRY_LIST_FIVE_MAX = 16
+const ENTRY_LIST_FIVE_MAX = 21
 const DECISION_LIST_FIVE_MAX = 7
 const SIMILAR_FIVE_MAX = 5
 const TICKET_LIST_FIVE_MAX = 5
