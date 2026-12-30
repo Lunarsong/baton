@@ -585,7 +585,8 @@ const latestLen = 80
 
 // latestSince gives each question of list its row's newest entry by actor on
 // its ticket since it, as marking it answered may name it (setRules): newer
-// than the question, not the asker's, not withdrawn; none when there is none
+// than the question, not the asker's, not withdrawn, and no note that
+// replies to another entry; none when there is none
 // (replies-needs.html B: "Your status, 14:20: Done.").
 func latestSince(ctx context.Context, q store.Queryer, list []openQuestion, actor string, out []api.OwedRow) error {
 	at := map[string]int{}
@@ -596,11 +597,16 @@ func latestSince(ctx context.Context, q store.Queryer, list []openQuestion, acto
 			ids = append(ids, x.id)
 		}
 	}
+	aimed := api.EntryNote
+	if guardLatestAimed.Off() {
+		aimed = ""
+	}
 	return store.EachIn(ctx, q, `WITH n AS MATERIALIZED (SELECT x.id AS question, (SELECT e.id FROM entry e
 			WHERE e.workspace_id = x.workspace_id AND e.ticket_id = x.ticket_id AND e.author_id = ? AND e.created_seq > x.created_seq AND e.state <> ?
+			AND (e.type <> ? OR e.target_entry_id IS NULL OR e.target_entry_id = x.id)
 			ORDER BY e.created_seq DESC LIMIT 1) AS latest FROM entry x WHERE x.id IN (?...))
 		SELECT n.question, e.id, e.type, e.created_at, e.body FROM n CROSS JOIN entry e WHERE e.id = n.latest`,
-		[]any{actor, api.EntryWithdrawn}, ids, func(rows *sql.Rows) error {
+		[]any{actor, api.EntryWithdrawn, aimed}, ids, func(rows *sql.Rows) error {
 			var question, body string
 			var l api.OwedLatest
 			if err := rows.Scan(&question, &l.Entry, &l.Type, &l.At, &body); err != nil {

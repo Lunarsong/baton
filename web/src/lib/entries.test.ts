@@ -227,4 +227,11 @@ describe('questionsAnswered', () => {
     expect(of({ handle: 'lead', access: 'member', roles: [] })).toEqual([unnamed.id])
     expect(of({ handle: 'sam', access: 'viewer', roles: [] })).toEqual([])
   })
+
+  it('offers the viewer’s own note that replies to an entry only the question it replies to (BAT-78)', () => {
+    const [asked, other] = [row({ type: 'question', state: 'open', author: 'impl-2' }), row({ type: 'question', state: 'open', author: 'impl-2' })]
+    const of = (viewer: string) => questionsAnswered(row({ author: 'lead', target: asked.id }), [asked, other], { handle: viewer, access: 'member', roles: [] }).map((q) => q.id)
+    expect(of('lead')).toEqual([asked.id])
+    expect(of('sam')).toEqual([asked.id, other.id])
+  })
 })

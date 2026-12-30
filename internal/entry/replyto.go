@@ -24,6 +24,8 @@ var (
 		"needs.get lists no reply to an entry its reader wrote")
 	guardReplyAimed = guard.Declare("asked_reply_aimed",
 		"a note that replies to another entry shows as the reply to an open question on its ticket")
+	guardLatestAimed = guard.Declare("latest_aimed",
+		"a question's row offers its reader's own note that replies to another entry, to mark it answered with")
 )
 
 // repliesTo is the party a note replies to: whoever wrote the entry its

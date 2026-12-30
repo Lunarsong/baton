@@ -327,7 +327,12 @@ export function mayMake(w: WhoCan | undefined, me: Viewer): boolean {
 }
 
 /** The entry a move names, as the move form offers it: by id, type, state, sequence number and author. */
-export type Candidate = Pick<EntryRow, 'id' | 'type' | 'state' | 'seq' | 'author'>
+export type Candidate = Pick<EntryRow, 'id' | 'type' | 'state' | 'seq' | 'author' | 'target'>
+
+/** Whether r is the viewer's own note that replies to an entry other than question: it answers that entry, so nothing offers it to mark question answered (BAT-78). */
+export function aimedElsewhere(r: Candidate, question: string, viewer: string): boolean {
+  return r.type === 'note' && r.author === viewer && !!r.target && r.target !== question
+}
 
 /**
  * The entries a move may name, of the rows loaded (the review of slice
@@ -358,12 +363,13 @@ export function moveCandidates(to: EntryMove['to'], e: Candidate, rows: readonly
  * other than its author, when the viewer is the question's asker or the one
  * it asks (its addressee, a holder of its role, or any human; the web's
  * viewer is a person), or anyone who writes here when it names no one. A
- * withdrawn entry answers none. The server decides.
+ * withdrawn entry answers none, and the viewer's own note that replies to
+ * another entry only that one. The server decides.
  */
 export function questionsAnswered(e: Candidate, questions: readonly EntryRow[], viewer: Viewer): EntryRow[] {
   if (e.state === 'withdrawn') return []
   const asked = asks(viewer)
-  return questions.filter((q) => q.type === 'question' && q.state === 'open' && q.seq < e.seq && q.author !== e.author && (q.author === viewer.handle || (q.addressee ? asked(q.addressee) : !!viewer.access && viewer.access !== 'viewer')))
+  return questions.filter((q) => q.type === 'question' && q.state === 'open' && q.seq < e.seq && !aimedElsewhere(e, q.id, viewer.handle) && q.author !== e.author && (q.author === viewer.handle || (q.addressee ? asked(q.addressee) : !!viewer.access && viewer.access !== 'viewer')))
 }
 
 /** Whether a question's addressee asks the viewer, a person: by handle, any human, or a role the viewer holds. */

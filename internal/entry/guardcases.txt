@@ -318,3 +318,5 @@ fail sqlite fyi_replied ./internal/needs TestReplied
 fail postgres fyi_replied ./internal/needs TestReplied
 fail sqlite asked_reply_aimed ./internal/needs TestYouAskedReply
 fail postgres asked_reply_aimed ./internal/needs TestYouAskedReply
+fail sqlite latest_aimed ./internal/entry TestQuestionRowNamesTheNewestSince
+fail postgres latest_aimed ./internal/entry TestQuestionRowNamesTheNewestSince
