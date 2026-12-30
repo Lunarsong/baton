@@ -278,6 +278,9 @@ func TestRedacted(t *testing.T) {
 		if n := holds(); n != 0 {
 			t.Errorf("%d rows hold the name after its redaction", n)
 		}
+		if r := x.search(x.lead, body{"words": k}).Rows; len(r) != 1 || r[0].Goal != "" {
+			t.Errorf("found by its key, its goal redacted: %+v", r)
+		}
 		x.finds("nunez")
 		x.finds("loganberry")
 		x.finds("kept rambutan", k)

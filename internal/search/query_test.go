@@ -88,8 +88,11 @@ func TestQuery(t *testing.T) {
 		if r := x.keys(x.lead, body{"words": "quiet kettle boil"}, fig+":title"); len(r) == 1 && r[0].Text != "" {
 			t.Errorf("a row shows its title twice: %+v", r[0])
 		}
-		// A row with no sentence of its own says what the ticket is for.
-		for words, want := range map[string]string{"quiet": "Boil it.", plum: "It sets.", "twelve": "See " + plum + "9, not the other.", "pear": "The table is laid.", "tart": "", "kernels": ""} {
+		// A row with no sentence of its own says what the ticket is for, past
+		// the headings over it.
+		ticket("Loquat", "\n # Why\n\n## What\nIt ripens late. Pick it then.")
+		ticket("Salak", "# Peel it")
+		for words, want := range map[string]string{"loquat": "It ripens late.", "salak": "# Peel it", "quiet": "Boil it.", plum: "It sets.", "twelve": "See " + plum + "9, not the other.", "pear": "The table is laid.", "tart": "", "kernels": ""} {
 			if r := x.search(x.lead, body{"words": words}).Rows; len(r) == 0 || r[0].Goal != want || (r[0].Goal == "") == (r[0].Text == "") {
 				t.Errorf("%s: the goal is %q in %+v", words, want, r)
 			}
