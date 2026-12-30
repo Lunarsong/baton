@@ -408,7 +408,7 @@ function useStorage() {
 }
 
 /**
- * Storage, under the title row in the meta role (attach.md; ruling 35): the
+ * Storage, under the tabs in the meta role (attach.md; ruling 35): the
  * store and, for the disk store, its free space against the floor under
  * which uploads stop. A quota or floor reached is said in the warning tone.
  * Under it, whether redacted text is still in the database's own files.

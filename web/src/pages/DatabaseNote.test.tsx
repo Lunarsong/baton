@@ -71,7 +71,7 @@ describe('Server admin on the old text of redactions', () => {
     ['two wait for the clear that comes by itself', { old_text: 'soon', size_bytes: 318e6, not_cleared: 2 }, 'Database 318 MB · the old text of 2 redactions leaves its file on its own, usually within a minute'],
     ['none waits, and the next has to be cleared by hand', { old_text: 'by_hand', size_bytes: 700e6, not_cleared: 0 }, 'Database 700 MB · no redacted text left in its file · too large to clear the next while people work'],
     ['none waits, and there is no room for the next', { old_text: 'no_space', size_bytes: 318e6, not_cleared: 0 }, 'Database 318 MB · no redacted text left in its file · too little room on the disk to clear the next'],
-    ['PostgreSQL, where Baton cannot tell', { old_text: 'server' }, 'PostgreSQL’s own files may keep redacted text for a time that Baton can’t see; Baton’s README says how to clear them, under Security notes'],
+    ['PostgreSQL, where Baton cannot tell', { old_text: 'server' }, 'PostgreSQL’s own files may keep redacted text for a time that Baton can’t see; Baton’s README says how to shorten it, under Security notes'],
   ])('one quiet line: %s', async (_, d, want) => {
     await draw(d)
     expect(line()).toBe(want)
@@ -94,8 +94,8 @@ describe('Server admin on the old text of redactions', () => {
     await draw({ old_text: 'by_hand', size_bytes: 700e6, not_cleared: 3, command: 'baton redaction clear --data /srv/baton', need_bytes: 1.4e9, free_bytes: 0.9e9, folder: '/srv/baton' })
     expect(words()).toEqual([
       'The old text of 3 redactions is still in the database file',
-      'The file, 700 MB, is too large to clear while people work. Stop the server, run this on its computer, and start the server again.',
-      'First make room: clearing it needs 1.4 GB free on the disk that holds /srv/baton, 500 MB more than there is.',
+      'The file, 700 MB, is too large to clear while people work. First make room: clearing it needs 1.4 GB free on the disk that holds /srv/baton, 500 MB more than there is.',
+      'Then stop the server, run this on its computer, and start the server again.',
     ])
     expect(command()).toBe('baton redaction clear --data /srv/baton')
   })

@@ -19,7 +19,7 @@ const AGAIN_MS = 15_000
 
 /** The quiet line: "Database 318 MB · no redacted text left in its file". */
 export function databaseLine(d: Figures): string {
-  if (d.old_text === 'server' || d.not_cleared === undefined) return 'PostgreSQL’s own files may keep redacted text for a time that Baton can’t see; Baton’s README says how to clear them, under Security notes'
+  if (d.old_text === 'server' || d.not_cleared === undefined) return 'PostgreSQL’s own files may keep redacted text for a time that Baton can’t see; Baton’s README says how to shorten it, under Security notes'
   const size = `Database ${bytesText(d.size_bytes ?? 0)}`
   if (d.not_cleared > 0) return `${size} · the old text of ${plural(d.not_cleared, 'redaction')} leaves its file on its own, usually within a minute`
   const next = { soon: '', by_hand: 'too large to clear the next while people work', no_space: 'too little room on the disk to clear the next' }[d.old_text]
@@ -31,6 +31,7 @@ const room = (d: Figures) => `${bytesText(d.need_bytes ?? 0)} free on the disk t
 
 export function DatabaseNote({ database: d, reload }: { database: Figures; reload: () => Promise<void> }) {
   const waiting = (d.not_cleared ?? 0) > 0
+  const short = d.need_bytes !== undefined
   useEffect(() => {
     if (!waiting) return
     const t = setInterval(() => void reload(), AGAIN_MS)
@@ -47,8 +48,10 @@ export function DatabaseNote({ database: d, reload }: { database: Figures; reloa
     <Alert tone="warning" role="none" className={f.databaseOwed} testid="database-owed" title={`The old text of ${plural(d.not_cleared ?? 0, 'redaction')} is still in the database file`}>
       {d.old_text === 'by_hand' ? (
         <>
-          <p>The file, {bytesText(d.size_bytes ?? 0)}, is too large to clear while people work. Stop the server, run this on its computer, and start the server again.</p>
-          {d.need_bytes !== undefined && <p>First make room: clearing it needs {room(d)}.</p>}
+          <p>
+            The file, {bytesText(d.size_bytes ?? 0)}, is too large to clear while people work. {short ? `First make room: clearing it needs ${room(d)}.` : 'Stop the server, run this on its computer, and start the server again.'}
+          </p>
+          {short && <p>Then stop the server, run this on its computer, and start the server again.</p>}
           {d.command && <Secret label="Command to clear it" value={d.command} oneLine testId="clear-command" />}
         </>
       ) : (
