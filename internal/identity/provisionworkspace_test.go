@@ -259,7 +259,8 @@ func TestProvisionWorkspaceRaces(t *testing.T) {
 		}
 
 		g = giveWG(t, lead, wgBody(connectionOf(t, w, "coord-1", "box-c"), body{"max_count": 5, "join": nil})).Grant.ID
-		at(6, func(i int) *apitest.Response {
+		// 4 uses of 5, so that the grant always stands to be ended.
+		at(5, func(i int) *apitest.Response {
 			if i == 3 {
 				return lead.Call("workspace_grant.end", apitest.P{"id": g}, body{}).WantStatus(t, http.StatusOK)
 			}
