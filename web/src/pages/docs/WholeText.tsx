@@ -175,7 +175,10 @@ function WholeText({ ws, doc, read }: { ws: string; doc?: string; read?: Read })
         invalidate((k) => k.startsWith('doc.'))
         return navigate(`/w/${ws}/docs/${r.doc}`)
       }
-      if (await redactedSince(ws, doc, base!.head.version, baseOf(base!).parts[0])) return invalidate(`doc.whole:${ws}:${doc}`)
+      if (await redactedSince(ws, doc, base!.head.version, baseOf(base!).parts[0])) {
+        setRedacted(true)
+        return invalidate(`doc.whole:${ws}:${doc}`)
+      }
       await call(() => api.PUT('/v1/workspaces/{ws}/docs/{doc}', { params: { path: { ws, doc } }, body: { text, expected_version: base!.head.version, ...(note.trim() ? { note: note.trim() } : {}) } }))
       // Saved: the pictures it cites stay; any it no longer cites are withdrawn.
       pics.markSent()

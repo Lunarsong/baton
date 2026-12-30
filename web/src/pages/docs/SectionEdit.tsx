@@ -178,7 +178,10 @@ export function SectionEditor({ ws, doc, version, sections, target, refs, onClos
     setBusy(true)
     setErr(undefined)
     try {
-      if (await redactedSince(ws, doc, base.version, base.parts[0])) return invalidate(`doc.read:${ws}:${doc}`)
+      if (await redactedSince(ws, doc, base.version, base.parts[0])) {
+        setRedacted(true)
+        return invalidate(`doc.read:${ws}:${doc}`)
+      }
       const r = await saveChange(
         {
           save: (t, expected) => call(() => api.PUT('/v1/workspaces/{ws}/docs/{doc}', { params: { path: { ws, doc } }, body: { text: t, expected_version: expected, ...(sent ? { note: sent } : {}) } })),

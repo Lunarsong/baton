@@ -16,7 +16,7 @@ async function redact(web: WebClient, targets: Target[]): Promise<void> {
 
 const TOLD = /redacted while you wrote.*may still hold them/
 
-test('a document’s section and its whole text, open as its words are redacted: told before a save, and no other section’s old words are saved', async ({ leadPage: page, lead, baton }) => {
+test('a document’s section and its whole text, open as its words are redacted: told before a save, and no other section’s old words are saved @webkit', async ({ leadPage: page, lead, baton }) => {
   const doc = want(await lead.web.call('POST', '/v1/workspaces/PA/docs', { title: 'Refunds: the design', text: '# Refunds\n\nMarblewren is the account.\n\n### Limits\n\nTen a day.\n' }), 201, 'doc').doc as string
   const now = async () => {
     const head = want(await lead.web.call('GET', `/v1/workspaces/PA/docs/${doc}`), 200, 'doc')
@@ -48,6 +48,17 @@ test('a document’s section and its whole text, open as its words are redacted:
   const saved = await now()
   expect(saved.version).toBe(2)
   expect(saved.text).toMatch(/^# Refunds\n\nredacted by lead[^\n]*\n\n### Limits\n\nTwenty a day\.\n$/)
+
+  // A new section, whose text began from no old words: its save waits too, and says why.
+  await page.getByTestId('doc-add-section').last().click()
+  await page.getByTestId('doc-edit-heading').fill('Nights')
+  await redact(lead.web, [{ object: 'document_version', id: await writeDb(baton, "SELECT id FROM document_version WHERE number = 2"), field: 'text' }])
+  await page.getByTestId('doc-edit-save').click()
+  await expect(page.getByTestId('redacted-under')).toContainText(TOLD)
+  expect((await now()).version).toBe(2)
+  await page.getByTestId('doc-edit-save').click()
+  await expect(page.getByTestId('doc-edit-save')).toHaveCount(0)
+  expect((await now()).text).toMatch(/redacted by lead[^\n]*\n\n### Limits\n\n### Nights\n$/)
 })
 
 test('a summary and a decision being amended, open as their words are redacted: what is untouched is let go of and never sent back', async ({ leadPage: page, lead }) => {
