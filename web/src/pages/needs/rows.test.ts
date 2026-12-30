@@ -1,7 +1,7 @@
 // Check rows say what a decision's answer or default chose, and who chose
 // it, as needs.html draws them (2c's review round 1, S4).
 import { describe, expect, it } from 'vitest'
-import { chosenWords, focusArcKeys, focusHead } from './rows'
+import { chosenWords, focusArcKeys, focusHead, unnamedWords } from './rows'
 
 describe('a focus proposal’s head (Dashboard and the Arcs banner)', () => {
   it('names a dropped exception the proposal removes out of the focus, never to Later, and reads its arc for that (R409)', () => {
@@ -28,5 +28,14 @@ describe('chosenWords', () => {
   it('leaves a row with nothing chosen to its own words', () => {
     expect(chosenWords({ source: 'agent_answer', actor: 'impl-1' })).toBeUndefined()
     expect(chosenWords({ source: 'moot', option: 'A' })).toBeUndefined()
+  })
+})
+
+describe('a question that names no one', () => {
+  it('says why it is the reader’s, and that they are assigned only when they are (BAT-310)', () => {
+    expect(unnamedWords('assigned')).toBe('naming no one; you are assigned')
+    expect(unnamedWords('mentioned')).toBe('mentioning you')
+    expect(unnamedWords('responsible')).toBe('naming no one; you are responsible for it')
+    expect(unnamedWords('any_human')).toBe('naming no one')
   })
 })

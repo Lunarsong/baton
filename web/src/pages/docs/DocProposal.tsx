@@ -58,6 +58,7 @@ import { diffCount, docDiff, hasWideTable, type Block } from '../../lib/docDiff'
 import { ApprovalWhy } from '../approve/ApprovalWhy'
 import { DocDiff, type DiffSide } from './DocDiff'
 import s from './DocProposal.module.css'
+import { KeyText } from '../../components/KeyText'
 
 /** The document's page, or one of its proposed edits when ?proposal= names one. */
 export function DocOrProposal() {
@@ -299,7 +300,7 @@ function Review({ ws, docKey, p, setP, whole, since, draft, setDraft, head }: Re
       {pending && !send.cannotApprove && <ApprovalWhy p={p} saves={savesN} testid="doc-proposal-why" />}
       {p.reason && (
         <p className={s.why}>
-          <b>{proposer}’s reason:</b> {p.reason}
+          <b>{proposer}’s reason:</b> <KeyText text={p.reason} />
         </p>
       )}
       {since.closed !== undefined && (

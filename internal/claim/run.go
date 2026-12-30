@@ -2,6 +2,8 @@ package claim
 
 import (
 	"fmt"
+	"strconv"
+	"time"
 
 	"baton/internal/api"
 	"baton/internal/core"
@@ -15,9 +17,13 @@ var (
 	guardIdleProgress = guard.Declare("idle_progress",
 		"a renewal ignores the idle limit, so a holder that reports no progress renews for ever (A4)")
 	guardIdleNoChange = guard.Declare("idle_no_change",
-		"a renewal ignores the 8-hour limit, and a stop at it does not bar the agent's next run, so progress notes alone keep an agent on a ticket (A4)")
+		"a renewal ignores the 8-hour limit, so progress notes alone keep an agent on a ticket (A4)")
 	guardRunContinues = guard.Declare("run_continues",
 		"every claim starts a new run, so re-claiming or taking over resets both idle clocks (A4)")
+	guardRunAgain = guard.Declare("run_again",
+		"an agent that let go of a ticket after its renewals stopped is refused it until run_gap has passed (BAT-311)")
+	guardRunTwice = guard.Declare("run_twice",
+		"an agent whose runs on a ticket end at an idle limit one after another, with nothing changed on it, takes it back at once each time, so a loop holds it for ever (BAT-311)")
 )
 
 // The stops a renewal records on a claim at an idle limit (A4).
@@ -27,10 +33,14 @@ const (
 )
 
 // run is the run a new claim belongs to (A4, Runs): when it started and
-// was last active, and the limit that refuses the claim, "" when none.
+// was last active, and the limit that refuses the claim, "" when none, with
+// what its refusal says: whether a claim of the run still lives, and when
+// the caller may claim again with nothing done.
 type run struct {
 	started, active int64
 	idle            string
+	live            bool
+	until           int64
 }
 
 // runOf is the run of a new claim by the caller on a ticket. A person's
@@ -38,18 +48,18 @@ type run struct {
 // of the ticket's previous claim when that claim was the same agent's,
 // ended no more than run_gap ago (a live claim being taken over ends now,
 // a dead one at its death) and
-// nobody else changed the ticket since; else it starts now. The claim is
-// refused when the run it continues is past a limit, or while the agent's
-// last stop on the ticket at the 8-hour limit has had no one else's change
-// since.
+// nobody else changed the ticket since; else it starts now. When the run it
+// would continue is past a limit, the claim is refused while a claim of
+// that run lives, and starts a new run once the agent has let go of the
+// ticket, however its claim ended (BAT-311); but not twice running: a run
+// that itself followed another of the agent's within run_gap, and in which
+// nobody, the agent included, changed the ticket, refuses the claim until
+// run_gap has passed since it ended. So a program that only renews and
+// claims holds a ticket for two runs at most before it stands free.
 func runOf(c *core.Cmd, ticketID string, tm workflow.Timings) (run, error) {
 	r := run{started: c.Now, active: c.Now}
 	if c.Actor.Kind == core.KindHuman {
 		return r, nil
-	}
-	if barred, err := stillStopped(c, ticketID); err != nil || barred {
-		r.idle = StopNoChange
-		return r, err
 	}
 	prev, err := rowsWhere(c.Ctx, c.Q, `c.workspace_id = ? AND c.ticket_id = ? ORDER BY c.taken_at DESC, c.id DESC LIMIT 1`, c.WS, ticketID)
 	if err != nil || len(prev) == 0 || guardRunContinues.Off() {
@@ -59,14 +69,17 @@ func runOf(c *core.Cmd, ticketID string, tm workflow.Timings) (run, error) {
 	if p.ActorID != c.Actor.ID || p.Human {
 		return r, nil
 	}
-	ended := c.Now
+	ended, live := c.Now, false
 	switch {
 	case p.State != StateActive:
 		ended = p.EndedAt.Int64
 	case !p.live(c.Now):
 		_, ended = deathOf(p, c.Now)
+	default:
+		live = true
 	}
-	if c.Now-ended > int64(tm.RunGapS)*1000 {
+	gap := int64(tm.RunGapS) * 1000
+	if c.Now-ended > gap {
 		return r, nil
 	}
 	changes, err := ticket.SubstantiveChanges(c.Ctx, c.Q, c.WS, ticketID, p.runStart())
@@ -78,33 +91,36 @@ func runOf(c *core.Cmd, ticketID string, tm workflow.Timings) (run, error) {
 			return r, nil
 		}
 	}
-	r.started, r.active = p.runStart(), p.runActive()
-	r.idle = idleStop(c.Now, r.started, r.active, changes, c.Actor.ID, tm)
+	idle := idleStop(c.Now, p.runStart(), p.runActive(), changes, c.Actor.ID, tm)
+	if idle != "" && !live && !guardRunAgain.Off() {
+		again := len(changes) == 0
+		if again {
+			if again, err = followed(c, ticketID, p.runStart(), gap); err != nil {
+				return r, err
+			}
+		}
+		if !again {
+			return r, nil
+		}
+	}
+	r = run{started: p.runStart(), active: p.runActive(), idle: idle, live: live, until: ended + gap}
+	if live {
+		r.until = p.ExpiresAt
+	}
 	return r, nil
 }
 
-// stillStopped says whether the caller's newest stop on a ticket at the
-// 8-hour limit still bars it from a new run: nobody else has changed the
-// ticket since, however long ago it was.
-func stillStopped(c *core.Cmd, ticketID string) (bool, error) {
-	if guardIdleNoChange.Off() {
+// followed says whether the caller's run on a ticket that started at
+// started followed another of its runs there that ended no more than gap
+// before.
+func followed(c *core.Cmd, ticketID string, started, gap int64) (bool, error) {
+	if guardRunTwice.Off() {
 		return false, nil
 	}
-	var at int64
-	if err := c.Q.QueryRowContext(c.Ctx, `SELECT COALESCE(MAX(idle_stopped_at), 0) FROM claim WHERE workspace_id = ? AND ticket_id = ?
-		AND actor_id = ? AND idle_stop = ?`, c.WS, ticketID, c.Actor.ID, StopNoChange).Scan(&at); err != nil || at == 0 {
-		return false, err
-	}
-	changes, err := ticket.SubstantiveChanges(c.Ctx, c.Q, c.WS, ticketID, at)
-	if err != nil {
-		return false, err
-	}
-	for _, ch := range changes {
-		if ch.By != c.Actor.ID {
-			return false, nil
-		}
-	}
-	return true, nil
+	var n int
+	err := c.Q.QueryRowContext(c.Ctx, `SELECT COUNT(*) FROM claim WHERE workspace_id = ? AND ticket_id = ? AND actor_id = ?
+		AND COALESCE(run_started_at, taken_at) < ? AND ended_at >= ?`, c.WS, ticketID, c.Actor.ID, started, started-gap).Scan(&n)
+	return n > 0, err
 }
 
 // idleStop judges a run at now (A4, Idle rules): no_change once 8 hours
@@ -162,12 +178,23 @@ func renewalClock(c *core.Cmd, ws int64, r *row, p *api.ClaimProgressIn) (int64,
 	return active, idleStop(c.Now, r.runStart(), active, changes, r.ActorID, cfg.TimingSet()), nil
 }
 
-// idleProblem is the 409 of a claim or takeover refused by an idle limit.
-func idleProblem(key, stop string, tm workflow.Timings) *problem.Problem {
-	if stop == StopNoChange {
-		return problem.New(problem.CodeIdle, fmt.Sprintf("Your run on %s stopped after 8 hours with no substantive change on it; "+
-			"you claim it again once someone else changes it.", key), "")
+// idleProblem is the 409 of a claim or takeover on ticket key refused by an
+// idle limit: when the caller may claim it with nothing done, and what it
+// can do itself to claim it sooner.
+func idleProblem(key string, r run) *problem.Problem {
+	// The minute after it, so a claim sent then is not a moment early.
+	at := time.UnixMilli(r.until+59_999).UTC().Format("15:04") + " UTC"
+	limit := "with no progress"
+	if r.idle == StopNoChange {
+		limit = "after 8 hours with no substantive change on it"
 	}
-	return problem.New(problem.CodeIdle, fmt.Sprintf("Your run on %s stopped after %d minutes with no progress; "+
-		"you claim it again once %d minutes have passed since, or another agent may.", key, tm.IdleLimitS/60, tm.RunGapS/60), "")
+	if r.live {
+		return problem.New(problem.CodeIdle, fmt.Sprintf("Your claim on %s stopped renewing %s, and lasts until %s.", key, limit, at),
+			"Hand it off or release it from the session that holds it, or let it end; then claim the ticket again.")
+	}
+	return problem.New(problem.CodeIdle, fmt.Sprintf("Your last two runs on %s each ended at an idle limit, the last %s, and nothing changed on it in between, "+
+		"so it stands free for others until %s; you may claim it again then.", key, limit, at),
+		fmt.Sprintf("To claim it before then, add what you did or found as an evidence entry, your words in body, then claim it again: baton call entry.append key=%s --body '%s'", key,
+			api.QuotedJSON(map[string]any{"type": api.EntryEvidence, "body": "",
+				"fields": map[string]any{"evidence_key": "found"}, "idempotency_key": key + ":evidence:" + strconv.FormatInt(r.until, 10)})))
 }

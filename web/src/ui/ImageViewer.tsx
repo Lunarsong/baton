@@ -42,6 +42,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type MouseEvent as RMouseEvent, type PointerEvent as RPointerEvent, type ReactNode } from 'react'
 import { ChevronLeft, Chevron, Clock, Close, Eraser, ImageIcon } from '../icons'
 import { pixelsText } from '../lib/attachments'
+import { usePictures } from '../lib/previews'
 import { cx } from '../lib/cx'
 import { usePhone } from '../lib/hooks'
 import s from './ImageViewer.module.css'
@@ -168,8 +169,9 @@ export function mapFrame(view: View, w: number, h: number, a: Area) {
   return { left, top, width: pct(Math.min(100 - left, (a.width / pw) * 100)), height: pct(Math.min(100 - top, (a.height / ph) * 100)) }
 }
 
-export function ImageViewer({ pictures, index, setName, title, detail, note, instruction, marks, onCompare, backLabel, onClose, testId }: ImageViewerProps) {
+export function ImageViewer({ pictures: read, index, setName, title, detail, note, instruction, marks, onCompare, backLabel, onClose, testId }: ImageViewerProps) {
   const phone = usePhone()
+  const pictures = usePictures(read)
   const n = pictures.length
   const [at, setAt] = useState(Math.min(Math.max(0, index), Math.max(0, n - 1)))
   const opener = useRef<HTMLElement | null>(typeof document !== 'undefined' ? (document.activeElement as HTMLElement | null) : null)

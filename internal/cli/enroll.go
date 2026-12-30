@@ -478,13 +478,25 @@ func askToEnrol(cmd *cobra.Command, g *Globals, srv, caFile string, ask api.Enro
 			time.UnixMilli(out.ExpiresAt).Local().Format("15:04:05"))
 	}
 	// A command that waits for this directory meanwhile says this.
-	_ = d.writeFile(lockNoteFile, fmt.Appendf(nil, "until %s, baton enroll --request waits there for a human to approve %s at %s, and the directory is then %s's. To go on without it, stop that command. To run another agent, pass --config-dir DIR, a directory of its own.",
-		time.UnixMilli(out.ExpiresAt).Local().Format("15:04:05"), ask.Agent, out.VerificationURI, ask.Agent))
+	_ = d.writeFile(lockNoteFile, lockNote(waitsUntil(time.UnixMilli(out.ExpiresAt), time.Now()),
+		fmt.Sprintf("baton enroll --request waits there for a human to approve %s at %s, and the directory is then %s's. To go on without it, stop that command. To run another agent, pass --config-dir DIR, a directory of its own.",
+			ask.Agent, out.VerificationURI, ask.Agent)))
 	defer func() { _ = d.remove(lockNoteFile) }()
 	if err := pollApproval(cmd.Context(), c.WithToken(code), out.Interval, cmd, g); err != nil {
 		return "", err
 	}
 	return code, nil
+}
+
+// waitsUntil is when a wait begun at now for a request ends at the latest,
+// by this computer's clock: the request's expiry, by the server's, unless
+// the two clocks are so far apart that it is past already, or later than
+// pollApproval waits; then it is when pollApproval stops.
+func waitsUntil(expires, now time.Time) time.Time {
+	if last := now.Add(requestWaitMax); !expires.After(now) || expires.After(last) {
+		return last
+	}
+	return expires
 }
 
 // pollApproval polls enrolment.status with the request's code until the

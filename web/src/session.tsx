@@ -9,6 +9,7 @@ import { useNavigate } from 'react-router'
 import { api, ApiError, call, isSomeoneElse, setCSRFToken, someoneElse, setUnauthenticatedHandler, shownPerson, unauthenticated, type ProblemDoc } from './api/client'
 import type { AuthSession, Membership, PersonView, SignedIn } from './api/types'
 import { clearCache } from './api/useApi'
+import { ReaderWorkspaces } from './lib/keyRefs'
 import { sendAllHeld, sessionOver, thisSession } from './lib/heldSend'
 import { afterSignIn } from './lib/links'
 import { membershipsCut } from './lib/pages'
@@ -201,5 +202,13 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     }
   }, [status, me, ended, signedOut, unconfirmed, signedIn, signOut, refresh])
 
-  return <SessionContext.Provider value={value}>{children}</SessionContext.Provider>
+  // The same set while the workspaces are the same, so no text is drawn again.
+  const joined = me?.memberships.map((m) => m.workspace).join(' ')
+  const workspaces = useMemo(() => (joined === undefined ? undefined : new Set(joined.split(' ').filter(Boolean))), [joined])
+
+  return (
+    <SessionContext.Provider value={value}>
+      <ReaderWorkspaces.Provider value={workspaces}>{children}</ReaderWorkspaces.Provider>
+    </SessionContext.Provider>
+  )
 }

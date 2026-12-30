@@ -87,9 +87,7 @@ func takeHandler() core.Write[api.ClaimTakeIn, takeTarget, api.ClaimOut] {
 				}
 			}
 			if t.mine == nil && t.held == nil {
-				if t.run, err = runOf(c, ref.ID, t.cfg.TimingSet()); err == nil {
-					t.run, err = afterLapse(c, ref, t.run)
-				}
+				t.run, err = runOf(c, ref.ID, t.cfg.TimingSet())
 			}
 			return t, err
 		},
@@ -100,7 +98,7 @@ func takeHandler() core.Write[api.ClaimTakeIn, takeTarget, api.ClaimOut] {
 			if t.held != nil {
 				v.Add(claimHeld(t.ref.Key, t.held, c.Now, t.cfg))
 			} else if t.mine == nil && t.run.idle != "" {
-				v.Add(idleProblem(t.ref.Key, t.run.idle, t.cfg.TimingSet()))
+				v.Add(idleProblem(t.ref.Key, t.run))
 			}
 		},
 		Apply: func(c *core.Cmd, in *api.ClaimTakeIn, t *takeTarget) (*api.ClaimOut, error) {

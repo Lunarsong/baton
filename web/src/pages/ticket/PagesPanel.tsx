@@ -6,7 +6,8 @@
 // title, its title, "Interactive page · attached by plan-1 · 3 files,
 // 18 KB" and Open, which opens it in the viewer. Hide closes it.
 //
-// It reads nothing of its own: the pages are the Gallery's read of the
+// It reads nothing of its own, but for an open list's page whose still is
+// being made (lib/previews): the pages are the Gallery's read of the
 // ticket's attachments (galleryKey), which every ticket page holds and
 // the ticket's feed reads again on an attachment's event or a redaction,
 // so a page withdrawn or redacted leaves the list.
@@ -16,6 +17,7 @@ import { PageViewer } from '../../components/PageViewer'
 import { ChevronDown, ChevronUp, PageIcon } from '../../icons'
 import { thumbnailPath, thumbnailSrcset, type AttachmentRow } from '../../lib/attachments'
 import { livePages, pageLine, pageTitle } from '../../lib/interactivePages'
+import { usePreviews } from '../../lib/previews'
 import { Button } from '../../ui/Button'
 import { Panel } from '../../ui/Panel'
 import pic from '../arcs/ArcPictures.module.css'
@@ -27,7 +29,9 @@ export function PagesPanel({ ticket }: { ticket: string }) {
   const [open, setOpen] = useState(false)
   const [viewing, setViewing] = useState<AttachmentRow>()
   const body = useId()
-  const pages = livePages(read.data?.rows)
+  const live = livePages(read.data?.rows)
+  const shown = usePreviews(open ? live : [], ticket)
+  const pages = open ? shown : live
   if (!pages.length) return null
   return (
     <Panel

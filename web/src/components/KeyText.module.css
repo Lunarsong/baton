@@ -1,0 +1,11 @@
+/* A key in a text (BAT-309): the text's own colour and weight, with the
+   underline every inline link has, so a sentence of several keys reads as a
+   sentence. */
+.key {
+  color: inherit;
+  text-decoration-line: underline;
+}
+
+.key:hover {
+  color: var(--accent-strong);
+}

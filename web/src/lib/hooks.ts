@@ -1,11 +1,31 @@
-import { useCallback, useEffect, useState, useSyncExternalStore } from 'react'
-import { useSearchParams } from 'react-router'
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react'
+import { useLocation, useSearchParams } from 'react-router'
 import { guard } from './guard'
 
 const queryFromAddress = guard(
   'ui_query_from_address',
   "a change to the page's query starts from the last render, so a second change made before the first has rendered (a search typed right after a chip is chosen) writes the first one back",
 )
+
+/**
+ * A page's section, brought to the top when the address names it
+ * (/me#signins): once it is ready, so that nothing read later pushes it
+ * away, and again when a link to it is followed; a later read moves
+ * nothing, nor one that makes it ready a second time.
+ */
+export function useNamedSection(id: string, ready = true) {
+  const ref = useRef<HTMLElement>(null)
+  const { hash, key } = useLocation()
+  const shown = useRef<string>(undefined)
+  useEffect(() => {
+    if (hash !== `#${id}`) shown.current = undefined
+    else if (ready && shown.current !== key) {
+      shown.current = key
+      ref.current?.scrollIntoView({ block: 'start' })
+    }
+  }, [hash, key, id, ready])
+  return ref
+}
 
 /** Whether a media query matches, following changes; false where the window has no matchMedia (a test's DOM). */
 export function useMedia(query: string): boolean {

@@ -188,10 +188,10 @@ func (t *Planned) resolve(c *core.Cmd, b *api.WaitAddBody) error {
 		in.Condition = b.Condition
 	} else {
 		if b.Condition != nil {
-			bad(problem.Validation("condition", fmt.Sprintf("Only an external wait takes a condition; a %s wait names its target.", b.Kind)), "condition")
+			bad(problem.Validation("condition", fmt.Sprintf("Only an external wait takes a condition; %s wait names its target.", core.Article(b.Kind))), "condition")
 		}
 		if b.Target == "" {
-			bad(problem.Validation("target", fmt.Sprintf("A %s wait names its target.", b.Kind)), "target")
+			bad(problem.Validation("target", fmt.Sprintf("%s wait names its target.", core.CapitalArticle(b.Kind))), "target")
 			t.in = in
 			return nil
 		}
@@ -506,7 +506,7 @@ func (t *oneTarget) closable() *problem.Problem {
 	w := t.w
 	switch {
 	case w.Kind != KindActor && w.Kind != KindRole && w.Kind != KindExternal && !guardReservedWaitKind.Off():
-		p := problem.ReservedWaitKind(fmt.Sprintf("A %s wait closes itself: it %s.", w.Kind, closesWhen(w, t.named)),
+		p := problem.ReservedWaitKind(fmt.Sprintf("%s wait closes itself: it %s.", core.CapitalArticle(w.Kind), closesWhen(w, t.named)),
 			fmt.Sprintf("Nothing was changed: it %s. A human on the web may cancel it with wait.cancel.", closesWhen(w, t.named)))
 		if w.Kind == KindApproval {
 			p.Fix = fmt.Sprintf("Nothing was changed: it %s; make that move.", closesWhen(w, t.named))
@@ -564,7 +564,7 @@ func withdrawHandler() core.Write[api.WaitWithdrawIn, oneTarget, api.WaitWithdra
 			w := t.w
 			switch {
 			case !contains(ByHand, w.Kind) && !guardReservedWaitKind.Off():
-				v.Add(problem.ReservedWaitKind(fmt.Sprintf("A %s wait is not added by hand, so none withdraws it: it %s.", w.Kind, closesWhen(w, t.named)),
+				v.Add(problem.ReservedWaitKind(fmt.Sprintf("%s wait is not added by hand, so none withdraws it: it %s.", core.CapitalArticle(w.Kind), closesWhen(w, t.named)),
 					"Nothing was changed."))
 			case w.State != StateOpen:
 				v.Add(notOpen(w))

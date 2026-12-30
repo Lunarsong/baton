@@ -84,6 +84,16 @@ export function shortAttachment(id: string): string {
  */
 export type LocalRef = AttachmentInfo & { local?: string }
 
+/** A picture's addresses in a state: its thumbnail while it is ready, its file while that opens. */
+export function pictureFiles(ticket: string, id: string, state: AttachmentState, v?: string): Pick<Picture, 'src' | 'srcSet' | 'href'> {
+  const ready = state === 'ready'
+  return {
+    src: ready ? thumbnailPath(ticket, id, 400, v) : undefined,
+    srcSet: ready ? thumbnailSrcset(ticket, id, v) : undefined,
+    href: ready || state === 'no_preview' ? contentPath(ticket, id, v) : undefined,
+  }
+}
+
 /** A picture as the kit shows it, from a read's ref, or from a held picture's own copy. */
 export function pictureOf(ref: LocalRef, alt: string, key = ref.id): Picture {
   const local = ref.local
@@ -91,9 +101,8 @@ export function pictureOf(ref: LocalRef, alt: string, key = ref.id): Picture {
     key,
     id: ref.id,
     ticket: ref.ticket,
-    src: local ?? (ref.state === 'ready' ? thumbnailPath(ref.ticket, ref.id, 400, ref.sha256) : undefined),
-    srcSet: !local && ref.state === 'ready' ? thumbnailSrcset(ref.ticket, ref.id, ref.sha256) : undefined,
-    href: local ?? (ref.state === 'ready' || ref.state === 'no_preview' ? contentPath(ref.ticket, ref.id, ref.sha256) : undefined),
+    v: ref.sha256,
+    ...(local ? { src: local, href: local } : pictureFiles(ref.ticket, ref.id, ref.state, ref.sha256)),
     alt,
     state: ref.state,
     redacted: ref.redacted ? `by ${actorShort(ref.redacted.by)}, ${shortDate(ref.redacted.at)}` : undefined,
@@ -151,6 +160,21 @@ export function bytesText(n: number): string {
 /** A picture's size in pixels: "1280 × 800". */
 export function pixelsText(w?: number, h?: number): string {
   return w && h ? `${w} × ${h}` : ''
+}
+
+/**
+ * Whether a ref names a file that is no picture and no page, live: text, an
+ * archive or any other. A card over its budget leaves the kind out, where a
+ * picture still has its width.
+ */
+export function isFileRef(ref: LocalRef | undefined): boolean {
+  if (!ref || ref.state !== 'ready' || ref.local) return false
+  return ref.kind ? ref.kind !== 'image' && ref.kind !== 'page' : !ref.width
+}
+
+/** Whether a text file is Markdown, by its name. */
+export function isMarkdownName(name: string): boolean {
+  return /\.(md|markdown)$/i.test(name)
 }
 
 /** The file's kind in words for a tile: ".zip · 14 files", ".log · 1,204 lines". */

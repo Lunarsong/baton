@@ -90,11 +90,11 @@ describe('a projects move proposal card', () => {
     expect(arcsApproveLine({ ...p, operation: 'ticket.transition' }, ['PA-5'])).toBeUndefined()
   })
 
-  it('once approved, says which moves were made, left out and refused, on the rows and in the outcome', () => {
+  it('once approved, says which moves were made, left out and refused, a refused one in the web’s words, on the rows and in the outcome', () => {
     const arcs: ProposalView['arcs'] = [
       { key: 'PA-4', title: 'Checkout redesign', from: 'Idea', to: 'To shape', outcome: 'made' },
       { key: 'PA-5', title: 'Seats for four', from: 'Idea', to: 'To shape', outcome: 'skipped' },
-      { key: 'PA-6', title: 'Gift cards', from: 'Idea', to: 'To shape', outcome: 'refused', code: 'version_conflict', detail: 'PA-6 has changed since version 1.' },
+      { key: 'PA-6', title: 'Gift cards', from: 'Idea', to: 'To shape', outcome: 'refused', code: 'invalid_reference', detail: 'PA-6 is not an arc.' },
     ]
     const done = { ...p, state: 'approved', arcs } as ProposalView
     const host = document.createElement('div')
@@ -106,10 +106,10 @@ describe('a projects move proposal card', () => {
     expect(rows).toEqual([
       'PA-4 Checkout redesign Idea → To shape: moved',
       'PA-5 Seats for four Left in Idea: unticked, so not moved to To shape',
-      'PA-6 Gift cards Not moved to To shape: PA-6 has changed since version 1.',
+      'PA-6 Gift cards Not moved to To shape: PA-6 is not a project.',
     ])
     expect(host.querySelector('[data-testid="proposal-approved"]')?.textContent).toContain(
-      'Approved: 1 of 3 projects moved to To shape; PA-5 left in Idea (unticked); PA-6 not moved: PA-6 has changed since version 1.',
+      'Approved: 1 of 3 projects moved to To shape; PA-5 left in Idea (unticked); PA-6 not moved: PA-6 is not a project.',
     )
   })
 

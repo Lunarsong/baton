@@ -121,6 +121,17 @@ func TestApproveAndPlaceOneCommand(t *testing.T) {
 		vb, vf := w.version(b), w.focus().Version
 		p := w.try(w.lead, b, "building", body{"place": "now:1"}).WantProblem(t, http.StatusUnprocessableEntity, problem.CodeFocusInvalid)
 		wantViolations(t, p, focus.ProblemTooManyInNow+" now")
+		// The web reads these two sentences and the violation's numbers
+		// (web/src/lib/problem.ts): a change here is made there too.
+		if want := "Placing " + b + " at now #1 (at least 1) leaves the focus with 1 problem."; p.Detail != want {
+			t.Errorf("the refusal's detail is %q; want %q", p.Detail, want)
+		}
+		if want := "Make room with focus.change, or send the move with another place."; p.Fix != want {
+			t.Errorf("the refusal's fix is %q; want %q", p.Fix, want)
+		}
+		if v := p.Violations[0]; v.Count != 2 || v.Limit != 1 {
+			t.Errorf("the violation says %d over %d; want 2 over 1", v.Count, v.Limit)
+		}
 		w.wantUnchanged(b, vb)
 		if g := w.focus(); g.Version != vf || len(g.Now) != 1 {
 			t.Errorf("the focus moved under a refused approval: %+v", g)

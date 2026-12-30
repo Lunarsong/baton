@@ -357,12 +357,13 @@ export function moveCandidates(to: EntryMove['to'], e: Candidate, rows: readonly
  * answers…", replies-mark.html view 4): each asked before it, by someone
  * other than its author, when the viewer is the question's asker or the one
  * it asks (its addressee, a holder of its role, or any human; the web's
- * viewer is a person). A withdrawn entry answers none. The server decides.
+ * viewer is a person), or anyone who writes here when it names no one. A
+ * withdrawn entry answers none. The server decides.
  */
 export function questionsAnswered(e: Candidate, questions: readonly EntryRow[], viewer: Viewer): EntryRow[] {
   if (e.state === 'withdrawn') return []
   const asked = asks(viewer)
-  return questions.filter((q) => q.type === 'question' && q.state === 'open' && q.seq < e.seq && q.author !== e.author && (q.author === viewer.handle || asked(q.addressee)))
+  return questions.filter((q) => q.type === 'question' && q.state === 'open' && q.seq < e.seq && q.author !== e.author && (q.author === viewer.handle || (q.addressee ? asked(q.addressee) : !!viewer.access && viewer.access !== 'viewer')))
 }
 
 /** Whether a question's addressee asks the viewer, a person: by handle, any human, or a role the viewer holds. */

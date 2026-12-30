@@ -6132,7 +6132,7 @@
             "type": "integer"
           },
           "warnings": {
-            "description": "What was kept but is worth a look: pictures_missing and captions_out_of_order say where the options' pictures do not line up; pictures_linked names the tickets its pictures live on that joined about; bare_attachment, one for each field that writes attachment ids bare, under that field (options by key, as options[B].explanation), says how to show the picture: in the context the line that cites it; in an option, whose text is plain, the entry for that option's images; an id that is no file of the workspace stays text, and a picture withdrawn or redacted cannot be shown; question_cut, on question when the amendment changes it, as decision.raise's; context_missing, on fields.context when an agent's amendment leaves the context empty, as decision.raise's; context_long, on fields.context when the amendment leaves a context past 600 characters as read, as decision.raise's; goes_to_added, on addressees when the amendment changes the kind or whom it asks, names whom the kind's goes_to added",
+            "description": "What was kept but is worth a look: pictures_missing and captions_out_of_order say where the options' pictures do not line up; pictures_linked names the tickets its pictures live on that joined about; bare_attachment, one for each field that writes attachment ids bare, under that field (options by key, as options[B].explanation), says how to show the picture: in the context the line that cites it; in an option, whose text is plain, the entry for that option's images; an id that is no file of the workspace stays text, and a picture withdrawn or redacted cannot be shown; question_cut, on question when the amendment changes it, as decision.raise's; context_missing, on fields.context when an agent's amendment leaves the context empty, as decision.raise's; context_long, on fields.context when the amendment leaves a context past 600 characters as read, as decision.raise's; goes_to_added, on addressees when the amendment changes the kind or whom it asks, names whom the kind's goes_to added; pictures_not_in_options, on options when the amendment leaves a picture's file named and shown in no option, as decision.raise's",
             "items": {
               "$ref": "#/components/schemas/Violation"
             },
@@ -7758,7 +7758,7 @@
             "type": "integer"
           },
           "warnings": {
-            "description": "What was kept but is worth a look: pictures_missing and captions_out_of_order say where the options' pictures do not line up; pictures_linked names the tickets its pictures live on that joined about; bare_attachment, one for each field that writes attachment ids bare, under that field (options by key, as options[B].explanation), says how to show the picture: in the context the line that cites it; in an option, whose text is plain, the entry for that option's images; an id that is no file of the workspace stays text, and a picture withdrawn or redacted cannot be shown; question_cut, on question, says it does not end with a question mark, or is at its 300 characters and ends mid-word, and that the background goes in fields.context; context_missing, on fields.context for an agent's raise with no context, says what the context holds: why it is asked and what each choice changes for the person deciding, in plain words, with the details in a doc or on the ticket; context_long, on fields.context for a raise, a person's or an agent's, whose context passes 600 characters as read (without Markdown's marks or its pictures), says to keep it to why it is asked and what each choice changes for the one deciding, in plain words, with the details in a document or the ticket; goes_to_added, on addressees, names whom the kind's goes_to added to whom it asks; weighs_in_added, on kind, names whom the kind's weighs_in asked to weigh in",
+            "description": "What was kept but is worth a look: pictures_missing and captions_out_of_order say where the options' pictures do not line up; pictures_linked names the tickets its pictures live on that joined about; bare_attachment, one for each field that writes attachment ids bare, under that field (options by key, as options[B].explanation), says how to show the picture: in the context the line that cites it; in an option, whose text is plain, the entry for that option's images; an id that is no file of the workspace stays text, and a picture withdrawn or redacted cannot be shown; question_cut, on question, says it does not end with a question mark, or is at its 300 characters and ends mid-word, and that the background goes in fields.context; context_missing, on fields.context for an agent's raise with no context, says what the context holds: why it is asked and what each choice changes for the person deciding, in plain words, with the details in a doc or on the ticket; context_long, on fields.context for a raise, a person's or an agent's, whose context passes 600 characters as read (without Markdown's marks or its pictures), says to keep it to why it is asked and what each choice changes for the one deciding, in plain words, with the details in a document or the ticket; goes_to_added, on addressees, names whom the kind's goes_to added to whom it asks; weighs_in_added, on kind, names whom the kind's weighs_in asked to weigh in; pictures_not_in_options, on options for a raise, a person's or an agent's, with images in no option, whose question, context or options name the file of a picture on a ticket it blocks or is about, names the file and the decision.amend that shows it, with the entry for an option's images; a picture the decision cites, or one another warning names by its id, is left out",
             "items": {
               "$ref": "#/components/schemas/Violation"
             },
@@ -12144,6 +12144,13 @@
               "array",
               "null"
             ]
+          },
+          "went_to": {
+            "description": "For an agent's question with no addressee, in a sentence: whom it went to (those it mentions, else the workspace's coordinators, else the ticket's assigned person, the person responsible for the agent or any person), and how to ask a person",
+            "examples": [
+              "It names no one in fields.addressee, so it went to coord-1, as coordinator. To ask a person, name them there, or any_human."
+            ],
+            "type": "string"
           }
         },
         "required": [
@@ -19069,6 +19076,20 @@
             "description": "What waits, in words; cut to fit, marked truncated. A question's words have its own lines first: outside a fenced block or a \u003e quote, then those blocks",
             "examples": [
               "approve: in awaiting-approval"
+            ],
+            "type": "string"
+          },
+          "why": {
+            "description": "On a question row whose question names no addressee: why it is in this list. An agent's goes to the members it mentions, else to the workspace's coordinators, else to the ticket's assigned people, the person responsible for the agent or any person; an agent with no live session has it for pickup.question_s after it was asked (30 minutes when absent), then only when it was there since, until it has been gone for a day. A person's goes to the assigned people, else to any person",
+            "enum": [
+              "mentioned",
+              "coordinator",
+              "assigned",
+              "responsible",
+              "any_human"
+            ],
+            "examples": [
+              "coordinator"
             ],
             "type": "string"
           },
@@ -27385,11 +27406,21 @@
           "code": {
             "type": "string"
           },
+          "count": {
+            "description": "A focus's too_many_arcs, too_many_in_now or minimums_over_capacity: how many the focus has",
+            "format": "int64",
+            "type": "integer"
+          },
           "detail": {
             "type": "string"
           },
           "field": {
             "type": "string"
+          },
+          "limit": {
+            "description": "Beside count: the most it may have",
+            "format": "int64",
+            "type": "integer"
           },
           "one_of": {
             "description": "A field of a state's required_one_of sets: each set's missing fields, each named as field is (fields.\u003cname\u003e; in handoff.write, transition.fields.\u003cname\u003e); every field of one set is enough",

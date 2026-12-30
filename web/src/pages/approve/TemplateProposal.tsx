@@ -13,6 +13,7 @@ import { targetText, versionText } from '../../lib/templates'
 import { Alert } from '../../ui/Alert'
 import { Diff } from '../../ui/Diff'
 import s from './Approve.module.css'
+import { KeyText } from '../../components/KeyText'
 
 interface Body {
   target_kind?: TargetKind
@@ -96,7 +97,7 @@ export function AllowProposal({ body, Title }: { body: unknown; Title: 'h2' | 'h
         </div>
         <div>
           <dt>Why</dt>
-          <dd>{b.reason}</dd>
+          <dd>{b.reason && <KeyText text={b.reason} />}</dd>
         </div>
       </dl>
       {wide && <Alert tone="warning">This pattern allows a wide range of text; a narrower one is safer.</Alert>}

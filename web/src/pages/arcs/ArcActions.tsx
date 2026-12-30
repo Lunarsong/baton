@@ -40,6 +40,7 @@ import { arcKeys, FocusMoved, putArc, useArcAsk, useArcsLevel, useArcWalk, useFo
 import { dropLanding, landOnStep } from './landing'
 import { useShapeThis } from './ShapeThis'
 import s from './ArcActions.module.css'
+import { KeyText } from '../../components/KeyText'
 
 type S = components['schemas']
 type T = S['TicketView']
@@ -390,7 +391,7 @@ export function ArcDecisionCall({ ws, rollup, me, roles, now, phase }: Pick<ArcP
       </span>
       <div className={s.callText}>
         <h2 id="arc-decision-title">
-          <Key>{d.key}</Key> {d.question}
+          <Key>{d.key}</Key> <KeyText text={d.question} />
         </h2>
         <p data-testid="arc-decision-words">
           {d.raised.by.handle || d.raised.by.kind} asked {askedWhom(d.addressees?.length ? d.addressees : d.addressee, { handle: me ?? '', roles })} on {dayDate(d.raised.at, now)}.{' '}

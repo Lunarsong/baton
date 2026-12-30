@@ -21,7 +21,7 @@ import (
 // of. A person's rows over two workspaces hold each question's own waits,
 // each Not moved row's own ticket and state, and each review's own cost,
 // which names the lowest number it blocks, whatever order the waits came in.
-// Two questions to no one on one ticket both wait on its assignee, and one a
+// Two questions a person asks no one on one ticket both wait on its assignee, and one a
 // person asked themself shows no newest entry of theirs.
 func TestRowsKeepTheirOwn(t *testing.T) {
 	testenv.ForEach(t, func(t *testing.T, eng store.Engine) {
@@ -48,7 +48,7 @@ func TestRowsKeepTheirOwn(t *testing.T) {
 			assigned := w.ticket(ws, "Card balance")
 			w.exec("INSERT INTO ticket_assignee (workspace_id, ticket_id, actor_id) SELECT workspace_id, id, ? FROM ticket WHERE workspace_id = ? AND number = ?",
 				w.ActorID("pat"), w.WS(ws), numberIn(t, assigned))
-			for _, q := range []string{w.ask(w.impl, assigned, ""), w.ask(w.impl, assigned, ""), w.ask(w.pat, asked, "pat")} {
+			for _, q := range []string{w.ask(w.lead, assigned, ""), w.ask(w.lead, assigned, ""), w.ask(w.pat, asked, "pat")} {
 				unaddressed = append(unaddressed, q+" <nil>")
 			}
 			w.pat.Call("entry.append", apitest.P{"key": asked}, body{"idempotency_key": w.key("note"), "type": "note", "body": "The receipt's."}).WantStatus(t, http.StatusCreated)

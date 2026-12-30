@@ -15,6 +15,7 @@ import type { Page } from '@playwright/test'
 import { humanOn, want, type WebClient } from './support/api'
 import { approvalSections, proposed, PROPOSED, TEXT } from './support/docProposal'
 import { expect, test } from './support/fixtures'
+import { settled } from './support/settled'
 
 async function state(web: WebClient, key: string): Promise<string> {
   return (want(await web.call('GET', `/v1/proposals/${key}`), 200, 'proposal.get') as { proposal: { state: string } }).proposal.state
@@ -75,7 +76,8 @@ test('Deny… asks why, stays off without words, and the proposer is told the re
   await expect(bar.getByRole('button', { name: 'Deny', exact: true })).toBeDisabled()
   // Deny is the card's primary, as doc-proposal.html draws it.
   await expect(bar.getByRole('button', { name: 'Deny', exact: true })).toHaveAttribute('data-variant', 'primary')
-  const axe = await new AxeBuilder({ page }).include('main').analyze()
+  await settled(page)
+  const axe =await new AxeBuilder({ page }).include('main').analyze()
   expect(axe.violations).toEqual([])
   await page.getByLabel(`Why deny ${d.proposal}?`).fill('Keep the order number: guests lose emails.')
   await bar.getByRole('button', { name: 'Deny', exact: true }).click()

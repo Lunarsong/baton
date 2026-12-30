@@ -53,13 +53,13 @@ describe('Markdown with refs', () => {
     expect(host.textContent).toContain('Redacted')
   })
   it('draws a one-line chip in a clamped text', () => {
-    const host = mount(<Markdown text={`Today: ![The order email today](attachment:${A})`} refs={[{ id: A, ticket: 'PA-9', state: 'ready' }]} pictureChips compact />)
+    const host = mount(<Markdown text={`Today: ![The order email today](attachment:${A})`} refs={[{ id: A, ticket: 'PA-9', state: 'ready', kind: 'image' }]} pictureChips compact />)
     const chip = host.querySelector<HTMLButtonElement>('button[data-picture]')!
     expect(chip.textContent).toBe('The order email today')
     expect(chip.querySelector('img')!.getAttribute('srcset')).toBeNull()
   })
   it('gives a chip its whole caption as hover text, a picture that cannot show included', () => {
-    const host = mount(<Markdown text={`![The order email after the change](attachment:${A}) ![The receipt after the change](attachment:${B})`} refs={[{ id: A, ticket: 'PA-9', state: 'ready' }, { id: B, ticket: 'PA-9', state: 'pending' }]} pictureChips />)
+    const host = mount(<Markdown text={`![The order email after the change](attachment:${A}) ![The receipt after the change](attachment:${B})`} refs={[{ id: A, ticket: 'PA-9', state: 'ready', kind: 'image' }, { id: B, ticket: 'PA-9', state: 'pending' }]} pictureChips />)
     expect(host.querySelector('button[data-picture]')!.getAttribute('title')).toBe('The order email after the change')
     const off = host.querySelector<HTMLElement>('span[role="img"]')!
     expect(off.title).toBe('The receipt after the change: On its way')

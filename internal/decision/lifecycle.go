@@ -339,6 +339,11 @@ func amendHandler() core.Write[api.DecisionAmendIn, lifeTarget, api.DecisionAmen
 				return nil, err
 			}
 			out.Warnings = append(out.Warnings, missing...)
+			unshown, err := picturesNotInOptions(c, t.d, out.Warnings)
+			if err != nil {
+				return nil, err
+			}
+			out.Warnings = append(out.Warnings, unshown...)
 			return out, nil
 		},
 	}

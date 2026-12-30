@@ -293,9 +293,7 @@ func takeoverHandler() core.Write[api.ClaimTakeoverIn, takeoverTarget, api.Claim
 					t.live.ConnectionID.String == c.Actor.ConnectionID
 			}
 			if t.live == nil || t.live.SessionID != c.Actor.SessionID {
-				if t.run, err = runOf(c, ref.ID, t.cfg.TimingSet()); err == nil && t.live == nil {
-					t.run, err = afterLapse(c, ref, t.run)
-				}
+				t.run, err = runOf(c, ref.ID, t.cfg.TimingSet())
 			}
 			return t, err
 		},
@@ -307,7 +305,7 @@ func takeoverHandler() core.Write[api.ClaimTakeoverIn, takeoverTarget, api.Claim
 			live := t.live
 			if live == nil {
 				if t.run.idle != "" {
-					v.Add(idleProblem(t.ref.Key, t.run.idle, t.cfg.TimingSet()))
+					v.Add(idleProblem(t.ref.Key, t.run))
 				}
 				return
 			}
@@ -347,7 +345,7 @@ func takeoverHandler() core.Write[api.ClaimTakeoverIn, takeoverTarget, api.Claim
 				t.forced = !healthOf(live, c.Now, t.cfg.TimingSet()).unhealthy()
 			}
 			if v.Len() == 0 && live.SessionID != c.Actor.SessionID && t.run.idle != "" {
-				v.Add(idleProblem(t.ref.Key, t.run.idle, t.cfg.TimingSet()))
+				v.Add(idleProblem(t.ref.Key, t.run))
 			}
 		},
 		Apply: func(c *core.Cmd, in *api.ClaimTakeoverIn, t *takeoverTarget) (*api.ClaimOut, error) {

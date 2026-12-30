@@ -23,6 +23,7 @@ import { useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode
 import { ChevronLeft, Chevron, Close } from '../icons'
 import { cx } from '../lib/cx'
 import { usePhone } from '../lib/hooks'
+import { usePictures } from '../lib/previews'
 import { Button } from './Button'
 import { Checkbox } from './Check'
 import { Select } from './Select'
@@ -78,10 +79,10 @@ export function ImageCompare({ sets, left, right, title, eyebrow, caption, backL
   const frame = useRef<HTMLDivElement>(null)
   const options = sets.length > 1
 
-  const pic = (i: 0 | 1): Picture | undefined => {
-    const [si, pi] = sides[i]
-    return sets[si]?.pictures[pi]
-  }
+  const chosen = sides.map(([si, pi]) => sets[si]?.pictures[pi])
+  const [shownLeft] = usePictures(chosen[0] ? [chosen[0]] : [])
+  const [shownRight] = usePictures(chosen[1] ? [chosen[1]] : [])
+  const pic = (i: 0 | 1): Picture | undefined => (i === 0 ? shownLeft : shownRight)
   const setSide = (i: 0 | 1, v: [number, number]) => setSides((cur) => (i === 0 ? [v, cur[1]] : [cur[0], v]))
   const step = (i: 0 | 1, d: number) => {
     const move = (side: [number, number]): [number, number] => {

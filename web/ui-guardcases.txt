@@ -480,6 +480,11 @@ fail ui_correct_window src/lib/correct.test.ts correctMinutesLeft (ui_correct_wi
 # → move along, a roving tabindex, not a Tab stop per picture.
 fail ui_strip_one_stop src/ui/Pictures.test.tsx PictureStrip (ui_strip_one_stop) > is one Tab stop that ← and → move along
 
+# A picture whose preview is being made shows itself once it is there: while
+# it is drawn, its own row is asked for (lib/previews).
+fail ui_preview_asks src/lib/previews.test.tsx a picture whose preview is being made (ui_preview_asks) > shows itself once it is made, asked for after a second and then less often, and changes nothing until then
+fail ui_preview_asks src/lib/previews.test.tsx a picture whose preview is being made (ui_preview_asks) > is not asked for in a hidden tab, and is at once when the tab is looked at again
+
 # Slice 4 (plan section 6; ruling 32): a pasted picture's reference goes in
 # at the caret only once the server has stored the file; a refused upload
 # leaves the text as typed.
@@ -656,3 +661,13 @@ fail ui_sort_again src/lib/sortSteps.test.ts the line over the tickets on no ste
 # BAT-283: a project whose every ticket is closed while it is being built has
 # a button on its page for the move its Dashboard line asks for.
 fail ui_arc_built_call src/lib/arcActions.test.ts builtMove (a project whose every ticket is closed, BAT-283; ui_arc_built_call) > offers the move into Checking once every ticket is closed
+
+# BAT-309: a key in a text is a link to its page, for a reader of its workspace.
+fail ui_key_links src/lib/keyRefs.test.ts keysIn: the keys a text writes that its reader may follow > finds a ticket, a decision and a proposal, each where it stands (ui_key_links)
+fail ui_key_links src/components/MarkdownKeys.test.tsx a key in Markdown > is a link to its page in the same tab, the words as typed; a decision’s opens its answer (ui_key_links)
+fail ui_key_links_member src/lib/keyRefs.test.ts keysIn: the keys a text writes that its reader may follow > leaves a word of that shape that names no workspace of the reader (ui_key_links_member)
+fail ui_key_links_whole src/lib/keyRefs.test.ts keysIn: the keys a text writes that its reader may follow > leaves a key inside a path, a file’s name or a longer name (ui_key_links_whole)
+
+# BAT-312: a text file's name opens it in the viewer.
+fail ui_text_file_opens src/components/TextViewer.test.tsx a text file named in a text > opens in the viewer from its citation, its words and the bare id (ui_text_file_opens)
+fail ui_text_viewer_keys src/components/TextViewer.test.tsx a text file named in a text > keeps its keys and clicks from the form it was opened from (ui_text_viewer_keys)

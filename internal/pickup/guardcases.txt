@@ -24,6 +24,8 @@ fail sqlite pickup_never_people ./internal/pickup TestPickupNeverPeople
 
 # The person a question was sent on to sees it in Answer and may answer it.
 fail sqlite pickup_person_answers ./internal/pickup TestQuestionPassesAfterPickupTime
+fail sqlite pickup_person_answers ./internal/pickup TestPassedQuestionMarkedAnswered
+fail postgres pickup_person_answers ./internal/pickup TestPassedQuestionMarkedAnswered
 
 # The agent's person's bell rings for each item told or sent to them.
 fail sqlite pickup_notice ./internal/pickup TestPickupOffTellsOnly

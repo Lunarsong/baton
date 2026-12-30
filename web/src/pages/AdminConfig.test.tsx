@@ -19,7 +19,7 @@ vi.mock('../api/client', async (orig) => {
 })
 const cfg = { workflow: { initial: 'a', states: [{ name: 'a', category: 'backlog' }, { name: 'b', category: 'done' }], transitions: [] } } as unknown as Config
 vi.mock('../api/queries', () => ({ useConfig: () => ({ data: { config: cfg, config_version: 7 } }), keys: { config: (ws: string) => `config.get:${ws}` } }))
-vi.mock('../api/useApi', () => ({ useApi: () => ({}), invalidate: () => {} }))
+vi.mock('../api/useApi', () => ({ useApi: () => ({}), invalidate: () => {}, forgetOnClear: () => {} }))
 vi.mock('../components/Page', () => ({ Page: (p: { children?: ReactNode }) => <div>{p.children}</div>, useWorkspaceLabel: () => 'Project A' }))
 vi.mock('./arcs/data', () => ({ useFocus: () => ({}) }))
 vi.mock('../session', () => ({ useSession: () => ({ isAdmin: () => true, me: { handle: 'lead' } }) }))

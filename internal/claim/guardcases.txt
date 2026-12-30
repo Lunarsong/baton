@@ -90,8 +90,15 @@ fail postgres sweep_spares_holders ./internal/claim TestSweepSparesHolders
 fail sqlite unseen_spares_holders ./internal/claim TestSweepSparesHolders
 fail postgres unseen_spares_holders ./internal/claim TestSweepSparesHolders
 #
-# A4's runs and idle rules: the idle limit, the 8-hour limit and its bar,
-# and a re-claim continuing its run.
+# A4's runs and idle rules: the idle limit, the 8-hour limit, a re-claim
+# continuing its run, one that starts a new run once the agent let go, and
+# the free time after two runs with nothing changed (BAT-311).
+fail sqlite run_again ./internal/claim TestRunAgain
+fail postgres run_again ./internal/claim TestRunAgain
+fail sqlite run_twice ./internal/claim TestRunAgain
+fail postgres run_twice ./internal/claim TestRunAgain
+fail sqlite run_twice ./internal/claim TestRunAgainEdges
+fail postgres run_twice ./internal/claim TestRunAgainEdges
 fail sqlite idle_progress ./internal/claim TestIdleRules
 fail postgres idle_progress ./internal/claim TestIdleRules
 fail sqlite idle_no_change ./internal/claim TestIdleRules
@@ -167,8 +174,8 @@ fail sqlite claim_flag_quiet ./internal/claim TestQuietWaits
 fail postgres claim_flag_quiet ./internal/claim TestQuietWaits
 fail sqlite quiet_hours ./internal/claim TestQuietWaits
 fail postgres quiet_hours ./internal/claim TestQuietWaits
-fail sqlite lapse_frees ./internal/claim TestQuietTakenBack
-fail postgres lapse_frees ./internal/claim TestQuietTakenBack
+fail sqlite run_again ./internal/claim TestQuietTakenBack
+fail postgres run_again ./internal/claim TestQuietTakenBack
 
 # An agent is told that its ticket is quiet, then that it lost it, and the
 # call that takes it again; a ticket with no way back to ready says that it
@@ -183,8 +190,8 @@ fail sqlite lost_stays ./internal/claim TestLostStays
 fail postgres lost_stays ./internal/claim TestLostStays
 fail sqlite stranded_lapse ./internal/claim TestLostStays
 fail postgres stranded_lapse ./internal/claim TestLostStays
-fail sqlite lapse_frees ./internal/claim TestLostStays
-fail postgres lapse_frees ./internal/claim TestLostStays
+fail sqlite run_again ./internal/claim TestLostStays
+fail postgres run_again ./internal/claim TestLostStays
 fail sqlite quiet_answer ./internal/claim TestQuietAnswer
 fail postgres quiet_answer ./internal/claim TestQuietAnswer
 fail sqlite stranded_old ./internal/claim TestStrandedOld

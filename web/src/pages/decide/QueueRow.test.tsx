@@ -8,6 +8,7 @@ import { createRoot } from 'react-dom/client'
 import { MemoryRouter } from 'react-router'
 import { afterEach, describe, expect, it } from 'vitest'
 import type { DecisionRow } from '../../api/types'
+import { ReaderWorkspaces } from '../../lib/keyRefs'
 import { QueueRow } from './QueueRow'
 
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
@@ -52,7 +53,9 @@ function draw(over: Partial<DecisionRow> = {}, props: Partial<Props> = {}): HTML
   act(() =>
     root.render(
       <MemoryRouter>
-        <QueueRow {...all} />
+        <ReaderWorkspaces.Provider value={new Set(['PA'])}>
+          <QueueRow {...all} />
+        </ReaderWorkspaces.Provider>
       </MemoryRouter>,
     ),
   )
@@ -74,6 +77,12 @@ const words = (el: HTMLElement | null) => {
 }
 
 describe('QueueRow (d16b A)', () => {
+  it('is one link: a key in a found answer’s words stays text (BAT-309)', () => {
+    const host = draw({ state: 'answered', answer: { text: 'After PA-12.' } } as Partial<DecisionRow>, { search: true })
+    expect(part(host, 'search-answer')!.textContent).toContain('After PA-12.')
+    expect(host.querySelectorAll('a')).toHaveLength(1)
+  })
+
   it('says what the decision is about, in words: the ticket, then its project or effort, muted', () => {
     const el = draw()
     const about = part(el, 'row-about')

@@ -9,6 +9,7 @@ import { useId, useMemo, useRef, useState, type ReactNode } from 'react'
 import type { DecisionView } from '../../api/types'
 import { Markdown } from '../../components/Markdown'
 import { ChevronDown } from '../../icons'
+import { isFileRef, refsById } from '../../lib/attachments'
 import { contextMeta, contextParts, type ContextPicture } from '../../lib/contextParts'
 import { cx } from '../../lib/cx'
 import type { DecisionPicture } from '../../lib/decisionPictures'
@@ -35,7 +36,10 @@ export interface ContextPartsProps {
 }
 
 export function ContextParts(p: ContextPartsProps) {
-  const c = useMemo(() => contextParts(p.body), [p.body])
+  const c = useMemo(() => {
+    const refs = refsById(p.refs)
+    return contextParts(p.body, (id) => isFileRef(refs.get(id)))
+  }, [p.body, p.refs])
   // A part's body id: one decision's card can be drawn twice on a page.
   const name = useId()
   const [open, setOpen] = useState<ReadonlySet<number>>(new Set())

@@ -123,8 +123,7 @@ func TestQuietWaits(t *testing.T) {
 }
 
 // TestQuietTakenBack (BAT-D121): an agent whose renewals stopped at the
-// idle limit takes the ticket back while it waits quiet, though the limit
-// refuses a claim on any other (TestIdleRules). Guard lapse_frees.
+// idle limit takes the ticket back while it waits quiet. Guard run_again.
 func TestQuietTakenBack(t *testing.T) {
 	testenv.ForEach(t, func(t *testing.T, engine store.Engine) {
 		w := apitest.New(t, engine)

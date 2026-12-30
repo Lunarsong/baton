@@ -3,12 +3,13 @@
 // time with Show more. Each tile: the picture (or the file's mark) at one
 // size, its name, size, whether it was linted (an archive's says what was
 // linted inside), its metadata as chips, who and when, and where it is used
-// or "Not used yet". A tile that cannot show keeps its size: on its way, no
-// preview (which opens the file), redacted with its name read as the
-// marker. The viewer's own upload that nothing cites carries Withdraw for
-// 24 hours (ruling 32). Attach a file… uploads to the ticket. A raster
-// picture opens the viewer over the ticket's pictures, and Compare sets any
-// two side by side (AD-10). Nothing here changes the ticket's work.
+// or "Not used yet". A tile that cannot show keeps its size: on its way (it
+// shows itself once its preview is made, lib/previews), no preview (which
+// opens the file), redacted with its name read as the marker. The viewer's
+// own upload that nothing cites carries Withdraw for 24 hours (ruling 32).
+// Attach a file… uploads to the ticket. A raster picture opens the viewer
+// over the ticket's pictures, and Compare sets any two side by side
+// (AD-10). Nothing here changes the ticket's work.
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { api, call } from '../../api/client'
 import { useApi } from '../../api/useApi'
@@ -20,6 +21,7 @@ import { Button } from '../../ui/Button'
 import { Chips } from '../../ui/Chips'
 import { EmptyState } from '../../ui/EmptyState'
 import { ImageCompare } from '../../ui/ImageCompare'
+import { TextViewer } from '../../components/TextViewer'
 import { ImageViewer } from '../../ui/ImageViewer'
 import { Panel } from '../../ui/Panel'
 import { Skeleton } from '../../ui/Skeleton'
@@ -27,6 +29,7 @@ import { noPreviewWhy, type Picture } from '../../ui/Thumbnail'
 import { UploadChip, UploadChips } from '../../ui/UploadChip'
 import { RedactDialog } from '../../components/RedactDialog'
 import { wsOfTicket } from '../../lib/current'
+import { usePreviews } from '../../lib/previews'
 import { projectWords } from '../../lib/problem'
 import s from './Gallery.module.css'
 
@@ -122,6 +125,8 @@ export function Gallery({ ticket, canWrite, admin, placeName, onGoToEntry }: Gal
   const [reading, setReading] = useState(false)
   const [counted, setCounted] = useState<Partial<Record<Kind, number>>>({})
   const [viewing, setViewing] = useState<number>()
+  // The text file open in the viewer (BAT-312).
+  const [openText, setOpenText] = useState<AttachmentRow>()
   const [comparing, setComparing] = useState<[number, number]>()
   const [redacting, setRedacting] = useState<AttachmentRow>()
   const file = useRef<HTMLInputElement>(null)
@@ -132,7 +137,9 @@ export function Gallery({ ticket, canWrite, admin, placeName, onGoToEntry }: Gal
   const all = useMemo(() => [...(read.data?.rows ?? []), ...(later?.rows ?? [])], [read.data, later])
   const cursor = later ? later.cursor : read.data?.cursor
   const live = useMemo(() => all.filter((r) => isLive(r) && ofKind(kind)(r)), [all, kind])
-  const rows = useMemo(() => live.slice(0, n), [live, n])
+  const page = usePreviews(useMemo(() => live.slice(0, n), [live, n]), ticket)
+  // One withdrawn while its preview was awaited leaves, as the next read leaves it out.
+  const rows = useMemo(() => page.filter((r) => r.state !== 'withdrawn'), [page])
   // Redacted files keep their tiles after the live ones, and each kind's
   // count holds both.
   const shown = useMemo(() => [...rows, ...all.filter((r) => r.state === 'redacted' && ofKind(kind)(r)).slice(0, PAGE)], [rows, all, kind])
@@ -187,7 +194,14 @@ export function Gallery({ ticket, canWrite, admin, placeName, onGoToEntry }: Gal
   }
 
   const pictures = useMemo(() => rows.filter((r) => r.kind === 'image').map((r) => rowPicture(r, ticket)), [rows, ticket])
-  const openable = pictures.filter((p) => p.state === 'ready')
+  // What the viewer and Compare step through is what showed when they
+  // opened: a picture whose preview is made meanwhile moves none of them.
+  const [stepped, setStepped] = useState<readonly string[]>()
+  const openable = pictures.filter((p) => p.state === 'ready' && (!stepped || stepped.includes(p.key)))
+  const view = (i: number | undefined) => {
+    setStepped(i === undefined ? undefined : openable.map((p) => p.key))
+    setViewing(i)
+  }
   const reload = () => {
     void read.reload()
   }
@@ -254,7 +268,7 @@ export function Gallery({ ticket, canWrite, admin, placeName, onGoToEntry }: Gal
         )
       const i = openable.findIndex((p) => p.id === r.id)
       return (
-        <button type="button" className={s.open} aria-label={`Open ${r.filename}`} data-picture={r.id} onClick={() => setViewing(i)}>
+        <button type="button" className={s.open} aria-label={`Open ${r.filename}`} data-picture={r.id} onClick={() => view(i)}>
           <span className={s.fr}>
             <img src={thumbnailPath(ticket, r.id, 400, r.sha256)} alt="" loading="lazy" decoding="async" />
           </span>
@@ -262,7 +276,15 @@ export function Gallery({ ticket, canWrite, admin, placeName, onGoToEntry }: Gal
       )
     }
     const ext = extensionOf(r.filename)
-    const what = r.kind === 'text' ? linesText(r.lines) : r.kind === 'archive' ? (r.linted_inside ?? 'archive') : 'file'
+    const what = r.kind === 'text' ? linesText(r.lines) || 'text' : r.kind === 'archive' ? (r.linted_inside ?? 'archive') : 'file'
+    if (r.kind === 'text')
+      return (
+        <button type="button" className={s.file} aria-label={`Open ${r.filename}`} data-text-file={r.id} onClick={(e) => (e.currentTarget.focus(), setOpenText(r))}>
+          <FileIcon size={22} />
+          {ext && <span className={s.ext}>{ext}</span>}
+          <small>{what}</small>
+        </button>
+      )
     return (
       <a className={s.file} href={contentPath(ticket, r.id, r.sha256)} aria-label={`Download ${r.filename}`} download>
         {r.kind === 'archive' ? <Archive size={22} /> : <FileIcon size={22} />}
@@ -417,6 +439,7 @@ export function Gallery({ ticket, canWrite, admin, placeName, onGoToEntry }: Gal
           )}
         </>
       )}
+      {openText && <TextViewer ticket={ticket} id={openText.id} name={openText.filename} backLabel={ticket} onClose={() => setOpenText(undefined)} />}
       {viewing !== undefined && openable[viewing] && (
         <ImageViewer
           pictures={openable}
@@ -443,7 +466,7 @@ export function Gallery({ ticket, canWrite, admin, placeName, onGoToEntry }: Gal
             setComparing([i > 0 ? i - 1 : Math.min(1, openable.length - 1), i])
           }}
           backLabel={ticket}
-          onClose={() => setViewing(undefined)}
+          onClose={() => view(undefined)}
         />
       )}
       {redacting && (
@@ -469,7 +492,10 @@ export function Gallery({ ticket, canWrite, admin, placeName, onGoToEntry }: Gal
             </>
           )}
           backLabel={ticket}
-          onClose={() => setComparing(undefined)}
+          onClose={() => {
+            setComparing(undefined)
+            view(undefined)
+          }}
         />
       )}
     </Panel>

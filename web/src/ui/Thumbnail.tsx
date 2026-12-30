@@ -19,7 +19,8 @@
 //   className, testId
 //
 // A picture that cannot show keeps its place and size, so nothing moves:
-// "On its way" while its thumbnail is made, "Redacted" with who and when,
+// "On its way" while its thumbnail is made, then the picture by itself
+// (lib/previews), "Redacted" with who and when,
 // and "No preview", a link that opens the file: a picture past 50
 // megapixels, one that takes over 256 MB to decode, or one the server
 // cannot read, as an animated WebP. The state does not say which.
@@ -29,6 +30,7 @@
 import type { Ref } from 'react'
 import { Clock, Eraser, ImageIcon } from '../icons'
 import { cx } from '../lib/cx'
+import { usePicture } from '../lib/previews'
 import s from './Picture.module.css'
 
 export type PictureState = 'ready' | 'pending' | 'no_preview' | 'redacted' | 'withdrawn' | 'missing'
@@ -41,6 +43,8 @@ export interface Picture {
   id?: string
   /** The ticket it is on: its thumbnail and content are read under that key. */
   ticket?: string
+  /** Its file's hash as its addresses carry it. */
+  v?: string
   /** The thumbnail on Baton's origin; absent while it cannot show. */
   src?: string
   srcSet?: string
@@ -87,7 +91,8 @@ export function offWords(p: Picture): { title: string; small?: string } {
   return { title: 'Not available', small: 'its read does not list it' }
 }
 
-export function Thumbnail({ picture: p, size = 'md', onOpen, label, tabIndex, buttonRef, className, testId }: ThumbnailProps) {
+export function Thumbnail({ picture, size = 'md', onOpen, label, tabIndex, buttonRef, className, testId }: ThumbnailProps) {
+  const p = usePicture(picture)
   const cls = cx(s.shot, size === 'sm' && s.sm, className)
   const caption = p.caption ? <span className={s.cap}>{p.caption}</span> : null
   if (canOpen(p)) {
@@ -165,7 +170,8 @@ export function MoreTile({ count, label, onOpen, tabIndex, buttonRef, size = 'md
  * The one-line image chip: a 40 × 25 picture and its alt text, a button
  * that opens the viewer, in the line a link "image: alt (host)" would take.
  */
-export function ImageChip({ picture: p, onOpen, testId }: { picture: Picture; onOpen?: () => void; testId?: string }) {
+export function ImageChip({ picture, onOpen, testId }: { picture: Picture; onOpen?: () => void; testId?: string }) {
+  const p = usePicture(picture)
   if (!canOpen(p)) {
     const w = offWords(p)
     return (

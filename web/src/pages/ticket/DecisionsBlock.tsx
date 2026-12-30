@@ -34,6 +34,7 @@ import { useDecisionFeed, useDelegates, useViewer } from '../decide/live'
 import { useSession } from '../../session'
 import s from './DecisionsBlock.module.css'
 import { Key } from '../../ui/Key'
+import { KeyText } from '../../components/KeyText'
 
 export function DecisionsBlock({ ticket, block, now, canWrite, level = 2, none }: { ticket: string; block: CurrentDecisions | undefined; now: number; canWrite: boolean; level?: 2 | 3; none?: ReactNode }) {
   const ws = wsOfTicket(ticket)
@@ -181,7 +182,7 @@ function DecisionLines({
           in the blend's 360-pixel side column; whole in its title, on its
           page and in the card Answer opens (the owner's report F3; C4's caps). */}
       <p className={cx(s.question, waiting ? s.clamp3 : s.clamp2)} data-testid="block-question" title={r.question}>
-        {r.question}
+        <KeyText text={r.question} />
         {r.truncated && !a ? '…' : ''}
       </p>
       {waiting ? (

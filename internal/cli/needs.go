@@ -666,6 +666,10 @@ func newsWords(r api.CheckRow) string {
 	return oneLine(text)
 }
 
+// sendOnWords says how a coordinator sends a question that names no one on
+// to a person.
+const sendOnWords = "(For a person to answer? Ask them with a question of your own that names them in fields.addressee, then answer this with what they say.)"
+
 // owedWords says what waits, on one line.
 func owedWords(r api.OwedRow) string {
 	by := r.By
@@ -677,6 +681,8 @@ func owedWords(r api.OwedRow) string {
 		return oneLine(r.SharedBy + " asks your view: " + r.What)
 	case r.Lean:
 		return oneLine(by + " asks your view: " + r.What)
+	case r.Kind == "question" && r.Why == api.AskedCoordinator:
+		return oneLine(by + " asks, naming no one, so it is yours as a coordinator: " + r.What + " " + sendOnWords)
 	case r.Kind == "question":
 		return oneLine(by + " asks: " + r.What)
 	case r.Kind == "decision":

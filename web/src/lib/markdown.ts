@@ -23,6 +23,10 @@
 //     a link and code, that the read's refs list becomes
 //     <span data-bare="at_…">, which components/Markdown draws as the
 //     attachment's chip; an id they do not list stays text.
+//     A key of a workspace the reader is in (BAT-309: PA-12, PA-P3; the
+//     caller says which keys) becomes <span data-ref-key="PA-12">, outside a
+//     link, an address and code, which components/Markdown draws as a link
+//     to its page. It never holds an address here.
 //  2. DOMPurify with an allow-list of tags and attributes, as a second
 //     layer: whatever the first layer let through, no element or attribute
 //     outside the list survives, no address but http and https, no <img>.
@@ -32,9 +36,10 @@
 // not the policy's: neither layer ever emits <img>. The only pictures in
 // rendered text are the ones components/Markdown makes from a read's refs.
 import DOMPurify from 'dompurify'
-import markdownit, { type MarkdownIt, type Token } from 'markdown-it'
+import markdownit, { type MarkdownIt, type StateCore, type Token } from 'markdown-it'
 import { ATTACHMENT_REF, refId, type AttachmentInfo } from './attachments'
 import { guard } from './guard'
+import { isDecisionKey, keysIn } from './keyRefs'
 
 const noRawHTML = guard('ui_md_no_html', 'markdown renders raw HTML in the text as HTML instead of showing it as text')
 const httpOnly = guard('ui_md_link_schemes', 'markdown links keep any address (javascript:, data:, file:, mailto:), not only http and https')
@@ -132,7 +137,17 @@ export type Refs = ReadonlyMap<string, AttachmentInfo>
 
 interface Env {
   refs?: Refs
+  keys?: KeysToLink
   [k: string]: unknown
+}
+
+/**
+ * The keys a text's reader may follow: those of the workspaces they are in,
+ * but those not names already drawn another way (a document's own chips).
+ */
+export interface KeysToLink {
+  workspaces: ReadonlySet<string>
+  not?: ReadonlySet<string>
 }
 
 /** The only addresses a link may carry (ruling R38). */
@@ -172,6 +187,37 @@ function withoutTrailing(address: string): string {
     if ('.,;:!?'.includes(last) && last !== '') a = a.slice(0, -1)
     else if (last === ')' && a.split(')').length > a.split('(').length) a = a.slice(0, -1)
     else return a
+  }
+}
+
+/** Puts a token of its own in each place find names in a run of adjacent text, the text around it kept. */
+function splitText(state: StateCore, find: (run: string) => { start: number; end: number; type: string; content: string }[]) {
+  for (const t of state.tokens) {
+    const kids = t.type === 'inline' ? t.children : null
+    if (!kids) continue
+    const out: Token[] = []
+    let at = 0
+    const add = (type: string, tag: string, content: string) => {
+      if (!content) return
+      const x = new state.Token(type, tag, 0)
+      x.content = content
+      out.push(x)
+    }
+    for (const [a, b] of textRuns(kids)) {
+      const run = kids.slice(a, b).map((c) => c.content).join('')
+      const found = find(run)
+      if (found.length === 0) continue
+      out.push(...kids.slice(at, a))
+      let pos = 0
+      for (const f of found) {
+        add('text', '', run.slice(pos, f.start))
+        add(f.type, 'span', f.content)
+        pos = f.end
+      }
+      add('text', '', run.slice(pos))
+      at = b
+    }
+    if (at > 0) t.children = [...out, ...kids.slice(at)]
   }
 }
 
@@ -273,39 +319,32 @@ function makeRenderer(): MarkdownIt {
   md.core.ruler.push('bare_attachment', (state) => {
     const refs = (state.env as Env | undefined)?.refs
     if (bareChip.off() || !refs?.size) return
-    for (const t of state.tokens) {
-      const kids = t.type === 'inline' ? t.children : null
-      if (!kids) continue
-      const out: Token[] = []
-      let at = 0
-      const text = (s: string) => {
-        if (!s) return
-        const x = new state.Token('text', '', 0)
-        x.content = s
-        out.push(x)
-      }
-      for (const [a, b] of textRuns(kids)) {
-        const run = kids.slice(a, b).map((c) => c.content).join('')
-        const found = bareIn(run).filter((f) => refs.has(f.id))
-        if (found.length === 0) continue
-        out.push(...kids.slice(at, a))
-        let pos = 0
-        for (const f of found) {
-          text(run.slice(pos, f.start))
-          const x = new state.Token('bare_attachment', 'span', 0)
-          x.content = f.id
-          out.push(x)
-          pos = f.end
-        }
-        text(run.slice(pos))
-        at = b
-      }
-      if (at > 0) t.children = [...out, ...kids.slice(at)]
-    }
+    splitText(state, (run) =>
+      bareIn(run)
+        .filter((f) => refs.has(f.id))
+        .map((f) => ({ ...f, type: 'bare_attachment', content: f.id })),
+    )
   })
   md.renderer.rules.bare_attachment = (tokens, idx) => {
     const id = md.utils.escapeHtml(tokens[idx].content)
     return `<span data-bare="${id}">${id}</span>`
+  }
+
+  // A key the reader may follow (BAT-309) becomes <span data-ref-key>, after
+  // linkify, so an address holding one stays a link. A decision's key stays
+  // text here: lib/decisionKeys makes it the button that opens its answer.
+  md.core.ruler.push('ref_key', (state) => {
+    const keys = (state.env as Env | undefined)?.keys
+    if (!keys?.workspaces.size) return
+    splitText(state, (run) =>
+      keysIn(run, keys.workspaces)
+        .filter((k) => !isDecisionKey(k.key) && !keys.not?.has(k.key))
+        .map((k) => ({ ...k, type: 'ref_key', content: k.key })),
+    )
+  })
+  md.renderer.rules.ref_key = (tokens, idx) => {
+    const key = md.utils.escapeHtml(tokens[idx].content)
+    return `<span data-ref-key="${key}">${key}</span>`
   }
 
   // A table cell's alignment as data-align, not a style attribute.
@@ -353,13 +392,16 @@ function matchingClose(tokens: Token[], idx: number): Token | undefined {
  * An attachment: image (ruling 34). Listed in the read's refs, the
  * placeholder the page draws as the picture, carrying its id, state and alt
  * text, and the alt text as its words; not listed, the text as typed, which
- * loads nothing.
+ * loads nothing. One whose preview is being made carries ready, as it will
+ * be: the HTML is then the same once it is made, so a read that says so
+ * leaves the text as it is on the page, and what is open in it open.
  */
 function attachmentImage(id: string, alt: string, src: string, refs: Refs | undefined, m: MarkdownIt): string {
   const e = m.utils.escapeHtml
   const ref = refs?.get(id)
   if (!ref && !attachmentOnly.off()) return e(`![${alt}](${src})`)
-  return `<span data-attachment="${e(id)}" data-state="${e(ref?.state ?? 'ready')}" data-alt="${e(alt)}">${e(alt || 'picture')}</span>`
+  const state = !ref || ref.state === 'pending' ? 'ready' : ref.state
+  return `<span data-attachment="${e(id)}" data-state="${e(state)}" data-alt="${e(alt)}">${e(alt || 'picture')}</span>`
 }
 
 function hostOf(url: string): string {
@@ -381,13 +423,13 @@ export function refMap(refs: readonly AttachmentInfo[] | null | undefined): Refs
 }
 
 /** The first layer alone: markdown to HTML, block by block. Tests read it. */
-export function renderRaw(src: string, refs?: Refs): string {
-  return md().render(src, { refs } satisfies Env)
+export function renderRaw(src: string, refs?: Refs, keys?: KeysToLink): string {
+  return md().render(src, { refs, keys } satisfies Env)
 }
 
 /** The first layer alone, for one line of inline markdown. */
-export function renderRawInline(src: string, refs?: Refs): string {
-  return md().renderInline(src, { refs } satisfies Env)
+export function renderRawInline(src: string, refs?: Refs, keys?: KeysToLink): string {
+  return md().renderInline(src, { refs, keys } satisfies Env)
 }
 
 /**
@@ -428,7 +470,7 @@ export function imagesOf(src: string): { id: string; alt: string }[] {
 }
 
 const ALLOWED_TAGS = ['p', 'br', 'a', 'span', 'strong', 'em', 's', 'del', 'code', 'pre', 'blockquote', 'ul', 'ol', 'li', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'hr', 'table', 'thead', 'tbody', 'tr', 'th', 'td']
-const ALLOWED_ATTR = ['href', 'title', 'target', 'rel', 'start', 'data-align', 'data-image-link', 'data-task', 'data-attachment', 'data-state', 'data-alt', 'data-host', 'data-bare', 'data-diagram']
+const ALLOWED_ATTR = ['href', 'title', 'target', 'rel', 'start', 'data-align', 'data-image-link', 'data-task', 'data-attachment', 'data-state', 'data-alt', 'data-host', 'data-bare', 'data-ref-key', 'data-diagram']
 
 let hooked = false
 function purifier() {
@@ -476,7 +518,7 @@ export function sanitize(html: string): string {
     // attributes hold plain values, which DOMPurify would otherwise test
     // against the same address pattern.
     ALLOWED_URI_REGEXP: /^https?:\/\//i,
-    ADD_URI_SAFE_ATTR: ['target', 'rel', 'start', 'data-align', 'data-image-link', 'data-task', 'data-attachment', 'data-state', 'data-alt', 'data-host', 'data-bare', 'data-diagram'],
+    ADD_URI_SAFE_ATTR: ['target', 'rel', 'start', 'data-align', 'data-image-link', 'data-task', 'data-attachment', 'data-state', 'data-alt', 'data-host', 'data-bare', 'data-ref-key', 'data-diagram'],
     FORBID_TAGS: ['img', 'svg', 'math', 'style', 'script', 'iframe', 'object', 'embed', 'form', 'input', 'video', 'audio', 'picture', 'source'],
     FORBID_ATTR: ['style', 'src', 'srcset', 'class', 'id'],
     KEEP_CONTENT: true,
@@ -485,13 +527,13 @@ export function sanitize(html: string): string {
 }
 
 /** Markdown, block by block, through both layers, with the read's refs. */
-export function renderMarkdown(src: string, refs?: Refs): string {
-  return sanitize(renderRaw(src, refs))
+export function renderMarkdown(src: string, refs?: Refs, keys?: KeysToLink): string {
+  return sanitize(renderRaw(src, refs, keys))
 }
 
 /** One line of inline markdown (goal, status, next step), through both layers. */
-export function renderInlineMarkdown(src: string, refs?: Refs): string {
-  return sanitize(renderRawInline(src, refs))
+export function renderInlineMarkdown(src: string, refs?: Refs, keys?: KeysToLink): string {
+  return sanitize(renderRawInline(src, refs, keys))
 }
 
 export function escapeHTML(s: string): string {

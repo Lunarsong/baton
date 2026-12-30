@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react'
 import { ApiError, type ProblemDoc } from '../api/client'
 import { fieldLabel } from '../lib/format'
-import { uiText, whoCanText } from '../lib/problem'
+import { ownWords, uiText, whoCanText } from '../lib/problem'
 import { Alert } from '../ui/Alert'
 import { Disclosure } from '../ui/Disclosure'
 import s from './ProblemNotice.module.css'
@@ -81,7 +81,12 @@ export function ProblemNotice({ error, title, showDetail = true, action, brief }
           <ul className={s.violations}>
             {violations.map((v, i) => (
               <li key={i}>
-                {v.field && <strong>{violationLabel(v.field)}</strong>} {uiText(v.detail) || (v.type ? fieldLabel(v.type) : v.code)}
+                {ownWords(v) ?? (
+                  <>
+                    {/* A focus's problems name their projects themselves; their fields are places in its body, now[1].at_least. */}
+                    {v.field && p.code !== 'focus_invalid' && <strong>{violationLabel(v.field)}</strong>} {uiText(v.detail) || (v.type ? fieldLabel(v.type) : v.code)}
+                  </>
+                )}
               </li>
             ))}
           </ul>

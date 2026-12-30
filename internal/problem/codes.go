@@ -316,7 +316,7 @@ func init() {
 		{CodeNotHolder, 409, false, "Your session does not hold this claim; claim the ticket first."},
 		{CodeClaimLost, 409, false, "Your claim was taken over or broken; read the ticket before claiming it again."},
 		{CodeClaimExpired, 409, false, "Your claim's lease ran out; claim the ticket again."},
-		{CodeIdle, 409, false, "The claim stopped at its idle limit; report progress, or claim the ticket again."},
+		{CodeIdle, 409, false, "The claim stopped at its idle limit; hand the ticket off or let the claim end, then claim it again."},
 		{CodeClaimChanged, 409, false, "The claim changed since you read it; read it again, then resend with its id and version."},
 		{CodeClaimRequired, 409, false, "Claim the ticket with claim.take, with move_to to move it in the same command."},
 		{CodeReviewRequired, 422, false, "Someone who did not work on the ticket submits a READY review first."},

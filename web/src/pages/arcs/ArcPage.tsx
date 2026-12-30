@@ -48,6 +48,7 @@ import { foldedExtras, liveTotal, notSettled, stepCount, stepFolds, waitingRows 
 import { dropLanding, landWhenFree, useSaid } from './landing'
 import { SortLine, sortAskKey } from './SortLine'
 import s from './ArcPage.module.css'
+import { KeyText } from '../../components/KeyText'
 
 type S = components['schemas']
 type T = S['TicketView']
@@ -1314,7 +1315,7 @@ function ArcSettled({ t, now }: { t: T; now: number }) {
               <span className={s.settledHead}>
                 <Key>{d.key}</Key> <Badge>{kindWords(d.kind)}</Badge> <Badge {...stateLook('answered')}>answered</Badge>
               </span>
-              <b>{d.question}</b>
+              <b><KeyText text={d.question} /></b>
               {words && <span className={s.settledAnswer}>{words}</span>}
               {a && (
                 <span className={s.muted}>

@@ -49,7 +49,7 @@ func (source) CloseQuestions(c *core.Cmd, t *ticket.Ref, reopen bool) error {
 		var closedAt, closedBy any
 		var audience []string
 		if reopen {
-			if audience, err = reopenedAudience(c, e.Type, e.Addressee); err != nil {
+			if audience, err = reopenedAudience(c, e, &pl); err != nil {
 				return err
 			}
 		} else {

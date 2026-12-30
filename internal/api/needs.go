@@ -123,6 +123,15 @@ type Party struct {
 	Acting map[int64]string `json:"-"`
 }
 
+// Why a question that names no one goes to whom it does (OwedRow.Why).
+const (
+	AskedMentioned   = "mentioned"   // its text mentions them
+	AskedCoordinator = "coordinator" // a coordinator of its workspace
+	AskedAssigned    = "assigned"    // a person its ticket is assigned to
+	AskedResponsible = "responsible" // the person responsible for its asker
+	AskedAnyHuman    = "any_human"   // any person but its asker
+)
+
 // OwedCursor is owed.list's keyset (slice 2c plan, section 2): the due
 // time, nulls last, so the overdue come first; then since as a time; then
 // the workspace's key, the sequence and the id, which only break ties.
@@ -182,6 +191,8 @@ type OwedRow struct {
 	// AskedBy marks an arc's plan or outcome that waits on the person who
 	// asked for the plan (BAT-245).
 	AskedBy string `json:"asked_by,omitempty" doc:"On a project's plan or outcome that waits on the person who asked for the plan (owed_by): who asked, by handle, that person or an agent they are responsible for; never cut in part" example:"lead"`
+	// Why says why a question that names no one is the reader's to answer.
+	Why string `json:"why,omitempty" enum:"mentioned,coordinator,assigned,responsible,any_human" doc:"On a question row whose question names no addressee: why it is in this list. An agent's goes to the members it mentions, else to the workspace's coordinators, else to the ticket's assigned people, the person responsible for the agent or any person; an agent with no live session has it for pickup.question_s after it was asked (30 minutes when absent), then only when it was there since, until it has been gone for a day. A person's goes to the assigned people, else to any person" example:"coordinator"`
 	// PassedFrom and PassedAt mark a question an agent did not pick up in
 	// time, also sent to its person (R481).
 	PassedFrom string `json:"passed_from,omitempty" doc:"On a question row: the agent it asks, when the agent did not pick it up in time and it was also sent to the agent's person; the first answer settles it" example:"impl-1"`

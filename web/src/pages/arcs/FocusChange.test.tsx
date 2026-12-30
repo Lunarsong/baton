@@ -13,8 +13,8 @@ const h = vi.hoisted(() => ({
   focus: { workspace: 'PA', version: 12, capacity: 6, places_free: 1, now_max: 3, loose_at: 2, now: [{ arc: 'PA-10', at_least: 1, agents: 1 }], next: [], paused: [] },
   checked: {
     version: 12,
-    violations: [{ code: 'not_an_arc', detail: 'PA-9 is not an arc. Fix: name an arc, or take it out.' }],
-    warnings: [{ code: 'now_full', detail: 'Now holds 4 arcs; now_max is 3. Fix: move 1 to Next, or raise now_max.' }, { code: 'except_outside', detail: 'PA-31 is not inside PA-30. Fix: except only the smaller arcs inside the paused arc.' }],
+    violations: [{ code: 'not_an_arc', detail: 'PA-9 is not an arc. Fix: name an arc, or take it out.' }, { code: 'too_many_in_now', field: 'now', count: 4, limit: 3, detail: 'Now holds 4 arcs; now_max is 3. Fix: move 1 to Next, or raise now_max.' }],
+    warnings: [{ code: 'except_outside', detail: 'PA-31 is not inside PA-30. Fix: except only the smaller arcs inside the paused arc.' }],
   },
 }))
 vi.mock('../../api/client', async (orig) => {
@@ -53,8 +53,8 @@ it('says project where the check says arc, and effort where it says smaller arc'
   // The check runs 400 ms after the last edit.
   await act(async () => new Promise((r) => setTimeout(r, 500)))
   const lines = (id: string) => [...host.querySelectorAll(`[data-testid="${id}"] li`)].map((li) => li.textContent)
-  expect(lines('fc-problems')).toEqual(['PA-9 is not a project. Fix: name a project, or take it out.'])
-  expect(lines('fc-warnings')).toEqual(['Now holds 4 projects; now_max is 3. Fix: move 1 to Next, or raise now_max.', 'PA-31 is not inside PA-30. Fix: except only the efforts inside the paused project.'])
+  expect(lines('fc-problems')).toEqual(['PA-9 is not a project. Fix: name a project, or take it out.', 'Now would hold 4 projects; it takes at most 3. Take 1 out of Now, or raise “Projects in Now, at most”.'])
+  expect(lines('fc-warnings')).toEqual(['PA-31 is not inside PA-30. Fix: except only the efforts inside the paused project.'])
   // Now's head line, as the Projects page's.
   expect(host.textContent).toContain('Each project gets its at least first; rank decides the rest · 2 of at most 3 projects')
   act(() => root.unmount())

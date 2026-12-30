@@ -30,7 +30,7 @@ import { noteAnswer } from '../lib/answerNotices'
 import { fieldLabel, plural } from '../lib/format'
 import { guard } from '../lib/guard'
 import { moveConflict, type MoveConflict } from '../lib/moveConflict'
-import { allowedOf, allowedText, omittedOf, pendingText, uiText } from '../lib/problem'
+import { allowedOf, allowedText, omittedOf, pendingText, violationText } from '../lib/problem'
 import { categoryOf, checkInputs, configTargets, dialogParts, emptyInput, missingFields, moveExtra, movedText, moveName, needsFromNext, oneOfWords, stateLabel, summaryLabel, summarySpec, type FieldInput as Value, type FieldSpec } from '../lib/workflow'
 import { CategoryShape } from '../icons'
 import { Alert } from '../ui/Alert'
@@ -629,7 +629,7 @@ export function useMoveFlow(o: MoveFlowOptions) {
             <section className={s.blocker} data-testid="blocked-open">
               <ul className={s.waits}>
                 {others.map((v, i) => (
-                  <li key={i}>{uiText(v.detail) || violationLabel(v.field ?? v.code ?? '')}</li>
+                  <li key={i}>{violationText(v) || violationLabel(v.field ?? v.code ?? '')}</li>
                 ))}
               </ul>
               <p className={s.from}>{othersAdvice(others)}</p>

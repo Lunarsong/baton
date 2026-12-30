@@ -1,13 +1,33 @@
 import { describe, expect, it } from 'vitest'
 import { ApiError, type ProblemDoc } from '../api/client'
-import { allowedOf, allowedText, conflictText, endedText, eventVerb, failureText, omittedOf, pendingText, problemCount, problemText, uiText, whoCanText } from './problem'
+import { allowedOf, allowedText, conflictText, endedText, eventVerb, failureText, omittedOf, pendingText, problemCount, problemText, uiText, violationText, whoCanText } from './problem'
 
 const base = { type: 'urn:baton:problem:x', title: '', retryable: false, fix: '' }
+
+describe('a place the focus refuses', () => {
+  const full = { code: 'too_many_in_now', field: 'now', count: 5, limit: 3, detail: 'Now holds 5 arcs; now_max is 3. Fix: move 2 to Next, or raise now_max.' }
+  const refusal = { ...base, code: 'focus_invalid', status: 422, detail: 'Placing PA-1 at now #2 (at least 1) leaves the focus with 1 problem.', fix: 'Make room with focus.change, or send the move with another place.', violations: [full] }
+
+  it('says how many Now takes, and what to do, in the web’s words', () => {
+    expect(violationText(full)).toBe('Now would hold 5 projects; it takes at most 3. Take 2 out of Now, or raise “Projects in Now, at most” in Change focus.')
+    expect(violationText({ code: 'too_many_in_now', detail: 'Now is over its limit.' })).toBe('Now is full. Take a project out of Now, or raise “Projects in Now, at most” in Change focus.')
+    expect(violationText({ code: 'not_an_arc', detail: 'PA-9 is not an arc.' })).toBe('PA-9 is not a project.')
+  })
+
+  it('says where it was to go, and where room is made', () => {
+    expect(uiText(refusal.detail)).toBe('Placing PA-1 in Now, at place 2, leaves the focus with 1 problem.')
+    expect(uiText('Placing PA-1 at next #3 leaves the focus with 2 problems.')).toBe('Placing PA-1 in Next, at place 3, leaves the focus with 2 problems.')
+    expect(uiText(refusal.fix)).toBe('Make room in Change focus, or choose another place.')
+  })
+
+  it('on one line, says which problem the focus has', () => {
+    expect(problemText({ ...refusal, detail: 'The focus has 1 problem.', fix: '' } as ProblemDoc)).toBe(`The focus has 1 problem. ${violationText(full)}`)
+  })
+})
 
 describe('projects in refusals (R457)', () => {
   it('says project where the API says arc, and effort for a smaller arc', () => {
     expect(uiText('PA-9 is not an arc. Fix: name an arc, or take it out.')).toBe('PA-9 is not a project. Fix: name a project, or take it out.')
-    expect(uiText('Now holds 4 arcs; now_max is 3. Fix: move 1 to Next, or raise now_max.')).toBe('Now holds 4 projects; now_max is 3. Fix: move 1 to Next, or raise now_max.')
     expect(uiText('PA-9 is not inside PA-3. Fix: except only the smaller arcs inside the paused arc.')).toBe('PA-9 is not inside PA-3. Fix: except only the efforts inside the paused project.')
     expect(uiText('An arc in Now has a smaller arc; Arcs and an arcs level.')).toBe('A project in Now has an effort; Projects and a projects level.')
   })

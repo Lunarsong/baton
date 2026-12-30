@@ -30,6 +30,8 @@ let connections: ConnectionRow[] = []
 let accounts = ['impl-9']
 /** Whether the viewer, an operator and no member anywhere, is an admin of every workspace. */
 let admin = true
+/** Whether the viewer is an operator. */
+let operator = true
 /** The workspace impl-3 to impl-7 are in already, as agent.list says when asked of one. */
 let inAlready = ''
 /** What the next write is answered with, instead of being taken. */
@@ -71,7 +73,7 @@ vi.mock('../../api/client', async (orig) => {
   }
 })
 vi.mock('../../session', async (orig) => {
-  const me = { person: { handle: 'lead', operator: true } }
+  const me = { person: { handle: 'lead', get operator() { return operator } } }
   return { ...((await orig()) as object), useMe: () => me, useSession: () => ({ me, isAdmin: () => admin, membership: () => undefined }) }
 })
 
@@ -225,6 +227,16 @@ describe('Add connection', () => {
     const asksForItsHandle = async (newHandle?: string) =>
       !!(await mount(<AddConnectionDialog ws="PA" newHandle={newHandle} title="Enrol an agent" onClose={() => {}} onAdded={() => {}} />)).querySelector('input[name="agent_handle"]')
     expect([await asksForItsHandle(''), await asksForItsHandle()]).toEqual([true, false])
+  })
+  it('tells an admin who is no operator that a new agent is an operator’s to make', async () => {
+    const hint = async () => (await mount(<AddConnectionDialog ws="PA" newHandle="" title="Enrol an agent" onClose={() => {}} onAdded={() => {}} />)).textContent
+    expect(await hint()).toContain('It joins PA as an agent; a handle no account has yet makes a new agent.')
+    operator = false
+    try {
+      expect(await hint()).toContain('An agent that has an account already; it joins PA as an agent. Only an operator can make a new one.')
+    } finally {
+      operator = true
+    }
   })
   it('gives an agent that has an account no second one, when the list of agents does not name it', async () => {
     accounts = ['impl-9', 'rev-1']

@@ -5573,7 +5573,7 @@ export interface components {
             waits_created: components["schemas"]["WaitRef"][] | null;
             /** Format: int64 */
             waits_created_count: number;
-            /** @description What was kept but is worth a look: pictures_missing and captions_out_of_order say where the options' pictures do not line up; pictures_linked names the tickets its pictures live on that joined about; bare_attachment, one for each field that writes attachment ids bare, under that field (options by key, as options[B].explanation), says how to show the picture: in the context the line that cites it; in an option, whose text is plain, the entry for that option's images; an id that is no file of the workspace stays text, and a picture withdrawn or redacted cannot be shown; question_cut, on question when the amendment changes it, as decision.raise's; context_missing, on fields.context when an agent's amendment leaves the context empty, as decision.raise's; context_long, on fields.context when the amendment leaves a context past 600 characters as read, as decision.raise's; goes_to_added, on addressees when the amendment changes the kind or whom it asks, names whom the kind's goes_to added */
+            /** @description What was kept but is worth a look: pictures_missing and captions_out_of_order say where the options' pictures do not line up; pictures_linked names the tickets its pictures live on that joined about; bare_attachment, one for each field that writes attachment ids bare, under that field (options by key, as options[B].explanation), says how to show the picture: in the context the line that cites it; in an option, whose text is plain, the entry for that option's images; an id that is no file of the workspace stays text, and a picture withdrawn or redacted cannot be shown; question_cut, on question when the amendment changes it, as decision.raise's; context_missing, on fields.context when an agent's amendment leaves the context empty, as decision.raise's; context_long, on fields.context when the amendment leaves a context past 600 characters as read, as decision.raise's; goes_to_added, on addressees when the amendment changes the kind or whom it asks, names whom the kind's goes_to added; pictures_not_in_options, on options when the amendment leaves a picture's file named and shown in no option, as decision.raise's */
             warnings?: components["schemas"]["Violation"][] | null;
         };
         DecisionAnswerBatchBody: {
@@ -6252,7 +6252,7 @@ export interface components {
             waits_created: components["schemas"]["WaitRef"][] | null;
             /** Format: int64 */
             waits_created_count: number;
-            /** @description What was kept but is worth a look: pictures_missing and captions_out_of_order say where the options' pictures do not line up; pictures_linked names the tickets its pictures live on that joined about; bare_attachment, one for each field that writes attachment ids bare, under that field (options by key, as options[B].explanation), says how to show the picture: in the context the line that cites it; in an option, whose text is plain, the entry for that option's images; an id that is no file of the workspace stays text, and a picture withdrawn or redacted cannot be shown; question_cut, on question, says it does not end with a question mark, or is at its 300 characters and ends mid-word, and that the background goes in fields.context; context_missing, on fields.context for an agent's raise with no context, says what the context holds: why it is asked and what each choice changes for the person deciding, in plain words, with the details in a doc or on the ticket; context_long, on fields.context for a raise, a person's or an agent's, whose context passes 600 characters as read (without Markdown's marks or its pictures), says to keep it to why it is asked and what each choice changes for the one deciding, in plain words, with the details in a document or the ticket; goes_to_added, on addressees, names whom the kind's goes_to added to whom it asks; weighs_in_added, on kind, names whom the kind's weighs_in asked to weigh in */
+            /** @description What was kept but is worth a look: pictures_missing and captions_out_of_order say where the options' pictures do not line up; pictures_linked names the tickets its pictures live on that joined about; bare_attachment, one for each field that writes attachment ids bare, under that field (options by key, as options[B].explanation), says how to show the picture: in the context the line that cites it; in an option, whose text is plain, the entry for that option's images; an id that is no file of the workspace stays text, and a picture withdrawn or redacted cannot be shown; question_cut, on question, says it does not end with a question mark, or is at its 300 characters and ends mid-word, and that the background goes in fields.context; context_missing, on fields.context for an agent's raise with no context, says what the context holds: why it is asked and what each choice changes for the person deciding, in plain words, with the details in a doc or on the ticket; context_long, on fields.context for a raise, a person's or an agent's, whose context passes 600 characters as read (without Markdown's marks or its pictures), says to keep it to why it is asked and what each choice changes for the one deciding, in plain words, with the details in a document or the ticket; goes_to_added, on addressees, names whom the kind's goes_to added to whom it asks; weighs_in_added, on kind, names whom the kind's weighs_in asked to weigh in; pictures_not_in_options, on options for a raise, a person's or an agent's, with images in no option, whose question, context or options name the file of a picture on a ticket it blocks or is about, names the file and the decision.amend that shows it, with the entry for an option's images; a picture the decision cites, or one another warning names by its id, is left out */
             warnings?: components["schemas"]["Violation"][] | null;
         };
         DecisionReclassifyBody: {
@@ -8003,6 +8003,11 @@ export interface components {
             waits?: components["schemas"]["Effects"];
             /** @description What was kept but is worth a look: question_open, for an agent's note where a question to it is open, names the question and how to answer it; wait_open, for an agent's entry sent without satisfies on a ticket with an open wait on it or on the role it acts as, names those waits and why, the satisfies to send with the result, and the wait.close that closes each now; bare_attachment names the attachment ids the body writes bare, each file of the workspace shown as a small chip and an id of no file as text, with the line that cites the first picture; unknown_mention names the body's @handles that name no member of the workspace, which stay text; choices_as_question, on body, for an agent's question that offers a person choices, gives the decision.raise that asks it in Decide and the call that withdraws the question; working_unheld, for an agent's note or hand-off on a backlog or ready ticket it holds no claim on, says to claim it if it is working on it (none for a reply to others: an answer, a correction, a note that mentions or asks someone or sits under another's open question, or an entry of someone a wait on the ticket is on or that satisfies one; none for the agent's lone first write in the ticket's first hour, nor on a ticket it filed that no one has claimed); done_unmoved, for an agent's note or hand-off that says the work is done on a ticket not yet in review, names the move to review. These two ride outside the reply budget */
             warnings?: components["schemas"]["Violation"][] | null;
+            /**
+             * @description For an agent's question with no addressee, in a sentence: whom it went to (those it mentions, else the workspace's coordinators, else the ticket's assigned person, the person responsible for the agent or any person), and how to ask a person
+             * @example It names no one in fields.addressee, so it went to coord-1, as coordinator. To ask a person, name them there, or any_human.
+             */
+            went_to?: string;
         };
         EntryCounts: {
             /**
@@ -10976,6 +10981,12 @@ export interface components {
              * @example approve: in awaiting-approval
              */
             what: string;
+            /**
+             * @description On a question row whose question names no addressee: why it is in this list. An agent's goes to the members it mentions, else to the workspace's coordinators, else to the ticket's assigned people, the person responsible for the agent or any person; an agent with no live session has it for pickup.question_s after it was asked (30 minutes when absent), then only when it was there since, until it has been gone for a day. A person's goes to the assigned people, else to any person
+             * @example coordinator
+             * @enum {string}
+             */
+            why?: "mentioned" | "coordinator" | "assigned" | "responsible" | "any_human";
             /** @example PA */
             workspace: string;
         };
@@ -14540,8 +14551,18 @@ export interface components {
         };
         Violation: {
             code: string;
+            /**
+             * Format: int64
+             * @description A focus's too_many_arcs, too_many_in_now or minimums_over_capacity: how many the focus has
+             */
+            count?: number;
             detail?: string;
             field?: string;
+            /**
+             * Format: int64
+             * @description Beside count: the most it may have
+             */
+            limit?: number;
             /** @description A field of a state's required_one_of sets: each set's missing fields, each named as field is (fields.<name>; in handoff.write, transition.fields.<name>); every field of one set is enough */
             one_of?: (string[] | null)[] | null;
             type?: string;

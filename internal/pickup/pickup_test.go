@@ -3,6 +3,7 @@ package pickup_test
 import (
 	"net/http"
 	"net/url"
+	"slices"
 	"testing"
 	"time"
 
@@ -165,6 +166,35 @@ func TestQuestionPassesAfterPickupTime(t *testing.T) {
 		if it := x.inbox(x.impl)[id]; it.Object != "" {
 			t.Fatalf("after the person's answer the agent's inbox still has %+v", it)
 		}
+	})
+}
+
+// TestPassedQuestionMarkedAnswered (BAT-310): the person a question was
+// also sent to may mark it answered with an entry already written, as their
+// answer would close it, and the moves name them; before it was sent on,
+// they may not. Guard: pickup_person_answers.
+func TestPassedQuestionMarkedAnswered(t *testing.T) {
+	testenv.ForEach(t, func(t *testing.T, engine store.Engine) {
+		x := newWorld(t, engine)
+		x.w.SetPickup(t, apitest.PA, body{"question_s": 600})
+		id := x.ask(x.ana, "impl-1")
+		var said api.EntryAppendOut
+		x.w.Lead().Call("entry.append", apitest.P{"key": x.key}, body{"idempotency_key": "said", "type": "note", "body": "Half up."}).
+			WantStatus(t, http.StatusCreated).JSON(t, &said)
+		mark := func() *apitest.Response {
+			return x.w.Lead().Call("entry.set_state", apitest.P{"key": x.key, "id": id}, body{"expected_version": 1, "state": "answered", "answer": said.Entry.ID})
+		}
+		mark().WantStatus(t, http.StatusForbidden)
+		x.sweepAfter(11 * time.Minute)
+		x.sweepAfter(time.Minute)
+		var got api.EntryGetOut
+		x.w.Lead().Call("entry.get", apitest.P{"key": x.key, "id": id}, nil).WantStatus(t, http.StatusOK).JSON(t, &got)
+		for _, m := range got.Entry.Moves {
+			if m.To == api.EntryAnswered && !slices.Contains(m.WhoCan.Actors, "lead") {
+				t.Errorf("the moves name %v as those who may mark it answered", m.WhoCan.Actors)
+			}
+		}
+		mark().WantStatus(t, http.StatusOK)
 	})
 }
 

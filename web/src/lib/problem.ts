@@ -1,7 +1,7 @@
 // Refusals as people read them: who can, which moves are allowed, who
 // changed an object since it was read.
 import { ApiError, type ProblemDoc } from '../api/client'
-import type { Actor, Target, WhoCan } from '../api/types'
+import type { Actor, Target, Violation, WhoCan } from '../api/types'
 import { actorShort, credentialName, fieldLabel } from './format'
 import { guard } from './guard'
 import { oneOfWords } from './workflow'
@@ -97,6 +97,11 @@ const operationWords: [RegExp, string][] = [
   // A move's recorded confirmation is the dialog's "Move anyway (recorded)".
   [/resend with "confirm_(?:open_waits|wip)": true, which is recorded/g, 'move it anyway, which is recorded'],
   [/\bwho_can\b/g, 'Who can'],
+  // A place the focus refuses an arc (focus.PlaceArc): where it was to go, then its fix; TestApproveAndPlaceOneCommand holds both sentences.
+  [/\bat now #(\d+)(?: \([^)]*\))? leaves\b/g, 'in Now, at place $1, leaves'],
+  [/\bat next #(\d+) leaves\b/g, 'in Next, at place $1, leaves'],
+  [/\bMake room with focus\.change, or send the move with another place\b/g, 'Make room in Change focus, or choose another place'],
+  [/\bfocus\.change\b/g, 'Change focus'],
 ]
 
 /** The API's arc as people say it (R457): a project, and a smaller arc an effort. Names such as arc_type, arcs_propose, arc.create and paths stay. */
@@ -131,6 +136,26 @@ export function uiText(text: string | undefined): string {
   out = projectWords(out)
   out = out.replace(/^[;,]\s*/, '').replace(/\s+([.;,])/g, '$1')
   return out.charAt(0).toUpperCase() + out.slice(1)
+}
+
+/** Violations whose detail names a field of the API's, by code, as the page that sets it says it: from their numbers, not from the detail; onIt where that page is the one shown. */
+const violationWords: Record<string, (v: Said, onIt: boolean) => string> = {
+  too_many_in_now: ({ count, limit }, onIt) => {
+    const raise = `or raise “Projects in Now, at most”${onIt ? '' : ' in Change focus'}.`
+    return count && limit ? `Now would hold ${count} projects; it takes at most ${limit}. Take ${count - limit} out of Now, ${raise}` : `Now is full. Take a project out of Now, ${raise}`
+  },
+}
+
+type Said = Partial<Pick<Violation, 'code' | 'detail' | 'count' | 'limit'>>
+
+/** A violation's own words in the web UI, whole with what to do; undefined where the server's do. */
+export function ownWords(v: Said, onIt = false): string | undefined {
+  return plainWords.off() ? undefined : violationWords[v.code ?? '']?.(v, onIt)
+}
+
+/** A violation as people read it: its own words, else the server's as uiText says them; onIt on the page that sets what it names. */
+export function violationText(v: Said, onIt = false): string {
+  return ownWords(v, onIt) ?? uiText(v.detail)
 }
 
 /** Why a session ended, as the sign-in page says it: session_ended's end_reason. */
@@ -215,9 +240,10 @@ export function conflictText(what: string, p: ProblemDoc): string {
   return `${what} changed since you loaded it: ${who} ${eventVerb(ev?.type)}.`
 }
 
-/** The refusal's detail, then its fix, in people's words. */
+/** The refusal's detail, then its fix, in people's words. The focus's own detail only counts its problems, so they are said after it. */
 export function problemText(p: ProblemDoc): string {
-  return [uiText(p.detail), uiText(p.fix)].filter(Boolean).join(' ')
+  const problems = p.code === 'focus_invalid' ? (p.violations ?? []).map((v) => violationText(v)) : []
+  return [uiText(p.detail), ...problems, uiText(p.fix)].filter(Boolean).join(' ')
 }
 
 /**

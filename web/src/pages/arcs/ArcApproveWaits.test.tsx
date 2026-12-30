@@ -175,7 +175,7 @@ it('refused since Now filled while it was open, says so in a person’s words; a
   await come(FOCUS, { ...FOCUSED, version: 4, now: [{ arc: 'PA-7' }] })
   await press(host.querySelector<HTMLElement>('[data-testid="arc-make-tick"]')!)
   await press(approve())
-  const violations = [{ code: 'too_many_in_now', field: 'now', detail: 'Now holds 4 arcs; now_max is 3. Fix: move 1 to Next, or raise now_max.' }]
+  const violations = [{ code: 'too_many_in_now', field: 'now', count: 4, limit: 3, detail: 'Now holds 4 arcs; now_max is 3. Fix: move 1 to Next, or raise now_max.' }]
   reads.refusal = new ApiError({ type: 'about:blank', title: 'Focus invalid', status: 422, code: 'focus_invalid', detail: 'Placing PA-1 at now #2 leaves the focus with 1 problem.', fix: 'Make room with focus.change, or send the move with another place.', violations, retryable: false })
   await press(dialog()!.querySelector<HTMLElement>('[data-testid="arc-move-confirm"]')!)
   expect(dialog()!.textContent).toContain('PA-1 did not move: Now filled while this was open. Cancel, then approve again to see where it goes now.')
