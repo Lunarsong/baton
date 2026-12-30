@@ -78,6 +78,13 @@ describe('a project’s turns (BAT-82)', () => {
       ['lead approved the plan', 'plan-1 added a step: Step d', 'lead finished 2 steps', 'lead dropped a step: Step c: “Not needed”'])
   })
 
+  it('leaves out what the project’s own end does, its steps closed and its leave from the focus, and keeps one dropped before on the same day', () => {
+    const add = (id: string) => ev('item.added', at(1), 'plan-1', { text: `Step ${id}` }, id)
+    const drop = (id: string, when: number, reason?: string) => ev('item.updated', when, 'lead', { set: { state: 'dropped' }, reason }, id)
+    expect(told([add('a'), add('b'), add('c'), move('plan-review', 'building', at(2), 'lead'), drop('a', at(5), 'Not needed'), move('building', 'dropped', at(5, 10), 'lead', 'No budget'), focus(at(5, 10), 'PA-7: paused #1 to later', { arc: 'PA-7', place: 'later' }), drop('b', at(5, 10)), drop('c', at(5, 10))])).toEqual(
+      ['lead approved the plan', 'lead dropped a step: Step a: “Not needed”', 'lead dropped the project: “No budget”'])
+  })
+
   it('tells the end: dropped with its reason, reopened, accepted', () => {
     expect(told([move('plan-review', 'dropped', at(5), 'lead', 'No budget'), move('dropped', 'building', at(6), 'lead', 'Budget came'), focus(at(6), 'PA-7: later to next #1', { arc: 'PA-7' }), move('building', 'checking', at(7), 'plan-1'), move('checking', 'done', at(8), 'lead')])).toEqual(
       ['lead dropped the project: “No budget”', 'lead reopened the project and put it in Next: “Budget came”', 'plan-1 moved it to Checking', 'lead accepted the outcome'])
@@ -100,8 +107,9 @@ describe('the moves between the entries', () => {
 describe('a long reason', () => {
   it('is cut at a word, and a short one stands', () => {
     expect(cutSaid('Refunds are missing.')).toBeUndefined()
-    const cut = cutSaid('word '.repeat(60))!
-    expect(cut.length).toBeLessThanOrEqual(181)
+    expect(cutSaid('word '.repeat(28))).toBeUndefined()
+    const cut = cutSaid('word '.repeat(40))!
+    expect(cut.length).toBeLessThanOrEqual(121)
     expect(cut).toMatch(/word…$/)
   })
 })

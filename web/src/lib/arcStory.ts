@@ -4,7 +4,8 @@
 // key: its own moves, its steps and the versions of the focus that move it) and its tickets' rows.
 //
 // Left out, since it answers no "what happened": claims, edits of the brief, tickets that move between open states, a
-// planner starting its plan, a project's place within Now or Next, and a finished project leaving the focus by itself.
+// planner starting its plan, a project's place within Now or Next, and what a project's end does by itself: its steps
+// closed, and its leave from the focus.
 // Tickets and steps fold by day (MANY and the rules at fold), and a long run between two entries folds too (weave).
 import type { components } from '../api/schema'
 import type { ArcChild } from './arcPage'
@@ -121,6 +122,8 @@ export function arcTurns(key: string, wf: Pick<S['Workflow'], 'initial' | 'state
   let approved: { at: number; by: string; turn: Turn } | undefined
   let moved: { seq: number; turn: Turn; tail: string[] } | undefined
   const tails: { turn: Turn; tail: string[] }[] = []
+  /** When the project was finished or dropped: that move closes its open steps too, at its own time, which its line tells. */
+  const ends = new Set<number>()
   for (const e of events) {
     const d = obj(e.data)
     const by = hand(e.actor)
@@ -130,8 +133,8 @@ export function arcTurns(key: string, wf: Pick<S['Workflow'], 'initial' | 'state
       if (!p) continue
       lane = p.to
       if (p.from === p.to) continue
+      if (ends.has(e.at) || e.actor?.kind === 'system') continue
       if (d.arc === key && moved?.seq === e.seq - 1) moved.tail.push(`put it in ${LANE[p.to]}`)
-      else if (e.actor?.kind === 'system') continue
       else if (p.to === 'paused') add(id, e.at, by, 'paused', ['paused the project'])
       else if (p.from === 'paused') add(id, e.at, by, 'back', [`brought the project back into ${LANE[p.to]}`])
       else add(id, e.at, by, 'placed', [`moved the project from ${LANE[p.from]} to ${LANE[p.to]}`])
@@ -140,6 +143,7 @@ export function arcTurns(key: string, wf: Pick<S['Workflow'], 'initial' | 'state
     if (e.type === 'ticket.created') add(id, e.at, by, 'move', ['added the project'])
     if (e.type !== 'ticket.transitioned') continue
     const [from, to] = [String(d.from ?? ''), String(d.to ?? '')]
+    if (cat(to) === 'closed' || cat(to) === 'done') ends.add(e.at)
     let turn: Turn | undefined
     if (to === plan) {
       const n = steps.filter((x) => x.added.seq > sent && x.added.seq < e.seq && !(x.closed?.state === 'dropped' && x.closed.seq < e.seq)).length
@@ -170,7 +174,7 @@ export function arcTurns(key: string, wf: Pick<S['Workflow'], 'initial' | 'state
         add(`${what}${g[0]!.id}`, x.at, x.by, 'step', g.length === 1 ? [`${what} a step: ${x.text}`] : [many(g.length)], g.length === 1 ? x.said : undefined)
       }
     }
-    const closed = (state: string) => steps.filter((x) => x.closed?.state === state && x.closed.at > from).map((x) => ({ at: x.closed!.at, by: x.closed!.by, id: x.id, text: x.text, said: x.closed!.reason }))
+    const closed = (state: string) => steps.filter((x) => x.closed?.state === state && x.closed.at > from && !ends.has(x.closed.at)).map((x) => ({ at: x.closed!.at, by: x.closed!.by, id: x.id, text: x.text, said: x.closed!.reason }))
     one('added', (n) => `added ${n} steps`, steps.filter((x) => x.added.at > from).map((x) => ({ at: x.added.at, by: x.added.by, id: x.id, text: x.text })))
     one('finished', (n) => `finished ${n} steps`, closed('done'))
     one('dropped', (n) => `dropped ${n} steps`, closed('dropped'))
@@ -255,10 +259,10 @@ export function weave<I, M extends { id: string; at: number }>(items: readonly I
   return out
 }
 
-/** A long reason cut at a word, for one line or two; undefined when it stands whole. */
-export function cutSaid(said: string, most = 180): string | undefined {
+/** A long reason cut at a word, for a line on a wide page and four on a phone; undefined when it stands whole, as one does that a cut would hardly shorten. */
+export function cutSaid(said: string, most = 120): string | undefined {
   const flat = said.replace(/\s+/g, ' ')
-  if (flat.length <= most) return undefined
+  if (flat.length <= most + 20) return undefined
   const cut = flat.slice(0, most)
   const at = cut.lastIndexOf(' ')
   return `${(at > most / 2 ? cut.slice(0, at) : cut).replace(/[\s,;:.]+$/, '')}…`
