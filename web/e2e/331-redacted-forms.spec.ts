@@ -2,13 +2,15 @@
 // move's summary fields, a hand-off's summary edit and the ticket's own
 // form let go of what nobody typed over and keep what was typed; and after
 // a refusal the next press waits for the text as it reads now, so one
-// press is enough.
+// press is enough. A template's editor and a leaning's line, whose saves
+// nothing refuses, let go of the words as the page hears of the redaction.
 import type { Page } from '@playwright/test'
 import { want, type WebClient } from './support/api'
 import { config } from './support/approve'
 import { raise, ticketState } from './support/decision'
 import { expect, test } from './support/fixtures'
 import { editSummary, key, newTicket, openTicket, pickMove, writeDb } from './support/ticket'
+import { approvalWeighIn, leaningsOn } from './support/weighIn'
 
 type Target = { object: string; id: string; field: string }
 
@@ -137,4 +139,62 @@ test('after a refusal one press is enough: Save waits for the text as it reads n
   await save.click()
   await expect(form).toHaveCount(0)
   expect(want(await lead.web.call('GET', `/v1/tickets/${ticket.key}`), 200, 'ticket').ticket.title).toBe('Pay the desk by post')
+})
+
+test('a template’s editor lets go of a redacted hint nobody typed over, says so of one that was, and saves neither', async ({ leadPage: page, lead }) => {
+  const at = '/v1/workspaces/PA/templates/till-note'
+  const sections = [
+    { heading: 'What was seen', hint: 'Marblewren saw it.' },
+    { heading: 'What to do', hint: 'Ask Marblewren.' },
+  ]
+  want(await lead.web.call('POST', at, { target_kind: 'entry', target: 'note', fields: [], sections, activate: true, idempotency_key: key('tpl') }), 200, 'template.edit')
+  const id = want(await lead.web.call('GET', at), 200, 'template.get').template.id as string
+  await page.goto('/w/PA/templates/till-note/edit')
+  const hint = (i: number) => page.getByTestId('template-edit-section').nth(i).getByLabel('Hint')
+  await expect(hint(0)).toHaveValue('Marblewren saw it.')
+  await page.getByTestId('template-edit-section').nth(0).getByLabel('Heading').fill('What the desk saw')
+  await redact(lead.web, { object: 'template_version', id, field: 'sections[0].hint' })
+  await expect(hint(0)).toHaveValue(/^redacted by lead/, { timeout: 18_000 })
+  await expect(page.getByTestId('redacted-under')).toHaveCount(0)
+  await hint(1).fill('Ask the desk.')
+  await redact(lead.web, { object: 'template_version', id, field: 'sections[1].hint' })
+  await expect(page.getByTestId('redacted-under')).toContainText(TOLD, { timeout: 18_000 })
+  await page.getByTestId('template-save').click()
+  await expect(page).toHaveURL(/\/templates\/till-note$/)
+  const saved = want(await lead.web.call('GET', at), 200, 'template.get').template
+  expect(saved.version).toBe(2)
+  expect(saved.sections).toEqual([
+    { heading: 'What the desk saw', hint: expect.stringMatching(/^redacted by lead/) },
+    { heading: 'What to do', hint: 'Ask the desk.' },
+  ])
+})
+
+test.describe('a leaning', () => {
+  test.use({ demo: false })
+  test('its line lets go of the redacted words while it is being changed, and what was typed over them is kept and said', async ({ lead, leadPage: page, baton, context }) => {
+    const { ticket: t, ines } = await approvalWeighIn(lead.web)
+    const lean = (line: string) => ines.call('POST', `/v1/tickets/${t}/approval/lean`, { lean: 'approve', line, idempotency_key: key('lean') })
+    want(await lean('Marblewren checked the codes.'), 200, 'approval.lean')
+    await context.clearCookies()
+    await context.addCookies([ines.browserCookie(baton.url)])
+    await page.goto(`/t/${t}`)
+    const card = page.getByTestId('approval-weigh')
+    const line = card.getByTestId('approval-lean-line')
+    const hide = async () => {
+      await redact(lead.web, { object: 'leaning', id: await writeDb(baton, "SELECT id FROM leaning WHERE subject = 'approval'"), field: 'line' })
+    }
+    await card.getByTestId('approval-lean-change').click()
+    await expect(line).toHaveValue('Marblewren checked the codes.')
+    await hide()
+    await expect(line).toHaveValue(/^redacted by lead/, { timeout: 18_000 })
+    await expect(card.getByTestId('redacted-under')).toHaveCount(0)
+    await line.fill('The desk checked the codes.')
+    await card.getByTestId('approval-lean-send').click()
+    await expect.poll(async () => (await leaningsOn(lead.web, t))[0]?.line).toBe('The desk checked the codes.')
+    await card.getByTestId('approval-lean-change').click()
+    await line.fill('The desk checked the codes twice.')
+    await hide()
+    await expect(card.getByTestId('redacted-under')).toContainText(TOLD, { timeout: 18_000 })
+    await expect(line).toHaveValue('The desk checked the codes twice.')
+  })
 })
