@@ -138,15 +138,14 @@ test('a redaction elsewhere disturbs nobody who is typing, and an entry unfolded
   expect(await Promise.all(open.map(at))).toEqual(was)
 })
 
-test('a ticket being edited as its title is redacted: told before a save, and the next save is the person’s', async ({ leadPage: page, lead }) => {
+test('a ticket being edited as its title is redacted: told as the page hears of it, and the save is the person’s', async ({ leadPage: page, lead }) => {
   const { ticket } = want(await lead.web.call('POST', '/v1/workspaces/PA/tickets', { title: 'Pay Marblewren by post' }), 201, 'ticket')
   await page.goto(`/t/${ticket.key}`)
   await page.getByTestId('edit-ticket').click()
   const form = page.getByTestId('edit-form')
   await form.locator('[name=title]').fill('Pay the desk by post')
   await redact(lead.web, [{ object: 'ticket', id: ticket.key, field: 'title' }])
-  await form.getByRole('button', { name: 'Save' }).click()
-  await expect(form.getByTestId('redacted-under')).toContainText(TOLD)
+  await expect(form.getByTestId('redacted-under')).toContainText(TOLD, { timeout: 18_000 })
   await expect(form.locator('[name=title]')).toHaveValue('Pay the desk by post')
   await form.getByRole('button', { name: 'Save' }).click()
   await expect(form).toHaveCount(0)
