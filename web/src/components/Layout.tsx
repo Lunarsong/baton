@@ -5,7 +5,7 @@ import { AskContext, workspaceChoice } from '../lib/ask'
 import { ArchivedContext } from './Archived'
 import { lastWs, rememberTicket, rememberWs, wsFromPath, wsOfTicket } from '../lib/current'
 import { installInputMode } from '../lib/inputMode'
-import { leaveThen } from '../lib/drafts'
+import { hasDraft, leaveThen } from '../lib/drafts'
 import { searchChord } from '../lib/keys'
 import { installShortcuts, useShortcuts } from '../lib/shortcuts'
 import { useSession } from '../session'
@@ -138,9 +138,12 @@ export function Layout() {
   const closeSearch = useCallback(() => setSearching(false), [])
   // Back and Forward leave the page under it.
   useEffect(() => setSearching(false), [location.pathname])
-  // A row opened its page: a dialog of the shell's the search lay over goes too.
+  // A row opened its page: a dialog of the shell's the search lay over goes
+  // too, but one with a text where the row is of this same page, which asks
+  // nothing (after Discard no draft is open).
   const leftBySearch = useCallback(() => {
     setSearching(false)
+    if (hasDraft()) return
     setHelp(false)
     setAsking(undefined)
     setChoosing(false)

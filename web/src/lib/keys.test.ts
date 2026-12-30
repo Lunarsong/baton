@@ -105,5 +105,7 @@ describe('Search’s keys (BAT-296)', () => {
     expect(presses.map(searchChord)).toEqual([true, false, false, false, false])
     on('Win32')
     expect(presses.map(searchChord)).toEqual([false, true, false, false, false])
+    // A layout of other letters says its own; one that has K elsewhere keeps it there. A browser's autofill sends a press with no key.
+    expect([{ key: 'л', code: 'KeyK', ctrlKey: true }, { key: 't', code: 'KeyK', ctrlKey: true }, {} as { key: string }].map(searchChord)).toEqual([true, false, false])
   })
 })

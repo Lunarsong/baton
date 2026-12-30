@@ -241,9 +241,11 @@ export function step(grid: unknown[][], pos: Pos | null, a: 'down' | 'up' | 'lef
  * text field's line, and Ctrl+K elsewhere. It is no single key, so it works
  * in a text field and while the account has single keys off.
  */
-export function searchChord(e: Omit<KeyLike, 'target'> & { shiftKey?: boolean }): boolean {
+export function searchChord(e: Omit<KeyLike, 'target'> & { shiftKey?: boolean; code?: string }): boolean {
   const mac = saveModifier() === '⌘'
-  return e.key.toLowerCase() === 'k' && !e.altKey && !e.shiftKey && !!e.metaKey === mac && !!e.ctrlKey === !mac
+  if (e.altKey || e.shiftKey || !!e.metaKey !== mac || !!e.ctrlKey === mac) return false
+  // On a layout of other letters, as a Cyrillic one, the key with K on it.
+  return e.key.toLowerCase() === 'k' || (e.code === 'KeyK' && !/^[a-z]$/i.test(e.key))
 }
 
 /** The key held with Enter to save: Cmd on a Mac, else Ctrl. */

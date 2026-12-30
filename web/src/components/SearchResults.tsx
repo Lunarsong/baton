@@ -49,6 +49,8 @@ export interface SearchResultsProps {
   scopes: ReactNode
   /** Searches all workspaces; undefined where there is no other. */
   onAll: (() => void) | undefined
+  /** Puts the focus in the field, as the button that had it goes. */
+  toField: () => void
   onGo: () => void
   onOption: (id: string | undefined) => void
   keys: RefObject<((e: KeyboardEvent) => void) | undefined>
@@ -58,7 +60,7 @@ function ask(words: string, ws: string | undefined, signal: AbortSignal): Promis
   return call(() => api.POST('/v1/search', { body: { words, ws, limit: 20 }, signal }))
 }
 
-export default function SearchResults({ words: typed, ws, name, reach, scopes, onAll, onGo, onOption, keys }: SearchResultsProps) {
+export default function SearchResults({ words: typed, ws, name, reach, scopes, onAll, toField, onGo, onOption, keys }: SearchResultsProps) {
   const me = useMe().person.handle
   const words = typed.trim()
   const able = enough(words)
@@ -170,7 +172,7 @@ export default function SearchResults({ words: typed, ws, name, reach, scopes, o
 
   const where = ws ? ` in ${name ?? ws}` : reach.size > 1 ? ' in any of your workspaces' : ''
   const all = ws && onAll && (
-    <button type="button" className={s.all} onClick={onAll}>
+    <button type="button" className={s.all} onClick={() => (toField(), onAll())}>
       Look in all workspaces
     </button>
   )
@@ -186,8 +188,9 @@ export default function SearchResults({ words: typed, ws, name, reach, scopes, o
           {slow && !settled ? 'Still looking…' : able && found && !trouble ? countWords(found.rows.length, found.more) : ''}
         </span>
       </div>
+      {/* A finger that scrolls the rows puts the phone's keyboard away, which on an iPhone lies over the last of them. */}
       {order.length > 0 && (
-        <div className={s.rows} id="search-rows" role="listbox" aria-label="Found">
+        <div className={s.rows} id="search-rows" role="listbox" aria-label="Found" onTouchMove={() => (document.activeElement as HTMLElement | null)?.blur()}>
           {lead && row(lead, leadRow)}
           {rows.map((r) => row(r.key, r))}
         </div>
@@ -207,7 +210,7 @@ export default function SearchResults({ words: typed, ws, name, reach, scopes, o
             <span>Check the spelling, or type only the start of the word. {all}</span>
           </div>
         )}
-        {trouble && <Trouble why={trouble} name={name ?? ws} all={all} onAgain={() => (setRefused(undefined), setAgain((n) => n + 1))} />}
+        {trouble && <Trouble why={trouble} name={name ?? ws} all={all} onAgain={() => (toField(), setRefused(undefined), setAgain((n) => n + 1))} />}
         {able && current && found.filling && !trouble && (
           <div className={cx(s.words, order.length > 0 && s.foot)}>
             <span>Baton is still preparing its texts for searching, so a ticket may be missing here. Search again in some minutes.</span>

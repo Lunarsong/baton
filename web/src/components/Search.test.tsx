@@ -19,7 +19,7 @@ vi.mock('../api/client', async (real) => ({
   call: (send: () => unknown) => send(),
 }))
 vi.mock('../api/queries', () => ({
-  useWorkspaces: () => ({ data: { workspaces: [{ key: 'PA', name: 'Project A' }, { key: 'PB', name: 'Project B' }] } }),
+  useWorkspaces: () => ({ data: { workspaces: [{ key: 'PA', name: 'Project A', access: 'member' }, { key: 'PB', name: 'Project B', access: 'member' }, { key: 'PZ', name: 'An operator sees it', open_tickets: 1 }] } }),
   useConfig: () => ({ data: undefined }),
 }))
 vi.mock('../session', () => ({ useMe: () => ({ person: { handle: 'lead' } }) }))
@@ -35,7 +35,7 @@ const Where = () => {
   return null
 }
 const closed = vi.fn()
-const show = async (more?: ReactNode) => {
+const show = async (more?: ReactNode, ws = 'PA') => {
   root = createRoot(document.body.appendChild(document.createElement('div')))
   await act(async () =>
     root.render(
@@ -43,7 +43,7 @@ const show = async (more?: ReactNode) => {
         <ReaderWorkspaces.Provider value={new Set(['PA', 'PB'])}>
           <Where />
           {more}
-          <SearchDialog ws="PA" onClose={closed} onLeft={closed} opener={() => null} />
+          <SearchDialog ws={ws} onClose={closed} onLeft={closed} opener={() => null} />
         </ReaderWorkspaces.Provider>
       </MemoryRouter>,
     ),
@@ -175,9 +175,39 @@ it('a busy server is asked once more, then it says so; an archived workspace is 
   await pass(200)
   await act(async () => posts[2].refuse({ problem: { code: 'workspace_archived' } }))
   expect(text('search-said')).toBe('Project A is archived, and search does not look in archived workspaces.Look in all workspaces')
-  await act(async () => document.querySelector<HTMLButtonElement>('[data-testid="search-said"] button')!.click())
+  const all = document.querySelector<HTMLButtonElement>('[data-testid="search-said"] button')!
+  await act(async () => (all.focus(), all.click()))
   await pass(200)
   expect(posts[3].body).toEqual({ words: 'exports', ws: undefined, limit: 20 })
+  // The button went with what it said: the focus is in the field, so the keys go on.
+  expect(document.activeElement).toBe(field())
+})
+
+it('an input method’s Enter, which WebKit sends as a key of its own, opens nothing', async () => {
+  await show()
+  await type('pa-d7')
+  await press('Enter', { keyCode: 229 })
+  expect([place, closed.mock.calls.length]).toEqual(['/w/PA/board', 0])
+  await press('Escape', { keyCode: 229 })
+  expect(closed).not.toHaveBeenCalled()
+})
+
+it('on the page of a workspace an operator is no member of, it looks in all of theirs', async () => {
+  await show(undefined, 'PZ')
+  await type('exporter')
+  await pass(200)
+  expect(posts[0].body).toEqual({ words: 'exporter', ws: undefined, limit: 20 })
+  expect(document.querySelector('[aria-label="Where to look"]')).toBeNull()
+})
+
+it('a finger that scrolls the rows puts the phone’s keyboard away', async () => {
+  await show()
+  await type('export')
+  await pass(200)
+  await answer(posts.length - 1, { rows: [row('PA-1')] })
+  expect(document.activeElement).toBe(field())
+  await act(async () => void document.getElementById('search-rows')!.dispatchEvent(new Event('touchmove', { bubbles: true })))
+  expect(document.activeElement).not.toBe(field())
 })
 
 it('says after a while that it is still looking', async () => {

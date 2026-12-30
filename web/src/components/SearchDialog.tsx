@@ -8,7 +8,7 @@ import { Component, lazy, Suspense, useCallback, useLayoutEffect, useMemo, useRe
 import { useWorkspaces } from '../api/queries'
 import { forgetOnClear } from '../api/useApi'
 import { cx } from '../lib/cx'
-import { useDraft } from '../lib/drafts'
+import { hasDraft, useDraft } from '../lib/drafts'
 import { searchChord } from '../lib/keys'
 import { SearchField } from '../ui/SearchField'
 import s from './Search.module.css'
@@ -41,7 +41,8 @@ export function SearchDialog({ ws, onClose, onLeft, opener }: SearchDialogProps)
   // The rows' own keys, once they have loaded.
   const keys = useRef<(e: KeyboardEvent) => void>(undefined)
   const list = useWorkspaces().data?.workspaces
-  const names = useMemo(() => new Map((list ?? []).map((w) => [w.key, w.name || w.key] as const)), [list])
+  // An operator's list has every workspace; a search looks only in those they are a member of.
+  const names = useMemo(() => new Map((list ?? []).filter((w) => w.access).map((w) => [w.key, w.name || w.key] as const)), [list])
   const here = ws && names.has(ws) ? ws : undefined
   const scope = all ? undefined : here
 
@@ -78,14 +79,17 @@ export function SearchDialog({ ws, onClose, onLeft, opener }: SearchDialogProps)
     left.all = everywhere
     setAll(everywhere)
   }
+  const toField = useCallback(() => ref.current?.querySelector('input')?.focus(), [])
   const go = useCallback(() => {
-    leaving.current = true
+    // A row of this same page leaves a text that is open: the focus goes back to it.
+    leaving.current = !hasDraft()
     onLeft()
   }, [onLeft])
 
   const down = useRef(false)
+  // A press on a scope keeps the focus where it is: in the field, the letters go on.
   const scopes = here && names.size > 1 && (
-    <div className={s.scopes} role="group" aria-label="Where to look">
+    <div className={s.scopes} role="group" aria-label="Where to look" onMouseDown={(e) => e.preventDefault()}>
       <button type="button" aria-pressed={!all} onClick={() => look(false)}>
         {names.get(here)}
       </button>
@@ -127,7 +131,8 @@ export function SearchDialog({ ws, onClose, onLeft, opener }: SearchDialogProps)
             spellCheck={false}
             maxLength={200}
             onKeyDown={(e) => {
-              if (e.nativeEvent.isComposing) return
+              // An input method's own keys; WebKit sends the Enter that ends it after it ended, as key 229.
+              if (e.nativeEvent.isComposing || e.keyCode === 229) return
               if (e.key === 'Escape') {
                 // Else the browser empties the field first.
                 e.preventDefault()
@@ -141,7 +146,7 @@ export function SearchDialog({ ws, onClose, onLeft, opener }: SearchDialogProps)
         </div>
         <Failed>
           <Suspense fallback={<div className={s.bar}>{scopes}</div>}>
-            <SearchResults words={words} ws={scope} name={scope && names.get(scope)} reach={names} scopes={scopes} onAll={here && names.size > 1 ? () => look(true) : undefined} onGo={go} onOption={setOption} keys={keys} />
+            <SearchResults words={words} ws={scope} name={scope && names.get(scope)} reach={names} scopes={scopes} onAll={here && names.size > 1 ? () => look(true) : undefined} toField={toField} onGo={go} onOption={setOption} keys={keys} />
           </Suspense>
         </Failed>
       </div>

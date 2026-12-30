@@ -249,11 +249,32 @@ test('over a dialog that holds a text, a row asks before it leads away, and both
   await expect(box(page)).toHaveCount(0)
   await expect(question).toHaveValue('Which colour do the labels take?')
   await expect(question).toBeFocused()
+  // The row of the page it lies over leaves nothing: the question stays.
+  await searchFrom(page, question, false)
+  await row(page, w.note).click()
+  await expect(box(page)).toHaveCount(0)
+  await expect(question).toHaveValue('Which colour do the labels take?')
+  await expect(question).toBeFocused()
   await searchFrom(page, question, false)
   await row(page, w.title).click()
   await page.getByTestId('leave-discard').getByRole('button', { name: 'Discard' }).click()
   await expect(page).toHaveURL(new RegExp(`/t/${w.title}$`))
   await expect(ask).toHaveCount(0)
+})
+
+test('over a decision’s peek, Escape closes the search alone', async ({ leadPage: page, lead }) => {
+  const d = (await raise(lead.web)).key
+  await openTicket(page, await newTicket(lead.web, 'Labels', { goal: `One label a parcel, as ${d} says.` }))
+  await page.getByTestId('summary').locator(`[data-decision-key="${d}"]`).first().click()
+  const peek = page.getByTestId('decision-peek')
+  await expect(peek).toBeVisible()
+  await page.keyboard.press('ControlOrMeta+k')
+  await expect(field(page)).toBeFocused()
+  await page.keyboard.press('Escape')
+  await expect(box(page)).toHaveCount(0)
+  await expect(peek).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(peek).toHaveCount(0)
 })
 
 test('the rows stay until the new ones are there, a request made stale is given up, and what finds nothing or fails says so @webkit', async ({ leadPage: page, lead }) => {
@@ -289,9 +310,14 @@ test('the rows stay until the new ones are there, a request made stale is given 
   // Nothing here, but in another workspace.
   await field(page).fill('marzipan')
   await expect(page.getByTestId('search-said')).toContainText('No ticket in Project A has “marzipan” in it, open or closed.')
-  await page.getByRole('button', { name: 'Look in all workspaces' }).click()
+  await page.getByRole('button', { name: 'Look in all workspaces' }).press('Enter')
+  await expect(field(page)).toBeFocused()
   await expect(row(page, far)).toContainText('Marzipan tariff')
   await expect(box(page).getByRole('button', { name: 'All workspaces', exact: true })).toHaveAttribute('aria-pressed', 'true')
+  // Another place chosen with the pointer, the letters still go to the field.
+  await box(page).getByRole('button', { name: 'Project A', exact: true }).click()
+  await expect(field(page)).toBeFocused()
+  await box(page).getByRole('button', { name: 'All workspaces', exact: true }).click()
 
   // Busy: asked once more by itself, then it says so, and Search again searches.
   let busy = 0
