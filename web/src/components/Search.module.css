@@ -149,6 +149,11 @@
   background: var(--row-hover);
 }
 
+/* On the dark surface that fill hardly shows, and it says which row Enter opens. */
+:global([data-theme='dark']) .row[aria-selected='true'] {
+  background: color-mix(in srgb, var(--text) 6%, transparent);
+}
+
 .head {
   display: flex;
   align-items: flex-start;
@@ -270,8 +275,12 @@
     padding: 0 12px 12px;
   }
 
+  .scopes {
+    padding: 1px;
+  }
+
   .scopes button {
-    min-height: 40px;
+    min-height: 44px;
   }
 
   /* Its line is there before its words, so the rows stay where they are. */

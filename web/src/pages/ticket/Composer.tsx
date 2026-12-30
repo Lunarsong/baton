@@ -570,7 +570,8 @@ export function InlineComposer({
     document.addEventListener('pointerup', end, true)
     document.addEventListener('pointercancel', end, true)
   }
-  const use = { onFocus: () => void (pressing.current || setInUse(true)), onPointerDown: press }
+  // Search, opened over it, asks before a row leads away from the text.
+  const use = { onFocus: () => void (pressing.current || setInUse(true)), onPointerDown: press, 'data-dirty': c.dirty || undefined }
   // The paths the host mark step below offers: the refusal then points at it.
   const [marking, setMarking] = useState(0)
   useEffect(() => {
