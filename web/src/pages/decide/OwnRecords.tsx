@@ -155,7 +155,7 @@ function Card({ g, open, onOpen, writing, onWrite, index, focus, onFocus }: { g:
                   <span className="sr-only"> decided by {g.agent}</span>
                 </Button>
               )}
-              {g.rows.length > 1 && ready.length > 0 && (
+              {ready.length > 1 && (
                 <Button size="sm" onClick={confirmAll} data-testid="own-confirm-all">
                   Confirm all {ready.length}
                   <span className="sr-only"> decided by {g.agent}</span>
