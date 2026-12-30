@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
 	"reflect"
 	"sync/atomic"
 
@@ -75,8 +76,14 @@ var guardProposalStamp = guard.Declare("proposal_stamp",
 
 // stampProposal adds the approval's proposal and proposer to an event's
 // payload, a JSON object: "proposal" (its key) and "proposed_by" (the
-// proposer's actor id). Numbers keep their text.
+// proposer's actor id).
 func stampProposal(payload any, p *ProposalRef) (any, error) {
+	return stamp(payload, map[string]any{"proposal": p.Key, "proposed_by": p.ProposedBy})
+}
+
+// stamp adds members to an event's payload, a JSON object. Numbers keep
+// their text.
+func stamp(payload any, members map[string]any) (any, error) {
 	b, err := canon.Marshal(payload)
 	if err != nil {
 		return nil, err
@@ -85,9 +92,9 @@ func stampProposal(payload any, p *ProposalRef) (any, error) {
 	d.UseNumber()
 	var m map[string]any
 	if err := d.Decode(&m); err != nil || m == nil {
-		return nil, fmt.Errorf("the payload of an approval's event is not a JSON object: %s", b)
+		return nil, fmt.Errorf("the event's payload is not a JSON object: %s", b)
 	}
-	m["proposal"], m["proposed_by"] = p.Key, p.ProposedBy
+	maps.Copy(m, members)
 	return m, nil
 }
 

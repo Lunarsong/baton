@@ -396,7 +396,7 @@ func (t *updateTarget) checkRedacted(c *core.Cmd, over bool) error {
 	if t.f.Evidence != nil {
 		rs = append(rs, core.Rewrite{Field: "fields.evidence", Old: t.it.Evidence, New: *t.f.Evidence})
 	}
-	return c.CheckRedacted(core.Rewrites{What: "Item " + t.it.ID + " of " + t.ref.Key, Over: over, Record: c.RedactedEvent(t.it.ID), Texts: rs})
+	return c.CheckRedacted(core.Rewrites{What: "Item " + t.it.ID + " of " + t.ref.Key, Over: over, Event: EventUpdated, Record: c.RedactedEvent(t.it.ID), Texts: rs})
 }
 
 // tag is the evidence and confidence the item holds once t applies.

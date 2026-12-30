@@ -89,6 +89,9 @@ type Rewrites struct {
 	In string
 	// Over is over_redacted as sent: its writer has seen the redaction.
 	Over bool
+	// Event is the type of the event that records the save, which then says
+	// over_redacted (stampOver).
+	Event string
 	// Record says whether a redaction of What wrote this marker:
 	// RedactedEvent, or a record of its own. It is read only when a text the
 	// save replaces reads as a marker, once for each marker.
@@ -99,10 +102,12 @@ type Rewrites struct {
 // CheckRedacted refuses 409 text_redacted a save that writes over a text a
 // redaction replaced, unless it says that its writer has seen the
 // redaction: a redaction moves no version, so a save begun before one
-// passes CheckVersion and would put the redacted words back. It runs after
+// passes CheckVersion and would put the redacted words back. One that says
+// so is recorded as such in its event, and one that says it over nothing
+// redacted is not, so the history tells the two apart. It runs after
 // CheckVersion.
 func (c *Cmd) CheckRedacted(r Rewrites) error {
-	if r.Over || guardRedactionOverwrite.Off() {
+	if guardRedactionOverwrite.Off() {
 		return nil
 	}
 	var fields []string
@@ -130,7 +135,17 @@ func (c *Cmd) CheckRedacted(r Rewrites) error {
 	if len(fields) == 0 {
 		return nil
 	}
+	if r.Over {
+		c.over = append(c.over, r.Event)
+		return nil
+	}
 	return c.textRedacted(r, fields, marker)
+}
+
+// stampOver adds "over_redacted": true to the payload of the event that
+// records a save over a redaction's marker (CheckRedacted).
+func stampOver(payload any) (any, error) {
+	return stamp(payload, map[string]any{"over_redacted": true})
 }
 
 // RedactedEvent is CheckRedacted's record of an object: whether the marker

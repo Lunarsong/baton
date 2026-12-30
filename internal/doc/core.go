@@ -188,7 +188,7 @@ func saveDoc() core.Write[api.DocSaveIn, target, api.DocAck] {
 // once a redaction replaced v's text, unless it says over_redacted. The
 // version's own hash is the record: a document's events carry no text.
 func checkRedacted(c *core.Cmd, in *api.DocSaveIn, v *versionRow, text string) error {
-	return c.CheckRedacted(core.Rewrites{What: fmt.Sprintf("%s version %d", in.Doc, v.Number), Over: in.Body.OverRedacted,
+	return c.CheckRedacted(core.Rewrites{What: fmt.Sprintf("%s version %d", in.Doc, v.Number), Over: in.Body.OverRedacted, Event: "doc.saved",
 		Record: func(string) (bool, error) { return v.Redacted, nil }, Texts: []core.Rewrite{{Field: "text", Old: v.Text, New: text}}})
 }
 

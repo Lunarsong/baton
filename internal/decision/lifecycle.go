@@ -537,7 +537,7 @@ func checkAmendRedacted(c *core.Cmd, b *api.DecisionAmendBody, d *row) error {
 			rs = append(rs, core.Rewrite{Field: "fields.looks", Old: d.Looks, New: *f.Looks})
 		}
 	}
-	return c.CheckRedacted(core.Rewrites{What: d.Key(), Over: b.OverRedacted, Record: c.RedactedEvent(d.ID), Texts: rs})
+	return c.CheckRedacted(core.Rewrites{What: d.Key(), Over: b.OverRedacted, Event: EventAmended, Record: c.RedactedEvent(d.ID), Texts: rs})
 }
 
 func amendApply(c *core.Cmd, in *api.DecisionAmendIn, t *lifeTarget) (*api.DecisionAmendOut, error) {
