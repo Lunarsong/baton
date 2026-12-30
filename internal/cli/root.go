@@ -83,7 +83,7 @@ func NewRoot(stdout, stderr io.Writer) *cobra.Command {
 	root.PersistentFlags().BoolVar(&g.JSON, "json", g.JSON, "print JSON (the default off a terminal)")
 	root.AddCommand(
 		// Local commands.
-		newServe(g), newMigrate(g), newAdmin(g), newAudit(g),
+		newServe(g), newMigrate(g), newAdmin(g), newAudit(g), newRedaction(g),
 		// Client commands.
 		newEnroll(g), newSession(g), newCall(g), newNeeds(g), newWait(g), newListen(g), newInbox(g), newHooks(g), newCFAccess(g), newAttach(g), newDownload(g), newLint(g), newDoc(g), newStep(g), newSimilar(g), newSearch(g),
 		// Neither.
