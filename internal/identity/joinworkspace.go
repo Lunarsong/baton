@@ -35,8 +35,11 @@ func (Joiner) Join(c *core.Cmd, key, agent, connection string, roles []string) e
 		return fmt.Errorf("joining %s: no live connection %s of agent %s", key, connection, agent)
 	}
 	_, err = (*svc)(nil).join(c, m, all, ids[0], a, roles, func() *problem.Problem {
-		return problem.VersionConflict(fmt.Sprintf("%s's connection %s on %s was revoked or changed meanwhile.", a.Handle, clock.ShortID(m.ID), m.HostLabel),
-			map[string]any{"connection": m.ID, "read_version": m.Version}, nil, "Read the proposal again.")
+		// workspace.create reads no version, so it answers as the approval's
+		// own check of the connection does.
+		p := problem.RequestClosed(fmt.Sprintf("%s's connection %s on %s was revoked or changed meanwhile.", a.Handle, clock.ShortID(m.ID), m.HostLabel), "join_changed")
+		p.Fix = "Read the proposal again."
+		return p
 	})
 	return err
 }

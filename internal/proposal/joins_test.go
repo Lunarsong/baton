@@ -10,6 +10,7 @@ import (
 
 	"baton/internal/api"
 	"baton/internal/apitest"
+	"baton/internal/core"
 	"baton/internal/problem"
 	"baton/internal/store"
 	"baton/internal/testenv"
@@ -300,6 +301,48 @@ func TestWorkspaceJoinGivesNoMore(t *testing.T) {
 		w.ops.Call("member.remove", apitest.P{"ws": "NEW", "handle": "bot-1"}, body{"expected_version": 1}).WantSuccess(t)
 		there.Call("ticket.create", apitest.P{"ws": "NEW"}, body{"idempotency_key": "late", "title": "Second ticket", "type": "task"}).
 			WantProblem(t, http.StatusNotFound, problem.CodeNotFound)
+		w.Audit(t)
+	})
+}
+
+// failingJoiner lets the agent in as the real one does, then fails as that
+// one does when the connection has changed meanwhile.
+type failingJoiner struct{ core.WorkspaceJoiner }
+
+func (f failingJoiner) Join(c *core.Cmd, key, agent, connection string, roles []string) error {
+	if err := f.WorkspaceJoiner.Join(c, key, agent, connection, roles); err != nil {
+		return err
+	}
+	return problem.RequestClosed("The connection changed meanwhile.", "join_changed")
+}
+
+// TestWorkspaceJoinWhole: the workspace, its proposer in it and the approval
+// are one: when the last of them fails, none of it stands, and the same
+// approval is taken once it no longer fails.
+func TestWorkspaceJoinWhole(t *testing.T) {
+	testenv.ForEach(t, func(t *testing.T, engine store.Engine) {
+		w := newWSWorld(t, engine)
+		key := w.proposed(w.coord, apitest.PA, "workspace.create", nil, joining("NEW", "ops", "implementer"))
+		held := w.text("SELECT workspaces FROM connection WHERE id = ?", w.coord.ConnectionID)
+		events := w.count("SELECT COUNT(*) FROM event")
+		real := core.Joiner()
+		t.Cleanup(func() { core.UseWorkspaceJoiner(real) })
+		core.UseWorkspaceJoiner(failingJoiner{real})
+		w.ops.Call("workspace.create", nil, w.approval(key)).WantProblem(t, http.StatusConflict, problem.CodeRequestClosed)
+		core.UseWorkspaceJoiner(real)
+		if n := w.count("SELECT COUNT(*) FROM workspace WHERE key = 'NEW'"); n != 0 {
+			t.Error("the workspace was made")
+		}
+		if now := w.text("SELECT workspaces FROM connection WHERE id = ?", w.coord.ConnectionID); now != held {
+			t.Errorf("the connection holds %s, was %s", now, held)
+		}
+		if n := w.count("SELECT COUNT(*) FROM event"); n != events {
+			t.Errorf("%d events, want %d", n, events)
+		}
+		if v := w.get(w.ops, key); v.State != "pending" {
+			t.Errorf("%s is %s", key, v.State)
+		}
+		w.ops.Call("workspace.create", nil, w.approval(key)).WantStatus(t, http.StatusCreated)
 		w.Audit(t)
 	})
 }
