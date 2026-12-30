@@ -214,7 +214,7 @@ test('signing out asks first; a session that ends takes the ask away with the pa
   expect(await prompts(page)).toBe(false)
 })
 
-test('words the page put there itself ask nothing: a superseded decision’s, a template’s, two templates’ in a note', async ({ leadPage: page, lead }) => {
+test('words the page put there itself ask nothing: a superseded decision’s, a template’s, two templates’ in a note @webkit', async ({ leadPage: page, lead }) => {
   const t = await newTicket(lead.web, 'Gift card wording')
   const template = (name: string, heading: string) =>
     lead.web.call('POST', `/v1/workspaces/PA/templates/${name}`, { target_kind: 'entry', target: 'note', fields: [], sections: [{ heading }], activate: true, idempotency_key: key('tpl') }).then((r) => want(r, 200, 'template.create'))

@@ -10,6 +10,7 @@
 import { useEffect, useId, useRef, useState, type FocusEvent, type KeyboardEvent } from 'react'
 import { Check, ChevronDown } from '../../icons'
 import { cx } from '../../lib/cx'
+import { focusLeft } from '../../lib/focusLeft'
 import { SearchField } from '../SearchField'
 import { describedBy, Notes } from '../TextField'
 import { filterGroups, matches } from './search'
@@ -149,7 +150,7 @@ export function GroupedPicker({ label, groups, multi, value, onChange, automatic
 
   // Focus leaving the field and its panel closes the panel, so it never covers where focus went.
   function onBlur(e: FocusEvent<HTMLDivElement>) {
-    if (open && e.relatedTarget && !root.current?.contains(e.relatedTarget as Node)) close(false)
+    if (open && focusLeft(root.current, e.relatedTarget)) close(false)
   }
 
   const row = (o: PickerOption, kind?: 'auto' | 'extra') => {

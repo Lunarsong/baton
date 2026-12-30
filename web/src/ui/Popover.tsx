@@ -1,5 +1,6 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { cx } from '../lib/cx'
+import { focusLeft } from '../lib/focusLeft'
 import { Button, type ButtonVariant } from './Button'
 import s from './Popover.module.css'
 
@@ -122,8 +123,7 @@ export function Popover({ label, text, name, icon, variant = 'secondary', size =
       if (!el?.contains(e.target as Node)) setOpen(false)
     }
     const onFocusOut = (e: FocusEvent) => {
-      const to = e.relatedTarget as Node | null
-      if (to && !el?.contains(to)) setOpen(false)
+      if (focusLeft(el, e.relatedTarget)) setOpen(false)
     }
     window.addEventListener('keydown', onKey)
     window.addEventListener('pointerdown', onDown)

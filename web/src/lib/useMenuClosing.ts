@@ -1,4 +1,5 @@
 import { useEffect, type RefObject } from 'react'
+import { focusLeft } from './focusLeft'
 
 /**
  * Closes a menu on a press elsewhere, and, as a disclosure does, when focus
@@ -19,8 +20,7 @@ export function useMenuClosing(open: boolean, close: () => void, box: RefObject<
       if (!el?.contains(e.target as Node)) close()
     }
     const onFocusOut = (e: FocusEvent) => {
-      const to = e.relatedTarget as Node | null
-      if (to && !el?.contains(to)) close()
+      if (focusLeft(el, e.relatedTarget)) close()
     }
     window.addEventListener('keydown', onKey)
     window.addEventListener('pointerdown', onDown)

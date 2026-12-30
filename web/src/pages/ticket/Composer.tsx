@@ -59,6 +59,7 @@ import { templateName, useTemplates } from '../Templates'
 import { Popover, PopoverItem } from '../../ui/Popover'
 import { handoffBody, planTyped } from '../../lib/handoff'
 import { useDraft } from '../../lib/drafts'
+import { focusLeft } from '../../lib/focusLeft'
 import { stateLabel } from '../../lib/workflow'
 import { handoffButton, HandoffExtras, HandoffRefused, oneCommand, useHandoff } from './Handoff'
 import { claimKey } from './HoldLine'
@@ -603,11 +604,14 @@ export function InlineComposer({
     const away = (e: Event) => {
       if (e.target instanceof Node && !ref.current?.contains(e.target)) setInUse(false)
     }
+    const focused = (e: Event) => {
+      if (focusLeft(ref.current, e.target)) setInUse(false)
+    }
     document.addEventListener('pointerdown', away, true)
-    document.addEventListener('focusin', away, true)
+    document.addEventListener('focusin', focused, true)
     return () => {
       document.removeEventListener('pointerdown', away, true)
-      document.removeEventListener('focusin', away, true)
+      document.removeEventListener('focusin', focused, true)
     }
   }, [inUse])
   // A confidence chosen keeps its disclosure in view, as typed text keeps the tools.
