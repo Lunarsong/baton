@@ -5,7 +5,7 @@ import { AskContext, workspaceChoice } from '../lib/ask'
 import { ArchivedContext } from './Archived'
 import { lastWs, rememberTicket, rememberWs, wsFromPath, wsOfTicket } from '../lib/current'
 import { installInputMode } from '../lib/inputMode'
-import { hasDraft, leaveThen } from '../lib/drafts'
+import { hasDraft, leaveThen, useLeft } from '../lib/drafts'
 import { searchChord } from '../lib/keys'
 import { installShortcuts, useShortcuts } from '../lib/shortcuts'
 import { useSession } from '../session'
@@ -108,6 +108,14 @@ export function Layout() {
   useEffect(() => {
     if (ticketShown) rememberTicket(decodeURIComponent(ticketShown), account)
   }, [ticketShown, account])
+
+  // The shell stays over a change of page: a dialog of its own whose text
+  // the person discarded to leave goes with the page (BAT-314).
+  useLeft(() => {
+    setHelp(false)
+    setAsking(undefined)
+    setChoosing(false)
+  })
 
   // A link to another page opens it at its top, as a browser's own page
   // load does: the ticket's page opened from a board scrolled down starts

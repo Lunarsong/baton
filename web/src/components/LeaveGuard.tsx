@@ -9,7 +9,7 @@
 import { useLayoutEffect, useRef, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router'
 import { cx } from '../lib/cx'
-import { discardDrafts, hasDraft, leavesBy, setLeaveAsk } from '../lib/drafts'
+import { discardDrafts, draftsSettle, hasDraft, leavesBy, setLeaveAsk, shellAsks } from '../lib/drafts'
 import { Button } from '../ui/Button'
 import d from '../ui/Dialog.module.css'
 import s from './LeaveGuard.module.css'
@@ -32,12 +32,21 @@ export function LeaveGuard() {
   const own = useRef(0)
   // Discard pressed while such a pop is under way: the browser drops a second one, so it goes on after the first.
   const after = useRef<(() => void) | null>(null)
+  // The ask closes to leave, not to go back to the text.
+  const going = useRef(false)
 
   useLayoutEffect(() => {
     here.current = { path: location.pathname + location.search, idx: idxOf() }
+    draftsSettle()
+    // The page went by itself while it asked (the session ended), its text with it: there is nothing left to ask.
+    if (ref.current?.open && !hasDraft()) {
+      going.current = true
+      ref.current.close()
+    }
   }, [location])
 
   const ask = (then: () => void) => {
+    shellAsks()
     from.current = document.activeElement
     setGo(() => then)
     if (!ref.current?.open) ref.current?.showModal()
@@ -94,7 +103,6 @@ export function LeaveGuard() {
   }, [])
 
   // Keep editing (or Esc) puts the focus back where it was; Discard goes on.
-  const going = useRef(false)
   const closed = () => {
     const stays = !going.current
     going.current = false

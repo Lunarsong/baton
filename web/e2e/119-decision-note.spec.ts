@@ -120,6 +120,8 @@ test('past two decisions the composer has one line to Decide, which lists only t
   const link = page.getByTestId('composer-decision-more').getByRole('link', { name: 'and 1 more decision waits on you' })
   await expect(link).toHaveAttribute('href', `/?view=decisions&ticket=${t}`)
   await link.click()
+  // The words typed in the composer would go with the page: it asks first (BAT-314).
+  await page.getByTestId('leave-discard').getByRole('button', { name: 'Discard' }).click()
   // In view on arrival, on a phone too (item 5's rulings).
   await expect(page.getByTestId('filter-ticket')).toContainText(`For ${t}`)
   await expect(page.getByTestId('filter-ticket')).toBeInViewport()

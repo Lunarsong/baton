@@ -25,6 +25,7 @@ import { newRequestDraft, RequestCard, type CodeFrom, type RequestDraft } from '
 import { WorkspaceMade } from './WorkspaceProposal'
 import { approveProposal, approveRequest, denyProposal, denyRequest, getProposal, getRequest } from './requests'
 import d from '../decide/Decide.module.css'
+import { useDraft } from '../../lib/drafts'
 
 /** What became of a request after Send. */
 export type After = { kind: 'approved'; at: number; connection: string } | { kind: 'denied'; reason: string }
@@ -88,6 +89,7 @@ export function RequestFlow({ view, setView, draft, setDraft, after, setAfter, n
     },
   })
   const busy = undo.busy
+  useDraft(draft.reason.trim() !== '' && !undo.waiting && !busy && !after)
 
   // After an approval, the device's pickup: read again every 2 s until it
   // collected its token, or its time to do so ran out.
@@ -309,6 +311,8 @@ export function useProposalSend({ p, setP, draft, onActed, now, edit, page, as }
     },
   })
   const busy = undo.busy || reading
+  // A reason typed is kept, but while it is sent (BAT-314).
+  useDraft(draft.reason.trim() !== '' && !undo.waiting && !busy && p.state === 'pending')
   // An operator may read and deny any proposal, but approving runs the
   // operation as its own access requires (R88): the server says whether
   // this viewer may, by the rule the approval runs (R281).

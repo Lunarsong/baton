@@ -602,9 +602,12 @@ function CreateWorkspaceDialog({ onClose, onCreated }: { onClose: () => void; on
     <Dialog
       title="Create a workspace"
       onClose={onClose}
+      dirty={!!(key || name) && !submit.busy}
       footer={
         <>
-          <Button onClick={onClose}>Cancel</Button>
+          <Button onClick={onClose} data-dialog-cancel>
+            Cancel
+          </Button>
           <Button type="submit" form="workspace-form" variant="primary" busy={submit.busy}>
             Create
           </Button>

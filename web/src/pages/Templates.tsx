@@ -411,6 +411,7 @@ function RetireDialog({ ws, t, onClose, onDone }: { ws: string; t: TemplateView;
     <Dialog
       title={`Retire ${templateName(t.key)}?`}
       onClose={onClose}
+      dirty={reason.trim() !== '' && !go.busy}
       testid="template-retire-dialog"
       footer={
         <>

@@ -4,8 +4,8 @@
 // page by an in-app link.
 import { act, createElement } from 'react'
 import { createRoot } from 'react-dom/client'
-import { afterEach, describe, expect, it } from 'vitest'
-import { discardDrafts, hasDraft, leaveThen, leavesBy, openDraft, setLeaveAsk, useDraft, type LinkClick } from './drafts'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { discardDrafts, DraftScope, draftsSettle, hasDraft, leaveThen, leavesBy, openDraft, setLeaveAsk, useDraft, useLeft, type LinkClick } from './drafts'
 
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
 
@@ -29,10 +29,11 @@ describe('the registry', () => {
     expect(hasDraft()).toBe(true)
     b()
     expect(hasDraft()).toBe(false)
-    openDraft()
-    openDraft()
+    const [c, d] = [openDraft(), openDraft()]
     discardDrafts()
     expect(hasDraft()).toBe(false)
+    c()
+    d()
   })
 
   it('asks the browser to prompt on a reload or a closed tab only while a draft is open', () => {
@@ -41,9 +42,63 @@ describe('the registry', () => {
     expect(prompts()).toBe(true)
     close()
     expect(prompts()).toBe(false)
-    openDraft()
+    const again = openDraft()
     discardDrafts()
     expect(prompts()).toBe(false)
+    again()
+  })
+})
+
+describe('Discard (BAT-314)', () => {
+  it('lets go until the leave has gone; an editor still there then holds its text again, a gone one does not', () => {
+    const [stays, goes] = [openDraft(), openDraft()]
+    discardDrafts()
+    expect(hasDraft()).toBe(false)
+    goes()
+    draftsSettle()
+    expect(hasDraft()).toBe(true)
+    expect(prompts()).toBe(true)
+    stays()
+    expect(hasDraft()).toBe(false)
+    expect(prompts()).toBe(false)
+  })
+
+  it('holds again by itself when nothing left', () => {
+    vi.useFakeTimers()
+    const close = openDraft()
+    discardDrafts()
+    vi.advanceTimersByTime(10_000)
+    expect(hasDraft()).toBe(true)
+    close()
+    vi.useRealTimers()
+  })
+
+  it('of one dialog lets go of the editors in it alone, and closes nothing of the shell’s', () => {
+    const scope = {}
+    let left = 0
+    function InDialog() {
+      useDraft(true)
+      return null
+    }
+    function Page() {
+      useDraft(true)
+      useLeft(() => void left++)
+      return createElement(DraftScope.Provider, { value: scope }, createElement(InDialog))
+    }
+    const root = createRoot(document.createElement('div'))
+    act(() => root.render(createElement(Page)))
+    discardDrafts(scope)
+    expect(hasDraft()).toBe(true)
+    draftsSettle()
+    expect(left).toBe(0)
+    discardDrafts()
+    expect(hasDraft()).toBe(false)
+    draftsSettle()
+    expect(left).toBe(1)
+    draftsSettle()
+    expect(left).toBe(1)
+    act(() => root.unmount())
+    expect(hasDraft()).toBe(false)
   })
 })
 

@@ -23,7 +23,7 @@ vi.mock('../api/useApi', () => ({ useApi: () => ({}), invalidate: () => {}, forg
 vi.mock('../components/Page', () => ({ Page: (p: { children?: ReactNode }) => <div>{p.children}</div>, useWorkspaceLabel: () => 'Project A' }))
 vi.mock('./arcs/data', () => ({ useFocus: () => ({}) }))
 vi.mock('../session', () => ({ useSession: () => ({ isAdmin: () => true, me: { handle: 'lead' } }) }))
-vi.mock('../lib/drafts', () => ({ useDraft: () => {} }))
+vi.mock('../lib/drafts', async (actual) => ({ ...(await actual<typeof import('../lib/drafts')>()), useDraft: () => {} }))
 vi.mock('./ServerAdmin', () => ({ storedText: () => ({ text: '', high: false }) }))
 
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true

@@ -35,10 +35,11 @@ export function BackDialog(p: { kind: BackKind; rows: readonly { ticket: string;
     <Dialog
       title={`${w.verb} ${n === 1 ? p.rows[0]!.ticket : `${n} tickets`}?`}
       onClose={p.onCancel}
+      dirty={reason.trim() !== '' && !p.busy}
       testid="back-confirm"
       footer={
         <>
-          <Button variant="secondary" onClick={p.onCancel}>
+          <Button variant="secondary" onClick={p.onCancel} data-dialog-cancel>
             Cancel
           </Button>
           <Button variant="primary" busy={p.busy} disabled={p.busy || n === 0 || !ok || p.conflict?.moved} onClick={() => p.onGo(reason.trim())} data-testid="back-confirm-go">

@@ -397,7 +397,7 @@ export function useMoveFlow(o: MoveFlowOptions) {
       // A ?move= link's state has the focus when it is listed; else the title does (review round 2, N3).
       const named = pk.focus === undefined ? undefined : pk.targets.some((x) => x.to === pk.focus) ? `[data-item="${CSS.escape(pk.focus)}"]` : 'header h2'
       api_.ui = (
-        <Dialog title={`Move ${pk.t.key}`} onClose={close} returnFocus={opener(pk.t.key)} initialFocus={named}>
+        <Dialog title={`Move ${pk.t.key}`} onClose={close} dirty={!!pk.reason?.trim()} returnFocus={opener(pk.t.key)} initialFocus={named}>
           {pk.t.title && <p className={s.subject}>{pk.t.title}</p>}
           <ConflictNotice conflict={pk.conflict} />
           {!pk.conflict?.moved && <p className={s.from}>Now in {stateLabel(o.config, pk.t.from)}.</p>}

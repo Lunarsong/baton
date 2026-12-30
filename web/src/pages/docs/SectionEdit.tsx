@@ -9,6 +9,7 @@
 // when the same section changed, theirs shows beside yours and nothing is
 // saved until the person chooses.
 import { useEffect, useRef, useState } from 'react'
+import { flushSync } from 'react-dom'
 import { api, call } from '../../api/client'
 import { ProblemNotice } from '../../components/ProblemNotice'
 import { Pencil, Plus, Warning } from '../../icons'
@@ -16,7 +17,7 @@ import type { AttachmentInfo } from '../../lib/attachments'
 import { cx } from '../../lib/cx'
 import { bothChanged, carryOver, composeSection, headingLevel, saveChange, sentenceWords, wordMarks, type Base, type Change, type Part } from '../../lib/docEdit'
 import { readWhole, sectionBody, type DocSection } from '../../lib/docs'
-import { useDraft } from '../../lib/drafts'
+import { useDraft, useShellAsks } from '../../lib/drafts'
 import { useUploads } from '../../lib/uploads'
 import { Button } from '../../ui/Button'
 import { MarkdownEditor } from '../../ui/MarkdownEditor'
@@ -107,7 +108,7 @@ export function SectionEditor({ ws, doc, version, sections, target, refs, onClos
   // leaving without saving withdraws it.
   const pics = useUploads(doc)
   // Leaving the page while it has changes asks first (R361).
-  useDraft(changed)
+  useDraft(changed && !busy)
   const askOpen = asking || !!switching
   // A refused save: Save section's button is gone, so the focus goes to what was refused.
   const refusedAt = useRef<HTMLDivElement>(null)
@@ -132,6 +133,15 @@ export function SectionEditor({ ws, doc, version, sections, target, refs, onClos
   }
 
   const cancel = () => (changed ? setAsking(true) : close(false))
+  const keepEditing = () => {
+    flushSync(() => {
+      setAsking(false)
+      switching?.onKeep()
+    })
+    // The ask's buttons go: focus goes back to the editor, not to the page.
+    document.getElementById(`${id}-text`)?.focus()
+  }
+  useShellAsks(() => askOpen && keepEditing())
 
   const save = async () => {
     if (!heading.trim()) {
@@ -184,16 +194,7 @@ export function SectionEditor({ ws, doc, version, sections, target, refs, onClos
   const ask = (
     <div ref={keep} className={de.discard} role="alertdialog" aria-labelledby={`${id}-discard`} data-testid="doc-edit-discard">
       <span id={`${id}-discard`}>Discard your text?</span>
-      <Button
-        onClick={() => {
-          setAsking(false)
-          switching?.onKeep()
-          // The ask's buttons go: focus goes back to the editor, not to the page.
-          document.getElementById(`${id}-text`)?.focus()
-        }}
-      >
-        Keep editing
-      </Button>
+      <Button onClick={keepEditing}>Keep editing</Button>
       <Button variant="danger" onClick={() => (switching ? switching.onDiscard() : close(false))}>
         Discard
       </Button>
