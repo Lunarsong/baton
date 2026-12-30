@@ -38,11 +38,11 @@ type ClearLimits struct {
 	Free func(dir string) (int64, error)
 }
 
-// On a Mac busy with other work, a clear took 5 to 14 ms for each MB of the
-// file, and one that met its hold went on for up to 3 ms for each MB. So a
-// file of 512 MiB takes 3 to 5 s as a rule, and at worst a save waits the
-// hold, those 2 s, 1 s for the log and its lock budget of 5 s: within the write time-out
-// of 15 s.
+// On a Mac beside other work, a clear of 508 MB took 2 to 3 s; the slowest of
+// any size took 14 ms for each MB, which is 7 s for 512 MiB. One that met its
+// hold went on for up to 3 ms for each MB. So at worst a save waits the hold,
+// those 2 s, 1 s for the log and its lock budget of 5 s, which leaves little
+// of the write time-out of 15 s.
 func defaultClearLimits() ClearLimits {
 	return ClearLimits{Live: 512 << 20, Hold: 7 * time.Second, Free: freeBytes}
 }
