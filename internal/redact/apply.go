@@ -923,6 +923,9 @@ func applyHandler() core.Write[api.RedactionApplyIn, applyState, api.RedactionAp
 				lines = lines[:api.RedactionObserversMax]
 			}
 			out.Redaction.Observers = lines
+			if out.Redaction.OldText, err = oldText(c.Ctx, c.Engine().Store(), c.Q, c.WS); err != nil {
+				return nil, err
+			}
 			for core.EncodedLen(out) > api.RedactionAckMax && len(out.Redaction.Observers) > 0 {
 				out.Redaction.Observers = out.Redaction.Observers[:len(out.Redaction.Observers)-1]
 			}

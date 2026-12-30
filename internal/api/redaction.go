@@ -149,6 +149,24 @@ type RedactionPlanOut struct {
 	Earlier      []RedactionEarlier `json:"earlier" doc:"At most 20 events holding an earlier value of a target's field, to tick"`
 	EarlierCount int                `json:"earlier_count" doc:"Every such event"`
 	AsOfSeq      int64              `json:"as_of_seq" doc:"Send it with the apply: events after it are checked again"`
+	OldText      RedactionOldText   `json:"old_text" doc:"What becomes of the old text in the database's own files after an apply"`
+}
+
+// The states of RedactionOldText.
+const (
+	OldTextSoon    = "soon"
+	OldTextByHand  = "by_hand"
+	OldTextNoSpace = "no_space"
+	OldTextServer  = "server"
+)
+
+// RedactionOldText says what becomes of the text a redaction took out, in
+// the database's own files, where a deleted text otherwise stays until
+// another takes its place. It is never said to be gone before it is: a
+// redaction counts in not_cleared until then.
+type RedactionOldText struct {
+	State      string `json:"state" enum:"soon,by_hand,no_space,server" doc:"soon: Baton clears its database file, usually within a minute, and a save meanwhile waits a moment; by_hand: the file is so large that saves would wait too long, so it stays there until the person who runs the server stops it and runs the command that admin.storage gives; no_space: it is cleared once the disk has room for that, and admin.storage says how much; server: on PostgreSQL, whose files and log (pg_wal) keep the text for a time that Baton neither shortens nor knows"`
+	NotCleared *int   `json:"not_cleared,omitempty" doc:"The workspace's redactions whose old text may still be in the database's files; absent on PostgreSQL, where Baton cannot tell"`
 }
 
 // redaction.apply
@@ -184,4 +202,6 @@ type RedactionAck struct {
 	Marker    string          `json:"marker" doc:"What now stands in each place" example:"redacted by lead, 12 Oct: token in screenshot"`
 	Counts    RedactionCounts `json:"counts"`
 	Observers []string        `json:"observers,omitempty" doc:"At most 5 lines, from what keeps copies outside Baton"`
+	// OldText counts this redaction too: nothing is cleared before the answer.
+	OldText RedactionOldText `json:"old_text" doc:"What becomes of the old text in the database's own files: this redaction is not cleared yet"`
 }

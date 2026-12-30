@@ -3032,6 +3032,7 @@ export interface components {
             sessions: number;
         };
         AdminStorageOut: {
+            database: components["schemas"]["DatabaseFigures"];
             /** @description Absent on the last page */
             next_cursor?: string;
             store: components["schemas"]["StoreFigures"];
@@ -5563,6 +5564,40 @@ export interface components {
             count: number;
             /** @description At most 4 */
             waits: components["schemas"]["WaitBrief"][] | null;
+        };
+        DatabaseFigures: {
+            /**
+             * @description With by_hand and something not cleared: what to run in a shell on the server's computer, with the server stopped
+             * @example baton redaction clear --data /srv/baton
+             */
+            command?: string;
+            /** @description The folder whose disk is short of space; present with need_bytes */
+            folder?: string;
+            /**
+             * Format: int64
+             * @description The space free there; present with need_bytes
+             */
+            free_bytes?: number;
+            /**
+             * Format: int64
+             * @description The free space that clearing them needs in folder, where there is less; with no_space, free it, and they are cleared within a minute
+             */
+            need_bytes?: number;
+            /**
+             * Format: int64
+             * @description Redactions, of every workspace, whose old text may still be in the database's files; absent on PostgreSQL, where Baton cannot tell
+             */
+            not_cleared?: number;
+            /**
+             * @description How the old text of a redaction leaves the database's files, as redaction.plan says it
+             * @enum {string}
+             */
+            old_text: "soon" | "by_hand" | "no_space" | "server";
+            /**
+             * Format: int64
+             * @description The SQLite database's size; absent on PostgreSQL
+             */
+            size_bytes?: number;
         };
         DecisionAmendBody: {
             /**
@@ -12100,6 +12135,8 @@ export interface components {
             marker: string;
             /** @description At most 5 lines, from what keeps copies outside Baton */
             observers?: string[] | null;
+            /** @description What becomes of the old text in the database's own files: this redaction is not cleared yet */
+            old_text: components["schemas"]["RedactionOldText"];
         };
         RedactionApplyBody: {
             /**
@@ -12227,6 +12264,18 @@ export interface components {
              */
             ticket?: string;
         };
+        RedactionOldText: {
+            /**
+             * Format: int64
+             * @description The workspace's redactions whose old text may still be in the database's files; absent on PostgreSQL, where Baton cannot tell
+             */
+            not_cleared?: number;
+            /**
+             * @description soon: Baton clears its database file, usually within a minute, and a save meanwhile waits a moment; by_hand: the file is so large that saves would wait too long, so it stays there until the person who runs the server stops it and runs the command that admin.storage gives; no_space: it is cleared once the disk has room for that, and admin.storage says how much; server: on PostgreSQL, whose files and log (pg_wal) keep the text for a time that Baton neither shortens nor knows
+             * @enum {string}
+             */
+            state: "soon" | "by_hand" | "no_space" | "server";
+        };
         RedactionPlace: {
             /** @example comment */
             field?: string;
@@ -12271,6 +12320,8 @@ export interface components {
             occurrences: components["schemas"]["RedactionOccurrence"][] | null;
             /** Format: int64 */
             occurrences_count: number;
+            /** @description What becomes of the old text in the database's own files after an apply */
+            old_text: components["schemas"]["RedactionOldText"];
             /** @description At most 20 places, then counts */
             places: components["schemas"]["RedactionPlace"][] | null;
         };

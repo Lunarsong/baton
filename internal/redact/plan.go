@@ -205,6 +205,9 @@ func planRedaction(ctx context.Context, c *core.ReadCmd, in *api.RedactionPlanIn
 				out.Observers = append(out.Observers, name+": called in the redaction's command")
 			}
 		}
+		if out.OldText, err = oldText(ctx, c.Engine().Store(), q, c.WS); err != nil {
+			return err
+		}
 		for core.EncodedLen(out) > api.RedactionPlanMax && len(out.Places) > 0 {
 			out.Places = out.Places[:len(out.Places)-1]
 		}
