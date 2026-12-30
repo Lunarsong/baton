@@ -1,6 +1,8 @@
 // A redaction reaches the pages that are open (BAT-78): the words it took
 // out leave them within seconds, wherever the page keeps them, and nothing
 // typed there is lost.
+import { execFileSync } from 'node:child_process'
+import { join } from 'node:path'
 import { agentOn, want, type WebClient } from './support/api'
 import { expect, test } from './support/fixtures'
 import { append, appendAll, key, newTicket, openTicket, type EntryInput } from './support/ticket'
@@ -43,14 +45,29 @@ test('a redacted note, its line and an older one leave the open ticket; what is 
   expect(Math.abs((await y()) - was)).toBeLessThan(60)
 })
 
-test('a title someone took back leaves the open history; a page with no feed follows within 15 s', async ({ leadPage: page, lead }) => {
-  const t = await newTicket(lead.web, 'Marblewren pays the October refunds')
+test('an earlier title leaves the open history at once, and an open document its words within the bar’s 15 s @webkit', async ({ leadPage: page, lead, baton }) => {
+  test.setTimeout(60_000)
+  const t = await newTicket(lead.web, 'The October refunds')
+  for (const title of ['Marblewren pays the October refunds', 'The October refunds are paid']) {
+    const now = want(await lead.web.call('GET', `/v1/tickets/${t}`), 200, 'ticket')
+    want(await lead.web.call('PATCH', `/v1/tickets/${t}`, { title, expected_version: now.ticket.version }), 200, 'renamed')
+  }
+  const doc = want(await lead.web.call('POST', '/v1/workspaces/PA/docs', { title: 'Refunds: the design', text: '# Refunds\n\nMarblewren is the account.' }), 201, 'doc').doc as string
+  const open = await page.context().newPage()
+  await open.goto(`/w/PA/docs/${doc}`)
+  await expect(open.locator('main')).toContainText('Marblewren')
   await openTicket(page, t)
-  const board = await page.context().newPage()
-  await board.goto('/docs')
-  await expect(board.getByTestId('app-bar')).toBeVisible()
-  const now = want(await lead.web.call('GET', `/v1/tickets/${t}`), 200, 'ticket')
-  want(await lead.web.call('PATCH', `/v1/tickets/${t}`, { title: 'The October refunds are paid', expected_version: now.ticket.version }), 200, 'renamed')
-  await expect(page.getByRole('heading', { level: 1 })).toContainText('The October refunds are paid')
-  await expect(page.getByTestId('activity')).toContainText('Marblewren')
+  const history = page.getByTestId('activity')
+  await expect(history).toContainText('Marblewren')
+  const targets = [{ object: 'ticket', id: t, field: 'title', earlier_only: true }]
+  const plan = want(await lead.web.call('POST', '/v1/workspaces/PA/redactions/plan', { targets }), 200, 'plan')
+  const events = plan.earlier.map((e: { seq: number }) => e.seq)
+  want(await lead.web.call('POST', '/v1/workspaces/PA/redactions', { targets, events, reason: 'a name', as_of_seq: plan.as_of_seq, idempotency_key: key('r') }), 201, 'apply')
+  await expect(history).not.toContainText('Marblewren', { timeout: 5_000 })
+  await expect(open.locator('main')).toContainText('Marblewren')
+  // No feed tells the document's page: the app bar's counts do.
+  const id = execFileSync('sqlite3', ['-cmd', '.timeout 5000', join(baton.dataDir, 'baton.db'), "SELECT id FROM document_version WHERE text LIKE '%Marblewren%'"]).toString().trim()
+  await redact(lead.web, 'PA', [{ object: 'document_version', id, field: 'text' }])
+  await expect(open.locator('main')).not.toContainText('Marblewren', { timeout: 18_000 })
+  await expect(open.locator('main')).toContainText('redacted by')
 })

@@ -92,7 +92,7 @@ type EntryFields struct {
 	// Target is the entry a correction corrects (any of the ticket's but a
 	// decision), an answer answers (a question of the ticket) or a note
 	// replies to (any of the ticket's, BAT-78).
-	Target string `json:"target,omitempty" lint:"identifier" pattern:"^e_[0-9A-HJKMNP-TV-Z]{26}$" doc:"Correction and answer: the entry corrected, or the question answered. Note: the entry it replies to, any of the ticket, whose writer is told; send it whenever a note answers what someone wrote" example:"e_01JA6Z3E4M7Q8R2S5T6V7W8X9Y"`
+	Target string `json:"target,omitempty" lint:"identifier" pattern:"^e_[0-9A-HJKMNP-TV-Z]{26}$" doc:"Correction and answer: the entry corrected, or the question answered. Note: the entry it replies to, any of the ticket, whose writer is told; send it whenever a note answers what someone wrote. A reply wakes whoever wrote the entry: none is owed for thanks, or to say it was read" example:"e_01JA6Z3E4M7Q8R2S5T6V7W8X9Y"`
 	// Addressee is whom a question asks: a member's handle, role:<label>,
 	// or any_human.
 	Addressee string `json:"addressee,omitempty" lint:"text" pattern:"^([a-z0-9][a-z0-9._-]{0,39}|role:[A-Za-z0-9][A-Za-z0-9._-]{0,39}|any_human)$" doc:"Question: a member's handle, role:<label>, or any_human" example:"lead"`

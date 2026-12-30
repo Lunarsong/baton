@@ -8078,7 +8078,7 @@ export interface components {
              */
             stopped_at?: string;
             /**
-             * @description Correction and answer: the entry corrected, or the question answered. Note: the entry it replies to, any of the ticket, whose writer is told; send it whenever a note answers what someone wrote
+             * @description Correction and answer: the entry corrected, or the question answered. Note: the entry it replies to, any of the ticket, whose writer is told; send it whenever a note answers what someone wrote. A reply wakes whoever wrote the entry: none is owed for thanks, or to say it was read
              * @example e_01JA6Z3E4M7Q8R2S5T6V7W8X9Y
              */
             target?: string;
