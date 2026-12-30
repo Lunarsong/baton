@@ -39,7 +39,7 @@ export function ownGroups(rows: readonly DecisionRow[]): OwnGroup[] {
 export function ownWords(rows: readonly DecisionRow[]): { waits: string; stands: string } {
   const waiting = rows.filter(ownWaits)
   const rest = rows.filter((r) => !ownWaits(r))
-  const waits = waiting.length ? `${waiting.length === rows.length && rows.length > 1 ? 'All wait' : waiting.length === 1 ? (rows.length === 1 ? 'It waits' : '1 waits') : `${waiting.length} wait`} for you: agents may no longer decide this kind.` : ''
+  const waits = waiting.length ? `${waiting.length === rows.length && rows.length > 1 ? 'All wait' : waiting.length === 1 ? (rows.length === 1 ? 'It waits' : '1 waits') : `${waiting.length} wait`} for you: ${waiting.length > 1 ? 'none of them stands by itself' : 'it does not stand by itself'}.` : ''
   if (!rest.length) return { waits, stands: '' }
   const days = new Set(rest.map((r) => Math.round((r.own_record!.stands_at! - r.raised_at) / DAY)))
   const n = [...days][0]
@@ -73,14 +73,14 @@ export const OWN_ANSWERS: Record<string, string> = { other: 'decided without ask
 export function ownConfirms(d: Pick<DecisionView, 'own_record' | 'ratified_by'>, when: (at: number) => string): string {
   const who = d.ratified_by?.startsWith('role:') ? `Role ${d.ratified_by.slice(5)}` : d.ratified_by || 'A person'
   if (!d.own_record) return `${who}.`
-  return ownWaits(d) ? `${who}. It waits for them: agents may no longer decide this kind.` : `${who}. If nobody confirms or changes it by ${when(d.own_record.stands_at ?? 0)}, it stands.`
+  return ownWaits(d) ? `${who}. It waits for them: it does not stand by itself.` : `${who}. If nobody confirms or changes it by ${when(d.own_record.stands_at ?? 0)}, it stands.`
 }
 
 /** What its own page says of it first: who decided it, unless its card is there to say so, and whether it waits for anyone. */
 export function ownLead(d: Pick<DecisionView, 'own_record' | 'raised' | 'ratified_by'>, confirms: boolean, card: boolean): string {
   const by = card ? '' : `${d.raised.by.handle ?? 'An agent'} decided this without asking. `
   const whom = confirms ? 'you' : d.ratified_by?.startsWith('role:') ? `role ${d.ratified_by.slice(5)}` : d.ratified_by || 'a person'
-  if (ownWaits(d)) return `${by}Agents may no longer decide this kind, so it waits for ${whom}.`
+  if (ownWaits(d)) return `${by}It waits for ${whom}: it does not stand by itself.`
   return `${by}Nothing waits on ${whom}: it stands by itself on ${standsOn(d)}.`
 }
 

@@ -411,6 +411,8 @@ fail sqlite record_own_unrelated ./internal/decision TestRecordOwnLeavesPersonsA
 fail postgres record_own_unrelated ./internal/decision TestRecordOwnLeavesPersonsAlone
 fail sqlite record_own_kind_shut ./internal/decision TestRecordOwnKindShut
 fail postgres record_own_kind_shut ./internal/decision TestRecordOwnKindShut
+fail sqlite record_own_kind_blocks ./internal/decision TestRecordOwnKindBlocks
+fail postgres record_own_kind_blocks ./internal/decision TestRecordOwnKindBlocks
 fail sqlite record_own_ratifier_gone ./internal/decision TestRecordOwnRatifierGone
 fail postgres record_own_ratifier_gone ./internal/decision TestRecordOwnRatifierGone
 fail sqlite record_own_quiet ./internal/decision TestRecordOwn

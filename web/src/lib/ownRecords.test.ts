@@ -25,9 +25,9 @@ describe('what agents decided without the viewer (BAT-185)', () => {
 
   it('says what waits for the viewer, its kind closed to agents since, and lists it first (ui_own_waits)', () => {
     const shut = rec(2, {}, null)
-    expect(ownWords([shut])).toEqual({ waits: 'It waits for you: agents may no longer decide this kind.', stands: '' })
-    expect(ownWords([rec(1), shut])).toEqual({ waits: '1 waits for you: agents may no longer decide this kind.', stands: 'The other stands by itself after 7 days.' })
-    expect(ownWords([shut, rec(3, {}, null)]).waits).toBe('All wait for you: agents may no longer decide this kind.')
+    expect(ownWords([shut])).toEqual({ waits: 'It waits for you: it does not stand by itself.', stands: '' })
+    expect(ownWords([rec(1), shut])).toEqual({ waits: '1 waits for you: it does not stand by itself.', stands: 'The other stands by itself after 7 days.' })
+    expect(ownWords([shut, rec(3, {}, null)]).waits).toBe('All wait for you: none of them stands by itself.')
     expect(ownGroups([rec(1), shut])[0].rows.map((r) => r.key)).toEqual(['PA-D2', 'PA-D1'])
     expect(ownLine(shut)).toBe('PA-2 · pull request 52 · waits for you')
   })
@@ -35,8 +35,8 @@ describe('what agents decided without the viewer (BAT-185)', () => {
   it('leads its own page with who decided it, and whom it waits for, if anyone', () => {
     const d = (own_record: object) => ({ raised: { by: { kind: 'agent', handle: 'impl-1' } }, ratified_by: 'role:owner', own_record }) as never
     expect(ownLead(d({ stands_at: NOW + 2 * DAY }), true, false)).toBe('impl-1 decided this without asking. Nothing waits on you: it stands by itself on 30 Dec.')
-    expect(ownLead(d({}), true, false)).toBe('impl-1 decided this without asking. Agents may no longer decide this kind, so it waits for you.')
-    expect(ownLead(d({}), false, false)).toContain('so it waits for role owner.')
+    expect(ownLead(d({}), true, false)).toBe('impl-1 decided this without asking. It waits for you: it does not stand by itself.')
+    expect(ownLead(d({}), false, false)).toContain('It waits for role owner:')
     // Its card's first line names the agent: said once.
     expect(ownLead(d({ stands_at: NOW + 2 * DAY }), true, true)).toBe('Nothing waits on you: it stands by itself on 30 Dec.')
   })
@@ -52,7 +52,7 @@ describe('what agents decided without the viewer (BAT-185)', () => {
   it('says who confirms it, and promises a day only while it stands by itself', () => {
     const d = (own_record?: object) => ({ ratified_by: 'role:owner', own_record }) as never
     expect(ownConfirms(d({ stands_at: NOW }), () => 'Monday')).toBe('Role owner. If nobody confirms or changes it by Monday, it stands.')
-    expect(ownConfirms(d({}), () => 'Monday')).toBe('Role owner. It waits for them: agents may no longer decide this kind.')
+    expect(ownConfirms(d({}), () => 'Monday')).toBe('Role owner. It waits for them: it does not stand by itself.')
     expect(ownConfirms(d(), () => 'Monday')).toBe('Role owner.')
   })
 

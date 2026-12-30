@@ -6202,7 +6202,7 @@ export interface components {
             source: string;
             /**
              * Format: int64
-             * @description When it stands if nobody confirms or changes it, UTC milliseconds; absent when agents may no longer answer its kind, so it waits for a person
+             * @description When it stands if nobody confirms or changes it, UTC milliseconds; absent when it does not stand by itself and waits for a person: agents may no longer answer its kind, or the kind's ratification blocks
              * @example 1791806400000
              */
             stands_at?: number;
@@ -6440,7 +6440,7 @@ export interface components {
             ratified_by?: string;
             /**
              * Format: int64
-             * @description decision.record_own: when it stands if nobody confirms or changes it, UTC milliseconds
+             * @description decision.record_own: when it stands if nobody confirms or changes it, UTC milliseconds; absent when its kind's ratification blocks, so it waits for a person
              * @example 1791806400000
              */
             stands_at?: number;

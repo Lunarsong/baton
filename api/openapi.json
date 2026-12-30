@@ -7554,7 +7554,7 @@
             "type": "string"
           },
           "stands_at": {
-            "description": "When it stands if nobody confirms or changes it, UTC milliseconds; absent when agents may no longer answer its kind, so it waits for a person",
+            "description": "When it stands if nobody confirms or changes it, UTC milliseconds; absent when it does not stand by itself and waits for a person: agents may no longer answer its kind, or the kind's ratification blocks",
             "examples": [
               1791806400000
             ],
@@ -8166,7 +8166,7 @@
             "type": "string"
           },
           "stands_at": {
-            "description": "decision.record_own: when it stands if nobody confirms or changes it, UTC milliseconds",
+            "description": "decision.record_own: when it stands if nobody confirms or changes it, UTC milliseconds; absent when its kind's ratification blocks, so it waits for a person",
             "examples": [
               1791806400000
             ],

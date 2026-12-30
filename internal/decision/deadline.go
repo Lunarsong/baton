@@ -89,7 +89,7 @@ func dueCandidates(ctx context.Context, q store.Queryer, now int64) ([]candidate
 		return nil, err
 	}
 	rows.Close()
-	return stillOpenToAgents(ctx, q, out)
+	return standingAlone(ctx, q, out)
 }
 
 // deadlineJob is the job's Run: one command per due decision.
@@ -148,7 +148,7 @@ func deadlineApply(c *core.Cmd, t *answerTarget) (*api.DecisionDeadlineOut, erro
 	out := &api.DecisionDeadlineOut{Decision: d.Key(), Applied: "none"}
 	// A non-blocking ratification stands, not ratified (appendix A6).
 	if d.Ratification == api.RatificationPending && d.RatificationDue > 0 && d.RatificationDue <= now && !guardRatificationStood.Off() &&
-		d.ReclassifiedToID == "" && (!d.own() || openToAgents(&t.sp.Config, d.Kind)) {
+		d.ReclassifiedToID == "" && (!d.own() || standsAlone(&t.sp.Config, d.Kind)) {
 		version := d.Version + 1
 		seq, err := c.Emit(core.EventIn{Type: EventStood, ObjectType: ObjectType, ObjectID: d.ID, VersionAfter: version,
 			Payload: stoodPayload{Key: d.Key(), Answer: d.EffectiveAnswerID, Due: d.RatificationDue}, Audience: raiserOf(d)})

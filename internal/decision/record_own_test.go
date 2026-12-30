@@ -279,6 +279,40 @@ func TestRecordOwnKindShut(t *testing.T) {
 	})
 }
 
+// TestRecordOwnKindBlocks (BAT-185): where answers of a kind count only
+// once a person has ratified them, an agent's record waits for that person
+// too, however long; one made before the kind was set so waits from then on.
+// Guard record_own_kind_blocks.
+func TestRecordOwnKindBlocks(t *testing.T) {
+	testenv.ForEach(t, func(t *testing.T, engine store.Engine) {
+		w := newWorld(t, engine)
+		before := w.recordedOwn(w.impl, w.own("technical", []string{w.ticket()}, nil))
+		if before.StandsAt == 0 {
+			t.Fatal("a record of a kind that does not block says no day")
+		}
+		w.blockingRatification()
+		after := w.recordedOwn(w.impl, w.own("technical", []string{w.ticket()}, nil))
+		if after.StandsAt != 0 {
+			t.Errorf("its kind's ratification blocks, and the reply says that it stands at %d", after.StandsAt)
+		}
+		w.Clock.Advance(8 * 24 * time.Hour)
+		w.tick()
+		keys := []string{before.Decision.Key, after.Decision.Key}
+		got := w.ratifies(w.lead)
+		slices.Sort(got)
+		if !slices.Equal(got, keys) {
+			t.Fatalf("under Ratify after 8 days: %v, want %v", got, keys)
+		}
+		for _, key := range keys {
+			if v := w.get(w.lead, key); v.Ratification != api.RatificationPending || v.OwnRecord == nil || v.OwnRecord.StandsAt != 0 {
+				t.Errorf("%s after 8 days: %q, %+v", key, v.Ratification, v.OwnRecord)
+			}
+			w.answered(w.lead, key, body{"kind": "ratify"})
+		}
+		w.Check(t)
+	})
+}
+
 // TestRecordOwnRatifierGone (BAT-185): a record that waits for a person who
 // has left is the owners' to confirm. Guard record_own_ratifier_gone.
 func TestRecordOwnRatifierGone(t *testing.T) {

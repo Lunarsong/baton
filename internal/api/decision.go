@@ -655,7 +655,7 @@ type DecisionRecordOut struct {
 	EventSeq            int64          `json:"event_seq"`
 	// RatifiedBy and StandsAt are of an agent's own record alone.
 	RatifiedBy string `json:"ratified_by,omitempty" doc:"decision.record_own: who may confirm it, a handle or role:<label>" example:"lead"`
-	StandsAt   int64  `json:"stands_at,omitempty" doc:"decision.record_own: when it stands if nobody confirms or changes it, UTC milliseconds" example:"1791806400000"`
+	StandsAt   int64  `json:"stands_at,omitempty" doc:"decision.record_own: when it stands if nobody confirms or changes it, UTC milliseconds; absent when its kind's ratification blocks, so it waits for a person" example:"1791806400000"`
 	// Warnings never refuse, as decision.raise's (R223).
 	Warnings []problem.Violation `json:"warnings,omitempty" doc:"What was kept but is worth a look: pictures_missing and captions_out_of_order say where the options' pictures do not line up; pictures_linked names the tickets its pictures live on that joined about; bare_attachment, one for each field that writes attachment ids bare, under that field (options by key, as options[B].explanation), says how to show the picture: in the context the line that cites it; in an option, whose text is plain, the entry for that option's images; an id that is no file of the workspace stays text, and a picture withdrawn or redacted cannot be shown"`
 }
@@ -666,7 +666,7 @@ type DecisionRecordOut struct {
 // decision.
 type DecisionOwnRecord struct {
 	Source   string `json:"source" doc:"Where it can be seen; cut at 100 characters" example:"pull request 47"`
-	StandsAt int64  `json:"stands_at,omitempty" doc:"When it stands if nobody confirms or changes it, UTC milliseconds; absent when agents may no longer answer its kind, so it waits for a person" example:"1791806400000"`
+	StandsAt int64  `json:"stands_at,omitempty" doc:"When it stands if nobody confirms or changes it, UTC milliseconds; absent when it does not stand by itself and waits for a person: agents may no longer answer its kind, or the kind's ratification blocks" example:"1791806400000"`
 	// MayChange is the caller's: who may confirm a record may not always
 	// change it.
 	MayChange bool `json:"may_change,omitempty" doc:"The caller may change it, with decision.answer's override, which takes its kind's authority; who confirms it is ratified_by, and may be someone without it"`

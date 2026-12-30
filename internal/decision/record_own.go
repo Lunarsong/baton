@@ -32,6 +32,8 @@ var (
 		"an agent records its own decision on a ticket whose decision a person answered or is asked, without saying that it is not about it")
 	guardOwnKindShut = guard.Declare("record_own_kind_shut",
 		"an agent's record stands by itself though its kind is no longer open to agents")
+	guardOwnKindBlocks = guard.Declare("record_own_kind_blocks",
+		"an agent's record stands by itself though answers of its kind count only once a person has ratified them")
 	guardOwnRatifierGone = guard.Declare("record_own_ratifier_gone",
 		"an agent's record waits under Ratify for a person who has left, so nobody sees it before it stands")
 	guardOverrideWords = guard.Declare("override_words",
@@ -66,12 +68,12 @@ func (d *row) ownEntry() bool { return d.own() && !guardOwnEntry.Off() }
 const ownSourceCut = 100
 
 // ownRecordOf is what is said to a caller of an agent's record under cfg:
-// where it can be seen, when it stands by itself, if agents may still
-// answer its kind, and whether the caller may change it.
+// where it can be seen, when it stands by itself, if it does, and whether
+// the caller may change it.
 func (d *row) ownRecordOf(cfg *workflow.Config, a *core.Actor, mems []*member) *api.DecisionOwnRecord {
 	o := &api.DecisionOwnRecord{MayChange: d.mayChange(cfg, a, mems)}
 	o.Source, _ = core.CutText(d.Source, ownSourceCut)
-	if openToAgents(cfg, d.Kind) {
+	if standsAlone(cfg, d.Kind) {
 		o.StandsAt = d.RatificationDue
 	}
 	return o
@@ -114,16 +116,18 @@ func (o *ownRecord) put(_ *core.Cmd, d *row, a *answer) {
 	}
 }
 
-// openToAgents reports whether cfg lets any agent answer decisions of
-// kind.
-func openToAgents(cfg *workflow.Config, kind string) bool {
-	return !effective(cfg, kind, nil, nil).HumanOnly || guardOwnKindShut.Off()
+// standsAlone reports whether an agent's record of kind stands by itself
+// under cfg: any agent may answer the kind, and it is not one whose answers
+// count only once a person has ratified them.
+func standsAlone(cfg *workflow.Config, kind string) bool {
+	a := effective(cfg, kind, nil, nil)
+	return (!a.HumanOnly || guardOwnKindShut.Off()) && (!a.Kind.RatificationBlocks || guardOwnKindBlocks.Off())
 }
 
-// stillOpenToAgents leaves out the agents' records whose kind agents may no
-// longer answer: they wait for a person, and are not read as due on every
+// standingAlone leaves out the agents' records that do not stand by
+// themselves: they wait for a person, and are not read as due on every
 // tick, each taking the lock to apply nothing.
-func stillOpenToAgents(ctx context.Context, q store.Queryer, list []candidate) ([]candidate, error) {
+func standingAlone(ctx context.Context, q store.Queryer, list []candidate) ([]candidate, error) {
 	cfgs := map[int64]*workflow.Config{}
 	out := list[:0]
 	for _, c := range list {
@@ -135,7 +139,7 @@ func stillOpenToAgents(ctx context.Context, q store.Queryer, list []candidate) (
 				}
 				cfgs[c.ws] = &sp.Config
 			}
-			if !openToAgents(cfgs[c.ws], c.kind) {
+			if !standsAlone(cfgs[c.ws], c.kind) {
 				continue
 			}
 		}
@@ -227,7 +231,10 @@ func recordOwnHandler() core.Write[api.DecisionRecordOwnIn, recordTarget, api.De
 			// for people opens no kind here.
 			t.auth = effective(&sp.Config, b.Kind, nil, mems)
 			k := t.auth.Kind
-			t.own = &ownRecord{why: b.Why, ratifiedBy: rolePrefix + "owner", due: c.Now + k.StandsAfter()*1000}
+			t.own = &ownRecord{why: b.Why, ratifiedBy: rolePrefix + "owner"}
+			if standsAlone(&sp.Config, b.Kind) {
+				t.own.due = c.Now + k.StandsAfter()*1000
+			}
 			for _, party := range []string{k.RatifiedBy, c.Actor.Responsible} {
 				if party != "" && personHere(party, mems) {
 					t.own.ratifiedBy = party
