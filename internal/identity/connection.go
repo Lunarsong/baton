@@ -1111,7 +1111,9 @@ func (s *svc) revokeConnection(c *core.Cmd, t *revokeTarget, reason string) (*ap
 // removeWorkspaces is an admin's connection.revoke on a connection that also
 // lists workspaces it does not administer (A3): only the admin's
 // workspaces leave the connection, its tokens and its sessions' acting roles;
-// the connection token and the sessions live on for the rest.
+// the connection token and the sessions live on for the rest. A workspace
+// grant over it ends: the workspaces its agent made under one would
+// otherwise keep the agent making more after the admin sent it away.
 func (s *svc) removeWorkspaces(c *core.Cmd, t *revokeTarget, reason string) (*api.ConnectionRevokeOut, error) {
 	m := t.m
 	drop := map[int64]bool{}
@@ -1133,6 +1135,9 @@ func (s *svc) removeWorkspaces(c *core.Cmd, t *revokeTarget, reason string) (*ap
 		return nil, err
 	}
 	m.Version++
+	if _, err := endWorkspaceGrants(c, "connection_id", m.ID, grantConnectionRevoked); err != nil {
+		return nil, err
+	}
 	rows, err := c.Tx.QueryContext(c.Ctx, "SELECT id, workspaces FROM credential WHERE connection_id = ? AND revoked_at IS NULL", m.ID)
 	if err != nil {
 		return nil, err

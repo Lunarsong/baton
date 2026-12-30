@@ -196,7 +196,7 @@ func TestWorkspaceGrantEnds(t *testing.T) {
 	testenv.ForEach(t, func(t *testing.T, engine store.Engine) {
 		w := realWorld(t, engine)
 		lead, giver := w.Lead(), secondOperator(t, w)
-		coordinator(w)
+		coord := coordinator(w)
 		conn := connectionOf(t, w, "coord-1", "box-c")
 		ended := func(g api.WorkspaceGrantCreateOut, reason, by string) {
 			t.Helper()
@@ -241,6 +241,18 @@ func TestWorkspaceGrantEnds(t *testing.T) {
 		g = giveWG(t, lead, wgBody(held.Connection.ID, nil))
 		lead.Call("connection.revoke", apitest.P{"handle": "coord-4", "id": held.Connection.ID}, body{"reason": "The host is gone"}).WantStatus(t, http.StatusOK)
 		ended(g, "connection_revoked", "lead")
+		// By an admin who runs no server, from a connection that lives on in
+		// a workspace its agent made.
+		g = giveWG(t, lead, wgBody(conn, body{"max_count": 2}))
+		makeWS(coord, g.Grant.ID, "XA", nil).WantStatus(t, http.StatusCreated)
+		var gone api.ConnectionRevokeOut
+		w.Human("dev-7", apitest.Admin, apitest.PA).Call("connection.revoke", apitest.P{"handle": "coord-1", "id": conn}, body{"reason": "Not here"}).
+			WantStatus(t, http.StatusOK).JSON(t, &gone)
+		if gone.Connection.Revoked {
+			t.Fatalf("an admin of PA alone revoked the whole connection: %+v", gone)
+		}
+		ended(g, "connection_revoked", "dev-7")
+		makeWS(coord, g.Grant.ID, "XB", nil).WantProblem(t, http.StatusForbidden, "grant_exceeded")
 		g = giveWG(t, lead, wgBody(conn, nil))
 		setAgent := func(disabled bool) {
 			var a api.AgentGetOut

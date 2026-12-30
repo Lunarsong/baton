@@ -153,6 +153,11 @@ func TestProvisionWorkspaceRefused(t *testing.T) {
 		}
 		exec(t, w, "UPDATE connection SET scopes = ? WHERE host_label = 'box-c'", held)
 
+		// A role that is a power by the time of the use (guard workspace_join_roles).
+		exec(t, w, `UPDATE workspace_grant SET join_roles = '["coordinator"]' WHERE id = ?`, g)
+		exceeded(t, makeWS(coord, g, "XA", nil), "grant", "as coordinator")
+		exec(t, w, `UPDATE workspace_grant SET join_roles = '["implementer"]' WHERE id = ?`, g)
+
 		// As a program that knows no workspace grants would record it.
 		for _, set := range []string{"operator = 0", "disabled_at = 1"} {
 			exec(t, w, "UPDATE actor SET "+set+" WHERE handle = 'lead'")
@@ -169,6 +174,13 @@ func TestProvisionWorkspaceRefused(t *testing.T) {
 		if n := count(t, w, "workspace WHERE key LIKE 'X%'") + one[int](t, w, "SELECT used_count FROM workspace_grant WHERE id = ?", g); n != 0 {
 			t.Errorf("%d workspaces and uses, want none", n)
 		}
+
+		// One over a connection that expires sooner says that date.
+		soon := w.Clock.NowMs() + 3600*1000
+		exec(t, w, "UPDATE connection SET expires_at = ? WHERE host_label = 'box-c'", soon)
+		if o := giveWG(t, lead, wgBody(connectionOf(t, w, "coord-1", "box-c"), nil)); o.ExpiresAt != soon {
+			t.Errorf("expires at %d, its connection at %d", o.ExpiresAt, soon)
+		}
 	})
 }
 
@@ -176,8 +188,8 @@ func TestProvisionWorkspaceRefused(t *testing.T) {
 // could be read as another's, archived ones included (guard
 // workspace_grant_likes). The answer is the same as a used key's, byte for
 // byte, so that it doesn't tell which keys exist (guard
-// workspace_grant_alike); each try leaves a security event and counts
-// towards the connection's writes a minute.
+// workspace_grant_alike); each try leaves a security event that names the
+// operation, and counts towards the connection's writes a minute.
 func TestProvisionWorkspaceLikes(t *testing.T) {
 	testenv.ForEach(t, func(t *testing.T, engine store.Engine) {
 		const writes = 12
@@ -188,7 +200,7 @@ func TestProvisionWorkspaceLikes(t *testing.T) {
 		lead.Call("workspace.archive", apitest.P{"ws": "OB1"}, body{}).WantStatus(t, http.StatusOK)
 		recorded := func() int64 {
 			w.RunJob(t, "secevent.flush")
-			return one[int64](t, w, "SELECT COALESCE(SUM(count), 0) FROM security_event WHERE code = 'grant_exceeded'")
+			return one[int64](t, w, "SELECT COALESCE(SUM(count), 0) FROM security_event WHERE code = 'grant_exceeded' AND operation = 'provision.workspace_create'")
 		}
 		var first string
 		for i, b := range []body{{"key": "ATLAS"}, {"key": "OB1"}, {"key": "OBI"}, {"key": "ATLA5"}, {"key": "ATLASX"}, {"key": "QUAY", "name": " harbour"}} {
@@ -259,7 +271,8 @@ func TestProvisionWorkspaceRaces(t *testing.T) {
 		}
 
 		g = giveWG(t, lead, wgBody(connectionOf(t, w, "coord-1", "box-c"), body{"max_count": 5, "join": nil})).Grant.ID
-		at(6, func(i int) *apitest.Response {
+		// 4 uses of 5, so that the grant always stands to be ended.
+		at(5, func(i int) *apitest.Response {
 			if i == 3 {
 				return lead.Call("workspace_grant.end", apitest.P{"id": g}, body{}).WantStatus(t, http.StatusOK)
 			}
@@ -349,16 +362,17 @@ func TestProvisionWorkspaceChecked(t *testing.T) {
 }
 
 // TestAuditVerifyWorkspaceGrants: audit verify finds a workspace an agent
-// made under no grant, and a grant whose count is not what it made (guard
-// workspace_grant_audit), and passes what uses made and what an approved
-// proposal did.
+// made under no grant, and a grant whose count, limits or end are not what
+// its events say (guard workspace_grant_audit), and passes what uses made
+// and what an approved proposal did.
 func TestAuditVerifyWorkspaceGrants(t *testing.T) {
 	testenv.ForEach(t, func(t *testing.T, engine store.Engine) {
 		w, coord, g := granted(t, engine, nil)
 		makeWS(coord, g, "XA", nil).WantStatus(t, http.StatusCreated)
 		makeWS(coord, g, "XC", nil).WantStatus(t, http.StatusCreated)
 		w.Audit(t)
-		names := []string{"a workspace an agent made without its workspace_grant.used", "a workspace grant whose used_count is not its workspace_grant.used events"}
+		names := []string{"a workspace an agent made without its workspace_grant.used", "a workspace grant whose used_count is not its workspace_grant.used events",
+			"a workspace grant that allows other than its workspace_grant.created", "a workspace grant that ended without its workspace_grant.ended, or stands after it"}
 		failing := func() []string {
 			var out []string
 			for _, m := range w.App.Modules {
@@ -376,8 +390,26 @@ func TestAuditVerifyWorkspaceGrants(t *testing.T) {
 		}
 		exec(t, w, "UPDATE workspace SET created_by = 'system' WHERE key = ?", apitest.PA)
 		exec(t, w, "UPDATE workspace_grant SET used_count = 3 WHERE id = ?", g)
-		if got := failing(); !slices.Equal(got, names[1:]) {
-			t.Errorf("a wrong count fails %q, want %q", got, names[1:])
+		if got := failing(); !slices.Equal(got, names[1:2]) {
+			t.Errorf("a wrong count fails %q, want %q", got, names[1:2])
+		}
+		exec(t, w, "UPDATE workspace_grant SET used_count = 2 WHERE id = ?", g)
+		// Each limit the giver set, and the end, edited in the database.
+		w.Lead().Call("workspace_grant.end", apitest.P{"id": g}, body{}).WantStatus(t, http.StatusOK)
+		giveWG(t, w.Lead(), wgBody(connectionOf(t, w, "coord-1", "box-c"), body{"join": nil, "key_prefix": "X"}))
+		if got := failing(); len(got) != 0 {
+			t.Errorf("grants as given, one ended, fail %q", got)
+		}
+		for _, e := range []struct{ set, back, name string }{
+			{"max_count = 5", "max_count = 3", names[2]}, {"expires_at = expires_at + 1", "expires_at = expires_at - 1", names[2]},
+			{"key_prefix = 'X'", "key_prefix = ''", names[2]}, {`join_roles = '["reviewer"]'`, `join_roles = '["implementer"]'`, names[2]},
+			{"giver = agent_id", "giver = created_by", names[2]}, {"ended_at = NULL", "ended_at = 1", names[3]},
+		} {
+			exec(t, w, "UPDATE workspace_grant SET "+e.set+" WHERE id = ?", g)
+			if got := failing(); !slices.Equal(got, []string{e.name}) {
+				t.Errorf("%s fails %q, want %q", e.set, got, e.name)
+			}
+			exec(t, w, "UPDATE workspace_grant SET "+e.back+" WHERE id = ?", g)
 		}
 	})
 }

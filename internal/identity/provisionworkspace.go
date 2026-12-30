@@ -81,11 +81,16 @@ func (g *workspaceGrant) limits(now int64, key string) []problem.Violation {
 		out = append(out, limit("grant", fmt.Sprintf("The grant lets %s into each workspace with %s, and its connection holds %s by now.", g.Agent,
 			strings.Join(g.JoinScopes, ", "), strings.Join(g.held, ", "))))
 	}
+	// The roles again (guard workspace_join_roles): Basic may give one a power it had not when the grant was given.
+	if p := core.Workspaces().JoinRoles("grant", g.JoinRoles); p != nil {
+		out = append(out, limit("grant", p.Detail))
+	}
 	return out
 }
 
-// pastGrant is 403 grant_exceeded, recorded in the security-event stream,
-// with who_can naming the giver while they run the server.
+// pastGrant is 403 grant_exceeded, with who_can naming the giver while they
+// run the server. The security-event stream records it with the operation
+// (Cmd.Refuse), so an operator can tell tries at keys from other refusals.
 func (s *svc) pastGrant(c *core.Cmd, g *workspaceGrant, limits []problem.Violation) *problem.Problem {
 	who := problem.WhoCan{Kind: core.KindHuman, Credential: core.CredWebSession, Actors: []string{}}
 	if g.giverRuns {
@@ -97,7 +102,7 @@ func (s *svc) pastGrant(c *core.Cmd, g *workspaceGrant, limits []problem.Violati
 	}
 	p := problem.GrantExceeded(detail, limits, who)
 	p.Fix = "Stay within every limit listed, or propose the workspace for a person to approve (proposal.create with operation workspace.create)."
-	return s.refuse(c, p)
+	return c.Refuse(p)
 }
 
 // provisionWorkspaceRules is stage 10: the name's own rules, then that
