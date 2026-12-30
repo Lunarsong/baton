@@ -229,7 +229,7 @@ func sqliteTempDir() string {
 	}
 	for _, d := range []string{os.Getenv("SQLITE_TMPDIR"), os.Getenv("TMPDIR"), "/var/tmp", "/usr/tmp", "/tmp"} {
 		if fi, err := os.Stat(d); d != "" && err == nil && fi.IsDir() {
-			return d
+			return filepath.Clean(d)
 		}
 	}
 	return "."

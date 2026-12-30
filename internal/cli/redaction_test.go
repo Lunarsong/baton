@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -103,7 +104,7 @@ func TestRedactionClear(t *testing.T) {
 		if !strings.HasPrefix(r.stdout, "cleared the old text of 1 redaction in ") || !strings.Contains(r.stdout, "; the database was ") {
 			t.Errorf("as text: %q", r.stdout)
 		}
-		if !strings.HasPrefix(r.stderr, "clearing the old text of 1 redaction from the database, ") || !strings.Contains(r.stderr, " free in "+cfg.Data) {
+		if !strings.HasPrefix(r.stderr, "clearing the old text of 1 redaction from the database, ") || !strings.Contains(r.stderr, " free in "+filepath.Clean(cfg.Data)+" and ") {
 			t.Errorf("what it needs: %q", r.stderr)
 		}
 		if held() || owed(ro.R) != 0 {
