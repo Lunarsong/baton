@@ -62,6 +62,8 @@ var (
 		"a coordinator's opened move needs no claim out of any state, not only out of a done or closed one")
 	guardArcFinisher = guard.Declare("arc_row_finisher",
 		"a done or dropped arc's list row carries neither when it entered its state nor who moved it there")
+	guardChildFinisher = guard.Declare("child_row_finisher",
+		"a finished ticket's row under with=child says neither when it was finished nor by whom, so its project's page cannot tell")
 	guardBoardHide = guard.Declare("board_hide",
 		"done and closed tickets stay on the board however long ago they entered their state")
 	guardRowFit = guard.Declare("row_fit",

@@ -14,7 +14,7 @@ type EventReadIn struct {
 	Wait   int      `query:"wait" minimum:"0" maximum:"600" doc:"Seconds to hold an empty page open"`
 	Limit  int      `query:"limit" minimum:"1" maximum:"500" default:"50" doc:"At most this many events; a page also stops at 16 KB (appendix C2), keeping at least one event, and then says has_more"`
 	Types  []string `query:"types" maxItems:"20" maxLength:"80" doc:"Only these event types or prefixes (ticket.*), comma-separated"`
-	Ticket string   `query:"ticket" pattern:"^[A-Z][A-Z0-9]{1,9}-[1-9][0-9]{0,17}$" doc:"Only events on this ticket" example:"PA-7"`
+	Ticket string   `query:"ticket" pattern:"^[A-Z][A-Z0-9]{1,9}-[1-9][0-9]{0,17}$" doc:"Only events on this ticket; for a project also focus.changed, whenever the focus moves it (paused, brought back, put in Now or Next, or its place there), though that event's tickets stays empty" example:"PA-7"`
 	Full   bool     `query:"full" doc:"Each event's payload, as data"`
 	// The filters narrow the read to what concerns the caller (slice 2c
 	// plan, section 2), so a filtered long-poll holds until a matching

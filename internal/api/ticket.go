@@ -295,9 +295,11 @@ type TicketRow struct {
 	UpdatedAt int64  `json:"updated_at,omitempty" doc:"When it last changed, in milliseconds"`
 	// StateEnteredAt and StateEnteredBy are when a done or dropped arc
 	// entered its state and who moved it there: the Arcs page's Finished
-	// recently says who accepted or dropped it (R409).
-	StateEnteredAt int64  `json:"state_entered_at,omitempty" doc:"A done or dropped arc's row only: when it entered its state"`
-	StateEnteredBy *Actor `json:"state_entered_by,omitempty" doc:"A done or dropped arc's row only: who moved it into its state, by handle and kind"`
+	// recently says who accepted or dropped it (R409). Under with=child
+	// every finished ticket's row has them, for its project's Activity
+	// (BAT-82).
+	StateEnteredAt int64  `json:"state_entered_at,omitempty" doc:"On a done or dropped arc's row, and with with=child on every done or closed ticket's: when it entered its state"`
+	StateEnteredBy *Actor `json:"state_entered_by,omitempty" doc:"Beside state_entered_at: who moved it into its state, by handle and kind"`
 	// DuplicateOf is a merged ticket's: the ticket it went into.
 	DuplicateOf string `json:"duplicate_of,omitempty" doc:"For a ticket in the duplicate state: the ticket it was merged into" example:"PA-42"`
 	// Arc, Step and Item say where the ticket stands, so a coordinator

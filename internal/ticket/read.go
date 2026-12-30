@@ -89,19 +89,22 @@ func rowCreators(ctx context.Context, q store.Queryer, ws int64, arcType string,
 	return out, rows.Err()
 }
 
-// arcFinishers reads who moved each arc among list that is in a done or
+// finishers reads who moved each arc among list that is in a done or
 // closed state into it, by handle and kind, from the event at its
 // state_entered_seq: the Arcs page's Finished recently says who accepted
-// or dropped it (R409). Each such arc is a key, its actor nil when the
-// event is not found; other rows are none.
-func arcFinishers(ctx context.Context, q store.Queryer, ws int64, cfg *workflow.Config, list []*row) (map[string]*api.Actor, error) {
-	arcs := cfg.ForType(cfg.ArcType())
+// or dropped it (R409). With every it reads each such ticket of any type,
+// for the project whose tickets with=child lists (BAT-82). Each is a key,
+// its actor nil when the event is not found; other rows are none.
+func finishers(ctx context.Context, q store.Queryer, ws int64, cfg *workflow.Config, list []*row, every bool) (map[string]*api.Actor, error) {
 	out := map[string]*api.Actor{}
 	bySeq := map[int64][]string{}
 	var seqs []any
 	for _, r := range list {
-		st, ok := arcs.StateByName(r.State)
-		if r.Type != cfg.ArcType() || !ok || st.Category != workflow.CategoryDone && st.Category != workflow.CategoryClosed {
+		if r.Type != cfg.ArcType() && !every {
+			continue
+		}
+		st, ok := cfg.ForType(r.Type).StateByName(r.State)
+		if !ok || st.Category != workflow.CategoryDone && st.Category != workflow.CategoryClosed {
 			continue
 		}
 		out[r.ID] = nil
@@ -708,7 +711,7 @@ func listThrough(ctx context.Context, c *core.ReadCmd, in *api.TicketListIn,
 		if err != nil {
 			return err
 		}
-		finishers, err := arcFinishers(ctx, q, c.WS, &sp.Config, list)
+		finished, err := finishers(ctx, q, c.WS, &sp.Config, list, whole && !guardChildFinisher.Off())
 		if err != nil {
 			return err
 		}
@@ -728,7 +731,7 @@ func listThrough(ctx context.Context, c *core.ReadCmd, in *api.TicketListIn,
 			}
 			row.CreatedBy = creators[r.ID]
 			row.Category, row.UpdatedAt = stateCategory(sp, r.Type, r.State), r.UpdatedAt
-			if by, ok := finishers[r.ID]; ok && !guardArcFinisher.Off() {
+			if by, ok := finished[r.ID]; ok && !guardArcFinisher.Off() {
 				row.StateEnteredAt, row.StateEnteredBy = r.StateEnteredAt, by
 			}
 			if w, ok := waits[r.ID]; ok && w.Open > 0 {

@@ -110,3 +110,47 @@ func TestArcRowsNameFinisher(t *testing.T) {
 		}
 	})
 }
+
+// TestChildRowsNameFinisher (BAT-82): under with=child a project's done and
+// closed tickets carry when each was finished and by whom, as ticket.get and
+// its move say, also after a later edit; an open one carries neither, nor
+// does any ticket's row without with=child.
+func TestChildRowsNameFinisher(t *testing.T) {
+	testenv.ForEach(t, func(t *testing.T, engine store.Engine) {
+		w := newWorld(t, engine)
+		sam := w.Human("sam", apitest.Member, apitest.PA)
+		arc := w.arcIn("building", "Checkout redesign")
+		built, unbuilt, open := w.child(arc, "Round the total"), w.child(arc, "Fax the receipt"), w.child(arc, "Print the total")
+		w.setState(built, "approved")
+		w.move(w.lead, built, "done", body{"fields": body{"merged_revision": "4f2c9ab"}})
+		w.move(sam, unbuilt, "wont-fix", body{"fields": body{"wont_fix_reason": "Nobody owns a fax."}})
+		w.lead.Call("ticket.update", apitest.P{"key": built}, body{"expected_version": w.version(built), "title": "Round the total up"}).WantStatus(t, http.StatusOK)
+		rows := func(q url.Values) map[string]api.TicketRow {
+			t.Helper()
+			var out api.TicketListOut
+			q["parent"] = []string{arc}
+			w.lead.CallQuery("ticket.list", apitest.P{"ws": apitest.PA}, q, nil).WantStatus(t, http.StatusOK).JSON(t, &out)
+			got := map[string]api.TicketRow{}
+			for _, r := range out.Tickets {
+				got[r.Key] = r
+			}
+			return got
+		}
+		got := rows(url.Values{"with": {"child"}})
+		for k, by := range map[string]string{built: w.lead.Handle, unbuilt: "sam"} {
+			var g api.TicketGetOut
+			w.lead.Call("ticket.get", apitest.P{"key": k}, nil).WantStatus(t, http.StatusOK).JSON(t, &g)
+			if r := got[k]; r.StateEnteredAt == 0 || r.StateEnteredAt != g.Ticket.StateEnteredAt || r.StateEnteredBy == nil || r.StateEnteredBy.Handle != by || r.StateEnteredBy.Kind != "human" {
+				t.Errorf("%s (%s) lists state_entered_at %d by %+v; want %d by %s, human", k, r.State, r.StateEnteredAt, r.StateEnteredBy, g.Ticket.StateEnteredAt, by)
+			}
+		}
+		if r := got[open]; r.Key == "" || r.StateEnteredAt != 0 || r.StateEnteredBy != nil {
+			t.Errorf("open %s lists state_entered_at %d by %+v; want neither", open, r.StateEnteredAt, r.StateEnteredBy)
+		}
+		for k, r := range rows(url.Values{}) {
+			if r.StateEnteredAt != 0 || r.StateEnteredBy != nil {
+				t.Errorf("%s without with=child lists state_entered_at %d by %+v; want neither", k, r.StateEnteredAt, r.StateEnteredBy)
+			}
+		}
+	})
+}

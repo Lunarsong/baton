@@ -14402,10 +14402,10 @@ export interface components {
             state: string;
             /**
              * Format: int64
-             * @description A done or dropped arc's row only: when it entered its state
+             * @description On a done or dropped arc's row, and with with=child on every done or closed ticket's: when it entered its state
              */
             state_entered_at?: number;
-            /** @description A done or dropped arc's row only: who moved it into its state, by handle and kind */
+            /** @description Beside state_entered_at: who moved it into its state, by handle and kind */
             state_entered_by?: components["schemas"]["Actor"];
             /**
              * Format: int64
@@ -33813,7 +33813,7 @@ export interface operations {
                 limit?: number;
                 /** @description Only these event types or prefixes (ticket.*), comma-separated */
                 types?: string[] | null;
-                /** @description Only events on this ticket */
+                /** @description Only events on this ticket; for a project also focus.changed, whenever the focus moves it (paused, brought back, put in Now or Next, or its place there), though that event's tickets stays empty */
                 ticket?: string;
                 /** @description Each event's payload, as data */
                 full?: boolean;
