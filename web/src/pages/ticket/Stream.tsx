@@ -353,7 +353,8 @@ export function Stream(p: StreamProps) {
       // A card opens only when its height cuts it (a whole one would only
       // gain Show less): the card itself says when, as its text arrives.
       else if (whole && !open.has(id)) setWholeFor(id)
-      setTimeout(() => focusItem(id, whole ? 'start' : 'nearest'), 0)
+      // A link's entry that comes while somebody writes in the composer takes neither its place nor its keys.
+      setTimeout(() => (whole && list.current?.contains(document.activeElement) && document.activeElement instanceof HTMLTextAreaElement) || focusItem(id, whole ? 'start' : 'nearest'), 0)
     } else if (p.newCount > 0) {
       // "a later entry" that waits in the news: the news is shown, and the
       // entry focused, rather than a dialog over the stream (round 2, R2-32).

@@ -232,16 +232,16 @@ test('beside “Corrected” a line holds no part of a word @webkit', async ({ l
   }
 })
 
-test('what somebody writes before the entries come stays where it is as they come in above it @webkit', async ({ leadPage: page, lead }) => {
+for (const linked of [false, true]) test(`what somebody writes before the entries come stays where it is as they come in above it${linked ? ', an entry the address names among them' : ''} @webkit`, async ({ leadPage: page, lead }) => {
   const t = await newTicket(lead.web, 'The October export leaves out refunds')
-  await appendAll(lead.web, t, Array.from({ length: 14 }, (_, i): EntryInput => ({ type: 'note', body: `Run ${i + 1} of the export is under way.` })), 1)
+  const ids = await appendAll(lead.web, t, Array.from({ length: 14 }, (_, i): EntryInput => ({ type: 'note', body: `Run ${i + 1} of the export is under way.` })), 1)
   let release: () => void = () => {}
   const held = new Promise<void>((r) => (release = r))
   await page.route(`**/v1/tickets/${t}/entries?*`, async (r) => {
     await held
     await r.continue()
   })
-  await page.goto(`/t/${t}`)
+  await page.goto(`/t/${t}${linked ? `#entry-${ids[2]}` : ''}`)
   const area = page.getByTestId('composer-item').locator('textarea[name="body"]')
   await area.click()
   await area.pressSequentially('The refunds')
