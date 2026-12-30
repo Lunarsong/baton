@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import type { Config } from '../api/types'
 import { fieldLabel } from './format'
 import { basic } from './fixtures.test-util'
-import { allowedTargets, checkInput, checkInputs, configTargets, dialogParts, eitherStateLabel, emptyInput, fieldSpec, inputValue, missingFields, movedText, moveExtra, moveName, needsFromNext, noWayBack, pathTo, startNeeds, startStates, stateLabel, tableColumns } from './workflow'
+import { allowedTargets, checkInput, checkInputs, configTargets, dialogParts, eitherStateLabel, emptyInput, fieldSpec, holdsWords, inputValue, missingFields, movedText, moveExtra, moveName, needsFromNext, noWayBack, pathTo, startNeeds, startStates, stateLabel, tableColumns } from './workflow'
 
 describe('eitherStateLabel', () => {
   it('names a state by the tickets’ workflow, else by the projects’, else by its key', () => {
@@ -252,6 +252,16 @@ describe('needsFromNext (ui_needs_when_cut)', () => {
 })
 
 describe('startNeeds (ui_new_ticket_path_needs; R121b)', () => {
+  it('words typed are a draft, a value picked from a list or an empty table is none', () => {
+    const spec = (kind: 'text' | 'enum' | 'table') => ({ path: 'fields.x', name: 'x', kind, columns: ['a', 'b'] })
+    expect(holdsWords(spec('text'), ' as said ')).toBe(true)
+    expect(holdsWords(spec('text'), '  ')).toBe(false)
+    expect(holdsWords(spec('text'), undefined)).toBe(false)
+    expect(holdsWords(spec('enum'), 'high')).toBe(false)
+    expect(holdsWords(spec('table'), emptyInput(spec('table')))).toBe(false)
+    expect(holdsWords(spec('table'), [{ a: '', b: 'ten' }])).toBe(true)
+  })
+
   it('a new ticket starts in any open state the first state reaches through open states', () => {
     expect(startStates(basic)).toEqual(['backlog', 'ready', 'in-progress', 'in-review', 'awaiting-approval', 'approved'])
     expect(pathTo(basic, 'backlog')).toEqual([])

@@ -204,6 +204,10 @@ func getTicket(ctx context.Context, c *core.ReadCmd, in *api.TicketGetIn) (*api.
 				return err
 			}
 		}
+		// Who is left with what its approver still wants of it (BAT-187).
+		if out.ToDoOwner, err = toDoOwnerOf(ctx, q, c.WS, l.sp, l.r, c.Actor); err != nil {
+			return err
+		}
 		// The signals, cut to their 400 bytes before the view's fit
 		// (find-step plan, section 8; R434): ticket.get's alone.
 		s, err := loadSignals(ctx, q, c.WS, l.r.ID)

@@ -11,10 +11,11 @@ import { entriesSince, getEntry, openQuestions } from '../../api/queries'
 import type { DecisionBrief, EntryMove, EntryRow, EntryView } from '../../api/types'
 import { ProblemNotice } from '../../components/ProblemNotice'
 import { cap } from '../../lib/decisions'
-import { entryTitle, mayMake, moveCandidates, MOVE_LABELS, moveWhoText, questionsAnswered, TYPE_LABELS, type Candidate, type Viewer } from '../../lib/entries'
+import { aimedElsewhere, entryTitle, mayMake, moveCandidates, MOVE_LABELS, moveWhoText, questionsAnswered, TYPE_LABELS, type Candidate, type Viewer } from '../../lib/entries'
 import { plainText } from '../../lib/markdown'
 import { dayClock, limitText } from '../../lib/format'
 import { useIdemKey, useSubmit } from '../../lib/useSubmit'
+import { useDraft } from '../../lib/drafts'
 import { Button } from '../../ui/Button'
 import { Dialog } from '../../ui/Dialog'
 import { Picker } from '../../ui/Picker'
@@ -95,8 +96,8 @@ export function EntryMenu({ ticket, row, viewer, rows, onDone, onClose, onCorrec
   // (replies-mark.html, views 1 and 6): the one asked's own entry since,
   // when they wrote one.
   const asker = row.author === viewer.handle
-  const self: Candidate = { id: row.id, type: row.type, state: entry?.state ?? row.state, seq: entry?.created?.seq ?? row.seq ?? 0, author: entry?.created?.by?.handle ?? row.author ?? '' }
-  const offered = since && sinceQuestion(self, since)
+  const self: Candidate = { id: row.id, type: row.type, state: entry?.state ?? row.state, seq: entry?.created?.seq ?? row.seq ?? 0, author: entry?.created?.by?.handle ?? row.author ?? '', target: row.target }
+  const offered = since && sinceQuestion(self, since, viewer.handle)
   // This answers…: the open questions this entry may mark answered, for
   // their asker or the one asked; the question's version is read on pick.
   const answering = entry && asks ? questionsAnswered(self, asks, viewer) : []
@@ -261,6 +262,7 @@ function MoveForm({ ticket, entry, move, rows, offered, viewer, onBack, onDone }
     }
   })
 
+  useDraft((reason.trim() !== '' || value.trim() !== '') && !send.busy)
   const missing =
     (move.to === 'resolved' && !value.trim()) || (move.to === 'declined' && !reason.trim()) || ((move.to === 'superseded' || move.to === 'answered') && !pick)
   function submit(e: FormEvent) {
@@ -362,9 +364,9 @@ function typeWord(t: string): string {
   return ((TYPE_LABELS as Record<string, string | undefined>)[t] ?? t).toLowerCase()
 }
 
-/** What Mark answered… offers: the entries since the question by anyone but its asker, not withdrawn, oldest first. */
-function sinceQuestion(q: Candidate, rows: readonly EntryRow[]): EntryRow[] {
-  return (moveCandidates('answered', q, rows) as EntryRow[]).slice().sort((a, b) => (a.seq ?? 0) - (b.seq ?? 0))
+/** What Mark answered… offers: the entries since the question by anyone but its asker, not withdrawn, oldest first; not the viewer's own note that replies to another entry. */
+function sinceQuestion(q: Candidate, rows: readonly EntryRow[], viewer: string): EntryRow[] {
+  return (moveCandidates('answered', q, rows) as EntryRow[]).filter((r) => !aimedElsewhere(r, q.id, viewer)).sort((a, b) => (a.seq ?? 0) - (b.seq ?? 0))
 }
 
 function pickedRow(rows: readonly EntryRow[], id: string): EntryRow | undefined {

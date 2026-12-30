@@ -764,7 +764,7 @@ export function MoveDialog({ t, open, planner = UNREAD_PLANNER, moved = false, o
     <Dialog
       title={open.title}
       onClose={onClose}
-      dirty={reason.trim() !== ''}
+      dirty={reason.trim() !== '' && !busy}
       testid="arc-move-dialog"
       footer={
         <>

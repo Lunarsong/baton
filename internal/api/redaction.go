@@ -60,7 +60,7 @@ type RedactionPlace struct {
 }
 
 // RedactionOccurrence is other text that holds 16 or more characters of a
-// target's, which the plan offers to add: a row's field, which the apply
+// target's, or an item made of a target entry, which the plan offers to add: a row's field, which the apply
 // takes as a target, or an event's payload (seq), which it takes in events.
 // An event whose object's row still holds the words names that row's
 // fields in needs: the apply takes the event only with each of them among
@@ -138,7 +138,7 @@ type RedactionPlanBody struct {
 type RedactionPlanOut struct {
 	Places      []RedactionPlace      `json:"places" doc:"At most 20 places, then counts"`
 	Counts      RedactionCounts       `json:"counts"`
-	Occurrences []RedactionOccurrence `json:"occurrences" doc:"At most 20 other places holding 16 or more of the same characters"`
+	Occurrences []RedactionOccurrence `json:"occurrences" doc:"At most 20 other places holding 16 or more of the same characters, after the items made of a target entry"`
 	// OccurrencesCount counts them all.
 	OccurrencesCount int `json:"occurrences_count"`
 	// Observers are what each registered observer reports it would do

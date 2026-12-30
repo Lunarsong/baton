@@ -290,6 +290,10 @@ fail sqlite unnamed_coordinator ./internal/entry TestUnnamedQuestionGoesTo
 fail postgres unnamed_coordinator ./internal/entry TestUnnamedQuestionGoesTo
 fail sqlite unnamed_reach ./internal/entry TestUnnamedQuestionGoesTo
 fail postgres unnamed_reach ./internal/entry TestUnnamedQuestionGoesTo
+fail sqlite other_session ./internal/entry TestQuestionAnsweredByAgentsOtherSession
+fail postgres other_session ./internal/entry TestQuestionAnsweredByAgentsOtherSession
+fail sqlite asker_self_answer ./internal/entry TestQuestionAnsweredByAgentsOtherSession
+fail postgres asker_self_answer ./internal/entry TestQuestionAnsweredByAgentsOtherSession
 fail sqlite unnamed_marked ./internal/entry TestUnnamedQuestionMarkedAnswered
 fail postgres unnamed_marked ./internal/entry TestUnnamedQuestionMarkedAnswered
 fail sqlite unnamed_audience ./internal/entry TestUnnamedQuestionTold
@@ -304,3 +308,30 @@ fail sqlite unnamed_other_role ./internal/entry TestUnnamedQuestionOtherRole
 fail postgres unnamed_other_role ./internal/entry TestUnnamedQuestionOtherRole
 fail sqlite unnamed_person ./internal/entry TestUnnamedQuestionPersonGone
 fail postgres unnamed_person ./internal/entry TestUnnamedQuestionPersonGone
+
+# BAT-78: a note may name the entry it replies to (fields.target), any of its
+# ticket. Whoever wrote that entry is told, their needs.get lists it, and it
+# is no reply to an open question it does not name.
+fail sqlite reply_target ./internal/entry TestReplyTarget
+fail postgres reply_target ./internal/entry TestReplyTarget
+fail sqlite reply_quiet ./internal/entry TestReplyTarget
+fail postgres reply_quiet ./internal/entry TestReplyTarget
+fail sqlite reply_audience ./internal/cli TestWaitSaysWhy
+fail postgres reply_audience ./internal/cli TestWaitSaysWhy
+fail sqlite fyi_replied ./internal/needs TestReplied
+fail postgres fyi_replied ./internal/needs TestReplied
+fail sqlite asked_reply_aimed ./internal/needs TestYouAskedReply
+fail postgres asked_reply_aimed ./internal/needs TestYouAskedReply
+fail sqlite latest_aimed ./internal/entry TestQuestionRowNamesTheNewestSince
+fail postgres latest_aimed ./internal/entry TestQuestionRowNamesTheNewestSince
+
+# BAT-78: entry.list with replies gives each entry its newest replies, in
+# their first words, and what a reply answers.
+fail sqlite reply_lines_withheld ./internal/entry TestReplyLines
+fail postgres reply_lines_withheld ./internal/entry TestReplyLines
+fail sqlite reply_lines_answers ./internal/entry TestReplyLines
+fail postgres reply_lines_answers ./internal/entry TestReplyLines
+fail sqlite reply_lines_whole ./internal/entry TestReplyLines
+fail postgres reply_lines_whole ./internal/entry TestReplyLines
+fail sqlite reply_lines_fit ./internal/entry TestReplyLinesFitThePage
+fail postgres reply_lines_fit ./internal/entry TestReplyLinesFitThePage

@@ -28,6 +28,8 @@ var (
 		"a config may leave a state that awaits a human with no human-only edge out, so its approval waits are never approved")
 	guardItemsUnverified = guard.Declare("items_unverified",
 		"no_open.items \"unverified\" counts a done item without evidence, or assumed, as closed")
+	guardAskedItems = guard.Declare("asked_items_close",
+		"an approved ticket moves to done while what its approver asked for is open, and drops it, where the workflow's edge names no items")
 	guardNoOpenFindings = guard.Declare("no_open_findings",
 		"open findings of the severities an edge names never stop a move")
 	guardNoOpenQuestions = guard.Declare("no_open_questions",

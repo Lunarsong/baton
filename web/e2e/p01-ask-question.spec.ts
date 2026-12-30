@@ -63,12 +63,12 @@ test('Ask… asks an agent a question, and its answer shows on the ticket @webki
   await expect(page.getByTestId('stream')).toContainText('The shop template, version 3.')
   await expect.poll(async () => (await entries()).find((e) => e.id === q.id)?.state).toBe('answered')
   // At a glance counts it answered; the answer is an item of its own, to
-  // the question, and the question's "1 answer" leads to it (R121b).
+  // the question, and the question's line leads to it (R121b, BAT-78).
   await expect(page.getByTestId('glance-questions')).toContainText('None open · 1 answered')
   const answer = page.locator('[data-testid="entry"][data-type="answer"]')
   await expect(answer).toContainText('The shop template, version 3.')
-  await expect(answer.getByTestId('entry-answer-to')).toContainText('lead’s question of')
-  await page.locator(`[data-entry="${q.id}"]`).getByTestId('entry-answers').click()
+  await expect(answer.getByTestId('entry-replying-to')).toHaveText(/^Answering you: “/)
+  await page.locator(`[data-entry="${q.id}"]`).getByTestId('reply-line').click()
   await expect(answer).toBeFocused()
 })
 

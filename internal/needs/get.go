@@ -83,7 +83,7 @@ var actionSections = []string{api.SectionDecide, api.SectionRatify, api.SectionA
 
 // fyiSources are the Check rows that are FYI's: shown, never counted.
 var fyiSources = map[string]bool{"moot": true, "superseded": true, "overridden": true, "stood": true, "wait_satisfied": true,
-	"item_dropped": true, "not_duplicate": true, api.CheckReply: true, api.CheckMention: true}
+	"item_dropped": true, "not_duplicate": true, api.CheckReply: true, api.CheckMention: true, api.CheckReplied: true}
 
 // replyDays is how far back FYI reads replies on the person's tickets and
 // mentions of the person (D71; R254), not checkDays.
@@ -189,6 +189,13 @@ func needsGet(ctx context.Context, c *core.ReadCmd, in *api.NeedsGetIn) (*api.Ne
 		spaces, err := scopeOf(ctx, q, c.Actor)
 		if err != nil {
 			return err
+		}
+		// Read before the parts, so a busy server never leaves it out: an
+		// open page takes a number that comes back for one that grew.
+		if in.Fields == "counts" {
+			if out.Redactions, out.LastRedaction, err = redactionsIn(ctx, q, spaces); err != nil {
+				return errorf("needs.get: redactions", err)
+			}
 		}
 		if in.Fields == "" {
 			out.Heads = map[string]int64{}
@@ -918,7 +925,7 @@ func checkRows(ctx context.Context, q store.Queryer, c *core.ReadCmd, spaces []s
 	if guardFyiReplyDays.Off() {
 		replies = since.At
 	}
-	mentions, err := entry.MentionRows(ctx, q, human, c.Actor.Handle, ids, replies, words)
+	mentions, err := entry.MentionRows(ctx, q, human, c.Actor.Handle, ids, days, replies, words)
 	// A question their Answer lists, to a role they hold, say, is no
 	// mention as well (BAT-228).
 	mentions = slices.DeleteFunc(mentions, func(r api.CheckRow) bool { return answer[r.Object] })
@@ -936,7 +943,8 @@ func checkRows(ctx context.Context, q store.Queryer, c *core.ReadCmd, spaces []s
 	if err := add(stepMentionRows(ctx, q, human, ids, replies, words)); err != nil {
 		return nil, nil, 0, err
 	}
-	// A mention on a ticket the person filed is shown once, as a mention.
+	// A mention on a ticket the person filed is shown once, as a mention,
+	// and a reply to an entry of theirs as one.
 	mentioned := map[string]bool{}
 	for _, r := range mentions {
 		mentioned[r.ID] = !guardFyiMentionOnce.Off()

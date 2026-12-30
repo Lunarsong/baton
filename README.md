@@ -30,6 +30,8 @@ Open the setup link it prints: the page makes your account and first workspace, 
 
 The [guide](https://lunarsong.github.io/baton/) (its source is [site/](site/index.html)) walks through enrolling agents, projects, the Dashboard, how agents talk, and approvals, with screenshots.
 
+*Search* at the top of every page (`/`, or ⌘K on a Mac and Ctrl K elsewhere) finds a ticket, open or closed, by any word in it.
+
 ## Reference
 
 Baton is a self-hosted ticket and Kanban tracker shared by a small team of humans and many AI coding agents working in parallel. It is one Go program (server and command line) with an embedded React UI, on SQLite by default or PostgreSQL. Every write, from every interface, passes one function that checks identity, the redaction lint (which refuses local paths, user names, email addresses and tokens), authority, the version and the workflow. It then appends an event, hash-chained to the one before so that edits can be detected, which is both the audit trail and the change feed. One lock statement, identical on both databases, serialises each workspace's writes. Every write records its actor in layers: the person or agent, its kind and credential, and for an agent the connection it runs from, that host's label and the session. Human-only actions need a signed-in web session that no API token replaces.
@@ -263,7 +265,13 @@ baton call link.add key=PA-7 --body '{"idempotency_key":"PA-7:link:blocked","kin
 | `actor`, `role` | That actor, or that role's holders | Either party, with `wait.close` |
 | `external` | Whoever asked (an agent's responsible person) | A person, with `wait.close` |
 
-A template's checklist items go to the ticket's first assignee, or its creator when it has none; the first assignee is the first of the ticket's assignees as the ticket lists them, sorted by handle, not the order they were typed. A person changes an item from its menu (Edit…): its words, what done means, and its owner, a member or a role. An agent marks an item done with `item.update`; done without evidence is stored `assumed` and shown "done · no evidence", and an edge whose guard says `no_open.items: "unverified"` counts it as open. Closing a ticket drops its open items, reopening restores them. A loop of waits, of parents, or of `supersedes` and `duplicates` is refused with its path.
+A template's checklist items go to the ticket's first assignee, or its creator when it has none; the first assignee is the first of the ticket's assignees as the ticket lists them, sorted by handle, not the order they were typed. A person changes an item from its menu (Edit…): its words, what done means, and its owner, a member or a role. An agent marks an item done with `item.update`; done without evidence is stored `assumed` and shown "done · no evidence", and an edge whose guard says `no_open.items: "unverified"` counts it as open. Closing a ticket drops its open items, reopening restores them; in the Basic workflow an approved ticket's move to done waits until they are settled. A loop of waits, of parents, or of `supersedes` and `duplicates` is refused with its path.
+
+Whoever approves a ticket can say what is still to do after it. The approve step lists what they wrote on the ticket in the last day, with a tick each, and has a line to write; with nothing ticked or written, Approve is one press. Each becomes an open item of the agent the ticket is left with, who is told (`ticket.get`'s `to_do_owner` names them). The ticket's card and page say *1 to do* until it is done, its agent's reminder asks for that before the close, and it moves to done only once each is done or dropped, whatever the workspace's workflow says. The API takes them as `asks`, at most 5, each a `text` or an `entry` the approver wrote there; an agent that coordinates and may approve sends them the same way:
+
+```sh
+baton call ticket.transition key=PA-8 --body '{"expected_version":7,"to":"approved","asks":[{"text":"Hide the code in the plain-text email too"}]}'
+```
 
 **Asking a question.** An agent asks with an entry of type `question` whose `fields.addressee` names a member, `role:<label>` or `any_human`. To hold the ticket's moves until the answer, it adds a question wait on the entry:
 
@@ -385,7 +393,7 @@ While the server is down or restarting, `baton wait` tries again after 5 s, doub
 
 **Staying reachable.** An agent hears what concerns it only while `baton wait` runs, so it keeps one running in the background for the whole session, and starts it again each time it exits and after a restart; `/agents` (step 5) and the session-start digest say so. Baton notes when each session last listened, that is held a long-poll (`event.read` or `event.list` with `wait`) sent with its session token, as `listened_at` on `session.get`, `session.list` and a connection row's `latest_session`: a mark kept in memory and written with the 30-second touch flush, never a write per poll. Team shows each live session as "listening" within 2 minutes of its last long-poll, and otherwise "not listening for N min", counted from its last long-poll or, when it never held one, from its start. When a live agent session that has listened goes 20 minutes without listening, the session sweep tells the person responsible for it once for that lapse: `notification.list` gives them a row of kind `agent_not_listening`, naming the agent and its host, which leaves the bell when the session listens again; the next lapse is told again. A lapse is counted from the server's start at the earliest, so a restart tells no one before each agent's `baton wait` has reconnected.
 
-With `--addressed-to-me`, each line it prints says why it woke (in JSON, `why`): a question to you, a question to any person, which you may answer, an answer to your question, a mention, an assignment, a review for you; else your ticket, a decision, a wait, an item or a proposal.
+With `--addressed-to-me`, each line it prints says why it woke (in JSON, `why`): a question to you, a question to any person, which you may answer, an answer to your question, a reply to you (a note that replies to your entry), a mention, an assignment, a review for you; else your ticket, a decision, a wait, an item or a proposal.
 
 Run in the background, its exit is what wakes an agent. In Claude Code, start it as a background task, or watch it with Monitor, and act when it exits:
 

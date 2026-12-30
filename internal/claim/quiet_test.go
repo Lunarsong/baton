@@ -296,7 +296,7 @@ func TestReturnBusy(t *testing.T) {
 		busy := false
 		w := apitest.New(t, engine, apitest.WithHooks(&core.Hooks{WriteTimeout: func(op string) time.Duration {
 			if busy && op == "claim.reap" {
-				return time.Nanosecond
+				return -1 // over before it starts, however fast the write
 			}
 			return 0
 		}}))

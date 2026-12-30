@@ -19,6 +19,7 @@ import { cx } from '../../lib/cx'
 import { approvalWords, changeBadge, compareWords, madeWords, markedParts, noteWords, pickPair, restoreWords, sessionWords, togglePick, unchangedWords, withoutHeading, type DocSectionChange, type DocVersionRow, type WordPart } from '../../lib/docHistory'
 import { changedWords, docHref, mayWriteDocs } from '../../lib/docs'
 import { useNow, usePhone } from '../../lib/hooks'
+import { useOnRedaction } from '../../lib/redacted'
 import { newKey } from '../../lib/useSubmit'
 import { useSession } from '../../session'
 import { Alert } from '../../ui/Alert'
@@ -99,9 +100,13 @@ export function DocHistoryPage() {
       setShown({ pair: p, diff: d.diff ?? [], more: d.sections_more ?? 0, fix: d.truncated ? d.fix : undefined, outline: o.outline ?? [] })
       setCmp({})
     } catch (e) {
+      setShown(undefined)
       setCmp({ err: e })
     }
   }
+  useOnRedaction(() => {
+    if (shown) void compare(shown.pair)
+  })
 
   // The page opens on the two newest versions compared, as the design draws it.
   useEffect(() => {

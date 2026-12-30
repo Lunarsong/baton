@@ -268,6 +268,10 @@ type EventIn struct {
 	// narrows what a party may read, never grants a read. Only a
 	// workspace's events carry one.
 	Audience []string
+	// Unaddressed names the tickets for whoever reads their events, and
+	// tells no one: no AudienceFunc adds a party, so the event wakes neither
+	// a ticket's assignees nor its holder.
+	Unaddressed bool
 }
 
 // Reply is a command's response.
@@ -342,7 +346,8 @@ func (c *Config) defaults() {
 // interleaving. Each receives the operation's name.
 type Hooks struct {
 	// WriteTimeout gives an operation its own write time-out in place of
-	// Config.WriteTimeout; zero keeps the configured one. The soak gives its
+	// Config.WriteTimeout; zero keeps the configured one, and with one below
+	// zero the time is over before the write starts. The soak gives its
 	// timed remap at the cap a longer one than its other writes (R189).
 	WriteTimeout func(op string) time.Duration
 

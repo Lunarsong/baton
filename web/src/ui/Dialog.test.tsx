@@ -5,6 +5,7 @@
 import { act, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import { afterEach, beforeAll, describe, expect, it } from 'vitest'
+import { hasDraft, shellAsks, useDraft } from '../lib/drafts'
 import { Dialog } from './Dialog'
 
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
@@ -87,5 +88,53 @@ describe('Dialog: focus back to its opener (ui_dialog_pressed_opener)', () => {
     act(() => opener.click())
     press(cancel())
     expect(document.activeElement).toBe(document.getElementById('main'))
+  })
+
+  it('a dirty dialog holds a draft, so a link, Back or a reload asks; a clean or a closed one holds none', () => {
+    const host = document.createElement('div')
+    document.body.append(host)
+    const root = createRoot(host)
+    cleanup.push(() => (act(() => root.unmount()), host.remove()))
+    const show = (dirty?: boolean) => act(() => root.render(dirty === undefined ? null : <Dialog title="Send back?" onClose={() => {}} dirty={dirty}>{null}</Dialog>))
+    show(false)
+    expect(hasDraft()).toBe(false)
+    show(true)
+    expect(hasDraft()).toBe(true)
+    show(false)
+    expect(hasDraft()).toBe(false)
+    show(true)
+    show()
+    expect(hasDraft()).toBe(false)
+  })
+
+  it('holds the text of an editor in it: Cancel asks, the shell’s ask takes the place of its own, and its Discard lets go before it closes', () => {
+    let atClose: boolean | undefined
+    function Reason() {
+      const [text, setText] = useState('')
+      useDraft(text !== '')
+      return <button type="button" data-testid="type" onClick={() => setText('Half a reason')} />
+    }
+    const host = document.createElement('div')
+    document.body.append(host)
+    const root = createRoot(host)
+    cleanup.push(() => (act(() => root.unmount()), host.remove()))
+    act(() =>
+      root.render(
+        <Dialog title="Send back?" onClose={() => (atClose = hasDraft())} footer={<button type="button" data-testid="no" data-dialog-cancel />}>
+          <Reason />
+        </Dialog>,
+      ),
+    )
+    const press = (id: string) => act(() => host.querySelector<HTMLElement>(`[data-testid="${id}"]`)!.click())
+    const own = () => host.querySelector('[data-testid="dialog-discard"]')
+    press('type')
+    expect(hasDraft()).toBe(true)
+    press('no')
+    expect(own()).not.toBeNull()
+    act(() => shellAsks())
+    expect(own()).toBeNull()
+    press('no')
+    press('dialog-discard-confirm')
+    expect(atClose).toBe(false)
   })
 })

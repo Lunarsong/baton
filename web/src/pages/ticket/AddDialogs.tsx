@@ -4,12 +4,13 @@
 // refused in the kit's danger notice with its path and the fix, and nothing
 // is stored (I21). Blocks and is blocked by add a wait, which shows under
 // Waits; is a child of and is the parent of set a parent (R149).
-import { useId, useState, type FormEvent } from 'react'
+import { useEffect, useId, useRef, useState, type FormEvent } from 'react'
 import { api, call } from '../../api/client'
 import { needsKeys } from '../../api/queries'
 import type { CurrentView, MemberView } from '../../api/types'
 import { invalidate, useApi } from '../../api/useApi'
 import { ProblemNotice } from '../../components/ProblemNotice'
+import { RedactedUnder } from '../../components/RedactedUnder'
 import { plural } from '../../lib/format'
 import { plainText } from '../../lib/markdown'
 import { useIdemKey, useSubmit } from '../../lib/useSubmit'
@@ -103,7 +104,7 @@ export function AddWaitDialog({ ticket, members, me, cur, onDone, onClose }: { t
     <Dialog
       title="Add a wait"
       onClose={onClose}
-      dirty={!!(target || reason || ref || event)}
+      dirty={!!(target || reason || ref || event) && !submit.busy}
       testid="add-wait"
       footer={
         <>
@@ -195,7 +196,7 @@ export function AddItemDialog({ ticket, members, me, onDone, onClose }: { ticket
     <Dialog
       title="Add an item"
       onClose={onClose}
-      dirty={!!(text || doneWhen)}
+      dirty={!!(text || doneWhen) && !submit.busy}
       testid="add-item"
       footer={
         <>
@@ -269,6 +270,17 @@ export function EditItemDialog({ ticket, id, members, me, step, onDone, onClose 
   const [doneWhen, setDoneWhen] = useState<string>()
   const [detail, setDetail] = useState<string>()
   const [checked, setChecked] = useState(false)
+  // The item read again at the same version with other words was redacted:
+  // what the person has not changed follows it, and the rest is theirs.
+  const began = useRef(it)
+  const [redacted, setRedacted] = useState(false)
+  useEffect(() => {
+    const was = began.current
+    began.current = it
+    if (!it || it.version !== was?.version) return
+    if ((text !== undefined && it.text !== was.text) || (doneWhen !== undefined && it.done_when !== was.done_when) || (detail !== undefined && it.detail !== was.detail)) setRedacted(true)
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- only a read that arrives does this, never what is typed
+  }, [it])
   const shownText = text ?? it?.text ?? ''
   const shownDetail = detail ?? it?.detail ?? ''
   const over = detailOver(shownDetail)
@@ -304,7 +316,7 @@ export function EditItemDialog({ ticket, id, members, me, step, onDone, onClose 
     <Dialog
       title={step ? 'Edit the step' : 'Edit the item'}
       onClose={onClose}
-      dirty={Object.keys(changes).length > 0}
+      dirty={Object.keys(changes).length > 0 && !submit.busy}
       testid="edit-item"
       footer={
         <>
@@ -351,6 +363,7 @@ export function EditItemDialog({ ticket, id, members, me, step, onDone, onClose 
             />
           </Disclosure>
         )}
+        <RedactedUnder told={redacted} />
       </form>
     </Dialog>
   )
@@ -399,7 +412,7 @@ export function AddLinkDialog({ ticket, onDone, onClose }: { ticket: string; onD
     <Dialog
       title="Add a link"
       onClose={onClose}
-      dirty={!!(target || url)}
+      dirty={!!(target || url) && !submit.busy}
       testid="add-link"
       footer={
         <>

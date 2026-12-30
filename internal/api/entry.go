@@ -90,8 +90,9 @@ type EntryFields struct {
 	// HandoffFields are a hand-off's.
 	HandoffFields
 	// Target is the entry a correction corrects (any of the ticket's but a
-	// decision) or an answer answers (a question of the ticket).
-	Target string `json:"target,omitempty" lint:"identifier" pattern:"^e_[0-9A-HJKMNP-TV-Z]{26}$" doc:"Correction and answer: the entry corrected, or the question answered" example:"e_01JA6Z3E4M7Q8R2S5T6V7W8X9Y"`
+	// decision), an answer answers (a question of the ticket) or a note
+	// replies to (any of the ticket's, BAT-78).
+	Target string `json:"target,omitempty" lint:"identifier" pattern:"^e_[0-9A-HJKMNP-TV-Z]{26}$" doc:"Correction and answer: the entry corrected, or the question answered. Note: the entry it replies to, any of the ticket, whose writer is told; send it whenever a note answers what someone wrote. A reply wakes whoever wrote the entry: none is owed for thanks, or to say it was read" example:"e_01JA6Z3E4M7Q8R2S5T6V7W8X9Y"`
 	// Addressee is whom a question asks: a member's handle, role:<label>,
 	// or any_human.
 	Addressee string `json:"addressee,omitempty" lint:"text" pattern:"^([a-z0-9][a-z0-9._-]{0,39}|role:[A-Za-z0-9][A-Za-z0-9._-]{0,39}|any_human)$" doc:"Question: a member's handle, role:<label>, or any_human" example:"lead"`
@@ -176,7 +177,7 @@ type EntryRow struct {
 	Severity    string `json:"severity,omitempty" doc:"A finding's severity" example:"blocker"`
 	At          string `json:"at,omitempty" doc:"Where a finding is, cut to 40 bytes" example:"checkout/totals.go:88"`
 	EvidenceKey string `json:"evidence_key,omitempty" doc:"An evidence entry's key, cut to 40 bytes" example:"checkout-runs"`
-	Target      string `json:"target,omitempty" doc:"The entry a correction or answer points at"`
+	Target      string `json:"target,omitempty" doc:"The entry a correction or answer points at, or a note replies to"`
 	Addressee   string `json:"addressee,omitempty" doc:"A question's addressee, cut to 20 bytes" example:"lead"`
 	SortSteps   bool   `json:"sort_steps,omitempty" doc:"A question asking an agent to put the project's tickets that are on no step where they belong"`
 	// Decision is a decision entry's decision key (slice 2b).
@@ -192,6 +193,10 @@ type EntryRow struct {
 	// Joined says an uncut row's excerpt sets lines of its text on one
 	// line; a cut row says Truncated instead.
 	Joined bool `json:"joined,omitempty" doc:"The excerpt, not cut, sets lines of the text on one line; entry.get returns them as written"`
+	// Redacted says a redaction took out words the entry was written with,
+	// in its text, fields or evidence, or a file it cites: its version stays
+	// as it was, so this is how one who read it whole learns to read it again.
+	Redacted bool `json:"redacted,omitempty" doc:"Words of its text, fields or evidence, or a file it cites, were redacted, which leaves its version as it was: if you keep the entry from an earlier read, read it again"`
 }
 
 // EntryView is one entry, whole.
@@ -222,9 +227,10 @@ type EntryView struct {
 	// author's identity as at write time (I4).
 	Created Changed  `json:"created"`
 	Closed  *Changed `json:"closed,omitempty" doc:"When and by whom it left its current or open state"`
-	// Corrections and Answers are the entries pointing at it.
+	// Corrections, Answers and Replies are the entries pointing at it.
 	Corrections []string `json:"corrections" doc:"Corrections of this entry, oldest first"`
 	Answers     []string `json:"answers" doc:"Answers to this question, oldest first"`
+	Replies     []string `json:"replies" doc:"Notes that reply to this entry, oldest first"`
 	// Moves are the moves its state allows, and who may make each.
 	Moves []EntryMove `json:"moves"`
 	// Refs are the attachments its body and evidence cite, as
@@ -293,7 +299,7 @@ type EntryAppendOut struct {
 	// question and how to answer it (R209); bare_attachment names the
 	// attachment ids its body writes bare, with the line that cites the
 	// first (R223.2).
-	Warnings []problem.Violation `json:"warnings,omitempty" doc:"What was kept but is worth a look: question_open, for an agent's note where a question to it is open, names the question and how to answer it; wait_open, for an agent's entry sent without satisfies on a ticket with an open wait on it or on the role it acts as, names those waits and why, the satisfies to send with the result, and the wait.close that closes each now; bare_attachment names the attachment ids the body writes bare, each file of the workspace shown as a small chip and an id of no file as text, with the line that cites the first picture; unknown_mention names the body's @handles that name no member of the workspace, which stay text; choices_as_question, on body, for an agent's question that offers a person choices, gives the decision.raise that asks it in Decide and the call that withdraws the question; working_unheld, for an agent's note or hand-off on a backlog or ready ticket it holds no claim on, says to claim it if it is working on it (none for a reply to others: an answer, a correction, a note that mentions or asks someone or sits under another's open question, or an entry of someone a wait on the ticket is on or that satisfies one; none for the agent's lone first write in the ticket's first hour, nor on a ticket it filed that no one has claimed); done_unmoved, for an agent's note or hand-off that says the work is done on a ticket not yet in review, names the move to review. These two ride outside the reply budget"`
+	Warnings []problem.Violation `json:"warnings,omitempty" doc:"What was kept but is worth a look: question_open, for an agent's note where a question to it is open, names the question and how to answer it; wait_open, for an agent's entry sent without satisfies on a ticket with an open wait on it or on the role it acts as, names those waits and why, the satisfies to send with the result, and the wait.close that closes each now; bare_attachment names the attachment ids the body writes bare, each file of the workspace shown as a small chip and an id of no file as text, with the line that cites the first picture; unknown_mention names the body's @handles that name no member of the workspace, which stay text; choices_as_question, on body, for an agent's question that offers a person choices, gives the decision.raise that asks it in Decide and the call that withdraws the question; working_unheld, for an agent's note or hand-off on a backlog or ready ticket it holds no claim on, says to claim it if it is working on it (none for a reply to others: an answer, a correction, a note that replies to, mentions or asks someone or sits under another's open question, or an entry of someone a wait on the ticket is on or that satisfies one; none for the agent's lone first write in the ticket's first hour, nor on a ticket it filed that no one has claimed); done_unmoved, for an agent's note or hand-off that says the work is done on a ticket not yet in review, names the move to review. These two ride outside the reply budget"`
 	// RelatedOpen lists, for a hand-off, the open tickets the work may
 	// also resolve (find-step plan, section 6).
 	RelatedOpen *RelatedOpen `json:"related_open,omitempty" doc:"For a hand-off: open tickets this work may also resolve, at most 3 and a count; link one fixed-by or relates-to, or dismiss it with similar.dismiss"`
@@ -327,8 +333,38 @@ type EntryListIn struct {
 	EvidenceKey string `query:"evidence_key" maxLength:"128" pattern:"^[A-Za-z0-9._:-]{1,128}$" doc:"Only evidence of this key"`
 	Since       string `query:"since" pattern:"^e_[0-9A-HJKMNP-TV-Z]{26}$" doc:"Only entries written after this entry of the ticket, such as those that may mark a question answered" example:"e_01JA6Z3E4M7Q8R2S5T6V7W8X9Y"`
 	SortSteps   bool   `query:"sort_steps" doc:"Only questions marked fields.sort_steps"`
+	RepliesTo   string `query:"replies_to" pattern:"^e_[0-9A-HJKMNP-TV-Z]{26}$" doc:"Only replies to this entry of the ticket: its answers, and the notes whose fields.target names it" example:"e_01JA6Z3E4M7Q8R2S5T6V7W8X9Y"`
+	Replies     bool   `query:"replies" doc:"Also give, for the page's entries, their newest replies on a line each (replies), and the entries that the page's own replies answer (answering); a page then holds fewer rows in its 8 KB"`
 	Cursor      string `query:"cursor" maxLength:"512" doc:"The next_cursor of the previous page"`
 	Limit       int    `query:"limit" minimum:"1" maximum:"200" default:"20" doc:"At most this many rows; a page also stops at 8 KB, keeping at least one row, and then carries next_cursor"`
+}
+
+// ReplyLinesMax is how many of an entry's replies entry.list gives a line,
+// the newest.
+const ReplyLinesMax = 3
+
+// EntryLine is a reply, or the entry a reply answers, on one line: who
+// wrote it, its first words and when.
+type EntryLine struct {
+	ID         string `json:"id" example:"e_01JA6Z3E4M7Q8R2S5T6V7W8X9Y"`
+	Type       string `json:"type" example:"note"`
+	State      string `json:"state" example:"current"`
+	Seq        int64  `json:"seq" doc:"The event that appended it"`
+	CreatedAt  int64  `json:"created_at" doc:"When it was appended, in UTC milliseconds"`
+	Author     string `json:"author" doc:"Its author's handle" example:"impl-1"`
+	AuthorKind string `json:"author_kind" enum:"human,agent,system"`
+	Excerpt    string `json:"excerpt,omitempty" doc:"Its first words, as an entry's row has them, cut at the end of a word; absent when it is withdrawn or redacted" example:"Reproduced with order 1048: the export keeps one refund for each order."`
+	Truncated  bool   `json:"truncated,omitempty" doc:"The excerpt is cut"`
+	Redacted   bool   `json:"redacted,omitempty" doc:"Its text is redacted"`
+	Corrected  bool   `json:"corrected,omitempty" doc:"A correction took its place; the excerpt is what it said before"`
+}
+
+// EntryReplies are an entry's replies in brief: how many there are, and the
+// newest of them.
+type EntryReplies struct {
+	Entry string      `json:"entry" doc:"The entry they reply to" example:"e_01JA6Z3E4M7Q8R2S5T6V7W8X9Y"`
+	Total int         `json:"total" doc:"How many replies it has, withdrawn ones too"`
+	Lines []EntryLine `json:"lines" doc:"The newest of them, at most 3, oldest first; replies_to lists them all"`
 }
 
 // EntryListOut is one page: up to limit rows or 8 KB, whichever comes
@@ -342,6 +378,11 @@ type EntryListOut struct {
 	// Refs are the attachments the page's excerpts and evidence cite, and
 	// those whose ids the excerpts write bare (R223.2).
 	Refs []AttachmentInfo `json:"refs,omitempty" doc:"The attachments the page's entries cite, or name by a bare id"`
+	// Replies and Answering come with replies=true: the replies to the
+	// page's entries, and what its own replies answer, whichever page
+	// those are on and whatever the filters leave out.
+	Replies   []EntryReplies `json:"replies,omitempty" doc:"With replies=true: each of the page's entries that has replies, with the newest of them"`
+	Answering []EntryLine    `json:"answering,omitempty" doc:"With replies=true: each entry that a reply on the page answers"`
 }
 
 // entry.get
@@ -352,8 +393,8 @@ type EntryGetIn struct {
 	ID  string `path:"id" pattern:"^e_[0-9A-HJKMNP-TV-Z]{26}$" doc:"The entry's id" example:"e_01JA6Z3E4M7Q8R2S5T6V7W8X9Y"`
 }
 
-// EntryGetOut is the entry, whole: with why it collapsed, the corrections
-// and answers pointing at it, and who may move it.
+// EntryGetOut is the entry, whole: with why it collapsed, the corrections,
+// answers and replies pointing at it, and who may move it.
 type EntryGetOut struct {
 	Entry   EntryView `json:"entry"`
 	AsOfSeq int64     `json:"as_of_seq" doc:"The workspace's sequence number the read saw"`
@@ -381,7 +422,7 @@ type EntrySetStateBody struct {
 	Resolution      *Resolution `json:"resolution,omitempty" doc:"To resolved: what resolved the finding"`
 	Reason          string      `json:"reason,omitempty" lint:"text" maxLength:"200" doc:"To declined: why; to withdrawn, optionally; at most 200 characters"`
 	SupersededBy    string      `json:"superseded_by,omitempty" lint:"identifier" pattern:"^e_[0-9A-HJKMNP-TV-Z]{26}$" doc:"To superseded: the newer entry of the ticket that supersedes it" example:"e_01JA6Z3E4M7Q8R2S5T6V7W8X9Y"`
-	Answer          string      `json:"answer,omitempty" lint:"identifier" pattern:"^e_[0-9A-HJKMNP-TV-Z]{26}$" doc:"To answered: the entry that answered the question, any entry of the ticket written since it by anyone but its asker" example:"e_01JA6Z3E4M7Q8R2S5T6V7W8X9Y"`
+	Answer          string      `json:"answer,omitempty" lint:"identifier" pattern:"^e_[0-9A-HJKMNP-TV-Z]{26}$" doc:"To answered: the entry that answered the question, any entry of the ticket written since it by anyone but its asker, and for an agent's question that names no one by another session of that agent" example:"e_01JA6Z3E4M7Q8R2S5T6V7W8X9Y"`
 }
 
 // EntrySetStateOut acknowledges the move (at most 200 bytes).

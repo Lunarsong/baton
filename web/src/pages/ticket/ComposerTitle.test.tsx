@@ -52,9 +52,12 @@ function titleOf(start: ComposerStart): string {
   return host.querySelector('dialog h2')?.textContent ?? ''
 }
 
+const ANSWER = { id: 'e_a1', type: 'answer', author: 'impl-2', excerpt: 'All of October.' }
+
 it('names the answerer when Reply opens it, and keeps its own title opened any other way', () => {
-  expect(titleOf(replyStart('impl-2'))).toBe('Reply to impl-2 on PA-7')
-  expect(titleOf(replyStart(''))).toBe('Add an entry to PA-7')
+  expect(titleOf(replyStart(ANSWER))).toBe('Reply to impl-2 on PA-7')
+  expect(titleOf(replyStart(undefined, 'impl-2'))).toBe('Reply to impl-2 on PA-7')
+  expect(titleOf(replyStart(undefined))).toBe('Add an entry to PA-7')
   expect(titleOf({ type: 'handoff', moveTo: 'in-review' })).toBe('Add an entry to PA-7')
   expect(titleOf({ type: 'note' })).toBe('Add an entry to PA-7')
   expect(titleOf({ type: 'answer', target: { id: 'e_q1', type: 'question', number: '1', author: 'impl-2', excerpt: 'Which month?' } })).toBe('Reply to the question')

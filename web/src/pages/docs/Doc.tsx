@@ -44,6 +44,7 @@ import { MarkdownEditor } from '../../ui/MarkdownEditor'
 import { useMentionable } from '../../lib/useMentionable'
 import { noteUnknownMentions } from '../../lib/mentions'
 import { useIdemKey, useSubmit } from '../../lib/useSubmit'
+import { hasDraft, leaveThen, useDraft } from '../../lib/drafts'
 import { useToast } from '../../ui/Toast'
 import { AgentTag, Avatar } from '../../ui/Who'
 import s from './Doc.module.css'
@@ -227,7 +228,8 @@ export function DocPage() {
   }, [loaded])
 
   const head = { title: doc.data?.head.title ?? 'Document', titleClassName: s.dTitle, docTitle: `${doc.data?.head.title ?? key} · Docs · ${wsLabel}`, testid: 'doc-page', wide: true, crumbs: [{ label: wsLabel, to: `/w/${ws}/board` }, { label: 'Docs', to: `/w/${ws}/docs` }, { label: doc.data?.head.title ?? key }] }
-  if (doc.error) return <Page {...head}><ErrorState error={doc.error} what="the document" onRetry={() => void doc.reload()} /></Page>
+  // Refused as it is read again, it keeps the section being written, its save under way too, and a comment being typed.
+  if (doc.error && !(doc.data && (editing || hasDraft()))) return <Page {...head}><ErrorState error={doc.error} what="the document" onRetry={() => void doc.reload()} /></Page>
   if (!doc.data) return <Page {...head}><Skeleton what="the document" kind="rows" rows={6} /></Page>
 
   const { head: d, sections } = doc.data
@@ -328,7 +330,7 @@ export function DocPage() {
   }
   // Edit the whole text leaves the page, so a section being written with changes asks first too.
   const wholeHref = `/w/${ws}/docs/${key}/edit`
-  const toWhole = () => (editing && draft?.changed ? setSwitchTo({ kind: 'whole' }) : navigate(wholeHref))
+  const toWhole = () => (editing && draft?.changed ? setSwitchTo({ kind: 'whole' }) : leaveThen(() => navigate(wholeHref)))
   const editor = {
     ws,
     doc: key,
@@ -899,7 +901,7 @@ function AskUpdate({ x, talk, onClose, onAsked }: { x: DocSection; talk: Talk; o
       title="Ask for an update to 1 section"
       onClose={onClose}
       testid="doc-ask"
-      dirty={note.trim() !== ''}
+      dirty={note.trim() !== '' && !busy}
       footer={
         <>
           <Button onClick={onClose}>Cancel</Button>
@@ -944,12 +946,13 @@ function ThreadView({ t, section, talk, onFold, foldable, panel, current, onPick
   // Resolve and Reopen leave a thread in place with the other button: focus moves to it.
   const keep = (ok: boolean) => ok && foot.current?.querySelector<HTMLElement>('button:last-of-type')?.focus()
   const idem = useIdemKey()
-  const { run: send } = useSubmit(async () => {
+  const { run: send, busy: sending } = useSubmit(async () => {
     await talk.act('Replying', () => idem.send(talk.key, { section, body: text, reply_to: t.root.id }, (body) => call(() => api.POST('/v1/workspaces/{ws}/docs/{doc}/comments', { params: { path: { ws: talk.ws, doc: talk.key } }, body }))), () => {
       setText('')
       setReplying(false)
     })
   })
+  useDraft(replying && text.trim() !== '' && !sending)
   return (
     // In All comments a click on the thread, not on its controls, chooses it;
     // its section's line above is the same choice from the keyboard.
@@ -1035,9 +1038,10 @@ function NewComment({ section, talk, onDone }: { section: string; talk: Talk; on
   // "@" offers the workspace's members, people and agents, as the ticket's composer does (R376).
   const offered = useMentionable(talk.ws)
   const idem = useIdemKey()
-  const { run: send } = useSubmit(async () => {
+  const { run: send, busy: sending } = useSubmit(async () => {
     await talk.act('Commenting', () => idem.send(talk.key, { section, body: text }, (body) => call(() => api.POST('/v1/workspaces/{ws}/docs/{doc}/comments', { params: { path: { ws: talk.ws, doc: talk.key } }, body }))), onDone)
   })
+  useDraft(text.trim() !== '' && !sending)
   return (
     <div className={s.thread} data-testid="doc-new-comment">
       <MarkdownEditor

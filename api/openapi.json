@@ -2915,6 +2915,11 @@
             "description": "With truncated: the title is whole, and what was cut is something else",
             "type": "boolean"
           },
+          "to_do": {
+            "description": "On a ticket that was approved and is not closed: its open items, what is still to do before it is closed",
+            "format": "int64",
+            "type": "integer"
+          },
           "truncated": {
             "description": "Something was cut or left out to fit; ticket.get returns the ticket whole",
             "type": "boolean"
@@ -3271,6 +3276,7 @@
               "not_duplicate",
               "reply",
               "mention",
+              "replied",
               "answered",
               "delegated",
               "ratified",
@@ -3350,6 +3356,11 @@
               "A print view for invoices"
             ],
             "type": "string"
+          },
+          "to_do": {
+            "description": "For behind, on approved_unmoved: the ticket's open items, what is still to do before it is closed",
+            "format": "int64",
+            "type": "integer"
           },
           "truncated": {
             "type": "boolean"
@@ -8400,6 +8411,10 @@
           "reclassified_to": {
             "type": "string"
           },
+          "redacted": {
+            "description": "Words of it, or of an answer to it, were redacted, which leaves its version as it was: if you keep the decision from an earlier read, read it again",
+            "type": "boolean"
+          },
           "shared_by": {
             "description": "With waiting_for lean: who asks the caller's view, by handle",
             "examples": [
@@ -12136,7 +12151,7 @@
             "description": "The waits it closed, named in satisfies: their count, and as many ids as the reply has room for, at most 5"
           },
           "warnings": {
-            "description": "What was kept but is worth a look: question_open, for an agent's note where a question to it is open, names the question and how to answer it; wait_open, for an agent's entry sent without satisfies on a ticket with an open wait on it or on the role it acts as, names those waits and why, the satisfies to send with the result, and the wait.close that closes each now; bare_attachment names the attachment ids the body writes bare, each file of the workspace shown as a small chip and an id of no file as text, with the line that cites the first picture; unknown_mention names the body's @handles that name no member of the workspace, which stay text; choices_as_question, on body, for an agent's question that offers a person choices, gives the decision.raise that asks it in Decide and the call that withdraws the question; working_unheld, for an agent's note or hand-off on a backlog or ready ticket it holds no claim on, says to claim it if it is working on it (none for a reply to others: an answer, a correction, a note that mentions or asks someone or sits under another's open question, or an entry of someone a wait on the ticket is on or that satisfies one; none for the agent's lone first write in the ticket's first hour, nor on a ticket it filed that no one has claimed); done_unmoved, for an agent's note or hand-off that says the work is done on a ticket not yet in review, names the move to review. These two ride outside the reply budget",
+            "description": "What was kept but is worth a look: question_open, for an agent's note where a question to it is open, names the question and how to answer it; wait_open, for an agent's entry sent without satisfies on a ticket with an open wait on it or on the role it acts as, names those waits and why, the satisfies to send with the result, and the wait.close that closes each now; bare_attachment names the attachment ids the body writes bare, each file of the workspace shown as a small chip and an id of no file as text, with the line that cites the first picture; unknown_mention names the body's @handles that name no member of the workspace, which stay text; choices_as_question, on body, for an agent's question that offers a person choices, gives the decision.raise that asks it in Decide and the call that withdraws the question; working_unheld, for an agent's note or hand-off on a backlog or ready ticket it holds no claim on, says to claim it if it is working on it (none for a reply to others: an answer, a correction, a note that replies to, mentions or asks someone or sits under another's open question, or an entry of someone a wait on the ticket is on or that satisfies one; none for the agent's lone first write in the ticket's first hour, nor on a ticket it filed that no one has claimed); done_unmoved, for an agent's note or hand-off that says the work is done on a ticket not yet in review, names the move to review. These two ride outside the reply budget",
             "items": {
               "$ref": "#/components/schemas/Violation"
             },
@@ -12306,7 +12321,7 @@
             "type": "string"
           },
           "target": {
-            "description": "Correction and answer: the entry corrected, or the question answered",
+            "description": "Correction and answer: the entry corrected, or the question answered. Note: the entry it replies to, any of the ticket, whose writer is told; send it whenever a note answers what someone wrote. A reply wakes whoever wrote the entry: none is owed for thanks, or to say it was read",
             "examples": [
               "e_01JA6Z3E4M7Q8R2S5T6V7W8X9Y"
             ],
@@ -12338,9 +12353,96 @@
         ],
         "type": "object"
       },
+      "EntryLine": {
+        "additionalProperties": false,
+        "properties": {
+          "author": {
+            "description": "Its author's handle",
+            "examples": [
+              "impl-1"
+            ],
+            "type": "string"
+          },
+          "author_kind": {
+            "enum": [
+              "human",
+              "agent",
+              "system"
+            ],
+            "type": "string"
+          },
+          "corrected": {
+            "description": "A correction took its place; the excerpt is what it said before",
+            "type": "boolean"
+          },
+          "created_at": {
+            "description": "When it was appended, in UTC milliseconds",
+            "format": "int64",
+            "type": "integer"
+          },
+          "excerpt": {
+            "description": "Its first words, as an entry's row has them, cut at the end of a word; absent when it is withdrawn or redacted",
+            "examples": [
+              "Reproduced with order 1048: the export keeps one refund for each order."
+            ],
+            "type": "string"
+          },
+          "id": {
+            "examples": [
+              "e_01JA6Z3E4M7Q8R2S5T6V7W8X9Y"
+            ],
+            "type": "string"
+          },
+          "redacted": {
+            "description": "Its text is redacted",
+            "type": "boolean"
+          },
+          "seq": {
+            "description": "The event that appended it",
+            "format": "int64",
+            "type": "integer"
+          },
+          "state": {
+            "examples": [
+              "current"
+            ],
+            "type": "string"
+          },
+          "truncated": {
+            "description": "The excerpt is cut",
+            "type": "boolean"
+          },
+          "type": {
+            "examples": [
+              "note"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "type",
+          "state",
+          "seq",
+          "created_at",
+          "author",
+          "author_kind"
+        ],
+        "type": "object"
+      },
       "EntryListOut": {
         "additionalProperties": false,
         "properties": {
+          "answering": {
+            "description": "With replies=true: each entry that a reply on the page answers",
+            "items": {
+              "$ref": "#/components/schemas/EntryLine"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
           "as_of_seq": {
             "description": "The workspace's sequence number the read saw",
             "format": "int64",
@@ -12363,6 +12465,16 @@
             "description": "The attachments the page's entries cite, or name by a bare id",
             "items": {
               "$ref": "#/components/schemas/AttachmentInfo"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "replies": {
+            "description": "With replies=true: each of the page's entries that has replies, with the newest of them",
+            "items": {
+              "$ref": "#/components/schemas/EntryReplies"
             },
             "type": [
               "array",
@@ -12491,6 +12603,39 @@
         ],
         "type": "object"
       },
+      "EntryReplies": {
+        "additionalProperties": false,
+        "properties": {
+          "entry": {
+            "description": "The entry they reply to",
+            "examples": [
+              "e_01JA6Z3E4M7Q8R2S5T6V7W8X9Y"
+            ],
+            "type": "string"
+          },
+          "lines": {
+            "description": "The newest of them, at most 3, oldest first; replies_to lists them all",
+            "items": {
+              "$ref": "#/components/schemas/EntryLine"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "total": {
+            "description": "How many replies it has, withdrawn ones too",
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "entry",
+          "total",
+          "lines"
+        ],
+        "type": "object"
+      },
       "EntryRow": {
         "additionalProperties": false,
         "properties": {
@@ -12571,6 +12716,10 @@
             ],
             "type": "string"
           },
+          "redacted": {
+            "description": "Words of its text, fields or evidence, or a file it cites, were redacted, which leaves its version as it was: if you keep the entry from an earlier read, read it again",
+            "type": "boolean"
+          },
           "seq": {
             "description": "The event that appended it",
             "format": "int64",
@@ -12594,7 +12743,7 @@
             "type": "string"
           },
           "target": {
-            "description": "The entry a correction or answer points at",
+            "description": "The entry a correction or answer points at, or a note replies to",
             "type": "string"
           },
           "truncated": {
@@ -12640,7 +12789,7 @@
         "additionalProperties": false,
         "properties": {
           "answer": {
-            "description": "To answered: the entry that answered the question, any entry of the ticket written since it by anyone but its asker",
+            "description": "To answered: the entry that answered the question, any entry of the ticket written since it by anyone but its asker, and for an agent's question that names no one by another session of that agent",
             "examples": [
               "e_01JA6Z3E4M7Q8R2S5T6V7W8X9Y"
             ],
@@ -12811,6 +12960,16 @@
               "null"
             ]
           },
+          "replies": {
+            "description": "Notes that reply to this entry, oldest first",
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
           "resolution": {
             "$ref": "#/components/schemas/Resolution"
           },
@@ -12863,6 +13022,7 @@
           "created",
           "corrections",
           "answers",
+          "replies",
           "moves"
         ],
         "type": "object"
@@ -12927,7 +13087,7 @@
             "type": "integer"
           },
           "why": {
-            "description": "With addressed_to=me, why the event concerns the caller: a question to you, a question to any person, which you may answer (a coordinator that answers for people), an answer (to your question), a mention, an assignment, a review for you (a ticket that entered review and waits on you), passed to you (an item an agent did not pick up in time, sent on to you, its person), not picked up (your item, or one you asked, that its agent did not pick up in time), your claim on a ticket lapsed (with where the ticket is and what to do); else your ticket, a decision, a wait, an item or a proposal",
+            "description": "With addressed_to=me, why the event concerns the caller: a question to you, a question to any person, which you may answer (a coordinator that answers for people), an answer (to your question), a reply to you (a note that replies to your entry), a mention, an assignment, a review for you (a ticket that entered review and waits on you), passed to you (an item an agent did not pick up in time, sent on to you, its person), not picked up (your item, or one you asked, that its agent did not pick up in time), your claim on a ticket lapsed (with where the ticket is and what to do); else your ticket, a decision, a wait, an item or a proposal",
             "examples": [
               "a mention"
             ],
@@ -18250,6 +18410,13 @@
             "format": "int64",
             "type": "integer"
           },
+          "last_redaction": {
+            "description": "With fields=counts: the newest of those redactions, by its id, which its redaction.applied event has as object: had you that event, you know of it already. A later redaction's id sorts after an earlier one's",
+            "examples": [
+              "rd_01JA6Z3E4M7Q8R2S5T6V7W8X9Y"
+            ],
+            "type": "string"
+          },
           "left_out": {
             "description": "With since: the workspaces since names that the caller may not read now, or that do not exist, by key; next_since keeps the place of each, so its news goes on from there once the caller may read it",
             "items": {
@@ -18266,6 +18433,11 @@
               "PA:1290-5e6f7a8b,PB:91-0a1b2c3d,PC:9-7d6e5f4a"
             ],
             "type": "string"
+          },
+          "redactions": {
+            "description": "With fields=counts: how many redactions have been applied in the caller's workspaces, absent while there is none. When it has grown, read again what you show or keep: a redaction took words out of it",
+            "format": "int64",
+            "type": "integer"
           },
           "restarted": {
             "description": "With since: the workspaces whose place is not in the server's history, because its data was put back from a backup older than it, or whose epoch is another: each starts where the session's digest last read",
@@ -21585,7 +21757,7 @@
             ]
           },
           "occurrences": {
-            "description": "At most 20 other places holding 16 or more of the same characters",
+            "description": "At most 20 other places holding 16 or more of the same characters, after the items made of a target entry",
             "items": {
               "$ref": "#/components/schemas/RedactionOccurrence"
             },
@@ -22159,6 +22331,13 @@
             "description": "The entry's state when it is neither current nor open: what a superseded entry says may not hold any more",
             "examples": [
               "superseded"
+            ],
+            "type": "string"
+          },
+          "goal": {
+            "description": "What the ticket is for, when text is absent: the first sentence of its goal, as much as the row has room for, at most 240 bytes",
+            "examples": [
+              "Order totals follow the decided rule."
             ],
             "type": "string"
           },
@@ -25580,6 +25759,28 @@
         ],
         "type": "object"
       },
+      "TicketAsk": {
+        "additionalProperties": false,
+        "properties": {
+          "entry": {
+            "description": "An entry you wrote on this ticket that says it, neither taken back nor replaced, instead of text: the item takes its words, your own before any they quote",
+            "examples": [
+              "e_01JA6Z3E4M7Q8R2S5T6V7W8X9Y"
+            ],
+            "pattern": "^e_[0-9A-HJKMNP-TV-Z]{26}$",
+            "type": "string"
+          },
+          "text": {
+            "description": "What is still to do; past 200 characters the item's text is their start and its detail the whole. Give either text or entry",
+            "examples": [
+              "Hide the code in the plain-text email too"
+            ],
+            "maxLength": 2000,
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
       "TicketCreateBody": {
         "additionalProperties": false,
         "properties": {
@@ -25917,6 +26118,13 @@
           },
           "ticket": {
             "$ref": "#/components/schemas/TicketView"
+          },
+          "to_do_owner": {
+            "description": "While the ticket waits for an approval that takes asks (ticket.transition): who they go to, by handle: of its agent assignees the one that held it last, or with no one assigned the agent that held it last; else the first person assigned; else you. With view=current only",
+            "examples": [
+              "impl-1"
+            ],
+            "type": "string"
           }
         },
         "required": [
@@ -26381,6 +26589,17 @@
       "TicketTransitionBody": {
         "additionalProperties": false,
         "properties": {
+          "asks": {
+            "description": "With an approval that leaves the ticket approved, to be closed later (Basic's awaiting-approval to approved): what is still to do on it, at most 5. Each becomes an open item in the same command, unless the ticket has the same one open, owned by ticket.get's to_do_owner, and the ticket moves to done only once it is done or dropped; on any other move they are refused",
+            "items": {
+              "$ref": "#/components/schemas/TicketAsk"
+            },
+            "maxItems": 5,
+            "type": [
+              "array",
+              "null"
+            ]
+          },
           "confirm_open_waits": {
             "description": "A recorded confirmation to move past open waits: a person's in a web session, a coordinator's while the workspace's pass_waits power is on, or an Admin agent's",
             "type": "boolean"
@@ -26599,7 +26818,7 @@
           },
           "items": {
             "$ref": "#/components/schemas/Effects",
-            "description": "The open items it dropped or restored"
+            "description": "The open items it dropped or restored, or its asks added"
           },
           "open_waits": {
             "description": "After a reopen that passes 20: the ticket's open waits",
@@ -37926,12 +38145,12 @@
             }
           },
           {
-            "description": "counts: the counts alone, at most 1 KB",
+            "description": "counts: the counts alone, with redactions, at most 1 KB",
             "explode": false,
             "in": "query",
             "name": "fields",
             "schema": {
-              "description": "counts: the counts alone, at most 1 KB",
+              "description": "counts: the counts alone, with redactions, at most 1 KB",
               "enum": [
                 "counts"
               ],
@@ -46181,6 +46400,30 @@
             }
           },
           {
+            "description": "Only replies to this entry of the ticket: its answers, and the notes whose fields.target names it",
+            "explode": false,
+            "in": "query",
+            "name": "replies_to",
+            "schema": {
+              "description": "Only replies to this entry of the ticket: its answers, and the notes whose fields.target names it",
+              "examples": [
+                "e_01JA6Z3E4M7Q8R2S5T6V7W8X9Y"
+              ],
+              "pattern": "^e_[0-9A-HJKMNP-TV-Z]{26}$",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Also give, for the page's entries, their newest replies on a line each (replies), and the entries that the page's own replies answer (answering); a page then holds fewer rows in its 8 KB",
+            "explode": false,
+            "in": "query",
+            "name": "replies",
+            "schema": {
+              "description": "Also give, for the page's entries, their newest replies on a line each (replies), and the entries that the page's own replies answer (answering); a page then holds fewer rows in its 8 KB",
+              "type": "boolean"
+            }
+          },
+          {
             "description": "The next_cursor of the previous page",
             "explode": false,
             "in": "query",
@@ -46306,7 +46549,7 @@
             "bearer": []
           }
         ],
-        "summary": "List a ticket's entries, newest first: current ones by default, filtered by type, state, author kind, confidence or evidence key, and paged",
+        "summary": "List a ticket's entries, newest first: current ones by default, filtered by type, state, author kind, confidence, evidence key or the entry they reply to, and paged; with replies, also each entry's newest replies in brief and what a reply answers",
         "tags": [
           "entry"
         ],
@@ -46689,7 +46932,7 @@
             "bearer": []
           }
         ],
-        "summary": "Read one entry whole, with why it collapsed, the corrections and answers pointing at it, and who may move it",
+        "summary": "Read one entry whole, with why it collapsed, the corrections, answers and replies pointing at it, and who may move it",
         "tags": [
           "entry"
         ],
@@ -50598,7 +50841,7 @@
                 }
               }
             },
-            "description": "Unprocessable Entity: dependency_cycle, evidence_required, field_immutable, focus_invalid, handoff_required, idempotency_key_reused, invalid_reference, items_unsettled, not_proposable, proposal_mismatch, redaction_lint, required_fields_missing, review_required, summary_edit_required, transition_not_allowed, use_mark_duplicate"
+            "description": "Unprocessable Entity: dependency_cycle, evidence_required, field_immutable, focus_invalid, handoff_required, idempotency_key_reused, invalid_reference, items_unsettled, not_proposable, proposal_mismatch, redaction_lint, required_fields_missing, review_required, summary_edit_required, too_many_items, transition_not_allowed, use_mark_duplicate"
           },
           "428": {
             "content": {
@@ -50650,7 +50893,7 @@
             "bearer": []
           }
         ],
-        "summary": "Move a ticket along a workflow edge, optionally with a summary edit in the same command, reporting every broken rule at once; human-only edges need a web session, or a coordinator whose power opens the move, and a person's approval of an arc's plan or acceptance of its outcome needs a web session; a move into a state that awaits a human opens an approval wait and the move out closes it; a move into a done or closed state closes its open questions (closed with the ticket, the waits on them closed too), cancels its other open waits, drops its open items and satisfies the waits on it; the reopen opens those questions and their waits again and restores those items. An agent proposes a move along a human-only edge with proposal.create, for a person to approve under Approve, and never asks for it in chat",
+        "summary": "Move a ticket along a workflow edge, optionally with a summary edit in the same command, reporting every broken rule at once; human-only edges need a web session, or a coordinator whose power opens the move, and a person's approval of an arc's plan or acceptance of its outcome needs a web session; a move into a state that awaits a human opens an approval wait and the move out closes it; a move into a done or closed state closes its open questions (closed with the ticket, the waits on them closed too), cancels its other open waits, drops its open items and satisfies the waits on it; the reopen opens those questions and their waits again and restores those items. An approval that leaves the ticket to be closed later may say in asks what is still to do, each an open item from then on. An agent proposes a move along a human-only edge with proposal.create, for a person to approve under Approve, and never asks for it in chat",
         "tags": [
           "ticket"
         ],
@@ -50703,6 +50946,7 @@
             "summary_edit_required",
             "token_revoked",
             "too_large",
+            "too_many_items",
             "transition_not_allowed",
             "unauthenticated",
             "unsupported_media_type",
@@ -50736,6 +50980,7 @@
             "wait.moved",
             "wait.retargeted",
             "item.moved",
+            "item.added",
             "ticket.updated",
             "link.removed",
             "entry.appended"

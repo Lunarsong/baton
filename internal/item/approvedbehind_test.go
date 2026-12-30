@@ -93,12 +93,12 @@ func TestApprovedUnmoved(t *testing.T) {
 					t.Errorf("another agent's behind=me is %v; want none", got)
 				}
 				if r := w.behindRow(w.impl, key); r == nil || r.Code != api.BehindApproved || r.What != key+" was approved and is not closed" ||
-					r.Move != "move it to done" || r.State != "approved" {
+					r.Move != "move it to done; if more was asked, add that as an item first" || r.State != "approved" {
 					t.Errorf("the agent's own row: %+v", r)
 				}
 				var d api.Digest
 				w.impl.Call("digest.get", nil, nil).WantStatus(t, http.StatusOK).JSON(t, &d)
-				if rows := d.Behind.Rows; len(rows) != 1 || rows[0].Ticket != key || rows[0].Why != api.BehindApproved || rows[0].Move != "move it to done" {
+				if rows := d.Behind.Rows; len(rows) != 1 || rows[0].Ticket != key || rows[0].Why != api.BehindApproved || rows[0].Move != "move it to done; if more was asked, add that as an item first" {
 					t.Errorf("the digest's behind part: %+v", rows)
 				}
 

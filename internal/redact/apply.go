@@ -3,6 +3,7 @@ package redact
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"slices"
 	"sort"
@@ -62,6 +63,10 @@ var (
 		"a redaction's marker is cut to 120 bytes as stored, so a reason's escapes take it past 120 bytes as a response sends it")
 	guardRedactTemplate = guard.Declare("redact_template",
 		"the redaction registers no place of a template version, so a version's docs, checklist items, headings and hints are kept where no redaction reaches")
+	guardRedactTickets = guard.Declare("redact_names_tickets",
+		"redaction.applied names no ticket, so a ticket page that is open goes on showing the words until it is loaded again")
+	guardRedactTicketsFew = guard.Declare("redact_names_few_tickets",
+		"redaction.applied names every ticket whose history held the words, however many, so one event carries them to every page and agent that follows the workspace")
 	guardRedactHeld = guard.Declare("redact_held_values",
 		"the redaction registers no place of a retired template's reason or a removed lint rule's or allow entry's rule, pattern and reason, which no operation changes, so their text is kept where no redaction reaches")
 )
@@ -142,6 +147,9 @@ type work struct {
 	events  []eventRef
 	counts  api.RedactionCounts
 	tickets map[string]bool
+	// objects are the event objects of what it redacted, whose events name
+	// the tickets that show them.
+	objects []string
 	reason  string
 	files   []string // hashes whose files are redacted
 	// versions are the document versions whose rows it rewrote, whose
@@ -335,6 +343,7 @@ func (rows) Redact(c *core.Cmd, col textstore.Column, t textstore.Target, marker
 			objects = append(objects, pl.ID)
 		}
 	}
+	w.objects = append(w.objects, objects...)
 	evs, err := carriers(c.Ctx, c.Q, c.WS, objects, s.text)
 	if err != nil {
 		return textstore.Change{}, err
@@ -517,6 +526,7 @@ func (files) Redact(c *core.Cmd, col textstore.Column, t textstore.Target, marke
 		if err := c.Q.QueryRowContext(c.Ctx, "SELECT number FROM ticket WHERE workspace_id = ? AND id = ?", c.WS, ticketID).Scan(&number); err == nil {
 			w.tickets[fmt.Sprintf("%s-%d", c.WSKey, number)] = true
 		}
+		w.objects = append(w.objects, id)
 		// Its own events carry its name and metadata: each becomes the
 		// marker.
 		evs, err := objectEvents(c.Ctx, c.Q, c.WS, id)
@@ -617,6 +627,70 @@ func redactBlob(c *core.Cmd, w *work, sha string) error {
 	w.counts.Pictures += pics
 	w.files = append(w.files, sha)
 	return nil
+}
+
+// ticketsNamedMax is how many tickets redaction.applied names at most. A
+// page of another ticket learns of the redaction from the counts it reads
+// (needs.get's redactions).
+var ticketsNamedMax = 200
+
+// ticketsNamed are the ids of the tickets redaction.applied names: those
+// the events of what it redacted name (an entry's ticket, a decision's
+// tickets, an item's present and former one), then those the ticked events
+// name, whose history shows them; ticketsNamedMax of them at most, each
+// part sorted.
+func ticketsNamed(c *core.Cmd, w *work) ([]string, error) {
+	if guardRedactTickets.Off() {
+		return nil, nil
+	}
+	ids := map[string]bool{}
+	read := func(column string, of []any) error {
+		for chunk := range slices.Chunk(of, 500) {
+			rows, err := c.Q.QueryContext(c.Ctx, `SELECT DISTINCT ticket_ids FROM event WHERE workspace_id = ? AND `+column+
+				` IN (?`+strings.Repeat(", ?", len(chunk)-1)+`)`, append([]any{c.WS}, chunk...)...)
+			if err != nil {
+				return err
+			}
+			for rows.Next() {
+				var raw string
+				var list []string
+				if err = rows.Scan(&raw); err == nil {
+					err = json.Unmarshal([]byte(raw), &list)
+				}
+				if err != nil {
+					break
+				}
+				for _, id := range list {
+					ids[id] = true
+				}
+			}
+			if err := errors.Join(err, rows.Err(), rows.Close()); err != nil {
+				return fmt.Errorf("the tickets a redaction names: %w", err)
+			}
+		}
+		return nil
+	}
+	var objects, seqs []any
+	for _, o := range w.objects {
+		objects = append(objects, o)
+	}
+	for _, e := range w.events {
+		seqs = append(seqs, e.Seq)
+	}
+	if err := read("object_id", objects); err != nil {
+		return nil, err
+	}
+	named := sortedKeys(ids)
+	if err := read("seq", seqs); err != nil {
+		return nil, err
+	}
+	for _, id := range named {
+		delete(ids, id)
+	}
+	if named = append(named, sortedKeys(ids)...); len(named) > ticketsNamedMax && !guardRedactTicketsFew.Off() {
+		named = named[:ticketsNamedMax]
+	}
+	return named, nil
 }
 
 // appliedPayload is redaction.applied's payload: the events it redacted,
@@ -806,7 +880,14 @@ func applyHandler() core.Write[api.RedactionApplyIn, applyState, api.RedactionAp
 			if evs == nil {
 				evs = []eventRef{}
 			}
+			named, err := ticketsNamed(c, w)
+			if err != nil {
+				return nil, err
+			}
+			// It names those tickets for the pages that show them, and tells
+			// no one: a redaction is no work on a ticket.
 			seq, err := c.Emit(core.EventIn{Type: EventApplied, ObjectType: ObjectType, ObjectID: id, VersionAfter: 1,
+				TicketIDs: named, Unaddressed: true,
 				Payload: appliedPayload{Events: evs, Targets: b.Targets, Reason: b.Reason, Marker: marker, Counts: w.counts, Observers: lines}})
 			if err != nil {
 				return nil, err

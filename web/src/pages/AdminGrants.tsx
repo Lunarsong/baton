@@ -458,10 +458,13 @@ function RevokeDialog({ g, onClose, onDone }: { g: GrantView; onClose: () => voi
     <Dialog
       title={revoked ? `Undo what ${g.grantee}'s grant made` : `Revoke ${g.grantee}'s grant`}
       onClose={onClose}
+      dirty={v.reason.trim() !== '' && !submit.busy}
       initialFocus="[data-testid=grant-revoke-reason]"
       footer={
         <>
-          <Button onClick={onClose}>Cancel</Button>
+          <Button onClick={onClose} data-dialog-cancel>
+            Cancel
+          </Button>
           <Button
             variant="danger"
             busy={submit.busy}

@@ -86,7 +86,12 @@ type Facts struct {
 	// (F2).
 	OpenItems       int
 	UnverifiedItems int
-	OpenQuestions   int
+	// AskedItems counts, of an approved ticket not closed yet
+	// (StaysApproved), the open items its approval asked for: what its
+	// approver still wants. They stop its move to done whatever the edge's
+	// no_open says (BAT-187).
+	AskedItems    int
+	OpenQuestions int
 	// HoldsClaim is whether the mover's session holds the ticket's live
 	// claim.
 	HoldsClaim bool
@@ -401,7 +406,7 @@ func Evaluate(cfg Config, t Ticket, m Move, who Mover, f Facts) Result {
 					plural(len(waits), "stops", "stop"), toL)})
 		}
 	}
-	if open := openThings(edge, f); len(open) > 0 {
+	if open := openThings(edge, f, target.Category == CategoryDone); len(open) > 0 {
 		r.Open = open
 		r.Violations = append(r.Violations, problem.Violation{Code: problem.CodeBlocked, Field: "no_open",
 			Detail: fmt.Sprintf("%s has %s that %s the move to %s.", t.Key, describeOpen(open),
@@ -561,13 +566,17 @@ func blockingWaits(cfg Config, t Ticket, e *Transition, f Facts) []Wait {
 	return out
 }
 
-// openThings counts what the edge's no_open guard finds still open.
-func openThings(e *Transition, f Facts) map[string]int {
+// openThings counts what the edge's no_open guard finds still open, and, on
+// a move to done, what an approver asked for that is (Facts.AskedItems).
+func openThings(e *Transition, f Facts, done bool) map[string]int {
+	open := map[string]int{}
+	if done && f.AskedItems > 0 && !guardAskedItems.Off() {
+		open["items"] = f.AskedItems
+	}
 	n := e.Guards.NoOpen
 	if n == nil {
-		return nil
+		return open
 	}
-	open := map[string]int{}
 	if !guardNoOpenFindings.Off() {
 		for _, sev := range n.Findings {
 			if c := f.OpenFindings[sev]; c > 0 {

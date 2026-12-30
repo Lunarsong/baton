@@ -193,41 +193,65 @@ const MentionsMax = 50
 // first: FYI rows of source mention, each id the entry's event
 // (e<workspace>.<seq>), so the fyi marker dismisses it. A withdrawn entry
 // shows none, nor a question to the person by handle (Answer shows it) or
-// an answer to the person's own question (You asked shows it). With words
-// false a row carries no title or text, for a read that counts them.
-func MentionRows(ctx context.Context, q store.Queryer, human, handle string, ws []int64, since int64, words bool) ([]api.CheckRow, error) {
+// an answer to the person's own question (You asked shows it). Beside them
+// stand the notes that reply to an entry the person wrote (fields.target),
+// of source replied: one that mentions them too is shown once, as a reply.
+// With words false a row carries no title or text, for a read that counts
+// them. The replies are found by their events' audience, from days on, a
+// time no later than since whose place in each workspace is known.
+func MentionRows(ctx context.Context, q store.Queryer, human, handle string, ws []int64, days *store.Since, since int64, words bool) ([]api.CheckRow, error) {
 	if guardFyiMentions.Off() {
 		return nil, nil
 	}
 	var out []api.CheckRow
 	skip := !guardMentionSkip.Off()
+	replied := api.EntryNote
+	if guardFyiReplied.Off() {
+		replied = ""
+	}
 	for _, w := range ws {
+		from, err := days.Seq(ctx, q, w)
+		if err != nil {
+			return nil, err
+		}
+		// CROSS JOIN reads the person's audience rows first on SQLite, which
+		// would walk the workspace's every event.
 		rows, err := q.QueryContext(ctx, `SELECT e.id, k.key, t.number, t.title, e.type, e.body, COALESCE(e.fields, ''), e.created_at, e.created_seq,
-			COALESCE(a.handle, ''), COALESCE(e.addressee, ''), COALESCE(x.author_id, '')
-			FROM entry_mention m JOIN entry e ON e.workspace_id = m.workspace_id AND e.id = m.entry_id
+			COALESCE(a.handle, ''), COALESCE(e.addressee, ''), COALESCE(x.author_id, ''), m.replied
+			FROM (SELECT workspace_id, entry_id, 0 AS replied FROM entry_mention WHERE actor_id = ? AND workspace_id = ? AND created_at >= ?
+				UNION ALL SELECT r.workspace_id, r.id, 1 FROM event_audience u CROSS JOIN event v
+					JOIN entry r ON r.workspace_id = v.workspace_id AND r.id = v.object_id
+					JOIN entry y ON y.workspace_id = r.workspace_id AND y.id = r.target_entry_id
+					WHERE v.workspace_id = u.workspace_id AND v.seq = u.seq AND u.workspace_id = ? AND u.party = ? AND u.seq > ?
+					AND v.type = ? AND r.type = ? AND r.created_at >= ? AND y.author_id = ? AND r.author_id <> ?) m
+			JOIN entry e ON e.workspace_id = m.workspace_id AND e.id = m.entry_id
 			JOIN ticket t ON t.workspace_id = e.workspace_id AND t.id = e.ticket_id
 			JOIN workspace k ON k.id = e.workspace_id
 			LEFT JOIN actor a ON a.id = e.author_id
 			LEFT JOIN entry x ON e.type = ? AND x.workspace_id = e.workspace_id AND x.id = e.target_entry_id
-			WHERE m.actor_id = ? AND m.workspace_id = ? AND m.created_at >= ? AND e.state <> ?
-			ORDER BY e.created_seq DESC`, api.EntryAnswer, human, w, since, api.EntryWithdrawn)
+			WHERE e.state <> ?
+			ORDER BY e.created_seq DESC, m.replied DESC`, human, w, since, w, core.AudienceActor+human, from, EventAppended, replied, since, human, human,
+			api.EntryAnswer, api.EntryWithdrawn)
 		if err != nil {
 			return nil, err
 		}
-		n := 0
+		n, last := 0, ""
 		for rows.Next() {
 			var id, key, title, typ, body, fields, by, addressee, asker string
-			var num, at, seq int64
-			if err := rows.Scan(&id, &key, &num, &title, &typ, &body, &fields, &at, &seq, &by, &addressee, &asker); err != nil {
+			var num, at, seq, reply int64
+			if err := rows.Scan(&id, &key, &num, &title, &typ, &body, &fields, &at, &seq, &by, &addressee, &asker, &reply); err != nil {
 				rows.Close()
 				return nil, err
 			}
-			if n >= MentionsMax || skip && (typ == api.EntryQuestion && addressee == handle || asker == human) {
+			if n >= MentionsMax || id == last || skip && (typ == api.EntryQuestion && addressee == handle || asker == human) {
 				continue
 			}
-			n++
+			n, last = n+1, id
 			r := api.CheckRow{ID: fmt.Sprintf("e%d.%d", w, seq), At: at, Source: api.CheckMention, Workspace: key,
 				Ticket: fmt.Sprintf("%s-%d", key, num), Object: id, Actor: by, EntryType: typ, Read: "entry.get"}
+			if reply == 1 {
+				r.Source = api.CheckReplied
+			}
 			if words {
 				r.Title, _ = core.CutText(title, 80)
 				r.What, _ = core.CutText(ownFirst(typ, body, fields), replyTextLen)

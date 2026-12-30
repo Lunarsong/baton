@@ -32,7 +32,7 @@ const WorkBytes = api.WorkBytes
 // typeFields lists the fields of EntryFields each type takes, and which it
 // requires (slice 2a plan, section 2's entry types).
 var typeFields = map[string]struct{ takes, needs []string }{
-	api.EntryNote:       {},
+	api.EntryNote:       {takes: []string{"target"}},
 	api.EntryStatus:     {},
 	api.EntryEvidence:   {takes: []string{"evidence_key"}, needs: []string{"evidence_key"}},
 	api.EntryHandoff:    {takes: []string{"stopped_at", "next", "work"}, needs: []string{"stopped_at"}},
@@ -166,7 +166,7 @@ func appendHandler() core.Write[api.EntryAppendIn, appendTarget, api.EntryAppend
 			if t.evidenceProbs, err = ticket.CheckEvidence(c.Ctx, c.Q, c.WS, ref.ID, b.Confidence, b.Evidence, "evidence", "confidence"); err != nil {
 				return nil, err
 			}
-			if t.fields.Target != "" && (b.Type == api.EntryCorrection || b.Type == api.EntryAnswer) {
+			if t.fields.Target != "" && (b.Type == api.EntryCorrection || b.Type == api.EntryAnswer || b.Type == api.EntryNote) {
 				if t.target, err = loadOne(c.Ctx, c.Q, c.WS, ref.ID, t.fields.Target); err != nil {
 					return nil, err
 				}
@@ -358,7 +358,7 @@ func (t *appendTarget) checkAddressee(c *core.Cmd, addr string) error {
 // answerCloses reports whether an answer from the command's actor closes
 // an open question (slice 2a plan, ruling 5): its addressee, a holder of
 // its role, a human for any_human, or, with no addressee, anyone but the
-// asker.
+// asker (mayAnswerUnnamed).
 func answerCloses(c *core.Cmd, q *entry, cfg *workflow.Config) (bool, error) {
 	a := c.Actor
 	if guardQuestionClose.Off() {
@@ -366,7 +366,7 @@ func answerCloses(c *core.Cmd, q *entry, cfg *workflow.Config) (bool, error) {
 	}
 	switch {
 	case q.Addressee == "":
-		return mayAnswerUnnamed(a, q.AuthorID), nil
+		return mayAnswerUnnamed(a, q), nil
 	case q.Addressee == "any_human":
 		return a.Kind == core.KindHuman || cfg != nil && !guardCoordQuestions.Off() && c.ActsForPeople(cfg, workflow.PowerQuestions), nil
 	case strings.HasPrefix(q.Addressee, "role:"):
@@ -514,6 +514,10 @@ func appendRules(c *core.Cmd, in *api.EntryAppendIn, t *appendTarget, v *core.Vi
 		v.Add(p)
 	}
 	switch b.Type {
+	case api.EntryNote:
+		if t.fields.Target != "" && t.target == nil && !guardReplyTarget.Off() {
+			unknown("fields.target", t.fields.Target)
+		}
 	case api.EntryCorrection:
 		switch {
 		case t.fields.Target == "" || guardCorrectionTarget.Off():
@@ -733,10 +737,11 @@ func appendApply(c *core.Cmd, in *api.EntryAppendIn, t *appendTarget) (*api.Entr
 	// warning naming the question and how to answer it (R209). Any agent's
 	// note where a person's question is open warns answer_as_note, an agent
 	// check, with the command that sends it as the answer (R306); it
-	// replaces question_open when both name the same question.
+	// replaces question_open when both name the same question. A note that
+	// replies to any other entry than an open question answers none.
 	var answer []problem.Violation
 	var target string
-	if b.Type == api.EntryNote {
+	if b.Type == api.EntryNote && (t.target == nil || t.target.Type == api.EntryQuestion && t.target.open() || guardReplyQuiet.Off()) {
 		open, asked, err := questionOpen(c, t.ref.ID)
 		if err != nil {
 			return nil, err
@@ -771,10 +776,10 @@ func appendApply(c *core.Cmd, in *api.EntryAppendIn, t *appendTarget) (*api.Entr
 			return nil, err
 		}
 		// BAT-D50 B's working_unheld stays quiet for a reply to others: an
-		// answer as a note, a mention, a note that asks someone or sits
-		// under another's open question, and what is written for whoever
-		// waits on the agent (BAT-49).
-		reply := t.repliesToWait() || len(answer) > 0 || len(ment.ids) > 0 || (b.Type == api.EntryNote && len(asks) > 0)
+		// answer as a note, a mention, a note that replies to another's
+		// entry, asks someone or sits under another's open question, and
+		// what is written for whoever waits on the agent (BAT-49).
+		reply := t.repliesToWait() || len(t.repliesTo(c)) > 0 && !guardReplyQuiet.Off() || len(answer) > 0 || len(ment.ids) > 0 || (b.Type == api.EntryNote && len(asks) > 0)
 		if !reply && b.Type == api.EntryNote {
 			var n int
 			if err := c.Q.QueryRowContext(c.Ctx, `SELECT COUNT(*) FROM entry WHERE workspace_id = ? AND ticket_id = ?

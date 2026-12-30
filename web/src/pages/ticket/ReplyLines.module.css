@@ -1,0 +1,148 @@
+/* A reply's line and an entry's replies (BAT-78, option C): 13 and muted.
+   The name is the link's look; the whole line is its target. */
+.cut {
+  flex: 1 1 0;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+}
+
+.to b,
+.line b {
+  color: var(--accent);
+  font-weight: 700;
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-decoration-color: color-mix(in srgb, currentColor 45%, transparent);
+  text-underline-offset: 3px;
+}
+
+.to {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  min-height: 32px;
+  margin-top: -6px;
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+  line-height: 20px;
+  text-decoration: none;
+}
+
+.to svg,
+.whose svg {
+  flex: none;
+}
+
+/* The words keep some room beside a long handle, which is cut first. */
+.whom {
+  min-width: 0;
+  max-width: 75%;
+  margin-left: 6px;
+  overflow: hidden;
+  white-space: pre;
+  text-overflow: ellipsis;
+}
+
+.says {
+  flex: none;
+  margin-right: 6px;
+  font-weight: 700;
+}
+
+.replies {
+  margin: var(--space-2) 0 -6px;
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+  line-height: 20px;
+}
+
+/* In the names' column. */
+.earlier {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 10px;
+  min-height: 32px;
+  margin: 0;
+  padding-left: 18px;
+}
+
+/* The replies' names, words and times each stand in one column. */
+.lines {
+  display: grid;
+  grid-template-columns: fit-content(45%) minmax(0, 1fr) auto;
+  gap: 0 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.lines li,
+.line {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
+  align-items: center;
+}
+
+.line {
+  min-height: 32px;
+  color: inherit;
+  text-decoration: none;
+}
+
+.whose,
+.words {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+}
+
+.whose {
+  gap: 6px;
+}
+
+.whose b {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.line time {
+  color: var(--text-faint);
+  font-weight: 600;
+  text-align: right;
+}
+
+.short {
+  display: none;
+}
+
+@media (max-width: 699px), (pointer: coarse) {
+  .to,
+  .line,
+  .earlier {
+    min-height: 44px;
+  }
+
+  .to {
+    margin-block: -12px -6px;
+  }
+
+  .replies {
+    margin-block: 2px 0;
+  }
+
+  .replies:last-child {
+    margin-bottom: -12px;
+  }
+
+  .long {
+    display: none;
+  }
+
+  .short {
+    display: inline;
+  }
+}

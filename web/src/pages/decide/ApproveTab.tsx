@@ -48,6 +48,7 @@ import { waitedText } from '../../lib/needs'
 import { batchable, reviewHref } from '../../lib/review'
 import { useConfig } from '../../api/queries'
 import { stateLabel } from '../../lib/workflow'
+import { useDraft } from '../../lib/drafts'
 
 /** The Approve tab's items, and the count its tab shows. */
 export function useApproveQueue(now: number) {
@@ -372,6 +373,7 @@ function ApproveBatch({ items, now, onDone }: { items: ApproveItem[]; now: numbe
     },
   })
   const busy = undo.busy
+  useDraft(cards.some((c) => !c.result && !!c.draft?.reason.trim()) && !undo.waiting && !busy)
   const readAgain = (id: string) =>
     getProposal(id, true).then(
       ({ proposal: p }) =>

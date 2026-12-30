@@ -21,5 +21,7 @@ fail sqlite search_turn_each ./internal/search TestQueryTurns
 fail postgres search_turn_each ./internal/search TestQueryTurns
 fail sqlite search_leave ./internal/search TestQueryTurns
 fail postgres search_leave ./internal/search TestQueryTurns
+fail sqlite search_goal ./internal/search TestQuery
+fail postgres search_goal ./internal/search TestQuery
 fail sqlite search_fit ./internal/search TestGoldenSizesSearch
 fail postgres search_fit ./internal/search TestGoldenSizesSearch

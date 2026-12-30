@@ -2,11 +2,13 @@
 // to a stricter kind, Withdraw with a reason, Amend before the first
 // answer, Reopen a moot decision. Each sends the decision's version, and a
 // refusal stays in the dialog with what to do.
-import { useState, type FormEvent } from 'react'
+import { useEffect, useState, type FormEvent } from 'react'
 import { api, call } from '../../api/client'
 import type { DecisionKind, DecisionReclassifyOut, DecisionView } from '../../api/types'
 import { ProblemNotice } from '../../components/ProblemNotice'
+import { RedactedUnder } from '../../components/RedactedUnder'
 import { fromLocalInput, parseTicketKeys, stricterKinds, TEXT_MAX_BYTES, toLocalInput, URGENCIES, whoAnswersText, holdsKind, type Viewer } from '../../lib/decisions'
+import { redactedUnder } from '../../lib/redacted'
 import { useIdemKey, useSubmit } from '../../lib/useSubmit'
 import { Button } from '../../ui/Button'
 import { Dialog } from '../../ui/Dialog'
@@ -121,15 +123,29 @@ export function AmendDialog({ d, kinds, onClose, onDone }: Common & { kinds: Dec
   const [blocks, setBlocks] = useState((d.blocks ?? []).join(', '))
   const [deadline, setDeadline] = useState(d.default ? toLocalInput(d.default.deadline) : '')
   const [context, setContext] = useState(d.context ?? '')
+  // What was read when it opened, which says what the person changed.
+  const [was, setWas] = useState(d)
+  const [redacted, setRedacted] = useState(false)
+  useEffect(() => {
+    const now = { question: d.question, context: d.context ?? '' }
+    const before = { question: was.question, context: was.context ?? '' }
+    if (d.version !== was.version || (now.question === before.question && now.context === before.context)) return
+    const r = redactedUnder(before, now, { question, context })
+    setWas(d)
+    setQuestion(r.draft.question)
+    setContext(r.draft.context)
+    if (r.told) setRedacted(true)
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- only a read that arrives does this, never what is typed
+  }, [d])
   const idem = useIdemKey()
   const choices = [d.kind, ...stricterKinds(kinds, d.kind).map((k) => k.name)]
   const submit = useSubmit(async () => {
     const body: Record<string, unknown> = { expected_version: d.version }
     const fields: Record<string, unknown> = {}
-    if (question !== d.question) body.question = question
+    if (question !== was.question) body.question = question
     if (kind !== d.kind) body.kind = kind
     if (urgency !== d.urgency) fields.urgency = urgency
-    if (context !== (d.context ?? '')) fields.context = context
+    if (context !== (was.context ?? '')) fields.context = context
     const keys = parseTicketKeys(blocks)
     if (keys.join(',') !== (d.blocks ?? []).join(',')) fields.blocks = keys
     const dl = fromLocalInput(deadline)
@@ -151,7 +167,7 @@ export function AmendDialog({ d, kinds, onClose, onDone }: Common & { kinds: Dec
       title={`Amend ${d.key}`}
       onClose={onClose}
       wide
-      dirty={(question !== d.question || context !== (d.context ?? '')) && !submit.busy}
+      dirty={(question !== was.question || context !== (was.context ?? '')) && !submit.busy}
       footer={
         <>
           <Button onClick={onClose} data-dialog-cancel>
@@ -171,6 +187,7 @@ export function AmendDialog({ d, kinds, onClose, onDone }: Common & { kinds: Dec
       <TextField label="Blocks" value={blocks} onChange={(e) => setBlocks(e.target.value)} hint="Ticket keys, separated by commas: each gets a decision wait; one removed has its wait cancelled." />
       {d.default && <TextField label="Deadline" type="datetime-local" value={deadline} onChange={(e) => setDeadline(e.target.value)} />}
       <MarkdownEditor apiField="decision.amend fields.context" label="Context" value={context} onChange={setContext} rows={4} maxBytes={TEXT_MAX_BYTES} hint="Behind Details on the card." testId="amend-context" />
+      <RedactedUnder told={redacted} />
     </Dialog>
   )
 }

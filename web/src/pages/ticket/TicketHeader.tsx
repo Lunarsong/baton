@@ -20,6 +20,8 @@ import { failureText } from '../../lib/problem'
 import { Popover, PopoverItem } from '../../ui/Popover'
 import { useToast } from '../../ui/Toast'
 import { behindSaid, behindWords } from '../../lib/behind'
+import { ToDoChip } from '../../components/ToDoChip'
+import { toDoOf } from '../../lib/notMoved'
 import { stateLabel } from '../../lib/workflow'
 import { Badge } from '../../ui/Badge'
 import type { FeedStatus } from '../../lib/feed'
@@ -191,7 +193,7 @@ export function TicketHeader(p: TicketHeaderProps) {
         )}
         {p.call}
         {p.hold}
-        <NotMoved cur={p.cur} state={stateLabel(p.config, t.state)} />
+        <NotMoved cur={p.cur} state={stateLabel(p.config, t.state)} toDo={toDoOf(p.config, t, p.cur?.items?.count)} />
         <ReviewUnheld t={t} roles={p.cur?.flags?.review_unheld} more={p.cur?.omitted?.['flags.review_unheld']} />
         {p.viewOnly && (
           <p className={s.viewOnly} data-testid="viewer-line">
@@ -398,6 +400,8 @@ export function TicketFacts({ t, cur, members, now, live, faces = 24, config, ru
         <span className={s.fgrp} data-fgrp="">
           {t.type && <StepsLine word={typeWord(t, config?.arc_type)} testid="ticket-type" />}
           <StateChip state={stateLabel(config, t.state)} category={t.category} testid="ticket-state" title={`${stateLabel(config, t.state)} (key ${t.state})`} />
+          {/* Approved, with something still to do before it is closed, as its card says (BAT-187). */}
+          <ToDoChip n={toDoOf(config, t, cur?.items?.count)} testid="ticket-to-do" />
           <Level level={t.priority} testid="ticket-priority" />
         </span>
         {cur?.flags?.behind && (
@@ -456,18 +460,18 @@ function ReviewUnheld({ t, roles, more }: { t: TicketView; roles: readonly strin
  * (R386): with one reason, in that reason's words and the ticket's state;
  * with several, after them, since the flag does not say which is newest.
  */
-export function NotMoved({ cur, state }: { cur: CurrentView | undefined; state?: string }) {
+export function NotMoved({ cur, state, toDo = 0 }: { cur: CurrentView | undefined; state?: string; toDo?: number }) {
   const reasons = cur?.flags?.behind?.reasons ?? []
   if (!reasons.length) return null
   const by = cur?.flags?.behind?.by
-  const last = behindWords(reasons[reasons.length - 1])
+  const last = behindWords(reasons[reasons.length - 1], toDo)
   return (
     <div className={s.notMoved} role="status" data-testid="ticket-not-moved-notice">
       <Behind size={16} />
       <div>
         <p>
           <b>Not moved:</b>{' '}
-          {reasons.length === 1 ? behindSaid(reasons[0], by, state) : reasons.map((r) => behindWords(r).full).join('; ')}.
+          {reasons.length === 1 ? behindSaid(reasons[0], by, state, toDo) : reasons.map((r) => behindWords(r, toDo).full).join('; ')}.
           {reasons.length > 1 && by ? ` The newest change is ${by}'s.` : ''}
         </p>
         <p className={s.notMovedFix}>{last.clears} After a day, the person responsible for the agent gets a Check row on the Dashboard.</p>

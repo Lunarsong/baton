@@ -380,6 +380,12 @@ export function emptyInput(spec: FieldSpec): FieldInput {
   return ''
 }
 
+/** Whether an input holds words of a person's own: not a value picked from a list. */
+export function holdsWords(spec: FieldSpec, v: FieldInput | undefined): boolean {
+  if (!v || spec.kind === 'enum') return false
+  return typeof v === 'string' ? v.trim() !== '' : v.some((r) => Object.values(r).some((c) => c.trim() !== ''))
+}
+
 /**
  * Checks an input before it is sent; the server checks again. Returns a
  * message, or "" when the value may be sent.

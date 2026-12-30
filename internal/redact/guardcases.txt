@@ -86,8 +86,26 @@ fail postgres redact_occurrence_needs ./internal/redact TestOccurrenceEventGoesW
 fail sqlite redact_occurrence_hold ./internal/redact TestOccurrenceEventHeldByItsObject
 fail postgres redact_occurrence_hold ./internal/redact TestOccurrenceEventHeldByItsObject
 
+# The plan of an entry's redaction offers the items made of it.
+fail sqlite redact_items_made ./internal/item TestApproveAsksRedacted
+fail postgres redact_items_made ./internal/item TestApproveAsksRedacted
+
 # A value no operation changes, a retired template's reason or a removed
 # rule's or allow entry's rule, pattern and reason, is a target itself: the
 # redaction takes it out of the row and its events (R167's R165-G2).
 fail sqlite redact_held_values ./internal/redact TestRedactHeldValue
 fail postgres redact_held_values ./internal/redact TestRedactHeldValue
+
+# redaction.applied names the tickets whose pages show what it took out, so
+# an open page reads them again; it is addressed to no one, and leaves each
+# ticket's updated_seq, which the audit rebuilds without it.
+fail sqlite redact_names_tickets ./internal/redact TestRedactionNamesItsTickets
+fail postgres redact_names_tickets ./internal/redact TestRedactionNamesItsTickets
+fail sqlite redact_names_few_tickets ./internal/redact TestRedactionNamesFewTickets
+fail postgres redact_names_few_tickets ./internal/redact TestRedactionNamesFewTickets
+fail sqlite event_unaddressed ./internal/redact TestRedactionTellsNoOne
+fail postgres event_unaddressed ./internal/redact TestRedactionTellsNoOne
+fail sqlite entry_row_redacted ./internal/redact TestRowsSayRedacted
+fail postgres entry_row_redacted ./internal/redact TestRowsSayRedacted
+fail sqlite decision_row_redacted ./internal/redact TestRowsSayRedacted
+fail postgres decision_row_redacted ./internal/redact TestRowsSayRedacted

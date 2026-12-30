@@ -973,6 +973,9 @@ type DecisionRow struct {
 	Urgency   string `json:"urgency" enum:"low,normal,high,urgent"`
 	Version   int64  `json:"version"`
 	Question  string `json:"question" doc:"Cut to fit, marked truncated"`
+	// Redacted says a redaction took words out of it or of an answer to it,
+	// which leaves its version as it was.
+	Redacted bool `json:"redacted,omitempty" doc:"Words of it, or of an answer to it, were redacted, which leaves its version as it was: if you keep the decision from an earlier read, read it again"`
 	// WaitingFor says what the queue's party is asked to do: answer,
 	// finalise a delegation, ratify, or lean (asked their view only, R406
 	// part 4), with SharedBy naming who asks it.

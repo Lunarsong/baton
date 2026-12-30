@@ -3,9 +3,9 @@
 // a font that comes late (only loading), so a bar measured with the
 // fallback font would keep that fit where its own font has room for more.
 // With spec 158's widest bar (a ten-letter key, a 20-letter handle, a count
-// of 128) the fit turns on the font from about 1,280 to 1,320 pixels: the
+// of 128) the fit turns on the font from about 1,340 to 1,380 pixels: the
 // links tightened in the fallback font, the full bar in Nunito Sans. The
-// fonts are held 2.5 s at 1,300 pixels; once they are in, the bar fits as a
+// fonts are held 2.5 s at 1,360 pixels; once they are in, the bar fits as a
 // fresh measure of it says.
 import type { Page } from '@playwright/test'
 import { want } from './support/api'
@@ -15,9 +15,9 @@ import { rewrite } from './support/rewrite'
 /** Two frames: what a resize or a font starts has been measured. */
 const frames = (page: Page) => page.evaluate(() => new Promise<void>((r) => requestAnimationFrame(() => requestAnimationFrame(() => r()))))
 
-const WIDTH = 1300
+const WIDTH = 1360
 
-test('@desktop @webkit fonts held 2.5 s: once they arrive the bar fits as a fresh measure says, at 1,300 pixels with the widest bar (BAT-152)', async ({ leadPage: page, lead }) => {
+test('@desktop @webkit fonts held 2.5 s: once they arrive the bar fits as a fresh measure says, at 1,360 pixels with the widest bar (BAT-152)', async ({ leadPage: page, lead }) => {
   // Spec 158's widest bar: a ten-letter key, the Dashboard's count at 128 and a
   // 20-letter handle, by rewriting their reads.
   want(await lead.web.call('POST', '/v1/workspaces', { key: 'QUARTERMAS', name: 'Quartermaster logistics', admin: 'lead' }), 201, 'workspace.create QUARTERMAS')

@@ -68,6 +68,20 @@ it('words typed and not sent are asked about before a link leaves them; once pre
     type({ [field]: '' })
     expect(hasDraft(), field).toBe(false)
   }
+  // A leaning's card rests while its words are as saved, or on their way (BAT-314).
+  type({ comment: 'As saved.' })
+  act(() => card!.rest(true))
+  expect(hasDraft()).toBe(false)
+  act(() => card!.rest(false))
+  expect(hasDraft()).toBe(true)
+})
+
+it('Undo gives the words back, and they are held again (BAT-314)', async () => {
+  await answered()
+  expect(hasDraft()).toBe(false)
+  await act(async () => card!.undo())
+  expect(card!.state.draft.comment).toBe('As we said.')
+  expect(hasDraft()).toBe(true)
 })
 
 it('counts on as the page goes to the next decision, whose card is its own; then a toast says it was sent', async () => {

@@ -573,6 +573,13 @@ func TestYouAskedReply(t *testing.T) {
 		if r = one("after setting one aside"); r.Answer == nil || r.Answer.Entry != r3 || r.Answer.By != "pat" {
 			t.Fatalf("after setting one aside: answer %+v; want pat's %s", r.Answer, r3)
 		}
+		// A note that replies to another entry is no reply to the question.
+		w.Advance(time.Minute)
+		w.impl.Call("entry.append", apitest.P{"key": key}, body{"idempotency_key": w.key(key + ":aimed"), "type": "note", "body": "Agreed.",
+			"fields": body{"target": r3}}).WantStatus(t, http.StatusCreated)
+		if r := one("after a reply to another entry"); r.Answer == nil || r.Answer.Entry != r3 {
+			t.Fatalf("after a reply to another entry: answer %+v; want pat's %s still", r.Answer, r3)
+		}
 		// Another question, or a decision's entry, is no reply: the row
 		// looks back to pat's.
 		w.Advance(time.Minute)

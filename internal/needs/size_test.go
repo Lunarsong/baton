@@ -347,7 +347,8 @@ func TestNeedsGoldenSizes(t *testing.T) {
 				out.Heads[fmt.Sprintf("ABCDEFGH%02d", i)] = 999999999999999999
 			}
 			counts := *out
-			counts.Heads, counts.HeadsMore = nil, 0
+			counts.Heads, counts.HeadsMore, counts.Redactions = nil, 0, 999999999
+			counts.Unread = []string{api.SectionReview, api.SectionAsked, api.SectionCheck, api.SectionFYI, api.SectionFinished}
 			if n := encodedPage(&counts); n > api.NeedsCountsMax {
 				t.Fatalf("the counts read is %d bytes, over %d", n, api.NeedsCountsMax)
 			}

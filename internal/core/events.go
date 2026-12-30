@@ -189,6 +189,9 @@ const (
 var guardAudienceDeclared = guard.Declare("audience_declared",
 	"a command's events are written with no audience, so addressed_to=me never reads them")
 
+var guardUnaddressed = guard.Declare("event_unaddressed",
+	"an event that names its tickets and tells no one is addressed to their assignees and holders all the same")
+
 // AudienceFunc adds parties to a workspace event's audience, in its
 // command: the ticket package's adds the assignees of the tickets the
 // event names (appendix A9: changes on tickets a party is assigned).
@@ -220,9 +223,9 @@ func AudienceRegistered(name string) bool {
 }
 
 // audience is an event's whole audience: the parties its command named,
-// and those every registered AudienceFunc adds.
+// and those every registered AudienceFunc adds, unless it is Unaddressed.
 func (c *Cmd) audience(stream int64, in *EventIn) ([]string, error) {
-	if stream == store.InstanceStream || stream == 0 {
+	if stream == store.InstanceStream || stream == 0 || in.Unaddressed && !guardUnaddressed.Off() {
 		return in.Audience, nil
 	}
 	audienceMu.Lock()

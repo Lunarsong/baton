@@ -15,6 +15,7 @@
 // with changes asks first.
 import { useArchivedHere, useReadOnlyWhy } from '../components/Archived'
 import { Fragment, useCallback, useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
+import { flushSync } from 'react-dom'
 import { Link } from 'react-router'
 import { api, ApiError, call } from '../api/client'
 import { keys, useMembers } from '../api/queries'
@@ -58,7 +59,7 @@ import { coordinatorChanges } from '../lib/coordinators'
 import { ABSENT } from '../lib/absent'
 import { humanOnlyKind, kindsOf, raiseRulesOf } from '../lib/decisions'
 import { cx } from '../lib/cx'
-import { useDraft } from '../lib/drafts'
+import { useDraft, useShellAsks } from '../lib/drafts'
 import { plural } from '../lib/format'
 import { DEFAULT_QUIET_HOURS, heldHint, parseLimit, QUIET_HOURS_MAX, quietHoursOf } from '../lib/limits'
 import { noWayBack, stateLabel, states } from '../lib/workflow'
@@ -259,8 +260,6 @@ function FormCard(p: ConfigCardsProps & { id: CardId; name: string; onDirty: (n:
   const changes = changeCount(p.id, p.config, draft)
   const { onDirty } = p
   useEffect(() => onDirty(changes), [changes, onDirty])
-  // A card with changes is an open draft (R361): leaving the page asks first.
-  useDraft(changes > 0 && p.admin)
   useEffect(() => {
     document.getElementById(`cfg-${p.id}`)?.scrollIntoView?.({ block: 'nearest' })
   }, [p.id])
@@ -344,6 +343,8 @@ function FormCard(p: ConfigCardsProps & { id: CardId; name: string; onDirty: (n:
   const ro = !p.admin
   const form: FormProps = { ws: p.ws, read: p.config, draft, setDraft, problems, violations: mine ?? [], nowMax: p.nowMax, setBad, ro, floor: changes ? (floor?.list ?? []) : [], shape: changes ? (floor?.shape ?? []) : [], rulesDefault: p.rulesDefault }
   // Escape is Cancel; with changes it asks first, and Keep editing (or Escape again) puts the focus back where it was.
+  // A card with changes, not being saved, is an open draft (R361): leaving the page asks first.
+  useDraft(changes > 0 && p.admin && !save.busy)
   const [asking, setAsking] = useState(false)
   const from = useRef<Element | null>(null)
   const band = useRef<HTMLDivElement>(null)
@@ -351,9 +352,10 @@ function FormCard(p: ConfigCardsProps & { id: CardId; name: string; onDirty: (n:
     if (asking) band.current?.querySelector('button')?.focus()
   }, [asking])
   const keep = () => {
-    setAsking(false)
+    flushSync(() => setAsking(false))
     if (from.current instanceof HTMLElement) from.current.focus()
   }
+  useShellAsks(() => asking && keep())
   const onKeyDown = (e: KeyboardEvent<HTMLElement>) => {
     // The confirm's own Escape is its Cancel.
     if (e.key !== 'Escape' || e.defaultPrevented || asked) return

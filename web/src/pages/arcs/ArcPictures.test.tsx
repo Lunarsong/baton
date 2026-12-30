@@ -33,6 +33,8 @@ vi.mock('../../api/client', async (orig) => {
 vi.mock('./ArcPage', () => ({
   useArcItems: () => ({ data: { items: [{ id: 'i_1', state: 'open', position: 1 }, { id: 'i_0', state: 'dropped', position: 0 }, { id: 'i_2', state: 'open', position: 2 }] } }),
 }))
+// The drawing is a chunk of its own: loaded in time or not, the diagram is its text here.
+vi.mock('../../components/DiagramView', () => ({ default: ({ source }: { source: string }) => <pre><code>{source}</code></pre> }))
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
 beforeAll(() => {
   HTMLDialogElement.prototype.showModal ??= function (this: HTMLDialogElement) {

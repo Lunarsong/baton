@@ -28,10 +28,17 @@ func (w *world) ownWhy(c *apitest.Client, id string) (string, bool) {
 	return "", false
 }
 
-// labels gives the member handle the role labels of the JSON array text.
-func (w *world) labels(handle, text string) {
+// labels gives the member handle these role labels.
+func (w *world) labels(handle string, roles ...string) {
 	w.T.Helper()
-	w.sql("UPDATE membership SET role_labels = ? WHERE actor_id = ? AND workspace_id = ?", text, w.ActorID(handle), w.WS(apitest.PA))
+	w.member(handle, 1, body{"roles": roles})
+}
+
+// member changes a member of PA, at this version, as the lead does.
+func (w *world) member(handle string, version int, set body) {
+	w.T.Helper()
+	set["expected_version"] = version
+	w.lead.Call("member.update", apitest.P{"ws": apitest.PA, "handle": handle}, set).WantSuccess(w.T)
 }
 
 // sql runs one statement on the store.
@@ -125,7 +132,7 @@ func TestUnnamedQuestionOtherRole(t *testing.T) {
 		w := newWorld(t, engine)
 		impl := w.Agent("impl-1", "box-a", "implementer")
 		coord := w.Agent("coord-1", "box-c", "coordinator")
-		w.labels("coord-1", `["coordinator","implementer"]`)
+		w.labels("coord-1", "coordinator", "implementer")
 		id := w.question(impl, w.ticket(w.lead, apitest.PA), "", "Which rounding does the export use?").ID
 		lane := coord.SecondSession(t, "implementer")
 		has := func(what string, c *apitest.Client, want bool) {
@@ -164,18 +171,26 @@ func TestUnnamedQuestionPersonGone(t *testing.T) {
 		if got, want := w.waitsOn(id, "pat", "lead"), map[string]string{"pat": api.AskedResponsible}; !reflect.DeepEqual(got, want) || went != to+"pat, the person responsible for you"+how {
 			t.Errorf("with pat responsible it waits on %v and went to %q", got, went)
 		}
-		for _, gone := range []string{"UPDATE membership SET access = 'viewer' WHERE actor_id = ?", "UPDATE actor SET disabled_at = 1 WHERE id = ?"} {
-			w.sql(gone, w.ActorID("pat"))
+		wants := func(what string) {
+			t.Helper()
 			next, went := ask()
 			for _, id := range []string{id, next} {
 				if got, want := w.waitsOn(id, "pat", "lead"), map[string]string{"lead": api.AskedAnyHuman}; !reflect.DeepEqual(got, want) {
-					t.Errorf("%s: it waits on %v, want %v", gone, got, want)
+					t.Errorf("%s: it waits on %v, want %v", what, got, want)
 				}
 			}
 			if went != to+"any person here"+how {
-				t.Errorf("%s: the reply says %q", gone, went)
+				t.Errorf("%s: the reply says %q", what, went)
 			}
 		}
+		w.member("pat", 1, body{"access": "viewer"})
+		wants("pat may only view")
+		// A member again, so that being disabled is all that leaves pat out.
+		w.member("pat", 2, body{"access": "member"})
+		var pv api.PersonGetOut
+		w.lead.Call("person.get", apitest.P{"handle": "pat"}, nil).WantStatus(t, http.StatusOK).JSON(t, &pv)
+		w.lead.Call("person.update", apitest.P{"handle": "pat"}, body{"expected_version": pv.Person.Version, "disabled": true}).WantSuccess(t)
+		wants("pat is disabled")
 		w.Check(t)
 	})
 }

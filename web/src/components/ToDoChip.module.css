@@ -1,0 +1,5 @@
+/* Amber round plain words: it says what is left, not that something is wrong. */
+.chip.chip {
+  border: 1px solid var(--warning-edge);
+  color: var(--text);
+}

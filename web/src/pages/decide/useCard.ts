@@ -86,6 +86,8 @@ function opening(d: DecisionView | undefined, purpose: Purpose, comment: string)
 export const keptMode = (key: string) => keptOf(key)?.kept.draft.mode
 
 export interface SingleCard {
+  /** The card's text is sent, being sent, or as it was saved: it is no draft (a leaning's card). */
+  rest: (on: boolean) => void
   state: CardState
   setState: (s: CardState) => void
   waiting: boolean
@@ -155,7 +157,9 @@ export function useSingleCard(d: DecisionView | undefined, purpose: Purpose, onS
   // Words typed and not sent are kept: a link in the question or the context,
   // as a key's, asks before it leaves them.
   const { text, comment: said, reasoning, evidence } = state.draft
-  useDraft(!undoSend.waiting && !busy && !state.ack && !!(text || said || reasoning || evidence).trim())
+  // A leaning holds none while it is sent, or as it was saved: its card says so (rest).
+  const [resting, setResting] = useState(false)
+  useDraft(!resting && !undoSend.waiting && !busy && !state.ack && !!(text || said || reasoning || evidence).trim())
   const keyRef = useRef(d?.key)
   const onSentRef = useRef(onSent)
   onSentRef.current = onSent
@@ -229,6 +233,7 @@ export function useSingleCard(d: DecisionView | undefined, purpose: Purpose, onS
   }, [d, canSend, state.draft, undoSend, idem, onHeld, comment])
 
   return {
+    rest: setResting,
     state,
     setState,
     waiting: undoSend.waiting,

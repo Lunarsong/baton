@@ -41,6 +41,7 @@ import { TextArea } from '../ui/TextField'
 import { FieldInput } from './FieldInputs'
 import { ProblemNotice, violationLabel } from './ProblemNotice'
 import { ReviewSheet } from './ReviewSheet'
+import { asksOf, type Ask } from './StillToDo'
 import { useSession } from '../session'
 import { OthersInMove } from '../pages/ticket/Handoff'
 import type { ReviewDone, ReviewOpen, ReviewOutcome } from './ReviewStep'
@@ -66,6 +67,8 @@ interface Extra {
   confirm_wip?: boolean
   confirm_review?: boolean
   summary?: Record<string, unknown> & { expected_version: number }
+  /** What the approver still wants of the ticket: each an open item from the approval on. */
+  asks?: Ask[]
 }
 
 /** What was typed in the fields dialog over a review step when the ticket changed: the step's next Approve asks with it filled in. */
@@ -140,7 +143,7 @@ export function useMoveFlow(o: MoveFlowOptions) {
   // A move sent from the review step: when it is made, through whatever
   // dialog it needed, the step says what the edge taken did and offers the
   // next; a dialog closed without moving goes back to the step (ruling 27).
-  const reviewing = useRef<{ open: ReviewOpen; to: string; label?: string; outcome: ReviewOutcome; told?: string[]; kept?: KeptFields } | undefined>(undefined)
+  const reviewing = useRef<{ open: ReviewOpen; to: string; label?: string; outcome: ReviewOutcome; told?: string[]; toDo?: number; kept?: KeptFields } | undefined>(undefined)
   // The decisions the viewer asked of someone else, as the server's rows
   // say (asked; ruling 30): a blocked move names who they wait on.
   const queue = useDecisionQueue()
@@ -159,7 +162,7 @@ export function useMoveFlow(o: MoveFlowOptions) {
       const rv = reviewing.current
       reviewing.current = undefined
       // A move onto another state, picked from a refusal inside the step, did neither.
-      setStep(rv ? { kind: 'review', open: rv.open, done: rv.to === to ? { outcome: rv.outcome, to, label: rv.label, told: rv.told } : { outcome: 'moved', to } } : { kind: 'idle' })
+      setStep(rv ? { kind: 'review', open: rv.open, done: rv.to === to ? { outcome: rv.outcome, to, label: rv.label, told: rv.told, toDo: rv.toDo } : { outcome: 'moved', to } } : { kind: 'idle' })
       // What waits on the viewer may have changed: the counts and the Dashboard
       // read again. The reads this write starts show its events, which then
       // come live and read nothing again (R375).
@@ -397,7 +400,7 @@ export function useMoveFlow(o: MoveFlowOptions) {
       // A ?move= link's state has the focus when it is listed; else the title does (review round 2, N3).
       const named = pk.focus === undefined ? undefined : pk.targets.some((x) => x.to === pk.focus) ? `[data-item="${CSS.escape(pk.focus)}"]` : 'header h2'
       api_.ui = (
-        <Dialog title={`Move ${pk.t.key}`} onClose={close} returnFocus={opener(pk.t.key)} initialFocus={named}>
+        <Dialog title={`Move ${pk.t.key}`} onClose={close} dirty={!!pk.reason?.trim()} returnFocus={opener(pk.t.key)} initialFocus={named}>
           {pk.t.title && <p className={s.subject}>{pk.t.title}</p>}
           <ConflictNotice conflict={pk.conflict} />
           {!pk.conflict?.moved && <p className={s.from}>Now in {stateLabel(o.config, pk.t.from)}.</p>}
@@ -481,9 +484,11 @@ export function useMoveFlow(o: MoveFlowOptions) {
           problem={rv.problem}
           inPeek={o.inPeek}
           backCloses={o.reviewBackCloses}
-          onSend={(tv, target, outcome, reason, told) => {
-            reviewing.current = { open: rv.open, to: target.to, label: target.label ?? undefined, outcome, told, kept: rv.kept }
-            void send(subjectOf(tv), target.to, reason === undefined ? {} : { reason })
+          onSend={(tv, target, outcome, reason, told, draft) => {
+            const asks = draft && asksOf(draft)
+            // A dialog over the step closes back to it: what was ticked and written is there again.
+            reviewing.current = { open: { ...rv.open, asks: draft }, to: target.to, label: target.label ?? undefined, outcome, told, toDo: asks?.length, kept: rv.kept }
+            void send(subjectOf(tv), target.to, { ...(reason === undefined ? {} : { reason }), ...(asks && { asks }) })
           }}
           onClose={() => {
             reviewing.current = undefined

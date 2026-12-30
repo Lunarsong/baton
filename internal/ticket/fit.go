@@ -13,10 +13,11 @@ import (
 // beside its holder and lease as short values, or fewer by what its arc
 // and step take, so a page of 20 stays within 8 KB (R200, CM3-G1); a board
 // card, which adds the last change's
-// time and compact actor, at most CardBudget: 1,128, the smallest at which
+// time and compact actor, at most CardBudget: 1,134, the smallest at which
 // a card with every member at its longest keeps 61 title characters: 2d's
 // behind and fields_missing (R174, CM2D-G4) beside slice 3's claim members
-// (ruling 22, CM3-G9) and the arcs' arc and paused (CMA-G3). The holder's
+// (ruling 22, CM3-G9), the arcs' arc and paused (CMA-G3) and an approved
+// ticket's to_do (BAT-187). The holder's
 // responsible human (R367), 57 bytes at a 40-character handle, is cut
 // first, whole, from a card over it, after the hold's start, taken_at, 25
 // bytes, which leaves nothing else to be cut for its sake: a card over the
@@ -35,7 +36,7 @@ import (
 const (
 	RowBudget      = 400
 	ReadyRowBudget = RowBudget - len(`,"wait":"external"`) - len(`,"holder":"other"`) + len(`,"why":""`) + WhyBytes
-	CardBudget     = 1128
+	CardBudget     = 1134
 	PageBudget     = 8 * 1024
 	// NameBytes is what C1's overflow rule leaves a name of at most 40
 	// characters (a type, state, priority, label, handle, host label or

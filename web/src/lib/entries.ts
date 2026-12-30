@@ -6,6 +6,7 @@
 import type { Confidence, EntryAppendBody, EntryMove, EntryRow, EntryType, EntryView, EvidenceRef, MemberView, WhoCan } from '../api/types'
 import { dayClock } from './format'
 import { guard } from './guard'
+import type { Replies } from './replies'
 import { AUTOMATIC } from '../ui/picker/types'
 import { parseEvidence, verifiedFix, verifiedWithoutEvidence } from './summary'
 
@@ -14,7 +15,8 @@ const movesForViewer = guard('ui_entry_moves_allowed', "an entry's menu offers e
 const typeFields = guard('ui_entry_type_fields', "an entry is sent with every type's fields, not only its own, and is refused")
 const candidatesGuard = guard('ui_entry_move_candidates', "an entry's move form offers entries the server refuses: an older or withdrawn entry as what resolved a finding, a note as what supersedes an open finding, the asker's own reply as the answer")
 const answerToMe = guard('ui_answer_to_me', "the composer starts as an answer to any open question: the writer's own, or one that asks someone else")
-const threadAnswers = guard('ui_thread_answers', 'an answered question collapses to a line though its answer is in the timeline, and nothing leads from the question to its answer')
+const replyTarget = guard('ui_reply_target', 'a Reply does not say what it answers: its note is sent without the entry')
+const threadAnswers = guard('ui_thread_answers', 'an answered question collapses to a line though its answer stands under it')
 
 /** An entry body's limit: 16,384 bytes of UTF-8 (slice 2a plan, ruling 10). */
 export const ENTRY_BODY_MAX = 16384
@@ -58,10 +60,12 @@ export interface EntryDraft {
   paths: string
   /** The entry a correction corrects or an answer answers. */
   target: string
+  /** The entry a note replies to (Reply, BAT-78). It stays while another type is chosen, which sends none. */
+  reply: string
 }
 
-export function emptyDraft(type: ComposerType, target = ''): EntryDraft {
-  return { type, body: '', confidence: '', evidence: '', evidence_key: '', addressee: '', severity: '', at: '', stopped_at: '', next: '', branch: '', head: '', paths: '', target }
+export function emptyDraft(type: ComposerType, target = '', reply = ''): EntryDraft {
+  return { type, body: '', confidence: '', evidence: '', evidence_key: '', addressee: '', severity: '', at: '', stopped_at: '', next: '', branch: '', head: '', paths: '', target, reply }
 }
 
 /** Bytes of UTF-8, as the server counts an entry body. */
@@ -140,10 +144,10 @@ export function appendBody(d: EntryDraft): Omit<EntryAppendBody, 'idempotency_ke
     stopped_at: d.stopped_at.trim() || undefined,
     next: lines(d.next).length ? lines(d.next) : undefined,
     work: work(d),
-    target: d.target || undefined,
+    target: (d.type === 'note' ? !replyTarget.off() && d.reply : d.target) || undefined,
   }
   const own: Record<ComposerType, (keyof typeof all)[]> = {
-    note: [],
+    note: ['target'],
     status: [],
     evidence: ['evidence_key'],
     question: ['addressee', 'assign'],
@@ -289,7 +293,7 @@ export function filtersOn(f: EntryFilters): number {
   return (f.types.length ? 1 : 0) + (f.state !== 'all' ? 1 : 0) + (f.author_kind ? 1 : 0) + (f.confidence ? 1 : 0)
 }
 
-/** entry.list's query for the filters. The stream shows collapsed entries too, so its default is all. */
+/** entry.list's query for the filters, with each entry's replies in brief. The stream shows collapsed entries too, so its default is all. */
 export function filterQuery(f: EntryFilters, cursor?: string) {
   return {
     type: f.types.length ? (f.types as EntryType[]) : undefined,
@@ -298,6 +302,7 @@ export function filterQuery(f: EntryFilters, cursor?: string) {
     confidence: f.confidence || undefined,
     cursor,
     limit: 20,
+    replies: true,
   }
 }
 
@@ -327,7 +332,12 @@ export function mayMake(w: WhoCan | undefined, me: Viewer): boolean {
 }
 
 /** The entry a move names, as the move form offers it: by id, type, state, sequence number and author. */
-export type Candidate = Pick<EntryRow, 'id' | 'type' | 'state' | 'seq' | 'author'>
+export type Candidate = Pick<EntryRow, 'id' | 'type' | 'state' | 'seq' | 'author' | 'target'>
+
+/** Whether r is the viewer's own note that replies to an entry other than question: it answers that entry, so nothing offers it to mark question answered (BAT-78). */
+export function aimedElsewhere(r: Candidate, question: string, viewer: string): boolean {
+  return r.type === 'note' && r.author === viewer && !!r.target && r.target !== question
+}
 
 /**
  * The entries a move may name, of the rows loaded (the review of slice
@@ -358,12 +368,13 @@ export function moveCandidates(to: EntryMove['to'], e: Candidate, rows: readonly
  * other than its author, when the viewer is the question's asker or the one
  * it asks (its addressee, a holder of its role, or any human; the web's
  * viewer is a person), or anyone who writes here when it names no one. A
- * withdrawn entry answers none. The server decides.
+ * withdrawn entry answers none, and the viewer's own note that replies to
+ * another entry only that one. The server decides.
  */
 export function questionsAnswered(e: Candidate, questions: readonly EntryRow[], viewer: Viewer): EntryRow[] {
   if (e.state === 'withdrawn') return []
   const asked = asks(viewer)
-  return questions.filter((q) => q.type === 'question' && q.state === 'open' && q.seq < e.seq && q.author !== e.author && (q.author === viewer.handle || (q.addressee ? asked(q.addressee) : !!viewer.access && viewer.access !== 'viewer')))
+  return questions.filter((q) => q.type === 'question' && q.state === 'open' && q.seq < e.seq && !aimedElsewhere(e, q.id, viewer.handle) && q.author !== e.author && (q.author === viewer.handle || (q.addressee ? asked(q.addressee) : !!viewer.access && viewer.access !== 'viewer')))
 }
 
 /** Whether a question's addressee asks the viewer, a person: by handle, any human, or a role the viewer holds. */
@@ -388,6 +399,12 @@ const ROW_HANDLE = 20
 /** An entry's writer by their whole handle; undefined while only a row that may have cut it is read. */
 export function writerOf(r: Pick<EntryRow, 'author' | 'truncated'>, whole?: Pick<EntryView, 'created'>): string | undefined {
   return whole?.created?.by?.handle ?? (r.truncated && r.author.length >= ROW_HANDLE ? undefined : r.author)
+}
+
+/** A row's writer as a line names them: a handle the row cut is whole again when one member alone fits it. */
+export function authorOf(r: Pick<EntryRow, 'author' | 'author_kind' | 'truncated'>, members: readonly Pick<MemberView, 'handle' | 'kind'>[] = []): string {
+  const fit = writerOf(r) ? [] : members.filter((m) => m.kind === r.author_kind && m.handle.startsWith(r.author))
+  return fit.length === 1 ? fit[0]!.handle : r.author
 }
 
 /**
@@ -486,34 +503,10 @@ export function chipOf(types: readonly string[]): string {
 }
 
 /**
- * The stream as the timeline draws it (R121b): oldest first, so the newest
- * entry sits by the composer at the end, and each entry, an answer too, an
- * item of its own at its time. rows come as entry.list returns them,
- * newest first. replies holds, for each question, its answers the stream
- * has loaded, oldest first, which the question's "1 answer" leads to; a
- * question with an answer loaded is drawn whole, not as a collapsed line.
- */
-export function timeline(rows: readonly EntryRow[]): { rows: EntryRow[]; replies: Map<string, EntryRow[]> } {
-  const asc = [...rows].reverse()
-  const replies = new Map<string, EntryRow[]>()
-  if (threadAnswers.off()) return { rows: asc, replies }
-  const questions = new Set(asc.filter((r) => r.type === 'question').map((r) => r.id))
-  for (const r of asc) {
-    if (r.type === 'answer' && r.target && questions.has(r.target)) replies.set(r.target, [...(replies.get(r.target) ?? []), r])
-  }
-  return { rows: asc, replies }
-}
-
-/** The answer a question's "1 answer" leads to: the one that closed it, when loaded, else the first. */
-export function answerShown(q: Pick<EntryRow, 'why'>, answers: readonly EntryRow[]): EntryRow | undefined {
-  return answers.find((a) => q.why?.reason === 'answered' && a.id === q.why.by) ?? answers[0]
-}
-
-/**
  * Whether the timeline draws a row as a collapsed line: it collapsed, and
- * is not a question with an answer in the timeline, nor an answer that
+ * is not a question whose answer its replies name, nor an answer that
  * waits on the viewer (waiting, R277), which is drawn whole while it waits.
  */
-export function drawnCollapsed(r: EntryRow, replies: ReadonlyMap<string, readonly EntryRow[]>, waiting?: ReadonlySet<string>): boolean {
-  return collapsed(r) && !(r.type === 'question' && (replies.get(r.id)?.length ?? 0) > 0) && !waiting?.has(r.id)
+export function drawnCollapsed(r: EntryRow, replies: ReadonlyMap<string, Replies>, waiting?: ReadonlySet<string>): boolean {
+  return collapsed(r) && !(!threadAnswers.off() && r.type === 'question' && replies.get(r.id)?.lines.some((l) => l.type === 'answer')) && !waiting?.has(r.id)
 }

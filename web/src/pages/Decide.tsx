@@ -99,7 +99,9 @@ import s from './decide/Decide.module.css'
 import { NextStep } from '../ui/NextStep'
 import { setTitle } from '../lib/title'
 import { decisionsHref } from '../lib/dashboard'
+import { afterRedaction, useRedactions } from '../lib/redacted'
 import { DashTabs } from './dashboard/DashTabs'
+import { leaveThen, useDraft } from '../lib/drafts'
 
 type Tab = 'decide' | 'ratify' | 'approve' | 'decided'
 const TABS: readonly Tab[] = ['decide', 'ratify', 'approve', 'decided']
@@ -331,7 +333,7 @@ export function DecidePage() {
     if (batch || shown.length === 0) return false
     if (a === 'down') setFocus((i) => Math.min(i + 1, shown.length - 1))
     else if (a === 'up') setFocus((i) => Math.max(i - 1, 0))
-    else if (a === 'open' && focus >= 0) navigate(`/d/${shown[Math.min(focus, shown.length - 1)].key}`, { state: { from: window.location.search } })
+    else if (a === 'open' && focus >= 0) leaveThen(() => navigate(`/d/${shown[Math.min(focus, shown.length - 1)].key}`, { state: { from: window.location.search } }))
     else return false
     return true
   }, !batch)
@@ -798,6 +800,8 @@ export function Batch({ rows, marks, now, onDone, onFinished }: { rows: Decision
     refused: (h) => setError(h.error),
   })
   const busy = undo.busy
+  // Words typed on a card and not sent are kept, as on a decision's own page.
+  useDraft(cards.some(({ state: { ack, draft: d } }) => !ack && !!(d.text || d.comment || d.reasoning || d.evidence).trim()) && !undo.waiting && !busy)
   const { me: who, membership } = useSession()
   // Roles, decision kinds and members differ by workspace: each card is
   // judged by its own workspace's, each read once for the batch.
@@ -1031,7 +1035,8 @@ function resultState(st: CardState, r: DecisionAnswerBatchResult | undefined, se
 /**
  * The whole question of each row the list cut to its 400 bytes (appendix
  * C2): a row whose question cannot be read cannot be triaged, so each cut
- * one is read once, with view=card, a few at a time.
+ * one is read once, with view=card, a few at a time, and one that says it
+ * was redacted again after each redaction.
  */
 function useWholeQuestions(rows: DecisionRow[]): Record<string, string> {
   const [got, setGot] = useState<Record<string, string>>({})
@@ -1043,18 +1048,22 @@ function useWholeQuestions(rows: DecisionRow[]): Record<string, string> {
     },
     [],
   )
+  const redactions = useRedactions()
   const sig = rows
     .filter((r) => r.truncated)
-    .map((r) => r.key)
+    .map((r) => (r.redacted ? `${r.key}@${redactions}` : r.key))
     .join(',')
   useEffect(() => {
-    const keys = sig.split(',').filter((k) => k && !asked.current.has(k))
-    for (const k of keys) asked.current.add(k)
+    const due = sig.split(',').filter((k) => k && !asked.current.has(k))
+    for (const k of due) asked.current.add(k)
+    const keys = due.map((k) => k.split('@')[0])
+    // One read before the redaction is let go of, whatever its read again answers.
+    setGot((g) => (keys.some((k) => k in g) ? Object.fromEntries(Object.entries(g).filter(([k]) => !keys.includes(k))) : g))
     let next = 0
     const one = async () => {
       while (next < keys.length) {
         const k = keys[next++]
-        const q = await getDecision(k, true).then(
+        const q = await afterRedaction(() => getDecision(k, true)).then(
           (r) => r.decision.question,
           () => '',
         )

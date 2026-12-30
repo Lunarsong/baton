@@ -207,6 +207,22 @@ func cutAround(text string, i, max int) string {
 	return out
 }
 
+// headings are the headings a Markdown text begins with.
+var headings = regexp.MustCompile(`^(\s*#{1,6}[ \t][^\n]*\n)+`)
+
+// opening is the first sentence of a text, past the headings over it, at
+// most max bytes as sent; none where less than a few words fit.
+func opening(text string, max int) string {
+	if rest := headings.ReplaceAllString(text, ""); strings.TrimSpace(rest) != "" {
+		text = rest
+	}
+	at := strings.IndexFunc(text, func(r rune) bool { return !unicode.IsSpace(r) })
+	if at < 0 || max < lead/2 {
+		return ""
+	}
+	return cutAround(text, at, max)
+}
+
 func lastRune(s string) rune { r, _ := utf8.DecodeLastRuneInString(s); return r }
 
 // ends reports whether a sentence ends with the character r at i: a line

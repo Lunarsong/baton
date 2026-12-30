@@ -154,6 +154,9 @@ func othersRefused(cfg *workflow.Config, d *row, me *member, mems []*member) boo
 
 // guardOwedAddressed: R406's split of what a person is owed from what they
 // may answer.
+var guardRowRedacted = guard.Declare("decision_row_redacted",
+	"a decision's row says nothing of a redaction of it or of its answer, so a page keeps the words it read whole")
+
 var guardOwedAddressed = guard.Declare("owed_addressed",
 	"a decision counts in the Dashboard's Decide for every person who may answer it, not only those it is addressed to, so one asked of lead counts for sam, and with others_may_answer off it is listed for those it refuses")
 
@@ -181,11 +184,14 @@ func rowOf(ctx context.Context, q store.Queryer, d *row, now int64, search bool)
 		r.Addressees = to // everyone it asks (R406)
 	}
 	r.Overdue = d.pending() && d.Deadline > 0 && d.Deadline <= now
-	h, err := handleOf(ctx, q, d.RaisedBy)
-	if err != nil {
+	if err := q.QueryRowContext(ctx, `SELECT COALESCE((SELECT handle FROM actor WHERE id = ?), ''),
+		CASE WHEN EXISTS (SELECT 1 FROM event WHERE workspace_id = ? AND object_id = ? AND redacted = 1) THEN 1 ELSE 0 END`,
+		d.RaisedBy, d.WS, d.ID).Scan(&r.RaisedBy, &r.Redacted); err != nil {
 		return r, err
 	}
-	r.RaisedBy = h
+	if guardRowRedacted.Off() {
+		r.Redacted = false
+	}
 	opens, err := wait.OpenOn(ctx, q, d.WS, wait.KindDecision, d.ID)
 	if err != nil {
 		return r, err

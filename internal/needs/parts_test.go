@@ -31,6 +31,7 @@ func TestNeedsUnderLoad(t *testing.T) {
 		// lead is asked one decision and asked pat one: Decide 1, You asked 1.
 		w.raise(w.impl, apitest.PA, apitest.LeadHandle, nil)
 		w.raise(w.lead, apitest.PA, "pat", nil)
+		w.redactedNote(apitest.PA)
 		whole := needs(t, w.lead, nil)
 		if whole.Counts.Decide != 1 || whole.Counts.Asked != 1 || len(whole.Unread) != 0 {
 			t.Fatalf("unslowed: counts %+v, unread %v; want Decide 1, You asked 1, nothing unread", whole.Counts, whole.Unread)
@@ -74,8 +75,8 @@ func TestNeedsUnderLoad(t *testing.T) {
 			if out.Counts.Decide != 1 || out.Counts.Review != 0 || out.Counts.Total != 1 || len(out.Sections) == 0 || len(out.Sections[0].Rows) != 1 {
 				t.Errorf("Review slowed: counts %+v, sections %+v; want Decide's one row counted and shown", out.Counts, out.Sections)
 			}
-			if out := read(t, w.lead, "review", url.Values{"fields": {"counts"}}, api.SectionReview, api.SectionAsked, api.SectionCheck, api.SectionFYI, api.SectionFinished); out.Counts.Decide != 1 {
-				t.Errorf("Review slowed, counts alone: %+v", out.Counts)
+			if out := read(t, w.lead, "review", url.Values{"fields": {"counts"}}, api.SectionReview, api.SectionAsked, api.SectionCheck, api.SectionFYI, api.SectionFinished); out.Counts.Decide != 1 || out.Redactions != 1 {
+				t.Errorf("Review slowed, counts alone: %+v, %d redactions; want the one there was", out.Counts, out.Redactions)
 			}
 			read(t, w.impl, "review", nil, api.SectionReview, api.SectionAsked, api.SectionCheck, api.SectionFYI)
 		})

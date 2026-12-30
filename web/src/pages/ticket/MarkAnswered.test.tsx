@@ -63,8 +63,8 @@ const written = [
   row('e_cmd', 5, 'impl-2', 'note', 'scripts/export.sh --month 10'),
 ]
 
-async function open(viewer: string) {
-  since.mockResolvedValue(written)
+async function open(viewer: string, rows = written) {
+  since.mockResolvedValue(rows)
   const host = document.createElement('div')
   document.body.append(host)
   const root = createRoot(host)
@@ -101,6 +101,13 @@ describe('Mark answered…: the entries written since, from the server (R209 ite
     expect(post).toHaveBeenCalledTimes(1)
     const body = (post.mock.calls[0][1] as { body: Record<string, unknown> }).body
     expect(body).toMatchObject({ state: 'answered', answer: 'e_done', expected_version: 4 })
+  })
+
+  it('leaves out the reader’s own note that replies to another entry, and keeps one to the question (BAT-78)', async () => {
+    const to = (id: string, seq: number, target: string): EntryRow => ({ ...row(id, seq, 'impl-2', 'note', 'Agreed.'), target })
+    const m = await open('impl-2', [to('e_aimed', 10, 'e_own'), to('e_here', 9, 'e_q'), ...written])
+    expect(m.cands().map((c) => c.dataset.entry)).toEqual(['e_cmd', 'e_done', 'e_here'])
+    expect(m.picked()).toBe('e_here')
   })
 })
 

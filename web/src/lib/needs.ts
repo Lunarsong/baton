@@ -431,7 +431,7 @@ export function checkHref(r: CheckRow): string | undefined {
   // A mention in a step's detail opens the step's arc with that step's detail open (R390, R393).
   if (r.source === 'mention' && r.entry_type === 'step' && r.ticket) return r.object ? `/t/${r.ticket}#step-${r.object}` : `/t/${r.ticket}`
   // A reply or a mention opens its entry on the ticket (ask-choices question 2 C: Open).
-  if ((r.source === 'reply' || r.source === 'mention') && r.ticket) return r.object ? `/t/${r.ticket}#entry-${r.object}` : `/t/${r.ticket}`
+  if ((r.source === 'reply' || r.source === 'mention' || r.source === 'replied') && r.ticket) return r.object ? `/t/${r.ticket}#entry-${r.object}` : `/t/${r.ticket}`
   if (r.read === 'decision.get' && r.object) return `/d/${r.object}`
   // An arc's line of steps with no ticket opens the arc at its plan (R408).
   if (r.source === ARC_STEPS && r.ticket) return `/t/${r.ticket}#plan`
@@ -686,7 +686,7 @@ export function refusedWords(r: CheckRow, stateName: (key: string) => string = (
       // state while held, and the agent hears the same on its next call.
       // A claimed ticket's row falls due at half the idle limit, so it
       // never says "for a day" (R313).
-      const w = behindWords(r.code)
+      const w = behindWords(r.code, r.to_do)
       const claimed = r.code === 'claimed_unmoved'
       const span = r.span_s ?? 0
       const hours = Math.floor(span / 3600)
@@ -713,7 +713,8 @@ export function refusedWords(r: CheckRow, stateName: (key: string) => string = (
         why: !stale ? why : handoff ? 'Not moved, and nothing has changed since: nobody is working on it' : `${why}; nothing has changed since: nobody is working on it`,
         tone: 'warn',
         notes: r.code === 'claimed_unmoved' || r.code === 'items_untouched' ? ['it hears this on its next call'] : undefined,
-        where: !r.ticket ? undefined : stale ? `you can pick it up, move it or reassign it, on ${tk}` : `you can move it on ${tk}`,
+        // What is still to do on an approved ticket comes before its close (BAT-187).
+        where: !r.ticket ? undefined : stale ? `you can pick it up, move it or reassign it, on ${tk}` : r.to_do ? `you can see what is left on ${tk}` : `you can move it on ${tk}`,
       }
     }
     default:

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { applyChange, bothChanged, carryOver, composeSection, sentenceWords, headingLevel, headingOf, headingsOf, pictureAt, rebase, saveChange, wordMarks, type Base, type SaveIO } from './docEdit'
+import { applyChange, bothChanged, carryOver, composeSection, sentenceWords, headingOf, headingsOf, partOf, pictureAt, rebase, saveChange, wordMarks, type Base, type SaveIO } from './docEdit'
 
 describe('pictureAt (R361)', () => {
   const text = '## The problem\n\nA guest has no account.\n'
@@ -34,7 +34,7 @@ const conflict = () => Object.assign(new Error('version_conflict'), { problem: {
 
 describe('a section in the whole text', () => {
   it('reads a heading line', () => {
-    expect([headingLevel('### Sub\n\ntext'), headingLevel('no heading'), headingOf('## Finding an order later ##\n\nx')]).toEqual([3, 2, 'Finding an order later'])
+    expect(headingOf('## Finding an order later ##\n\nx')).toBe('Finding an order later')
   })
 
   it('composes a section: the heading line, a blank line, the text', () => {
@@ -185,5 +185,14 @@ describe('wordMarks', () => {
       { text: 'the', mark: 'ins' },
       { text: ' order as settled.' },
     ])
+  })
+})
+
+describe('a redacted version, whose sections have no heading lines left', () => {
+  it('is saved again under the headings its outline keeps', () => {
+    const o = (id: string, level: number, heading: string) => ({ id, level, heading })
+    const parts = [partOf(o('h1', 1, 'Refunds'), 'redacted by lead'), partOf(o('h2', 3, 'Limits'), ''), partOf(o('h3', 2, 'Open'), '')]
+    expect(applyChange(parts, { kind: 'edit', id: 'h2', text: '### Limits\n\nTwenty.\n' })).toBe('# Refunds\n\nredacted by lead\n\n### Limits\n\nTwenty.\n\n## Open\n')
+    expect(partOf(o('h1', 1, 'Refunds'), '# Refunds\n\nAs read.\n')).toEqual({ id: 'h1', text: '# Refunds\n\nAs read.\n' })
   })
 })

@@ -44,6 +44,7 @@ type entry struct {
 	FindingNo                 int64
 	CreatedSeq, CreatedAt     int64
 	AuthorID, AuthorKind      string
+	AuthorSession             string // the session that wrote it; "" for one written outside a session
 	ClosedAt                  int64
 	ClosedBy                  string
 	Version                   int64
@@ -67,7 +68,7 @@ func (e *entry) open() bool { return e.State == api.EntryCurrent || e.State == a
 
 const metaColumns = `en.id, en.ticket_id, en.type, en.state, en.fields, en.confidence, en.evidence, en.evidence_key, en.addressee,
 	en.target_entry_id, en.resolution, en.reason, en.superseded_by, en.finding_no, en.created_seq, en.created_at,
-	en.author_id, en.author_kind, en.closed_at, en.closed_by, en.version`
+	en.author_id, en.author_kind, COALESCE(en.author_session_id, ''), en.closed_at, en.closed_by, en.version`
 
 func scanMeta(sc interface{ Scan(...any) error }, extra ...any) (*entry, error) {
 	e := &entry{}
@@ -75,7 +76,7 @@ func scanMeta(sc interface{ Scan(...any) error }, extra ...any) (*entry, error) 
 	var no, closedAt sql.NullInt64
 	var ev string
 	dest := append([]any{&e.ID, &e.TicketID, &e.Type, &e.State, &e.FieldsJSON, &conf, &ev, &key, &addr, &target, &res, &reason, &sup,
-		&no, &e.CreatedSeq, &e.CreatedAt, &e.AuthorID, &e.AuthorKind, &closedAt, &closedBy, &e.Version}, extra...)
+		&no, &e.CreatedSeq, &e.CreatedAt, &e.AuthorID, &e.AuthorKind, &e.AuthorSession, &closedAt, &closedBy, &e.Version}, extra...)
 	if err := sc.Scan(dest...); err != nil {
 		return nil, err
 	}
@@ -150,12 +151,15 @@ func loadOne(ctx context.Context, q store.Queryer, ws int64, ticketID, id string
 
 // details are what a response shows of an entry beyond its row: the start
 // of its body (or all of it), its author as its event recorded them (I4),
-// and the handle of whoever closed it.
+// the handle of whoever closed it, and whether its event was redacted.
 type details struct {
 	body       string
 	actor      string
 	closedBy   string
 	bodyLength int
+	redacted   bool
+	// fileGone says a file it cites, or that file's name, was redacted.
+	fileGone bool
 }
 
 // excerptChars is how much of a body a list row reads: more than a row can
@@ -183,7 +187,9 @@ func loadDetails(ctx context.Context, q store.Queryer, ws int64, ids []string, w
 	for _, id := range ids {
 		args = append(args, id)
 	}
-	rows, err := q.QueryContext(ctx, `SELECT en.id, `+body+`, length(en.body), COALESCE(ev.actor, '{}'), COALESCE(p.handle, '')
+	rows, err := q.QueryContext(ctx, `SELECT en.id, `+body+`, length(en.body), COALESCE(ev.actor, '{}'), COALESCE(p.handle, ''), COALESCE(ev.redacted, 0),
+		CASE WHEN EXISTS (SELECT 1 FROM attachment_ref ar JOIN event f ON f.workspace_id = ar.workspace_id AND f.object_id = ar.attachment_id
+			WHERE ar.workspace_id = en.workspace_id AND ar.object = '`+RefObject+`' AND ar.object_id = en.id AND f.redacted = 1) THEN 1 ELSE 0 END
 		FROM entry en LEFT JOIN event ev ON ev.workspace_id = en.workspace_id AND ev.seq = en.created_seq
 		LEFT JOIN actor p ON p.id = en.closed_by
 		WHERE en.workspace_id = ? AND en.id IN (`+placeholders(len(ids))+")", args...)
@@ -194,9 +200,11 @@ func loadDetails(ctx context.Context, q store.Queryer, ws int64, ids []string, w
 	for rows.Next() {
 		var id string
 		d := &details{}
-		if err := rows.Scan(&id, &d.body, &d.bodyLength, &d.actor, &d.closedBy); err != nil {
+		var gone, fileGone int64
+		if err := rows.Scan(&id, &d.body, &d.bodyLength, &d.actor, &d.closedBy, &gone, &fileGone); err != nil {
 			return nil, err
 		}
+		d.redacted, d.fileGone = gone != 0, fileGone != 0
 		out[id] = d
 	}
 	return out, rows.Err()

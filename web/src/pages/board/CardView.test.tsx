@@ -95,6 +95,14 @@ it('a Not moved card carries no badge and no empty flag row, and keeps its claim
 // Review 40a F5: a card over its size loses lean_on, whole. Its For you
 // chip then opens the ticket, and its title says only what is true: the
 // viewer is asked their view on it, not on its approval.
+it('an approved card says how many of its items are still to do, and draws no chip at none (BAT-187)', () => {
+  const chip = draw(card('PA-8', { to_do: 1 })).querySelector<HTMLElement>('[data-testid="card-to-do"]')!
+  expect(chip.textContent).toBe('1 to do')
+  expect(chip.title).toBe('Approved, with 1 open item to do before it is closed')
+  host.remove()
+  expect(draw(card('PA-7')).querySelector('[data-testid="card-to-do"]')).toBeNull()
+})
+
 it('a lean chip says what it opens: the decision, the ticket’s approval, or, on a card cut to its size, the ticket', () => {
   const lean = (over: Partial<Card>) => draw(card('PA-4', { owed_by_me: 'lean', ...over }), '/t/PA-4').querySelector<HTMLElement>('[data-testid="for-you"]')!.title
   expect(lean({ lean_on: 'PA-D3' })).toBe('You are asked your view on a decision it waits on: opens its card, where you lean')

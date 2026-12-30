@@ -45,6 +45,8 @@ const (
 type BehindMark struct {
 	Seq, At int64
 	Actor   string
+	// ToDo is an approved ticket's open items (approved_unmoved).
+	ToDo int
 }
 
 // A BehindReason is one of R106's reasons. Read gives each ticket of
@@ -134,6 +136,10 @@ type BehindFlag struct {
 	Newest string
 	Marks  []BehindMark
 }
+
+// ToDo is what its newest reason counts as left to do: an approved ticket's
+// open items (BAT-187).
+func (f *BehindFlag) ToDo() int { return f.newestMark().ToDo }
 
 // newestMark is the flag's newest change.
 func (f *BehindFlag) newestMark() BehindMark {
@@ -672,7 +678,7 @@ func Check(ctx context.Context, q store.Queryer, human string, workspaces []int6
 			if words {
 				// How long it has been behind, for the row's "in Ready for
 				// 26 h while held" (needs-3.html).
-				r.Actor, r.Code, r.Read, r.SpanS = handle, code, "ticket.get", (now-m.At)/1000
+				r.Actor, r.Code, r.Read, r.SpanS, r.ToDo = handle, code, "ticket.get", (now-m.At)/1000, m.ToDo
 			}
 			out, shown = append(out, r), append(shown, id)
 		}
@@ -692,7 +698,7 @@ func Check(ctx context.Context, q store.Queryer, human string, workspaces []int6
 				} else if code == api.BehindDone {
 					what = DoneWords(handle, sp.Config.StateLabel(state))
 				} else if code == api.BehindApproved {
-					what = UnclosedWords(handle)
+					what = UnclosedWords(handle, r.ToDo)
 				} else if !ok {
 					what = "Not moved: " + code
 				}

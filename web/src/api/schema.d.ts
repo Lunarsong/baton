@@ -1451,7 +1451,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** List a ticket's entries, newest first: current ones by default, filtered by type, state, author kind, confidence or evidence key, and paged */
+        /** List a ticket's entries, newest first: current ones by default, filtered by type, state, author kind, confidence, evidence key or the entry they reply to, and paged; with replies, also each entry's newest replies in brief and what a reply answers */
         get: operations["entry.list"];
         put?: never;
         /** Append a typed entry to a ticket; a newer status, hand-off or same-key evidence supersedes the older, and types decision and review are reserved; an addressee's answer satisfies its question's waits, and satisfies closes the waits the entry is the result of */
@@ -1469,7 +1469,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Read one entry whole, with why it collapsed, the corrections and answers pointing at it, and who may move it */
+        /** Read one entry whole, with why it collapsed, the corrections, answers and replies pointing at it, and who may move it */
         get: operations["entry.get"];
         put?: never;
         post?: never;
@@ -1747,7 +1747,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Move a ticket along a workflow edge, optionally with a summary edit in the same command, reporting every broken rule at once; human-only edges need a web session, or a coordinator whose power opens the move, and a person's approval of an arc's plan or acceptance of its outcome needs a web session; a move into a state that awaits a human opens an approval wait and the move out closes it; a move into a done or closed state closes its open questions (closed with the ticket, the waits on them closed too), cancels its other open waits, drops its open items and satisfies the waits on it; the reopen opens those questions and their waits again and restores those items. An agent proposes a move along a human-only edge with proposal.create, for a person to approve under Approve, and never asks for it in chat */
+        /** Move a ticket along a workflow edge, optionally with a summary edit in the same command, reporting every broken rule at once; human-only edges need a web session, or a coordinator whose power opens the move, and a person's approval of an arc's plan or acceptance of its outcome needs a web session; a move into a state that awaits a human opens an approval wait and the move out closes it; a move into a done or closed state closes its open questions (closed with the ticket, the waits on them closed too), cancels its other open waits, drops its open items and satisfies the waits on it; the reopen opens those questions and their waits again and restores those items. An approval that leaves the ticket to be closed later may say in asks what is still to do, each an open item from then on. An agent proposes a move along a human-only edge with proposal.create, for a person to approve under Approve, and never asks for it in chat */
         post: operations["ticket.transition"];
         delete?: never;
         options?: never;
@@ -4201,6 +4201,11 @@ export interface components {
             title: string;
             /** @description With truncated: the title is whole, and what was cut is something else */
             title_whole?: boolean;
+            /**
+             * Format: int64
+             * @description On a ticket that was approved and is not closed: its open items, what is still to do before it is closed
+             */
+            to_do?: number;
             /** @description Something was cut or left out to fit; ticket.get returns the ticket whole */
             truncated?: boolean;
             /** @example bug */
@@ -4388,7 +4393,7 @@ export interface components {
              * @example default_applied
              * @enum {string}
              */
-            source: "default_applied" | "delegation_resolved" | "agent_answer" | "answered_for_you" | "human_only_refused" | "connection_mismatch" | "grant_used" | "pickup_refused" | "moot" | "superseded" | "overridden" | "stood" | "wait_satisfied" | "item_dropped" | "behind" | "claim_forced" | "claim_stranded" | "claim_stopped" | "stale" | "steps_without_tickets" | "tickets_closed" | "merged" | "fixed_by" | "not_duplicate" | "reply" | "mention" | "answered" | "delegated" | "ratified" | "withdrawn" | "reclassified" | "question_answered" | "wait_closed" | "wait_cancelled" | "claim_lost" | "claim_lapsing";
+            source: "default_applied" | "delegation_resolved" | "agent_answer" | "answered_for_you" | "human_only_refused" | "connection_mismatch" | "grant_used" | "pickup_refused" | "moot" | "superseded" | "overridden" | "stood" | "wait_satisfied" | "item_dropped" | "behind" | "claim_forced" | "claim_stranded" | "claim_stopped" | "stale" | "steps_without_tickets" | "tickets_closed" | "merged" | "fixed_by" | "not_duplicate" | "reply" | "mention" | "replied" | "answered" | "delegated" | "ratified" | "withdrawn" | "reclassified" | "question_answered" | "wait_closed" | "wait_cancelled" | "claim_lost" | "claim_lapsing";
             /**
              * Format: int64
              * @description For stale: how long, in seconds, the ticket has stood unchanged, the workspace's stale_active_s; for behind: how long, in seconds, it has been behind
@@ -4429,6 +4434,11 @@ export interface components {
              * @example A print view for invoices
              */
             title?: string;
+            /**
+             * Format: int64
+             * @description For behind, on approved_unmoved: the ticket's open items, what is still to do before it is closed
+             */
+            to_do?: number;
             truncated?: boolean;
             /** @description What happened, in words; cut to fit, marked truncated. Empty in a person's steps_without_tickets row, whose count says it */
             what: string;
@@ -6509,6 +6519,8 @@ export interface components {
             /** @description With q: the recommendation's reason, cut at 140 characters */
             reason?: string;
             reclassified_to?: string;
+            /** @description Words of it, or of an answer to it, were redacted, which leaves its version as it was: if you keep the decision from an earlier read, read it again */
+            redacted?: boolean;
             /**
              * @description With waiting_for lean: who asks the caller's view, by handle
              * @example lead
@@ -8001,7 +8013,7 @@ export interface components {
             related_open?: components["schemas"]["RelatedOpen"];
             /** @description The waits it closed, named in satisfies: their count, and as many ids as the reply has room for, at most 5 */
             waits?: components["schemas"]["Effects"];
-            /** @description What was kept but is worth a look: question_open, for an agent's note where a question to it is open, names the question and how to answer it; wait_open, for an agent's entry sent without satisfies on a ticket with an open wait on it or on the role it acts as, names those waits and why, the satisfies to send with the result, and the wait.close that closes each now; bare_attachment names the attachment ids the body writes bare, each file of the workspace shown as a small chip and an id of no file as text, with the line that cites the first picture; unknown_mention names the body's @handles that name no member of the workspace, which stay text; choices_as_question, on body, for an agent's question that offers a person choices, gives the decision.raise that asks it in Decide and the call that withdraws the question; working_unheld, for an agent's note or hand-off on a backlog or ready ticket it holds no claim on, says to claim it if it is working on it (none for a reply to others: an answer, a correction, a note that mentions or asks someone or sits under another's open question, or an entry of someone a wait on the ticket is on or that satisfies one; none for the agent's lone first write in the ticket's first hour, nor on a ticket it filed that no one has claimed); done_unmoved, for an agent's note or hand-off that says the work is done on a ticket not yet in review, names the move to review. These two ride outside the reply budget */
+            /** @description What was kept but is worth a look: question_open, for an agent's note where a question to it is open, names the question and how to answer it; wait_open, for an agent's entry sent without satisfies on a ticket with an open wait on it or on the role it acts as, names those waits and why, the satisfies to send with the result, and the wait.close that closes each now; bare_attachment names the attachment ids the body writes bare, each file of the workspace shown as a small chip and an id of no file as text, with the line that cites the first picture; unknown_mention names the body's @handles that name no member of the workspace, which stay text; choices_as_question, on body, for an agent's question that offers a person choices, gives the decision.raise that asks it in Decide and the call that withdraws the question; working_unheld, for an agent's note or hand-off on a backlog or ready ticket it holds no claim on, says to claim it if it is working on it (none for a reply to others: an answer, a correction, a note that replies to, mentions or asks someone or sits under another's open question, or an entry of someone a wait on the ticket is on or that satisfies one; none for the agent's lone first write in the ticket's first hour, nor on a ticket it filed that no one has claimed); done_unmoved, for an agent's note or hand-off that says the work is done on a ticket not yet in review, names the move to review. These two ride outside the reply budget */
             warnings?: components["schemas"]["Violation"][] | null;
             /**
              * @description For an agent's question with no addressee, in a sentence: whom it went to (those it mentions, else the workspace's coordinators, else the ticket's assigned person, the person responsible for the agent or any person), and how to ask a person
@@ -8078,7 +8090,7 @@ export interface components {
              */
             stopped_at?: string;
             /**
-             * @description Correction and answer: the entry corrected, or the question answered
+             * @description Correction and answer: the entry corrected, or the question answered. Note: the entry it replies to, any of the ticket, whose writer is told; send it whenever a note answers what someone wrote. A reply wakes whoever wrote the entry: none is owed for thanks, or to say it was read
              * @example e_01JA6Z3E4M7Q8R2S5T6V7W8X9Y
              */
             target?: string;
@@ -8093,7 +8105,45 @@ export interface components {
             as_of_seq: number;
             entry: components["schemas"]["EntryView"];
         };
+        EntryLine: {
+            /**
+             * @description Its author's handle
+             * @example impl-1
+             */
+            author: string;
+            /** @enum {string} */
+            author_kind: "human" | "agent" | "system";
+            /** @description A correction took its place; the excerpt is what it said before */
+            corrected?: boolean;
+            /**
+             * Format: int64
+             * @description When it was appended, in UTC milliseconds
+             */
+            created_at: number;
+            /**
+             * @description Its first words, as an entry's row has them, cut at the end of a word; absent when it is withdrawn or redacted
+             * @example Reproduced with order 1048: the export keeps one refund for each order.
+             */
+            excerpt?: string;
+            /** @example e_01JA6Z3E4M7Q8R2S5T6V7W8X9Y */
+            id: string;
+            /** @description Its text is redacted */
+            redacted?: boolean;
+            /**
+             * Format: int64
+             * @description The event that appended it
+             */
+            seq: number;
+            /** @example current */
+            state: string;
+            /** @description The excerpt is cut */
+            truncated?: boolean;
+            /** @example note */
+            type: string;
+        };
         EntryListOut: {
+            /** @description With replies=true: each entry that a reply on the page answers */
+            answering?: components["schemas"]["EntryLine"][] | null;
             /**
              * Format: int64
              * @description The workspace's sequence number the read saw
@@ -8104,6 +8154,8 @@ export interface components {
             next_cursor?: string;
             /** @description The attachments the page's entries cite, or name by a bare id */
             refs?: components["schemas"]["AttachmentInfo"][] | null;
+            /** @description With replies=true: each of the page's entries that has replies, with the newest of them */
+            replies?: components["schemas"]["EntryReplies"][] | null;
             /** @example PA-7 */
             ticket: string;
             /**
@@ -8152,6 +8204,20 @@ export interface components {
              */
             version: number;
         };
+        EntryReplies: {
+            /**
+             * @description The entry they reply to
+             * @example e_01JA6Z3E4M7Q8R2S5T6V7W8X9Y
+             */
+            entry: string;
+            /** @description The newest of them, at most 3, oldest first; replies_to lists them all */
+            lines: components["schemas"]["EntryLine"][] | null;
+            /**
+             * Format: int64
+             * @description How many replies it has, withdrawn ones too
+             */
+            total: number;
+        };
         EntryRow: {
             /**
              * @description A question's addressee, cut to 20 bytes
@@ -8198,6 +8264,8 @@ export interface components {
              * @example F3
              */
             number?: string;
+            /** @description Words of its text, fields or evidence, or a file it cites, were redacted, which leaves its version as it was: if you keep the entry from an earlier read, read it again */
+            redacted?: boolean;
             /**
              * Format: int64
              * @description The event that appended it
@@ -8212,7 +8280,7 @@ export interface components {
             sort_steps?: boolean;
             /** @example open */
             state: string;
-            /** @description The entry a correction or answer points at */
+            /** @description The entry a correction or answer points at, or a note replies to */
             target?: string;
             /** @description Something was cut; entry.get returns the entry whole */
             truncated?: boolean;
@@ -8229,7 +8297,7 @@ export interface components {
         };
         EntrySetStateBody: {
             /**
-             * @description To answered: the entry that answered the question, any entry of the ticket written since it by anyone but its asker
+             * @description To answered: the entry that answered the question, any entry of the ticket written since it by anyone but its asker, and for an agent's question that names no one by another session of that agent
              * @example e_01JA6Z3E4M7Q8R2S5T6V7W8X9Y
              */
             answer?: string;
@@ -8290,6 +8358,8 @@ export interface components {
             reason?: string;
             /** @description The attachments its body and evidence cite, then those whose ids the body writes bare */
             refs?: components["schemas"]["AttachmentInfo"][] | null;
+            /** @description Notes that reply to this entry, oldest first */
+            replies: string[] | null;
             resolution?: components["schemas"]["Resolution"];
             /** @example open */
             state: string;
@@ -8340,7 +8410,7 @@ export interface components {
              */
             version?: number;
             /**
-             * @description With addressed_to=me, why the event concerns the caller: a question to you, a question to any person, which you may answer (a coordinator that answers for people), an answer (to your question), a mention, an assignment, a review for you (a ticket that entered review and waits on you), passed to you (an item an agent did not pick up in time, sent on to you, its person), not picked up (your item, or one you asked, that its agent did not pick up in time), your claim on a ticket lapsed (with where the ticket is and what to do); else your ticket, a decision, a wait, an item or a proposal
+             * @description With addressed_to=me, why the event concerns the caller: a question to you, a question to any person, which you may answer (a coordinator that answers for people), an answer (to your question), a reply to you (a note that replies to your entry), a mention, an assignment, a review for you (a ticket that entered review and waits on you), passed to you (an item an agent did not pick up in time, sent on to you, its person), not picked up (your item, or one you asked, that its agent did not pick up in time), your claim on a ticket lapsed (with where the ticket is and what to do); else your ticket, a decision, a wait, an item or a proposal
              * @example a mention
              */
             why?: string;
@@ -10595,6 +10665,11 @@ export interface components {
              * @description Workspaces read beyond those named
              */
             heads_more?: number;
+            /**
+             * @description With fields=counts: the newest of those redactions, by its id, which its redaction.applied event has as object: had you that event, you know of it already. A later redaction's id sorts after an earlier one's
+             * @example rd_01JA6Z3E4M7Q8R2S5T6V7W8X9Y
+             */
+            last_redaction?: string;
             /** @description With since: the workspaces since names that the caller may not read now, or that do not exist, by key; next_since keeps the place of each, so its news goes on from there once the caller may read it */
             left_out?: string[] | null;
             /**
@@ -10602,6 +10677,11 @@ export interface components {
              * @example PA:1290-5e6f7a8b,PB:91-0a1b2c3d,PC:9-7d6e5f4a
              */
             next_since?: string;
+            /**
+             * Format: int64
+             * @description With fields=counts: how many redactions have been applied in the caller's workspaces, absent while there is none. When it has grown, read again what you show or keep: a redaction took words out of it
+             */
+            redactions?: number;
             /** @description With since: the workspaces whose place is not in the server's history, because its data was put back from a backup older than it, or whose epoch is another: each starts where the session's digest last read */
             restarted?: string[] | null;
             /** @description Absent with fields=counts */
@@ -11993,7 +12073,7 @@ export interface components {
             earlier_count: number;
             /** @description At most 5 lines, from what keeps copies outside Baton */
             observers: string[] | null;
-            /** @description At most 20 other places holding 16 or more of the same characters */
+            /** @description At most 20 other places holding 16 or more of the same characters, after the items made of a target entry */
             occurrences: components["schemas"]["RedactionOccurrence"][] | null;
             /** Format: int64 */
             occurrences_count: number;
@@ -12246,6 +12326,11 @@ export interface components {
              * @example superseded
              */
             entry_state?: string;
+            /**
+             * @description What the ticket is for, when text is absent: the first sentence of its goal, as much as the row has room for, at most 240 bytes
+             * @example Order totals follow the decided rule.
+             */
+            goal?: string;
             /**
              * @description The entry's or the step's id; absent for a place the ticket's page has no line for, such as a dropped step or a field: link to the ticket alone
              * @example e_01JA6Z3E4M7Q8R2S5T6V7W8X9Y
@@ -13768,6 +13853,18 @@ export interface components {
              */
             send_back_to?: string;
         };
+        TicketAsk: {
+            /**
+             * @description An entry you wrote on this ticket that says it, neither taken back nor replaced, instead of text: the item takes its words, your own before any they quote
+             * @example e_01JA6Z3E4M7Q8R2S5T6V7W8X9Y
+             */
+            entry?: string;
+            /**
+             * @description What is still to do; past 200 characters the item's text is their start and its detail the whole. Give either text or entry
+             * @example Hide the code in the plain-text email too
+             */
+            text?: string;
+        };
         TicketCreateBody: {
             /**
              * @description auto: the board picks the assignee from the agents who worked on similar tickets, as assignee.suggest does, and assigned says whom and why; name no assignees with it. With no state, the ticket files in its type's first ready state when that state's required fields are met and its creator may make the move there, else in the initial state with the warning auto_not_ready
@@ -13930,6 +14027,11 @@ export interface components {
             /** @description On an arc, for a person with a marker on it (read_marker.set, scope ticket): the arc and its direct children changed since by someone else; left out for an agent and for a person with no marker on the arc */
             since_seen?: components["schemas"]["ArcSinceSeen"];
             ticket: components["schemas"]["TicketView"];
+            /**
+             * @description While the ticket waits for an approval that takes asks (ticket.transition): who they go to, by handle: of its agent assignees the one that held it last, or with no one assigned the agent that held it last; else the first person assigned; else you. With view=current only
+             * @example impl-1
+             */
+            to_do_owner?: string;
         };
         TicketListOut: {
             /**
@@ -14149,6 +14251,8 @@ export interface components {
             rows: components["schemas"]["SimilarRow"][] | null;
         };
         TicketTransitionBody: {
+            /** @description With an approval that leaves the ticket approved, to be closed later (Basic's awaiting-approval to approved): what is still to do on it, at most 5. Each becomes an open item in the same command, unless the ticket has the same one open, owned by ticket.get's to_do_owner, and the ticket moves to done only once it is done or dropped; on any other move they are refused */
+            asks?: components["schemas"]["TicketAsk"][] | null;
             /** @description A recorded confirmation to move past open waits: a person's in a web session, a coordinator's while the workspace's pass_waits power is on, or an Admin agent's */
             confirm_open_waits?: boolean;
             /** @description A recorded confirmation to move without a review by someone else: a person's in a web session, a coordinator's while the workspace's pass_review power is on, or an Admin agent's; the card then says self-reviewed */
@@ -14246,7 +14350,7 @@ export interface components {
             approved_by_review?: components["schemas"]["ReviewApproval"];
             /** Format: int64 */
             event_seq: number;
-            /** @description The open items it dropped or restored */
+            /** @description The open items it dropped or restored, or its asks added */
             items?: components["schemas"]["Effects"];
             /**
              * Format: int64
@@ -20703,7 +20807,7 @@ export interface operations {
             query?: {
                 /** @description Page this section alone, read ahead of the rest; news needs since, and goes on by next_since, not cursor; asked is You asked: answered questions, then open ones, then decisions; finished gives Finished's rows in finished, a person's, with no sections */
                 section?: "decide" | "ratify" | "approve" | "answer" | "unblock" | "review" | "check" | "fyi" | "asked" | "finished" | "news";
-                /** @description counts: the counts alone, at most 1 KB */
+                /** @description counts: the counts alone, with redactions, at most 1 KB */
                 fields?: "counts";
                 /** @description Only rows of this workspace; the counts never narrow */
                 workspace?: string;
@@ -25578,6 +25682,10 @@ export interface operations {
                 since?: string;
                 /** @description Only questions marked fields.sort_steps */
                 sort_steps?: boolean;
+                /** @description Only replies to this entry of the ticket: its answers, and the notes whose fields.target names it */
+                replies_to?: string;
+                /** @description Also give, for the page's entries, their newest replies on a line each (replies), and the entries that the page's own replies answer (answering); a page then holds fewer rows in its 8 KB */
+                replies?: boolean;
                 /** @description The next_cursor of the previous page */
                 cursor?: string;
                 /** @description At most this many rows; a page also stops at 8 KB, keeping at least one row, and then carries next_cursor */
@@ -28208,7 +28316,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["ProblemDocument"];
                 };
             };
-            /** @description Unprocessable Entity: dependency_cycle, evidence_required, field_immutable, focus_invalid, handoff_required, idempotency_key_reused, invalid_reference, items_unsettled, not_proposable, proposal_mismatch, redaction_lint, required_fields_missing, review_required, summary_edit_required, transition_not_allowed, use_mark_duplicate */
+            /** @description Unprocessable Entity: dependency_cycle, evidence_required, field_immutable, focus_invalid, handoff_required, idempotency_key_reused, invalid_reference, items_unsettled, not_proposable, proposal_mismatch, redaction_lint, required_fields_missing, review_required, summary_edit_required, too_many_items, transition_not_allowed, use_mark_duplicate */
             422: {
                 headers: {
                     [name: string]: unknown;

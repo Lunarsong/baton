@@ -52,7 +52,7 @@ export function MakeOneDialog({ ws, arc, step, onClose }: { ws: string; arc: str
     <Dialog
       title={`Make a ticket from step ${step.n}`}
       onClose={onClose}
-      dirty={title !== step.text}
+      dirty={title !== step.text && !busy}
       testid="arc-make-one"
       footer={
         <>

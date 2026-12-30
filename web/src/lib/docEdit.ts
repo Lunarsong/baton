@@ -12,6 +12,8 @@ import { lineChanges } from './diff'
 export interface Part {
   id: string
   text: string
+  /** A redacted version's section has no heading line: its text under the heading its outline keeps, as a save sends it. */
+  headed?: string
 }
 
 /** A version read whole: its number, who saved it, and its sections in order. */
@@ -23,12 +25,6 @@ export interface Base {
 
 /** What a person wrote: a section's new markdown, or a new section after another (null: first). */
 export type Change = { kind: 'edit'; id: string; text: string } | { kind: 'add'; after: string | null; text: string }
-
-/** A heading line's level, from a section's markdown; 2 when it has none. */
-export function headingLevel(text: string): number {
-  const m = /^ {0,3}(#{1,6})(?:[ \t]|$)/.exec(text)
-  return m ? m[1]!.length : 2
-}
 
 /** A text that starts with an ATX heading line. */
 const HEADING = /^ {0,3}#{1,6}(?:[ \t\n]|$)/
@@ -101,6 +97,11 @@ export function composeSection(level: number, heading: string, body: string): st
   return text ? `${line}\n${text}\n` : line
 }
 
+/** A section as read, and as a save sends it. */
+export function partOf(o: { id: string; level: number; heading: string }, text: string): Part {
+  return HEADING.test(text) ? { id: o.id, text } : { id: o.id, text, headed: composeSection(o.level, o.heading, text) }
+}
+
 /** A section's text ending in a blank line, so the next heading starts its own block. */
 function spaced(text: string): string {
   const t = text.endsWith('\n') ? text : `${text}\n`
@@ -109,7 +110,7 @@ function spaced(text: string): string {
 
 /** The whole text with the change made: every other section exactly as read. */
 export function applyChange(parts: readonly Part[], c: Change): string {
-  const texts = parts.map((p) => p.text)
+  const texts = parts.map((p) => p.headed ?? p.text)
   if (c.kind === 'edit') {
     const i = parts.findIndex((p) => p.id === c.id)
     if (i < 0) throw new Error(`section ${c.id} is not in the text`)
