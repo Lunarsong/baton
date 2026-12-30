@@ -190,19 +190,29 @@ func (source) OpenCount(ctx context.Context, q store.Queryer, ws int64, ticketID
 	return n, nil
 }
 
-// OpenSince counts the ticket's open items added or changed after event since
-// (ticket.ItemsBlocking).
-func (source) OpenSince(ctx context.Context, q store.Queryer, ws int64, ticketID string, since int64) (n int, err error) {
-	err = q.QueryRowContext(ctx, "SELECT COUNT(*) FROM item WHERE workspace_id = ? AND ticket_id = ? AND state = 'open' AND touched_seq > ?", ws, ticketID, since).
-		Scan(&n)
+// askedWith keeps the open items that the command of event ?, the ticket's
+// approval, added or asked for again: it has an event of each, of its own
+// time and actor. One added or worked on since, that no approval asked for,
+// is not among them.
+const askedWith = ` WHERE i.workspace_id = ? AND i.ticket_id = ? AND i.state = 'open' AND EXISTS (SELECT 1 FROM event a
+	JOIN event e ON e.workspace_id = a.workspace_id AND e.seq > a.seq AND e.at = a.at AND e.actor_id = a.actor_id
+	WHERE a.workspace_id = i.workspace_id AND a.seq = ? AND e.object_id = i.id)`
+
+// OpenAsked counts the ticket's open items its approval, event approval,
+// asked for (ticket.ItemsBlocking).
+func (source) OpenAsked(ctx context.Context, q store.Queryer, ws int64, ticketID string, approval int64) (n int, err error) {
+	err = q.QueryRowContext(ctx, "SELECT COUNT(*) FROM item i"+askedWith, ws, ticketID, approval).Scan(&n)
 	return n, err
 }
 
 // Blocking lists the items a no_open guard counts, open ones first and
-// then, with unverified, those done without evidence, at most limit, of
-// those added or changed after event since (ticket.ItemsBlocking).
-func (source) Blocking(ctx context.Context, q store.Queryer, ws int64, ticketID string, since int64, unverified bool, limit int) ([]ticket.BlockingItem, error) {
+// then, with unverified, those done without evidence, at most limit; with
+// approval, the open ones that event asked for alone (ticket.ItemsBlocking).
+func (source) Blocking(ctx context.Context, q store.Queryer, ws int64, ticketID string, approval int64, unverified bool, limit int) ([]ticket.BlockingItem, error) {
 	open, err := ofTicket(ctx, q, ws, ticketID, api.ItemOpen)
+	if approval > 0 {
+		open, err = list(ctx, q, "SELECT "+columns+from+askedWith+" ORDER BY i.position, i.touched_seq DESC, i.id", ws, ticketID, approval)
+	}
 	if err != nil {
 		return nil, err
 	}
@@ -222,9 +232,6 @@ func (source) Blocking(ctx context.Context, q store.Queryer, ws int64, ticketID 
 	for _, it := range all {
 		if len(out) == limit {
 			break
-		}
-		if it.TouchedSeq <= since {
-			continue
 		}
 		text, _ := core.CutText(it.Text, blockingText)
 		out = append(out, ticket.BlockingItem{ID: it.ID, Text: text, Owner: it.Owner, Unverified: it.unverified()})

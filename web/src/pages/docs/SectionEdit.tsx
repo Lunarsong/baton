@@ -17,7 +17,7 @@ import { RedactedUnder } from '../../components/RedactedUnder'
 import { Pencil, Plus, Warning } from '../../icons'
 import type { AttachmentInfo } from '../../lib/attachments'
 import { cx } from '../../lib/cx'
-import { bothChanged, carryOver, composeSection, headingLevel, partOf, saveChange, sentenceWords, wordMarks, type Base, type Change, type Part } from '../../lib/docEdit'
+import { bothChanged, carryOver, composeSection, partOf, saveChange, sentenceWords, wordMarks, type Base, type Change, type Part } from '../../lib/docEdit'
 import { readWhole, sectionBody, type DocSection } from '../../lib/docs'
 import { useDraft, useShellAsks } from '../../lib/drafts'
 import { overRedacted, redactedUnder, saidRedacted } from '../../lib/redacted'
@@ -90,7 +90,7 @@ export function SectionEditor({ ws, doc, version, sections, target, refs, onClos
   const x = target.kind === 'edit' ? sections.find((y) => y.outline.id === target.id) : undefined
   const anchor = target.kind === 'add' ? sections.find((y) => y.outline.id === target.after) : undefined
   const n = x?.n ?? (anchor ? anchor.n + 1 : sections.length + 1)
-  const [level] = useState(() => headingLevel(x?.text ?? anchor?.text ?? '##'))
+  const [level] = useState(() => (x ?? anchor)?.outline.level ?? 2)
   const read = { heading: x?.outline.heading ?? '', body: x?.body.trimEnd() ?? '' }
   const [was, setWas] = useState(read)
   const [base, setBase] = useState<Base>(() => baseOf(version, undefined, sections))
@@ -169,7 +169,8 @@ export function SectionEditor({ ws, doc, version, sections, target, refs, onClos
     setHeadingErr(undefined)
     const text = composeSection(level, heading, body)
     const c: Change = target.kind === 'add' ? { kind: 'add', after: target.after, text } : carried !== undefined ? { kind: 'add', after: carried, text } : { kind: 'edit', id: target.id, text }
-    const before = c.kind === 'edit' ? base.parts.find((p) => p.id === c.id)?.text : undefined
+    const part = c.kind === 'edit' ? base.parts.find((p) => p.id === c.id) : undefined
+    const before = part?.headed ?? part?.text
     // Nothing changed: no empty version.
     if (before !== undefined && before.trimEnd() === text.trimEnd() && !note.trim()) return close(false)
     const sent = note.trim() || (c.kind === 'add' ? `Added: ${heading.trim()}` : undefined)

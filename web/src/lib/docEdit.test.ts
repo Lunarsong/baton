@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { applyChange, bothChanged, carryOver, composeSection, sentenceWords, headingLevel, headingOf, headingsOf, partOf, pictureAt, rebase, saveChange, wordMarks, type Base, type SaveIO } from './docEdit'
+import { applyChange, bothChanged, carryOver, composeSection, sentenceWords, headingOf, headingsOf, partOf, pictureAt, rebase, saveChange, wordMarks, type Base, type SaveIO } from './docEdit'
 
 describe('pictureAt (R361)', () => {
   const text = '## The problem\n\nA guest has no account.\n'
@@ -34,7 +34,7 @@ const conflict = () => Object.assign(new Error('version_conflict'), { problem: {
 
 describe('a section in the whole text', () => {
   it('reads a heading line', () => {
-    expect([headingLevel('### Sub\n\ntext'), headingLevel('no heading'), headingOf('## Finding an order later ##\n\nx')]).toEqual([3, 2, 'Finding an order later'])
+    expect(headingOf('## Finding an order later ##\n\nx')).toBe('Finding an order later')
   })
 
   it('composes a section: the heading line, a blank line, the text', () => {

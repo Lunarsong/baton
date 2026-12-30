@@ -14,6 +14,7 @@ import { api, call } from '../../api/client'
 import { useMembers } from '../../api/queries'
 import type { ProposalView } from '../../api/types'
 import { invalidate, useApi } from '../../api/useApi'
+import { hasDraft } from '../../lib/drafts'
 import { Page } from '../../components/Page'
 import { Calendar, Handoff, Info } from '../../icons'
 import { dueWords, finishedWord, focusLanes, progressParts, releaseLine, versionByWords, type ArcInfo, type Focus } from '../../lib/arcs'
@@ -60,7 +61,7 @@ export function FocusProposal({ ws, pkey, level, focus, arcs, labels, crumbs, on
         </Alert>
       </Page>
     )
-  if (read.error) return <Page {...head}><ErrorState error={read.error} what={`proposal ${pkey}`} onRetry={() => void read.reload()} /></Page>
+  if (read.error && !(p && hasDraft())) return <Page {...head}><ErrorState error={read.error} what={`proposal ${pkey}`} onRetry={() => void read.reload()} /></Page>
   if (!p) return <Page {...head}><Skeleton what={`proposal ${pkey}`} kind="rows" rows={6} /></Page>
   if (p.operation !== 'focus.change')
     return (

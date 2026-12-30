@@ -17,8 +17,8 @@ import (
 // ticket.ItemsAsked): last among its open items, in the order asked, each
 // with the entry it was written in. One whose text an open item has
 // already, whoever asked for it, is not made again, as item.add makes none:
-// that item is kept, on the record, so it is among what is asked for since
-// the approval.
+// that item is kept, on the record, so it is among what the approval asked
+// for.
 // Past the most open items a ticket may have all are refused. A handle one
 // names tells no one again: its entry did.
 func (source) Ask(c *core.Cmd, t *ticket.Ref, owner string, asks []ticket.Asked) (func(*core.Cmd) error, *problem.Problem, error) {

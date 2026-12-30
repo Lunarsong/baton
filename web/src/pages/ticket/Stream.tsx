@@ -203,7 +203,7 @@ export function Stream(p: StreamProps) {
   const load = useCallback(
     async (f: EntryFilters, after?: string) => {
       const g = after ? gen.current : ++gen.current
-      clearTimeout(again.current)
+      if (!after) clearTimeout(again.current)
       setLoading(true)
       setError(undefined)
       try {
@@ -255,6 +255,7 @@ export function Stream(p: StreamProps) {
         if (g !== gen.current) return
         setError(e)
         // Rows read before a redaction may hold its words: they are read again until the server answers.
+        clearTimeout(again.current)
         if (gone.current) again.current = setTimeout(() => void load(f), AGAIN_MS)
       } finally {
         if (g === gen.current) setLoading(false)

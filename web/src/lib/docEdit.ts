@@ -26,12 +26,6 @@ export interface Base {
 /** What a person wrote: a section's new markdown, or a new section after another (null: first). */
 export type Change = { kind: 'edit'; id: string; text: string } | { kind: 'add'; after: string | null; text: string }
 
-/** A heading line's level, from a section's markdown; 2 when it has none. */
-export function headingLevel(text: string): number {
-  const m = /^ {0,3}(#{1,6})(?:[ \t]|$)/.exec(text)
-  return m ? m[1]!.length : 2
-}
-
 /** A text that starts with an ATX heading line. */
 const HEADING = /^ {0,3}#{1,6}(?:[ \t\n]|$)/
 
