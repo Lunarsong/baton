@@ -190,6 +190,13 @@ func needsGet(ctx context.Context, c *core.ReadCmd, in *api.NeedsGetIn) (*api.Ne
 		if err != nil {
 			return err
 		}
+		// Read before the parts, so a busy server never leaves it out: an
+		// open page takes a number that comes back for one that grew.
+		if in.Fields == "counts" {
+			if out.Redactions, err = redactionsIn(ctx, q, spaces); err != nil {
+				return errorf("needs.get: redactions", err)
+			}
+		}
 		if in.Fields == "" {
 			out.Heads = map[string]int64{}
 			for i, s := range spaces {

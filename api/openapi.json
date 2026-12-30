@@ -18409,6 +18409,11 @@
             ],
             "type": "string"
           },
+          "redactions": {
+            "description": "With fields=counts: how many redactions have been applied in the caller's workspaces, absent while there is none. When it has grown, read again what you show or keep: a redaction took words out of it",
+            "format": "int64",
+            "type": "integer"
+          },
           "restarted": {
             "description": "With since: the workspaces whose place is not in the server's history, because its data was put back from a backup older than it, or whose epoch is another: each starts where the session's digest last read",
             "items": {
@@ -38068,12 +38073,12 @@
             }
           },
           {
-            "description": "counts: the counts alone, at most 1 KB",
+            "description": "counts: the counts alone, with redactions, at most 1 KB",
             "explode": false,
             "in": "query",
             "name": "fields",
             "schema": {
-              "description": "counts: the counts alone, at most 1 KB",
+              "description": "counts: the counts alone, with redactions, at most 1 KB",
               "enum": [
                 "counts"
               ],

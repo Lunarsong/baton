@@ -10658,6 +10658,11 @@ export interface components {
              * @example PA:1290-5e6f7a8b,PB:91-0a1b2c3d,PC:9-7d6e5f4a
              */
             next_since?: string;
+            /**
+             * Format: int64
+             * @description With fields=counts: how many redactions have been applied in the caller's workspaces, absent while there is none. When it has grown, read again what you show or keep: a redaction took words out of it
+             */
+            redactions?: number;
             /** @description With since: the workspaces whose place is not in the server's history, because its data was put back from a backup older than it, or whose epoch is another: each starts where the session's digest last read */
             restarted?: string[] | null;
             /** @description Absent with fields=counts */
@@ -20759,7 +20764,7 @@ export interface operations {
             query?: {
                 /** @description Page this section alone, read ahead of the rest; news needs since, and goes on by next_since, not cursor; asked is You asked: answered questions, then open ones, then decisions; finished gives Finished's rows in finished, a person's, with no sections */
                 section?: "decide" | "ratify" | "approve" | "answer" | "unblock" | "review" | "check" | "fyi" | "asked" | "finished" | "news";
-                /** @description counts: the counts alone, at most 1 KB */
+                /** @description counts: the counts alone, with redactions, at most 1 KB */
                 fields?: "counts";
                 /** @description Only rows of this workspace; the counts never narrow */
                 workspace?: string;

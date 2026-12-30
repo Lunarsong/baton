@@ -479,7 +479,7 @@ type OwedListOut struct {
 // fields=counts gives the counts alone, for the app bar.
 type NeedsGetIn struct {
 	Section   string `query:"section" enum:"decide,ratify,approve,answer,unblock,review,check,fyi,asked,finished,news" doc:"Page this section alone, read ahead of the rest; news needs since, and goes on by next_since, not cursor; asked is You asked: answered questions, then open ones, then decisions; finished gives Finished's rows in finished, a person's, with no sections"`
-	Fields    string `query:"fields" enum:"counts" doc:"counts: the counts alone, at most 1 KB"`
+	Fields    string `query:"fields" enum:"counts" doc:"counts: the counts alone, with redactions, at most 1 KB"`
 	Workspace string `query:"workspace" pattern:"^[A-Z][A-Z0-9]{1,9}$" doc:"Only rows of this workspace; the counts never narrow" example:"PA"`
 	Urgency   string `query:"urgency" enum:"low,normal,high,urgent" doc:"Only rows of this urgency; the counts never narrow"`
 	Cursor    string `query:"cursor" maxLength:"512" doc:"With section: the next_cursor of the previous page"`
@@ -508,6 +508,9 @@ type NeedsGetOut struct {
 	// runs out is not read. An unread section counts 0, so the one count
 	// leaves it out.
 	Unread []string `json:"unread,omitempty" enum:"decide,ratify,approve,answer,unblock,review,check,fyi,asked,finished,news" doc:"Sections not read in time because the server is busy: each counts 0 and is left out of counts.total; read one again with section="`
+	// Redactions tells an open page that a redaction took words out since
+	// it last read the counts; the bar of every page reads them.
+	Redactions int64 `json:"redactions,omitempty" doc:"With fields=counts: how many redactions have been applied in the caller's workspaces, absent while there is none. When it has grown, read again what you show or keep: a redaction took words out of it"`
 	// Start is Start here (R464, R469): the one row that stands out.
 	Start *NeedsStart `json:"start,omitempty" doc:"Start here: the one action row that stands out, picked from every action section's rows before paging; absent when none stands out, with fields=counts, on a section= or others= read, and when the server is too busy to pick it"`
 	// Arcs names each arc the rows name once (R465, R472).

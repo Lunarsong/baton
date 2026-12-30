@@ -297,3 +297,8 @@ fail postgres needs_news_cut ./internal/needs TestNewsPlaces
 # event times never run backwards.
 fail sqlite monotonic_now ./internal/needs TestCheckAcrossClockSteps
 fail postgres monotonic_now ./internal/needs TestCheckAcrossClockSteps
+
+# The counts read says how many redactions there were in the caller's
+# workspaces, so that a page with no feed reads again what it shows.
+fail sqlite needs_redactions ./internal/needs TestCountsSayRedactions
+fail postgres needs_redactions ./internal/needs TestCountsSayRedactions
