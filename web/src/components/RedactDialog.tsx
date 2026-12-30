@@ -185,6 +185,8 @@ export function RedactDialog({ ws, targets: first, subject, about, onClose, onDo
     named.add(k)
     extra.push({ object: t.object as RedactionTarget['object'], id: t.id, field: t.field })
   }
+  // The other places and earlier values that stay: those not ticked, but for a row that goes with a ticked event.
+  const left = plan ? plan.occurrences_count - (plan.occurrences ?? []).filter((o, i) => also.has(i) || (!o.seq && named.has(`${o.object}|${o.id}|${o.field}`))).length + plan.earlier_count - earlier.size : 0
   const events = [...new Set([...ticked.filter((o) => !!o.seq).map((o) => o.seq!), ...earlier])]
   // Only the earlier values: each of the dialog's own targets with one of
   // its earlier values ticked leaves its text now as it is; the others are
@@ -226,7 +228,7 @@ export function RedactDialog({ ws, targets: first, subject, about, onClose, onDo
             . The record still verifies.
           </p>
         </Alert>
-        <StillHeld state={done.old_text.state} runsServer={!!me.person.operator} />
+        <StillHeld left={left} state={done.old_text.state} runsServer={!!me.person.operator} />
       </Dialog>
     )
   }

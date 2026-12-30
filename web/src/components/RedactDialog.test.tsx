@@ -354,4 +354,45 @@ describe('RedactDialog, where the old text may still be (BAT-32)', () => {
     const link = document.querySelector('[data-testid="redact-still"] a')
     expect(link?.getAttribute('href') ?? null).toBe(person.operator && state !== 'server' ? '/admin#workspaces' : null)
   })
+
+  it('names first the places that nobody ticked, which people can still read', async () => {
+    plan.earlier = [{ target: 0, seq: 4, type: 'ticket.created', at: 1_790_000_000_000, place: 'title', excerpt: 'Deploy notes for the old host' }]
+    plan.earlier_count = 1
+    // The first is an event that goes with the row the second is, so ticking it takes both.
+    plan.occurrences = [
+      { object: 'entry', id: 'e_3', ticket: 'PA-2', field: 'was.body', seq: 9, needs: [{ object: 'entry', id: 'e_3', field: 'body' }] },
+      { object: 'entry', id: 'e_3', ticket: 'PA-2', field: 'body' },
+      { object: 'ticket', id: 't_2', ticket: 'PA-2', field: 'title' },
+    ] as never
+    plan.occurrences_count = 3
+    // Room was made after the plan: the answer's state is what holds.
+    plan.old_text = { state: 'no_space', not_cleared: 0 }
+    ack = { id: 'rd_1', at: 1, marker: 'redacted by lead, 12 Oct: a key', counts: plan.counts, old_text: { state: 'soon', not_cleared: 1 } }
+    const still = async (tick: number[]) => {
+      const host = document.body.appendChild(document.createElement('div'))
+      const root = createRoot(host)
+      await act(async () =>
+        root.render(
+          <MemoryRouter>
+            <RedactDialog ws="PA" targets={[{ object: 'entry', id: 'e_1', field: 'body' }]} subject="PA-9’s note" onClose={() => {}} />
+          </MemoryRouter>,
+        ),
+      )
+      const boxes = [...document.querySelectorAll<HTMLInputElement>('[data-testid="redact-dialog"] input[type="checkbox"]')]
+      // The earlier value, "only the earlier values", then the three occurrences.
+      expect(boxes).toHaveLength(5)
+      for (const i of tick) await act(async () => boxes[i].click())
+      type(document.querySelector<HTMLInputElement>('[data-testid="redact-reason"]')!, 'a key')
+      type(document.querySelector<HTMLInputElement>('[data-testid="redact-confirm"]')!, 'redact')
+      await act(async () => document.querySelector<HTMLButtonElement>('[data-testid="redact-apply"]')!.click())
+      const lines = [...document.querySelectorAll('[data-testid="redact-still"] li')].map((x) => x.textContent)
+      act(() => root.unmount())
+      host.remove()
+      return lines
+    }
+    const file = 'Baton’s database file: cleared on its own, usually within a minute.'
+    expect(await still([])).toEqual(['4 places in Baton left as they are: they may still show the same words, and each has to be redacted on its own.', file, COPIES])
+    expect(await still([0, 2])).toEqual(['1 place in Baton left as it is: it may still show the same words, and has to be redacted on its own.', file, COPIES])
+    expect(await still([0, 2, 4])).toEqual([file, COPIES])
+  })
 })

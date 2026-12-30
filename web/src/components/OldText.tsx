@@ -1,6 +1,6 @@
-// Where the old text may still be after a redaction (BAT-32): in the
-// database's own files, for as long as the server's old_text says, and in
-// every copy made before it. The words say who can do something about it: a
+// Where the old text may still be after a redaction (BAT-32): in the places
+// the plan offered and nobody ticked, in the database's own files, for as
+// long as the server's old_text says, and in every copy made before it. The words say who can do something about it: a
 // person who runs this server, who alone sees Server admin and its command.
 // Nothing here says the text is gone from the file: at the answer it never
 // is, and only a count of 0 (not_cleared) says so later, in Server admin.
@@ -27,13 +27,21 @@ export function oldTextBefore(state: State, runsServer: boolean): string {
 // Not "clear": what the README gives leaves the text in the log until PostgreSQL writes over it.
 const shortenPostgres = (runsServer: boolean) => (runsServer ? 'Baton’s README says how you can, under Security notes.' : 'A person who runs this server can shorten it.')
 
-/** After it: each place that may still hold the old text, and what to do there. */
-export function StillHeld({ state, runsServer }: { state: State; runsServer: boolean }) {
+/** After it: each place that may still hold the old text, and what to do there; first the left places in Baton that the plan offered and nobody ticked. */
+export function StillHeld({ left, state, runsServer }: { left: number; state: State; runsServer: boolean }) {
   const admin = <Link to="/admin#workspaces">Server admin</Link>
   return (
     <>
       <h3 className={s.sub}>Where it may still be</h3>
       <ul className={s.places} data-testid="redact-still">
+        {left > 0 && (
+          <li>
+            <span className={s.w}>
+              <b>{left === 1 ? '1 place in Baton left as it is' : `${left} places in Baton left as they are`}</b>
+              {left === 1 ? ': it may still show the same words, and has to be redacted on its own.' : ': they may still show the same words, and each has to be redacted on its own.'}
+            </span>
+          </li>
+        )}
         <li>
           <span className={s.w}>
             <b>{state === 'server' ? 'PostgreSQL’s own files' : 'Baton’s database file'}</b>
