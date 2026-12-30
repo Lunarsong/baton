@@ -5,6 +5,7 @@
 // the tickets it blocks; and Ratify, Override, Reclassify, Withdraw, Amend,
 // Reopen and "Raise a later decision", each offered only to those allowed.
 // It stays live: another's change marks the card and reads it again.
+import { ownDecision, ownLead } from '../lib/ownRecords'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router'
 import { decisionKeys, useConfig, useDecision, useDecisionList, useMembers } from '../api/queries'
@@ -74,6 +75,9 @@ function DecisionPageFor({ decisionKey: key }: { decisionKey: string }) {
   if (d && (d.blocks ?? []).length) lastBlock.current = (d.blocks ?? [])[0]
   const actions = d ? decisionActions(d, viewer, kinds) : undefined
   const purpose = cardPurpose(d, viewer.handle, viewer.roles, actions?.ratify ?? false)
+  // An agent decided it without asking (BAT-185): confirmed or changed, and
+  // nothing waits on it.
+  const own = !!d && ownDecision(d)
   // Asked only to weigh in: the card is a leaning (pair-2-weigh).
   const weighIn = d ? decisionWeighIn(d, viewer) : undefined
   const shareMembers = useMembers(d && mayShareDecision(d, viewer) ? wsOfDecision(d.key) : undefined)
@@ -174,7 +178,7 @@ function DecisionPageFor({ decisionKey: key }: { decisionKey: string }) {
       <Key>{d.key}</Key>
       {/* An answer still waiting for its ratification is not drawn as done
           (round 2, R2-36): "answered · waiting for ratification". */}
-      <StateBadge state={d.state} testid="decision-state" pending={d.ratification === 'pending'} />
+      <StateBadge state={d.state} testid="decision-state" pending={d.ratification === 'pending'} own={own} />
       {d.in_force && (
         <Badge outline title={d.ratification === 'pending' && d.ratification_due ? `It applies now and stands unless overridden by ${whenText(d.ratification_due, now)}.` : 'It applies now.'}>
           in force
@@ -208,11 +212,11 @@ function DecisionPageFor({ decisionKey: key }: { decisionKey: string }) {
   const overrideInBar = showCard && purpose === 'ratify'
   const overrideButton = overriding ? (
     <Button key="override" variant="ghost" onClick={() => setOverriding(false)}>
-      Cancel the override
+      {own ? 'Cancel the change' : 'Cancel the override'}
     </Button>
   ) : actions.override ? (
     <Button key="override" onClick={() => setOverriding(true)} data-testid="action-override">
-      Override…
+      {own ? 'Change…' : 'Override…'}
     </Button>
   ) : null
   // A button that opens a dialog asking for more ends in "…" (ui/Button's
@@ -226,7 +230,7 @@ function DecisionPageFor({ decisionKey: key }: { decisionKey: string }) {
     ) : null,
     actions.ratify && purpose !== 'ratify' ? (
       <Button key="ratify" onClick={() => leaveThen(() => navigate(decisionsHref('?tab=ratify')))} data-testid="action-ratify">
-        Ratify
+        {own ? 'Confirm' : 'Ratify'}
       </Button>
     ) : null,
     !overrideInBar ? overrideButton : null,
@@ -283,6 +287,11 @@ function DecisionPageFor({ decisionKey: key }: { decisionKey: string }) {
       </div>
       {/* What you choose between, and who recommends which (R466). */}
       {showCard && d.state === 'open' && (overriding || purpose !== 'ratify') && <ChoiceLine d={d} weighIn={!!weighIn} />}
+      {own && !cardSent && (
+        <p className={s.newsLine} data-testid="own-lead">
+          {ownLead(d, !!actions.ratify, now)}
+        </p>
+      )}
       {viewer.access === 'viewer' && <p className={s.muted} data-testid="viewer-line">You can view {ws}. Viewers can’t move, edit or answer.</p>}
       {d.state === 'moot' && (
         // Why it stopped, and that nobody owes an answer now (audit F20).
@@ -368,14 +377,14 @@ function DecisionPageFor({ decisionKey: key }: { decisionKey: string }) {
       {showCard && !cardSent && !weighIn && (
         <SendBar
           docked
-          summary={draftSummary(card.state.draft, d.options ?? [])}
+          summary={own && card.state.draft.mode === 'ratify' ? `Confirm what ${d.raised.by.handle ?? 'the agent'} decided.` : draftSummary(card.state.draft, d.options ?? [])}
           sending={sendingWhat(card.state.draft, d.options ?? [])}
           problem={card.problem}
           canSend={card.canSend}
           waiting={card.waiting}
           msLeft={card.msLeft}
           busy={card.busy}
-          label={overriding ? 'Override' : purpose === 'ratify' ? 'Ratify' : 'Send'}
+          label={overriding ? (own ? 'Send the change' : 'Override') : purpose === 'ratify' ? (own ? 'Confirm' : 'Ratify') : 'Send'}
           secondary={overrideInBar ? overrideButton : undefined}
           onSend={card.send}
           onUndo={card.undo}

@@ -14,6 +14,7 @@
 // until read again); already answered (the answer verbatim, Override where
 // allowed); refused by the lint, each match marked in the words as sent
 // with its fix, the draft kept to edit; or refused, saying who can.
+import { changeNote, ownDecision } from '../../lib/ownRecords'
 import { Fragment, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode, type RefObject } from 'react'
 import { Link } from 'react-router'
 import type { DecisionAnswerOut, DecisionKind, DecisionOption, DecisionView } from '../../api/types'
@@ -249,6 +250,7 @@ export function DecisionCard(p: DecisionCardProps) {
   // its first line is one, else "Why this is asked".
   const why = contextHeading(d.context ?? '')
   // The decision's pictures, its viewer and Compare (slice 4; R133).
+  const own = ownDecision(d)
   const pics = useDecisionPictures(d, { answering: purpose !== 'ratify' && !(state.ack !== undefined && !state.outcome) })
   // An answer's pictures upload to a ticket the decision blocks or is about
   // (rulings 18 and 22); Send waits for them, and leaving unsent withdraws them.
@@ -429,7 +431,7 @@ export function DecisionCard(p: DecisionCardProps) {
         <p ref={resultRef} className={s.done} role="status" tabIndex={-1} data-testid="card-result" data-outcome="sent">
           <Check size={14} />
           <span>
-            {doneText(state.sent ?? dr, opts, state.ack, purpose === 'ratify' ? { by: eff?.by?.handle ?? undefined, option: eff?.option ?? undefined } : undefined, p.here, false, p.hereStill)}
+            {doneText(state.sent ?? dr, opts, state.ack, purpose === 'ratify' ? { by: eff?.by?.handle ?? undefined, option: eff?.option ?? undefined, own } : undefined, p.here, false, p.hereStill)}
             {/* The tickets that no longer wait on it are the next step's way there (round 2, R2-38; round 3, R3-03). */}
             {unblockedLinks(state.ack, p.here)}
             {/* The tickets it is about carry the answer, and wait on nothing (R105). */}
@@ -591,7 +593,7 @@ export function DecisionCard(p: DecisionCardProps) {
 
       {dr.mode === 'override' && d.effective_answer && (
         <section className={s.toRatify} aria-label="The answer you override">
-          <p className={s.muted}>Overriding replaces this answer; its entries collapse as overridden and holders are told.</p>
+          <p className={s.muted}>{own ? changeNote({ ticket: (d.about ?? [])[0], raised_by: d.raised.by.handle ?? 'its agent' }) : 'Overriding replaces this answer; its entries collapse as overridden and holders are told.'}</p>
           <AnswerQuote a={d.effective_answer} options={opts} testid="overridden-answer" refs={d.refs} />
         </section>
       )}
@@ -636,7 +638,7 @@ export function DecisionCard(p: DecisionCardProps) {
         />
       )}
       {dr.mode === 'override' && (
-        <WordsBox boxRef={textRef} label="Your words (optional)" value={dr.text} onChange={(text) => set({ ...dr, text })} locked={p.locked} testid="override-text" hint="Kept exactly as you write them." />
+        <WordsBox boxRef={textRef} label={opts.length ? 'Your words (optional)' : 'What you decide instead'} value={dr.text} onChange={(text) => set({ ...dr, text })} locked={p.locked} testid="override-text" hint="Kept exactly as you write them." />
       )}
       {dr.mode === 'other' && (
         <WordsBox

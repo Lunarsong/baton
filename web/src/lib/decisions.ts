@@ -252,7 +252,7 @@ export function doneText(
   dr: CardDraft,
   options: DecisionOption[],
   ack: { decision: { ratification?: string | null; ratified_by?: string | null }; unblocked?: string[] | null; unblocked_count: number; resolved_delegation?: boolean },
-  ratified?: { by?: string; option?: string },
+  ratified?: { by?: string; option?: string; own?: boolean },
   here?: string,
   /** Name the tickets it unblocked; false when the caller draws them as links. */
   withUnblocked = true,
@@ -270,7 +270,7 @@ export function doneText(
   let what: string
   switch (dr.mode) {
     case 'ratify':
-      what = ratified?.by ? `Ratified: ${ratified.by}’s answer${ratified.option ? ` ${ratified.option}` : ''} stands` : 'Ratified: the answer stands'
+      what = ratified?.own ? `Confirmed: what ${ratified.by || 'the agent'} decided stands` : ratified?.by ? `Ratified: ${ratified.by}’s answer${ratified.option ? ` ${ratified.option}` : ''} stands` : 'Ratified: the answer stands'
       break
     case 'delegate':
       what = `Handed to ${dr.delegateTo.startsWith('role:') ? `role ${dr.delegateTo.slice(5)}` : dr.delegateTo}`

@@ -1,7 +1,7 @@
 // What agents decided without the viewer and recorded (decision.record_own;
 // BAT-185): the lists of them, by agent, and what is said of each. They
 // stand by themselves, so nothing here is among what waits on the viewer.
-import type { DecisionAnswerBatchResult, DecisionRow } from '../api/types'
+import type { DecisionAnswerBatchResult, DecisionRow, DecisionView } from '../api/types'
 import { guard } from './guard'
 import { shortDate } from './format'
 
@@ -48,6 +48,17 @@ export function ownLine(r: DecisionRow, now: number): string {
 /** What a change does, and does not, and who is told. */
 export function changeNote(r: Pick<DecisionRow, 'ticket' | 'raised_by'>): string {
   return `Your words take its place${r.ticket ? ` on ${r.ticket}` : ''}, and ${r.raised_by} is told. It undoes nothing by itself: work already done stays until someone changes it.`
+}
+
+/** Whether a decision is an agent's record of its own, not yet confirmed, changed or stood: only the record operations write a source, and decision.record is a person's. */
+export const ownDecision = (d: Pick<DecisionView, 'source' | 'ratification' | 'raised'>): boolean => !!d.source && d.raised.by.kind === 'agent' && d.ratification === 'pending'
+
+/** What its own page says of it first: who decided it, and whether it waits for anyone. */
+export function ownLead(d: Pick<DecisionView, 'human_only' | 'raised' | 'ratification_due' | 'ratified_by'>, confirms: boolean, now: number): string {
+  const by = d.raised.by.handle ?? 'An agent'
+  const whom = confirms ? 'you' : d.ratified_by?.startsWith('role:') ? `role ${d.ratified_by.slice(5)}` : d.ratified_by || 'a person'
+  if (d.human_only) return `${by} decided this without asking. Agents may no longer decide this kind, so it waits for ${whom}.`
+  return `${by} decided this without asking. Nothing waits on ${whom}: it stands by itself${d.ratification_due ? ` on ${shortDate(d.ratification_due, now)}` : ''}.`
 }
 
 /** What confirming several did not do, by decision, from the replies in the order sent. */

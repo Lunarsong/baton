@@ -22,15 +22,16 @@ type AnyAnswer = DecisionAnswerView | DecisionAnswerBrief | ClosedAnswer
  * viewer, and the urgency has its own mark), answered with its check in
  * the success tone, and the rest neutral.
  */
-export function StateBadge({ state, testid, pending }: { state: string; testid?: string; pending?: boolean }) {
+export function StateBadge({ state, testid, pending, own }: { state: string; testid?: string; pending?: boolean; own?: boolean }) {
   // An answer waiting for its ratification is not yet settled: no success
-  // tone, and the wait in its words (round 2, R2-36).
+  // tone, and the wait in its words (round 2, R2-36). What an agent decided
+  // without asking (own) waits on nobody (BAT-185).
   const settled = (state === 'answered' || state === 'defaulted') && !pending
   return (
     <Badge tone={settled ? 'success' : 'neutral'} outline={state === 'open' || state === 'delegated' || pending}>
       {settled && <Check size={12} />}
       <span data-testid={testid}>{STATE_WORDS[state] ?? state}</span>
-      {pending && (state === 'answered' || state === 'defaulted') ? ' · waiting for ratification' : ''}
+      {pending && (state === 'answered' || state === 'defaulted') ? (own ? ' · not confirmed yet' : ' · waiting for ratification') : ''}
     </Badge>
   )
 }
