@@ -225,6 +225,13 @@ func TestSaveOverRedactedRecords(t *testing.T) {
 		redacts(t, w, "x3", body{"object": "item", "id": there.ID, "field": "text"})
 		stale(t, "fields.text", asked, send("item.update", apitest.P{"key": other.Ticket.Key, "id": there.ID},
 			body{"expected_version": there.Version, "fields": body{"text": "Write to Zephyrquartz again"}}))
+		// One moved once it was redacted: a marker copied is any text.
+		lead.Call("item.settle", key, body{"idempotency_key": "s2", "items": []any{body{"id": item, "to": "moved", "ticket": other.Ticket.Key, "reason": "Later."}}}).WantSuccess(t)
+		lead.Call("item.list", apitest.P{"key": other.Ticket.Key}, nil).WantSuccess(t).JSON(t, &items)
+		if there = items.Items[len(items.Items)-1]; !strings.HasPrefix(there.Text, "redacted by lead") {
+			t.Fatalf("the item moved reads %q", there.Text)
+		}
+		lead.Call("item.update", apitest.P{"key": other.Ticket.Key, "id": there.ID}, body{"expected_version": there.Version, "fields": body{"text": "Call the desk"}}).WantSuccess(t)
 
 		var d api.DecisionRaiseOut
 		looks := []any{body{"url": "https://design.example/pay", "label": "Zephyrquartz's page", "kind": "page"}}
