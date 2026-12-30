@@ -6,7 +6,7 @@
 // Reopen and "Raise a later decision", each offered only to those allowed.
 // It stays live: another's change marks the card and reads it again.
 import { agentsOwn, OWN_ENDS, ownConfirms, ownDecision, ownLead } from '../lib/ownRecords'
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { Fragment, useCallback, useEffect, useRef, useState } from 'react'
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router'
 import { decisionKeys, useConfig, useDecision, useDecisionList, useMembers } from '../api/queries'
 import type { DecisionView, FeedEvent } from '../api/types'
@@ -570,11 +570,12 @@ function Chain({ d }: { d: DecisionView }) {
   if (d.supersedes) items.push({ key: d.supersedes, what: 'supersedes' })
   if (d.superseded_by) items.push({ key: d.superseded_by, what: 'superseded by' })
   if (d.reclassified_to) items.push({ key: d.reclassified_to, what: 'reclassified to' })
-  // One line however many: an agent that decides often names each on its
-  // ticket. Its record says no more than that it is not about them, which a
-  // person who was asked one may check.
+  // An agent's record says no more than that it is not about them, which a
+  // person who was asked one may check: one line however many, since an
+  // agent that decides often names each on its ticket.
   const [first, ...also] = d.unrelated_to ?? []
-  if (first) items.push({ key: first, what: agentsOwn(d) ? `${d.raised.by.handle ?? 'its agent'} says it is not about` : 'leaves in force', also })
+  if (first && agentsOwn(d)) items.push({ key: first, what: `${d.raised.by.handle ?? 'Its agent'} says it is not about`, also })
+  else for (const u of d.unrelated_to ?? []) items.push({ key: u, what: 'leaves in force' })
   // Only when another decision is related; what it blocks is the card's
   // (round 2, R2-59; audit F23).
   if (items.length === 0) return null
@@ -586,12 +587,12 @@ function Chain({ d }: { d: DecisionView }) {
       </h2>
       <ul className={s.chain}>
         {items.map((x) => (
-          <li key={x.what + x.key}>
+          <li key={x.what + x.key} className={x.also?.length ? s.chainMany : undefined}>
             {x.what === 'supersedes' ? 'replaces' : x.what === 'superseded by' ? 'replaced by' : x.what} <Link to={`/d/${x.key}`}>{x.key}</Link>
             {x.also?.map((k) => (
-              <Link key={k} to={`/d/${k}`}>
-                {k}
-              </Link>
+              <Fragment key={k}>
+                , <Link to={`/d/${k}`}>{k}</Link>
+              </Fragment>
             ))}
           </li>
         ))}

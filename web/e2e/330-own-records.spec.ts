@@ -249,7 +249,13 @@ test('many are confirmed at once, one the server refuses says why, one whose kin
   await shot(page, 'waits')
   await row(kept).getByRole('link').click()
   await expect(page.getByTestId('own-lead')).toHaveText('Agents may no longer decide this kind, so it waits for you.')
-  await shot(page, 'waits-page')
+  // What it is not about, by its agent's word, is one line however many.
+  const chain = page.getByTestId('decision-chain')
+  await expect(chain.getByRole('listitem')).toHaveCount(1)
+  await expect(chain).toContainText(`impl-1 says it is not about ${many[0]}, ${many[1]}, `)
+  await expect(chain.getByRole('link')).toHaveCount(53)
+  expect(await scrollsSideways(page)).toBe(false)
+  await shot(page, 'waits-page', true)
 
   // A viewer reads it, with nothing to confirm or change.
   const vera = await humanOn(lead.web, 'PA', 'vera', 'viewer')
