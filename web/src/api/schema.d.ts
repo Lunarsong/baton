@@ -15363,7 +15363,7 @@ export interface components {
             /** Format: int64 */
             created_at: number;
             /**
-             * @description ended: a person ended it; giver: its giver no longer runs this server or is disabled; agent: its agent was disabled; connection_revoked and connection_replaced: its connection was revoked, or enrolled anew with another token
+             * @description ended: a person ended it; giver: its giver no longer runs this server or is disabled; agent: its agent was disabled; connection_revoked and connection_replaced: its connection was revoked, by an admin for a workspace of theirs too, or enrolled anew with another token
              * @enum {string}
              */
             end_reason?: "ended" | "giver" | "agent" | "connection_revoked" | "connection_replaced";

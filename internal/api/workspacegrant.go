@@ -122,7 +122,7 @@ type WorkspaceGrantRow struct {
 	ExpiresAt   int64                `json:"expires_at"`
 	EndedAt     int64                `json:"ended_at,omitempty"`
 	EndedBy     string               `json:"ended_by,omitempty" doc:"Who ended it, or did what ended it" example:"lead"`
-	EndReason   string               `json:"end_reason,omitempty" enum:"ended,giver,agent,connection_revoked,connection_replaced" doc:"ended: a person ended it; giver: its giver no longer runs this server or is disabled; agent: its agent was disabled; connection_revoked and connection_replaced: its connection was revoked, or enrolled anew with another token"`
+	EndReason   string               `json:"end_reason,omitempty" enum:"ended,giver,agent,connection_revoked,connection_replaced" doc:"ended: a person ended it; giver: its giver no longer runs this server or is disabled; agent: its agent was disabled; connection_revoked and connection_replaced: its connection was revoked, by an admin for a workspace of theirs too, or enrolled anew with another token"`
 	Version     int64                `json:"version"`
 }
 
