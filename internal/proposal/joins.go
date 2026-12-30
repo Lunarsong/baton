@@ -29,7 +29,7 @@ func fillJoin(c *core.Cmd, t *target) (*problem.Problem, error) {
 	if !ok || in.Body.Join == nil {
 		return nil, nil
 	}
-	held, live, err := core.JoinScopes(c.Ctx, c.Q, c.Actor.ID, c.Actor.ConnectionID, c.Now)
+	held, live, err := core.JoinScopes(c.Ctx, c.Q, c.Actor.ID, c.Actor.ConnectionID, c.WS, c.Now)
 	if err != nil {
 		return nil, err
 	}
@@ -59,13 +59,14 @@ func joinOf(ctx context.Context, q store.Queryer, r *row, now int64) (j *api.Wor
 	if err != nil || d.wsAdd.Join == nil {
 		return nil, nil, false, err
 	}
-	held, live, err = core.JoinScopes(ctx, q, r.ProposedBy, r.ProposedConnection, now)
+	held, live, err = core.JoinScopes(ctx, q, r.ProposedBy, r.ProposedConnection, r.WS, now)
 	return d.wsAdd.Join, held, live, err
 }
 
 // joinChanged reports that the pending proposal r would let its proposer
 // into the new workspace other than its card says: the connection it was
-// proposed from holds other scopes by now, or has ended.
+// proposed from holds other scopes by now, has ended, or was taken out of
+// the proposal's workspace.
 func joinChanged(ctx context.Context, q store.Queryer, r *row, now int64) (bool, error) {
 	j, held, live, err := joinOf(ctx, q, r, now)
 	return j != nil && !(live && sameScopes(j.Scopes, held)), err
@@ -83,7 +84,7 @@ func notAsShown(c *core.Cmd, r *row) (*problem.Problem, error) {
 	if err != nil {
 		return nil, err
 	}
-	why := "has been revoked or has expired"
+	why := "has been revoked, has expired or is no longer in " + r.WSKey
 	if live {
 		why = "holds " + strings.Join(held, ", ") + " by now"
 	}

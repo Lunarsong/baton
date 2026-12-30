@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"slices"
 	"sync/atomic"
 
 	"baton/internal/store"
@@ -44,13 +45,15 @@ func Joiner() WorkspaceJoiner {
 // JoinScopes returns what agent's connection holds, and so what the agent
 // may do in a workspace it joins over it, and whether it can join at all:
 // agent is an active agent, and the connection its own, enrolled, not
-// revoked and not expired at now. It is the one reading for filing the
-// proposal of a workspace its proposer joins, reading it and approving it.
-func JoinScopes(ctx context.Context, q store.Queryer, agent, connection string, now int64) ([]string, bool, error) {
-	var text string
-	err := q.QueryRowContext(ctx, `SELECT c.scopes FROM connection c JOIN actor a ON a.id = c.agent_id
+// revoked, not expired at now, and still in ws, where it proposed the
+// workspace: an admin of ws who took it out ended its say there. It is the
+// one reading for filing the proposal of a workspace its proposer joins,
+// reading it and approving it.
+func JoinScopes(ctx context.Context, q store.Queryer, agent, connection string, ws, now int64) ([]string, bool, error) {
+	var text, in string
+	err := q.QueryRowContext(ctx, `SELECT c.scopes, c.workspaces FROM connection c JOIN actor a ON a.id = c.agent_id
 		WHERE c.id = ? AND a.id = ? AND a.kind = ? AND a.disabled_at IS NULL AND c.enrolled_at IS NOT NULL AND c.revoked_at IS NULL
-		AND (c.expires_at IS NULL OR c.expires_at > ?)`, connection, agent, KindAgent, now).Scan(&text)
+		AND (c.expires_at IS NULL OR c.expires_at > ?)`, connection, agent, KindAgent, now).Scan(&text, &in)
 	if store.IsNoRows(err) {
 		return nil, false, nil
 	}
@@ -61,5 +64,9 @@ func JoinScopes(ctx context.Context, q store.Queryer, agent, connection string, 
 	if err := json.Unmarshal([]byte(text), &scopes); err != nil {
 		return nil, false, fmt.Errorf("connection %s scopes: %w", connection, err)
 	}
-	return scopes, true, nil
+	var held []int64
+	if err := json.Unmarshal([]byte(in), &held); err != nil {
+		return nil, false, fmt.Errorf("connection %s workspaces: %w", connection, err)
+	}
+	return scopes, slices.Contains(held, ws), nil
 }

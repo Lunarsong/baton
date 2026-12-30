@@ -15130,7 +15130,7 @@ export interface components {
             workspace: components["schemas"]["WorkspaceRef"];
         };
         WorkspaceFacts: {
-            /** @description The connection its proposer would join over holds other scopes than join.scopes by now, was revoked or has expired, so approving fails: deny it */
+            /** @description The connection its proposer would join over holds other scopes than join.scopes by now, was revoked, has expired or was taken out of the proposal's workspace, so approving fails: deny it */
             join_changed?: boolean;
             /** @description A workspace has this key, so approving fails: deny it, naming another key */
             key_in_use: boolean;
@@ -15142,7 +15142,7 @@ export interface components {
         };
         WorkspaceJoin: {
             /**
-             * @description The agent's role labels there; not admin, nor one the new workspace gives more to: owner or coordinator
+             * @description The agent's role labels there; none that is or holds admin, owner, coordinator or operator, whatever its letter case, separators or digits (co-ordinator, 0wner, admin-2)
              * @example [
              *       "implementer"
              *     ]

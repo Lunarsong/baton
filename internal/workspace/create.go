@@ -187,22 +187,30 @@ var (
 
 // joinRoles refuses a join under a role that is more than a label in the
 // workspace being made, which starts on Basic: owner and those
-// workflow.PowerRoles names, and admin, which would read as the access the
-// agent does not get. Letter case is no way round it, since the approver
-// reads the word.
+// workflow.PowerRoles names, and admin and operator, which would read as
+// the access and the right to run the server that the agent does not get.
+// Neither is one that reads as such a role or holds its word (readsAs),
+// such as Co-ordinator, 0wner or admin-2, since the approver reads the word.
 func joinRoles(b *api.WorkspaceCreateBody) *problem.Problem {
 	if b.Join == nil || guardJoinRoles.Off() {
 		return nil
 	}
-	kept := append(workflow.Basic().PowerRoles(), OwnerRole, AccessAdmin)
+	kept := append(workflow.Basic().PowerRoles(), OwnerRole, AccessAdmin, "operator")
 	for _, r := range b.Join.Roles {
-		if slices.ContainsFunc(kept, func(k string) bool { return strings.EqualFold(k, r) }) {
+		if slices.ContainsFunc(kept, func(k string) bool { return strings.Contains(readsAs(r), readsAs(k)) }) {
 			p := problem.Validation("join.roles", fmt.Sprintf("An agent doesn't join the workspace it proposes as %s: only a person gives it that role, once the workspace is made.", r))
 			p.Fix = "Name an ordinary role, such as implementer."
 			return p
 		}
 	}
 	return nil
+}
+
+// readsAs is a role label as a person reads it: without its letter case and
+// what its pattern allows between words, a digit or l made the letter it
+// looks like. A label's letters are A to Z alone.
+func readsAs(label string) string {
+	return strings.NewReplacer("-", "", "_", "", ".", "", "0", "o", "1", "i", "l", "i", "3", "e", "4", "a").Replace(strings.ToLower(label))
 }
 
 // Make makes a workspace with the Basic config in c, recorded as by, and

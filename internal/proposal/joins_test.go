@@ -1,6 +1,7 @@
 package proposal_test
 
 import (
+	"context"
 	"fmt"
 	"net/http"
 	"slices"
@@ -69,6 +70,10 @@ func TestWorkspaceJoin(t *testing.T) {
 		if fmt.Sprint(sent["roles"]) != "[implementer reviewer]" || fmt.Sprint(sent["scopes"]) != fmt.Sprint(all) || len(sent) != 2 {
 			t.Errorf("the body names %v, want the roles and %v", sent, all)
 		}
+		// Its line says it wherever only the line is shown.
+		if want := "Create the workspace NEW, Space NEW; bot-1 joins it with " + strings.Join(all, ", ") + " as implementer, reviewer"; v.What != want {
+			t.Errorf("the line is %q, want %q", v.What, want)
+		}
 		if v.WorkspaceFacts == nil || v.WorkspaceFacts.JoinChanged {
 			t.Errorf("ops's card: %+v, want the join unchanged", v.WorkspaceFacts)
 		}
@@ -127,17 +132,21 @@ func TestWorkspaceJoin(t *testing.T) {
 }
 
 // TestWorkspaceJoinRoles: an agent joins under no role that is more than a
-// label in the new workspace, in any letter case, and says nothing else of
+// label in the new workspace, or reads as one, and says nothing else of
 // what it may do there.
 func TestWorkspaceJoinRoles(t *testing.T) {
 	testenv.ForEach(t, func(t *testing.T, engine store.Engine) {
 		w := newWSWorld(t, engine)
-		for _, r := range []string{"coordinator", "Coordinator", "owner", "admin", "ADMIN"} {
+		for _, r := range []string{"coordinator", "Coordinator", "owner", "admin", "ADMIN", "co-ordinator", "Admin-you", "0wner", "adm1n", "workspace.owner", "operator"} {
 			p := w.propose(w.coord, apitest.PA, "workspace.create", nil, joining("NEW", "ops", "implementer", r)).
 				WantProblem(t, http.StatusBadRequest, problem.CodeValidationFailed)
 			if p.Field != "body.join.roles" || !strings.Contains(p.Detail, " as "+r+":") {
 				t.Errorf("%s: field %q, %s", r, p.Field, p.Detail)
 			}
+		}
+		// A label's pattern takes no letter but A to Z, nor what no one sees.
+		for _, r := range []string{"Admin (you)", "\u0430dmin", "admin\u200b", "\u202enimda", "co ordinator"} {
+			w.propose(w.coord, apitest.PA, "workspace.create", nil, joining("NEW", "ops", r)).WantProblem(t, http.StatusBadRequest, problem.CodeValidationFailed)
 		}
 		more := joining("NEW", "ops", "implementer")
 		more["join"].(body)["scopes"] = []string{"read", "write", "propose", "decide"}
@@ -150,6 +159,7 @@ func TestWorkspaceJoinRoles(t *testing.T) {
 		if n := w.count("SELECT COUNT(*) FROM proposal"); n != 0 {
 			t.Errorf("%d proposals were filed", n)
 		}
+		w.proposed(w.coord, apitest.PA, "workspace.create", nil, joining("NEW", "ops", "implementer", "reviewer", "build-lead", "deploy.bot"))
 	})
 }
 
@@ -167,7 +177,8 @@ func TestWorkspaceJoinDirect(t *testing.T) {
 }
 
 // TestWorkspaceJoinChanged: an approval gives what its card said or
-// nothing. Once the connection holds more, or fewer, scopes, or is revoked,
+// nothing. Once the connection holds more, or fewer, scopes, has expired, is
+// taken out of the workspace it proposed in by an admin of it, or is revoked,
 // no one can approve the proposal, though its agent has another connection
 // that may propose; the approver's card says so first, no workspace is
 // made, and the proposal stays open to be denied. With the scopes as they
@@ -201,8 +212,94 @@ func TestWorkspaceJoinChanged(t *testing.T) {
 		if f := w.get(again, key).WorkspaceFacts; f != nil {
 			t.Errorf("coord-1 reads %+v", f)
 		}
-		w.lead.Call("connection.revoke", apitest.P{"id": w.coord.ConnectionID}, body{"reason": "Connection retired"}).WantStatus(t, http.StatusOK)
+		expires := func(at any) {
+			t.Helper()
+			if _, err := w.Store().W.ExecContext(context.Background(), "UPDATE connection SET expires_at = ? WHERE id = ?", at, w.coord.ConnectionID); err != nil {
+				t.Fatal(err)
+			}
+		}
+		expires(w.Clock.NowMs())
+		refused("the connection expired")
+		expires(nil)
+		// It holds PB too, so that an admin of PA alone takes it out of PA.
+		at := apitest.P{"handle": "coord-1", "id": w.coord.ConnectionID}
+		add := func(ws string) {
+			t.Helper()
+			w.lead.Call("connection.add_workspace", at, body{"expected_version": w.count("SELECT version FROM connection WHERE id = ?", w.coord.ConnectionID),
+				"workspace": ws, "roles": []string{"implementer"}, "confirm": []string{"propose"}}).WantSuccess(t)
+		}
+		add(apitest.PB)
+		dan := w.Human("dan", apitest.Admin, apitest.PA)
+		dan.Call("connection.revoke", at, body{"reason": "Out of PA"}).WantStatus(t, http.StatusOK)
+		refused("the connection taken out of PA")
+		add(apitest.PA)
+		if f := w.get(w.ops, key).WorkspaceFacts; f == nil || f.JoinChanged {
+			t.Errorf("the connection as it was: ops's card says %+v", f)
+		}
+		w.lead.Call("connection.revoke", at, body{"reason": "Connection retired"}).WantStatus(t, http.StatusOK)
 		refused("the connection revoked")
 		w.ops.Call("proposal.deny", apitest.P{"key": key}, body{"reason": "Propose it again."}).WantStatus(t, http.StatusOK)
+	})
+}
+
+// TestWorkspaceJoinGivesNoMore: an approval lets in only what was proposed.
+// One sent with a join its proposal does not hold makes nothing, whatever
+// has become of that connection. A repeat of the approval answers as the
+// first did and does nothing more; another is refused. Only the connection
+// it was proposed from gains the workspace: neither the agent's running
+// session, nor its other connection, reaches it. Once its admin takes the
+// agent out again, it is out.
+func TestWorkspaceJoinGivesNoMore(t *testing.T) {
+	testenv.ForEach(t, func(t *testing.T, engine store.Engine) {
+		w := newWSWorld(t, engine)
+		bot := w.Agent("bot-1", "box-r", "implementer", apitest.WithScopes("read", "write", "propose"))
+		other := w.Agent("bot-1", "box-s", "implementer", apitest.WithScopes("read", "write", "propose"))
+		third := w.Agent("bot-1", "box-t", "implementer", apitest.WithScopes("read", "write", "propose"))
+		plain := w.proposed(third, apitest.PA, "workspace.create", nil, newSpace("PLAIN", "Plain", "ops"))
+		key := w.proposed(bot, apitest.PA, "workspace.create", nil, joining("NEW", "ops", "implementer"))
+		more := func(what string) {
+			t.Helper()
+			sent := w.approval(plain)
+			sent["join"] = body{"roles": []string{"implementer"}, "scopes": []string{"read", "write", "propose"}}
+			w.ops.Call("workspace.create", nil, sent).WantProblem(t, http.StatusUnprocessableEntity, problem.CodeProposalMismatch)
+			if n := w.count("SELECT COUNT(*) FROM workspace WHERE key = 'PLAIN'"); n != 0 {
+				t.Errorf("%s: the workspace was made", what)
+			}
+		}
+		more("a join added")
+		w.lead.Call("connection.revoke", apitest.P{"handle": "bot-1", "id": third.ConnectionID}, body{"reason": "Connection retired"}).WantStatus(t, http.StatusOK)
+		more("a join added, the connection revoked")
+
+		approve := w.approval(key)
+		approve["idempotency_key"] = "approve-once"
+		first := w.ops.Call("workspace.create", nil, approve).WantStatus(t, http.StatusCreated)
+		events := w.count("SELECT COUNT(*) FROM event")
+		if again := string(w.ops.Call("workspace.create", nil, approve).WantStatus(t, http.StatusOK).Body); again != strings.Replace(string(first.Body), `,"workspace"`, `,"replayed":true,"workspace"`, 1) {
+			t.Errorf("a repeat answers %s, the first %s", again, first.Body)
+		}
+		w.ops.Call("workspace.create", nil, w.approval(key)).WantProblem(t, http.StatusConflict, problem.CodeRequestClosed)
+		if n := w.count("SELECT COUNT(*) FROM event"); n != events {
+			t.Errorf("%d events after the repeats, want %d", n, events)
+		}
+		ticket := body{"idempotency_key": "early", "title": "First ticket", "type": "task"}
+		bot.Call("ticket.create", apitest.P{"ws": "NEW"}, ticket).WantProblem(t, http.StatusForbidden, problem.CodeWorkspaceNotInSession)
+		start := func(who *apitest.Client) *apitest.Response {
+			return who.Connection().Call("session.start", nil, body{"acting_roles": body{"NEW": "implementer"}, "install_id": who.InstallID,
+				"host_label": who.HostLabel, "client_version": apitest.ClientVersion})
+		}
+		if r := start(other); r.Status < 400 {
+			t.Errorf("bot-1's other connection starts in NEW: %s", r.Body)
+		}
+		if got := w.joined(other, "NEW"); got != `agent ["implementer"] false` {
+			t.Errorf("bot-1 in NEW on box-s: %q", got)
+		}
+		var out api.SessionStartOut
+		start(bot).WantStatus(t, http.StatusCreated).JSON(t, &out)
+		there := bot.WithToken(out.SessionToken)
+		there.Call("ticket.create", apitest.P{"ws": "NEW"}, ticket).WantSuccess(t)
+		w.ops.Call("member.remove", apitest.P{"ws": "NEW", "handle": "bot-1"}, body{"expected_version": 1}).WantSuccess(t)
+		there.Call("ticket.create", apitest.P{"ws": "NEW"}, body{"idempotency_key": "late", "title": "Second ticket", "type": "task"}).
+			WantProblem(t, http.StatusNotFound, problem.CodeNotFound)
+		w.Audit(t)
 	})
 }

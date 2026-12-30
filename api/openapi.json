@@ -28748,7 +28748,7 @@
         "additionalProperties": false,
         "properties": {
           "join_changed": {
-            "description": "The connection its proposer would join over holds other scopes than join.scopes by now, was revoked or has expired, so approving fails: deny it",
+            "description": "The connection its proposer would join over holds other scopes than join.scopes by now, was revoked, has expired or was taken out of the proposal's workspace, so approving fails: deny it",
             "type": "boolean"
           },
           "key_in_use": {
@@ -28781,7 +28781,7 @@
         "additionalProperties": false,
         "properties": {
           "roles": {
-            "description": "The agent's role labels there; not admin, nor one the new workspace gives more to: owner or coordinator",
+            "description": "The agent's role labels there; none that is or holds admin, owner, coordinator or operator, whatever its letter case, separators or digits (co-ordinator, 0wner, admin-2)",
             "examples": [
               [
                 "implementer"

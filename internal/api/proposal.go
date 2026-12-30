@@ -224,7 +224,7 @@ type ProposalView struct {
 type WorkspaceFacts struct {
 	KeyInUse    bool           `json:"key_in_use" doc:"A workspace has this key, so approving fails: deny it, naming another key"`
 	LooksLike   *WorkspaceLike `json:"looks_like,omitempty" doc:"A workspace it could be taken for; absent when there is none, or when its key is used"`
-	JoinChanged bool           `json:"join_changed,omitempty" doc:"The connection its proposer would join over holds other scopes than join.scopes by now, was revoked or has expired, so approving fails: deny it"`
+	JoinChanged bool           `json:"join_changed,omitempty" doc:"The connection its proposer would join over holds other scopes than join.scopes by now, was revoked, has expired or was taken out of the proposal's workspace, so approving fails: deny it"`
 }
 
 // WorkspaceLike is a workspace a proposed one could be taken for: by its

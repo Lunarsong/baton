@@ -29,7 +29,7 @@ type WorkspaceCreateBody struct {
 // WorkspaceJoin lets the agent that proposes a workspace into it as it is
 // approved: never as its admin, owner or coordinator.
 type WorkspaceJoin struct {
-	Roles  []string `json:"roles" lint:"text" minItems:"1" maxItems:"5" uniqueItems:"true" minLength:"1" maxLength:"40" pattern:"^[A-Za-z0-9][A-Za-z0-9._-]{0,39}$" doc:"The agent's role labels there; not admin, nor one the new workspace gives more to: owner or coordinator" example:"[\"implementer\"]"`
+	Roles  []string `json:"roles" lint:"text" minItems:"1" maxItems:"5" uniqueItems:"true" minLength:"1" maxLength:"40" pattern:"^[A-Za-z0-9][A-Za-z0-9._-]{0,39}$" doc:"The agent's role labels there; none that is or holds admin, owner, coordinator or operator, whatever its letter case, separators or digits (co-ordinator, 0wner, admin-2)" example:"[\"implementer\"]"`
 	Scopes []string `json:"scopes,omitempty" lint:"identifier" uniqueItems:"true" enum:"read,write,claim,decide,propose,provision,attach,arcs_propose,arcs,arcs_approve" doc:"What the agent may do there: what that connection holds. Leave it out of a proposal, and proposal.create fills it in; once the connection holds anything else, the proposal can't be approved" example:"[\"read\",\"write\",\"propose\"]"`
 }
 
