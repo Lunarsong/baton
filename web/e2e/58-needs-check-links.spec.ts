@@ -65,6 +65,10 @@ test('Check and FYI rows open their pages; a row with no page draws no chevron a
   const g = want(await lead.web.call('POST', '/v1/grants', { idempotency_key: key('grant'), grantee: 'coord-1', workspaces: ['PA'], scopes: ['read', 'write'], max_count: 2, expires_in_days: 1 }), 201, 'grant.create')
   want(await coord.session.call('POST', '/v1/provision/connections', { idempotency_key: key('prov'), grant: g.grant.id, agent: 'coord-1', host_label: 'box-p', workspaces: ['PA'], scopes: ['read'] }), 201, 'provision.connection_add')
 
+  // coord-1 makes a workspace, as lead lets it: Check's workspace_made row.
+  const wg = want(await lead.web.call('POST', '/v1/workspace-grants', { connection: coord.connectionId, max_count: 2, expires_in_days: 7 }), 201, 'workspace_grant.create').grant.id
+  want(await coord.session.call('POST', '/v1/provision/workspaces', { grant: wg, key: 'XA', name: 'Project A2', idempotency_key: 'make:XA' }), 201, 'provision.workspace_create')
+
   // lead's ticket waited on another, which closed: FYI's wait_satisfied row.
   const t = await goalTicket(lead.web, 'FYI: the receipt wording')
   await assign(lead.web, t, ['lead'])
@@ -85,6 +89,9 @@ test('Check and FYI rows open their pages; a row with no page draws no chevron a
   // The decision's row: its action takes the chevron's place.
   await opens(page, row('agent_answer'), `/d/${d.key}`, false)
   await opens(page, row('grant_used'), '/w/PA/admin/grants')
+  // Open and Stop take the chevron's place; the row says what it makes of the person.
+  await expect(row('workspace_made').getByTestId('needs-row-meta')).toContainText('you were made its admin')
+  await opens(page, row('workspace_made'), '/w/XA', false)
   const fyi = page.locator('[data-testid="needs-section"][data-section="fyi"]')
   await opens(page, fyi.locator('[data-testid="needs-fyi-row"][data-source="wait_satisfied"]').filter({ hasText: t }), `/t/${t}`)
 
