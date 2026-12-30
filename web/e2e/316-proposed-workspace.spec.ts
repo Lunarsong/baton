@@ -5,8 +5,12 @@
 // approved, says why, and its Deny has the reason ready; one whose key is
 // taken while its page is open is refused, and says so. Once the person
 // named no longer runs the server, the page says that no one can approve
-// it. With SHOTS_BAT4 set to a folder, the last test pictures each.
+// it. A proposal that says so lets coord-1 in with the one approval
+// (BAT-D133): its card names the role and what coord-1 can do there, and once
+// its connection has changed it can't be approved. With SHOTS_BAT4 set to a
+// folder, the last test pictures each.
 import { join } from 'node:path'
+import AxeBuilder from '@axe-core/playwright'
 import type { Page } from '@playwright/test'
 import { agentOn, humanOn, want, type BearerClient, type WebClient } from './support/api'
 import { proposal, propose } from './support/approve'
@@ -23,6 +27,9 @@ async function world(web: WebClient): Promise<BearerClient> {
   return (await agentOn(web, 'PA', 'coord-1', 'box-k', 'coordinator', ['read', 'write', 'propose'])).session
 }
 const space = (c: BearerClient, key: string, name: string, admin = 'lead') => propose(c, 'PA', 'workspace.create', { key, name, admin }, {}, WHY)
+
+/** The same, coord-1 joining it as implementer. */
+const joined = (c: BearerClient, key: string, name: string) => propose(c, 'PA', 'workspace.create', { key, name, admin: 'lead', join: { roles: ['implementer'] } }, {}, WHY)
 
 const membersOf = (ws: string) => new RegExp(`/v1/workspaces/${ws}/members(\\?|$)`)
 
@@ -119,6 +126,45 @@ test('once the person named no longer runs the server, the page says no one can 
   expect((await proposal(coord, key)).approver_gone).toBe(true)
 })
 
+test('a workspace its proposer joins: the card says as what and what it can do, and one approval does both @webkit', async ({ leadPage: page, lead }) => {
+  await undoWindow(page, 0)
+  const coord = await world(lead.web)
+  const key = await joined(coord, 'PORT', 'The port')
+  await page.goto(`/p/${key}`)
+  const joins = page.getByTestId('proposal-joins')
+  await expect(joins).toHaveText('Joinscoord-1, as implementerIt can read, write and propose there, and is not an admin')
+  await expect(page.getByTestId('proposal-workspace')).not.toContainText('is not a member of it')
+  expect((await new AxeBuilder({ page }).include('[data-testid="proposal-workspace"]').analyze()).violations).toEqual([])
+  await setLook(lead, 'dark', { page, path: `/p/${key}` })
+  await expect(joins).toBeVisible()
+  expect((await new AxeBuilder({ page }).include('[data-testid="proposal-workspace"]').analyze()).violations).toEqual([])
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
+  await page.getByTestId('proposal-send-bar').getByTestId('send').click()
+  const made = page.getByTestId('workspace-made')
+  await expect(made).toHaveText('PORT is made. coord-1 is in it.')
+  await expect(made.getByRole('button')).toHaveCount(0)
+  await expect(joins).toHaveCount(0)
+  const { members } = want(await lead.web.call('GET', '/v1/workspaces/PORT/members'), 200, 'member.list')
+  expect(members.map((m: { handle: string; access: string; roles: string[] }) => [m.handle, m.access, m.roles.join()])).toContainEqual(['coord-1', 'agent', 'implementer'])
+})
+
+test('once its connection has changed, a workspace its proposer joins can’t be approved, and says why @webkit', async ({ leadPage: page, lead }) => {
+  await undoWindow(page, 0)
+  const coord = await world(lead.web)
+  const key = await joined(coord, 'PORT', 'The port')
+  await page.goto(`/p/${key}`)
+  await expect(page.getByTestId('proposal-joins')).toContainText('It can read, write and propose there')
+  const listed = want(await lead.web.call('GET', '/v1/connections'), 200, 'connection.list')
+  const own = listed.connections.find((c: { agent: string }) => c.agent === 'coord-1')!
+  want(await lead.web.call('PATCH', `/v1/agents/coord-1/connections/${own.id}`, { expected_version: own.version, scopes: ['read', 'write', 'propose', 'decide'], confirm: ['decide', 'propose'] }), 200, 'connection.update')
+  const send = page.getByTestId('proposal-send-bar').getByTestId('send')
+  await send.click()
+  await expect(page.getByTestId('proposal-join-changed')).toContainText('coord-1’s connection has changed.')
+  await expect(send).toBeDisabled()
+  await expect(page.getByTestId('deny-reason')).toHaveValue('Your connection has changed or ended since you proposed this. Propose it again.')
+  want(await lead.web.call('GET', '/v1/workspaces/PORT'), 404, 'workspace.get')
+})
+
 test('pictures', async ({ leadPage: page, lead }) => {
   test.skip(!shots, 'only when pictures are asked for')
   test.setTimeout(180_000)
@@ -156,6 +202,17 @@ test('pictures', async ({ leadPage: page, lead }) => {
       await expect(page.getByTestId('proposal-workspace')).toBeVisible()
       await shoot(page, `${name}-${theme}`)
     }
+  }
+  // One whose proposer joins it, before and after: another agent's, as each may have three open in a day.
+  const third = (await agentOn(lead.web, 'PA', 'coord-3', 'box-n', 'coordinator', ['read', 'write', 'propose'])).session
+  for (const [theme, ws, name] of [['light', 'DOCK', 'The dock'], ['dark', 'PIER', 'The pier']] as const) {
+    const k = await joined(third, ws, name)
+    await setLook(lead, theme, { page, path: `/p/${k}` })
+    await expect(page.getByTestId('proposal-joins')).toBeVisible()
+    await shoot(page, `join-${theme}`)
+    await page.getByTestId('proposal-send-bar').getByTestId('send').click()
+    await expect(page.getByTestId('workspace-made')).toContainText('coord-3 is in it.')
+    await shoot(page, `joined-${theme}`)
   }
   for (const [theme, key] of [['dark', plain], ['light', like]] as const) {
     await setLook(lead, theme, { page, path: `/p/${key}` })

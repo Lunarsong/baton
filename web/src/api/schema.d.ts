@@ -1868,7 +1868,7 @@ export interface paths {
         /** List the caller's workspaces, with their open-ticket counts, paged; an operator's lists all */
         get: operations["workspace.list"];
         put?: never;
-        /** Create a workspace with the Basic config; its first admin holds role owner; an agent may propose it, for the person it names as admin to approve */
+        /** Create a workspace with the Basic config; its first admin holds role owner; an agent may propose it, for the person it names as admin to approve, and may join it by the same approval */
         post: operations["workspace.create"];
         delete?: never;
         options?: never;
@@ -11768,7 +11768,7 @@ export interface components {
              * @example Add the state review to PA's workflow
              */
             what: string;
-            /** @description For a pending workspace.create: whether its key is used, and a workspace it could be taken for; shown to an operator in a web session alone */
+            /** @description For a pending workspace.create: whether its key is used, a workspace it could be taken for, and whether its proposer can still join as it says; shown to an operator in a web session alone */
             workspace_facts?: components["schemas"]["WorkspaceFacts"];
         };
         ProposalWithdrawBody: {

@@ -107,7 +107,7 @@ var itemText = func() []string {
 func bodyText(prefix string) []string {
 	var out []string
 	for _, p := range append(append([]string(nil), configText...), "reason", "display_name", "host_label", "handle", "agent", "responsible", "roles[]", "labels[]", "workspaces[]",
-		"rule", "pattern", "target", "fields.**", "sections.**", "state_map.*", "state_map.**", "text", "moves[].key", "moves[].to", "moves[].reason") {
+		"rule", "pattern", "target", "fields.**", "sections.**", "join.roles[]", "state_map.*", "state_map.**", "text", "moves[].key", "moves[].to", "moves[].reason") {
 		if p[0] == '!' {
 			out = append(out, "!"+prefix+p[1:])
 		} else {

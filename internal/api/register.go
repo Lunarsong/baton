@@ -240,10 +240,10 @@ func specs() []registry.Spec {
 
 		// Workspaces and members.
 		{Name: "workspace.create", Method: post, Path: "/v1/workspaces",
-			Summary: "Create a workspace with the Basic config; its first admin holds role owner; an agent may propose it, for the person it names as admin to approve",
+			Summary: "Create a workspace with the Basic config; its first admin holds role owner; an agent may propose it, for the person it names as admin to approve, and may join it by the same approval",
 			Creds:   web, Access: registry.Operator, Scope: registry.NoScope, Stream: instance, Key: registry.KeyAccepted, Status: 201,
 			In: WorkspaceCreateIn{}, Out: WorkspaceCreateOut{}, Proposable: true,
-			Events: []string{"workspace.created", "config.changed", "member.added", "proposal.approved"},
+			Events: []string{"workspace.created", "config.changed", "member.added", "connection.updated", "proposal.approved"},
 			Errors: []string{problem.CodeInvalidReference}},
 		{Name: "workspace.archive", Method: post, Path: "/v1/workspaces/{ws}/archive",
 			Summary: "Archive a workspace: it leaves every list, its sessions end, and it takes no writes until restored; operators still read it",

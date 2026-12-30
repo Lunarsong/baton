@@ -20966,7 +20966,7 @@
           },
           "workspace_facts": {
             "$ref": "#/components/schemas/WorkspaceFacts",
-            "description": "For a pending workspace.create: whether its key is used, and a workspace it could be taken for; shown to an operator in a web session alone"
+            "description": "For a pending workspace.create: whether its key is used, a workspace it could be taken for, and whether its proposer can still join as it says; shown to an operator in a web session alone"
           }
         },
         "required": [
@@ -52969,7 +52969,7 @@
             "session_cookie": []
           }
         ],
-        "summary": "Create a workspace with the Basic config; its first admin holds role owner; an agent may propose it, for the person it names as admin to approve",
+        "summary": "Create a workspace with the Basic config; its first admin holds role owner; an agent may propose it, for the person it names as admin to approve, and may join it by the same approval",
         "tags": [
           "workspace"
         ],
@@ -53005,6 +53005,7 @@
             "workspace.created",
             "config.changed",
             "member.added",
+            "connection.updated",
             "proposal.approved"
           ]
         }
