@@ -138,5 +138,28 @@ func TestSiblingAnswerInYouAsked(t *testing.T) {
 		wantTold(t, "a question to lead, the second session wrote under it", news(t, w.impl, start))
 		mark(two, q, add(w.lead, "status", nil))
 		want("a question to lead marked by the second session", q, start, false)
+
+		// A person signed in twice is one asker: their own answer from
+		// another sign-in is no news to them.
+		pat := w.Human("pat", apitest.Member, apitest.PA)
+		pat.Call("entry.append", apitest.P{"key": tk}, body{"idempotency_key": w.key("q"), "type": "question", "body": "Which total?"}).
+			WantStatus(t, http.StatusCreated).JSON(t, &q)
+		start = here(t, w, apitest.PA)
+		add(pat, "answer", body{"target": q.Entry.ID})
+		var reset api.PersonResetLinkOut
+		w.lead.Call("person.reset_link", apitest.P{"handle": "pat"}, nil).WantStatus(t, http.StatusCreated).JSON(t, &reset)
+		const pw = "a-new-password-for-pat"
+		again := w.SignedIn(w.Anonymous().WithToken(apitest.LinkToken(reset.ResetLink)).Call("password.link_accept", nil,
+			body{"password": pw}).WantSuccess(t), "pat", pw)
+		var here string
+		again.Call("entry.append", apitest.P{"key": tk}, body{"idempotency_key": w.key("n"), "type": "note", "body": "Here again."}).WantStatus(t, http.StatusCreated)
+		if err := w.Store().R.QueryRowContext(t.Context(), "SELECT author_session_id FROM entry WHERE body = 'Here again.'").Scan(&here); err != nil {
+			t.Fatal(err)
+		}
+		w.exec("UPDATE entry SET author_session_id = ? WHERE id = ?", here, q.Entry.ID)
+		if here == "" {
+			t.Fatal("a person's entry names no sign-in")
+		}
+		wantTold(t, "a person signed in twice, of their own answer", news(t, again, start))
 	})
 }

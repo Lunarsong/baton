@@ -1,6 +1,7 @@
 package redact_test
 
 import (
+	"fmt"
 	"net/http"
 	"strings"
 	"testing"
@@ -48,6 +49,9 @@ func TestOverRedactedInTheEvent(t *testing.T) {
 		want("a summary whose marker is left", "summary.updated", false)
 		lead.Call("summary.update", key, body{"expected_version": 3, "goal": "The desk pays.", "over_redacted": true}).WantSuccess(t)
 		want("a summary written over", "summary.updated", true)
+		if es := ticketEvents(t, lead, tk.Ticket.Key, lastSeq(t, w, apitest.PA)-1); len(es) != 1 || !strings.Contains(fmt.Sprint(es[0].Data), "over_redacted:true") {
+			t.Errorf("event.read of the summary written over: %+v", es)
+		}
 
 		var d api.DecisionRaiseOut
 		raiser := w.Agent("impl-1", "box-a", "implementer")

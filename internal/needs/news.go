@@ -292,7 +292,7 @@ const ownAudience = ` AND (e.type IN ('decision.answered', 'decision.defaulted',
 
 // anyAudience is ownAudience with needs_news_own off.
 const anyAudience = ` AND e.type IN ('decision.answered', 'decision.defaulted', 'decision.superseded', 'decision.moot', 'decision.withdrawn', 'decision.reclassified', 'ratification.stood',
-	'wait.satisfied', 'wait.closed', 'wait.cancelled') AND ? <> '' AND ? <> '' AND ? <> '' AND ? IS NOT NULL AND ? <> '' AND ? IS NOT NULL`
+	'wait.satisfied', 'wait.closed', 'wait.cancelled') AND ? <> '' AND ? <> '' AND ? <> '' AND CAST(? AS TEXT) IS NOT NULL AND ? <> '' AND CAST(? AS TEXT) IS NOT NULL`
 
 // newsQuery reads a workspace's news: the time and the hash of the event at
 // the cursor;
