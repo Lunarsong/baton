@@ -307,7 +307,7 @@ test('the rows stay until the new ones are there, a request made stale is given 
   await expect(row(page, far)).toBeVisible()
 })
 
-test('on a phone it fills the screen, every target is 44 pixels and nothing is cut, and from Menu it gives the focus back to Menu @phone', async ({ leadPage: page, lead }) => {
+test('on a phone it fills the screen, every target is 44 pixels and nothing is cut, and from Menu it gives the focus back to Menu @phone @webkit', async ({ leadPage: page, lead }) => {
   const key = 'WWWWWWWWWW'
   want(await lead.web.call('POST', '/v1/workspaces', { key, name: 'Warehouse and wholesale of the northern region', admin: 'lead' }), 201, 'workspace.create')
   await newTicket(lead.web, 'Periwinkle labels print twice on every parcel that leaves the northern warehouse', { goal: 'Each parcel gets one label.' }, key)

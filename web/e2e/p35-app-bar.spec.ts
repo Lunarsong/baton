@@ -146,7 +146,7 @@ test('on a phone the switcher is whole beside Search and the Dashboard, which sh
 // Manage (R216; BAT-66): one menu for the places where a workspace and the server are kept.
 // A key has at most ten characters: ten of the widest beside a count of two
 // digits. Search gives way first, into Menu, and at 320 the key takes two lines.
-test('On a phone the longest key a workspace has leaves every control of the bar whole, apart and named (BAT-88) @phone', async ({ leadPage: page, lead }) => {
+test('On a phone the longest key a workspace has leaves every control of the bar whole, apart and named (BAT-88) @phone @webkit', async ({ leadPage: page, lead }) => {
   const key = 'WWWWWWWWWW'
   want(await lead.web.call('POST', '/v1/workspaces', { key, name: 'Warehouse and wholesale', admin: 'lead' }), 201, 'workspace.create')
   const bar = page.getByRole('banner')
