@@ -366,6 +366,22 @@ function Ticket({ ticketKey: key }: { ticketKey: string }) {
     [ws, me, key],
   )
   const history = useHistory(ws, key, ticket.data?.as_of_seq, onEvents, () => stream.current?.reload())
+  // An open reply, or an entry's open menu, quotes the entry: after a
+  // redaction the quote is read again, or let go of. What the person typed
+  // is theirs.
+  useOnRedaction(() => {
+    for (const id of new Set([composer?.target?.id, menuFor?.row.id])) {
+      if (!id) continue
+      const quote = (q: Pick<EntryRow, 'excerpt' | 'truncated'>) => {
+        setComposer((c) => (c?.target?.id === id ? { ...c, target: { ...c.target, ...q } } : c))
+        setMenuFor((m) => (m?.row.id === id ? { ...m, row: { ...m.row, ...q } } : m))
+      }
+      getEntry(key, id).then(
+        (e) => quote({ excerpt: entryTarget(e).excerpt, truncated: entryTarget(e).truncated }),
+        () => quote({ excerpt: '', truncated: true }),
+      )
+    }
+  })
 
   const move = useMoveFlow({
     config: cfg,

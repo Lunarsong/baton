@@ -100,6 +100,15 @@ function WholeText({ ws, doc, read }: { ws: string; doc?: string; read?: Read })
   const [titleErr, setTitleErr] = useState<string>()
   const [text, setText] = useState(start)
   const [note, setNote] = useState('')
+  // A redaction changed the version's own text: an edit not yet begun starts
+  // from it. What the person has changed stays as they wrote it.
+  useEffect(() => {
+    if (!read || !base || read.head.version !== base.head.version || textOf(read) === start) return
+    setBase(read)
+    if (text === start) setText(textOf(read))
+    // Only a read that arrives does this, never what is typed.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [read])
   const [asking, setAsking] = useState(false)
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState<unknown>()
