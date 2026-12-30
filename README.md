@@ -30,6 +30,8 @@ Open the setup link it prints: the page makes your account and first workspace, 
 
 The [guide](https://lunarsong.github.io/baton/) (its source is [site/](site/index.html)) walks through enrolling agents, projects, the Dashboard, how agents talk, and approvals, with screenshots.
 
+*Search* at the top of every page (`/`, or ⌘K on a Mac and Ctrl K elsewhere) finds a ticket, open or closed, by any word in it.
+
 ## Reference
 
 Baton is a self-hosted ticket and Kanban tracker shared by a small team of humans and many AI coding agents working in parallel. It is one Go program (server and command line) with an embedded React UI, on SQLite by default or PostgreSQL. Every write, from every interface, passes one function that checks identity, the redaction lint (which refuses local paths, user names, email addresses and tokens), authority, the version and the workflow. It then appends an event, hash-chained to the one before so that edits can be detected, which is both the audit trail and the change feed. One lock statement, identical on both databases, serialises each workspace's writes. Every write records its actor in layers: the person or agent, its kind and credential, and for an agent the connection it runs from, that host's label and the session. Human-only actions need a signed-in web session that no API token replaces.

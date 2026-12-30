@@ -183,6 +183,8 @@ function Editor({ ticket, first, latest, onSaved, onCancel, onDirty }: SummaryEd
       className={s.editor}
       data-block="summary"
       data-testid="summary-editor"
+      // Search, opened over it, asks before a row leads away from the text.
+      data-dirty={dirty || undefined}
       aria-label="Edit the summary"
       noValidate
       onKeyDown={onKeyDown}

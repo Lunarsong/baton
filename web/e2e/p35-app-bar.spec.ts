@@ -116,7 +116,7 @@ test('below 1,100 pixels the nav folds behind Menu, the Dashboard keeps its coun
 // The bar of a narrow phone, or of a page zoomed to 400%: the switcher's
 // tile and arrow stay whole, and the Dashboard's word gives way to its mark
 // and count where there is no room for both, its name still said.
-test('on a phone 320 wide the switcher is whole and the Dashboard shows its mark and count; at 390 its word too', async ({ leadPage: page }) => {
+test('on a phone the switcher is whole beside Search and the Dashboard, which shows its mark and count: its word is there from 700', async ({ leadPage: page }) => {
   const bar = page.getByRole('banner')
   const dash = bar.getByRole('link', { name: /^Dashboard, / })
   const word = dash.getByText('Dashboard', { exact: true })
@@ -127,7 +127,7 @@ test('on a phone 320 wide the switcher is whole and the Dashboard shows its mark
     const [a, b] = [await button.boundingBox(), await dash.boundingBox()]
     return !!a && !!b && a.x + a.width <= b.x
   }
-  for (const [width, key, worded] of [[320, 'PA', false], [390, 'PA', true], [360, 'SHOPS', false], [320, 'SHOPS', false], [390, 'SHOPS', true]] as const) {
+  for (const [width, key, worded] of [[320, 'PA', false], [390, 'PA', false], [360, 'SHOPS', false], [390, 'SHOPS', false], [700, 'SHOPS', true]] as const) {
     await page.setViewportSize({ width, height: 700 })
     await page.goto('/w/PA/board')
     await boardReady(page)
@@ -139,13 +139,14 @@ test('on a phone 320 wide the switcher is whole and the Dashboard shows its mark
     await expect(word, `${width}, ${key}`).toBeVisible({ visible: worded })
     expect([await whole(), await apart()], `${width}, ${key}: the switcher whole, and clear of the Dashboard`).toEqual([true, true])
     await expect(dash.getByText(/^(\d+|–)$/)).toBeVisible()
+    await expect(bar.getByRole('button', { name: 'Search', exact: true }), `${width}, ${key}: Search in the bar`).toBeVisible()
   }
 })
 
 // Manage (R216; BAT-66): one menu for the places where a workspace and the server are kept.
-// A key has at most ten characters: ten of the widest beside a count of two
-// digits.
-test('On a phone the longest key a workspace has leaves every control of the bar whole, apart and named (BAT-88) @phone', async ({ leadPage: page, lead }) => {
+// A key has at most ten characters: ten of the widest beside a count of three
+// digits. Search gives way first, into Menu, and at 320 the key takes two lines.
+test('On a phone the longest key a workspace has leaves every control of the bar whole, apart and named (BAT-88) @phone @webkit', async ({ leadPage: page, lead }) => {
   const key = 'WWWWWWWWWW'
   want(await lead.web.call('POST', '/v1/workspaces', { key, name: 'Warehouse and wholesale', admin: 'lead' }), 201, 'workspace.create')
   const bar = page.getByRole('banner')
@@ -162,8 +163,8 @@ test('On a phone the longest key a workspace has leaves every control of the bar
     await page.goto(`/w/${key}/board`)
     await expect(controls.switcher).toBeVisible()
     // Once the count is read, so that no draw takes the longer one back.
-    await dash.getByText(/^\d+$/).evaluate((c) => (c.textContent = '24'))
-    await expect(dash.getByText('24', { exact: true })).toBeVisible()
+    await dash.getByText(/^\d+$/).evaluate((c) => (c.textContent = '128'))
+    await expect(dash.getByText('128', { exact: true })).toBeVisible()
     let end = 0
     for (const [name, control] of Object.entries(controls)) {
       const box = (await control.boundingBox())!
@@ -171,9 +172,16 @@ test('On a phone the longest key a workspace has leaves every control of the bar
       expect(box.height, `${width}, ${name}: its height`).toBeGreaterThanOrEqual(44)
       expect(box.x, `${width}, ${name}: clear of the one before`).toBeGreaterThanOrEqual(end - 0.5)
       expect(box.y >= 0 && box.y + box.height <= 57, `${width}, ${name}: on the bar's one line`).toBe(true)
-      expect(await control.evaluate((x) => x.scrollWidth <= x.clientWidth), `${width}, ${name}: nothing of it runs out`).toBe(true)
+      expect(box.width, `${width}, ${name}: its width`).toBeGreaterThanOrEqual(44)
+      expect(await control.evaluate((x) => [x, ...Array.from(x.querySelectorAll('[data-ws]'))].every((e) => e.scrollWidth <= e.clientWidth && e.scrollHeight <= e.clientHeight)), `${width}, ${name}: nothing of it is cut or runs out`).toBe(true)
       end = box.x + box.width
     }
+    await expect(bar.getByRole('button', { name: 'Search', exact: true }), `${width}: no room for Search`).toBeHidden()
+    await controls.menu.click()
+    const first = bar.getByRole('navigation', { name: 'Main' }).locator('a:visible, button:visible').first()
+    await expect(first, `${width}: Menu's first row`).toHaveText('Search')
+    expect((await first.boundingBox())!.height, `${width}: its height`).toBeGreaterThanOrEqual(44)
+    await controls.menu.click()
     expect(end, `${width}: inside the screen`).toBeLessThanOrEqual(width)
     expect(await page.evaluate(() => document.documentElement.scrollWidth), `${width}: no sideways scroll`).toBeLessThanOrEqual(width)
   }

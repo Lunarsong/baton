@@ -190,6 +190,8 @@ export function Dialog({ title, kicker, onClose, children, footer, wide, fill, s
       className={cx(s.dialog, wide && s.wide, (fill || wide) && s.fill, side && s.side, className)}
       aria-labelledby={titleId}
       data-testid={testid}
+      // Search, opened over it, asks before a row leads away from the text.
+      data-dirty={dirty || undefined}
       // Enter held down is one press: what comes under the focus while it is held takes none of its repeats.
       onKeyDownCapture={(e) => e.repeat && e.key === 'Enter' && !(e.target instanceof HTMLTextAreaElement) && e.preventDefault()}
       onCancel={(e) => {
