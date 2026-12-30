@@ -166,7 +166,7 @@ var textPlaces = map[string][]string{
 	"WorkPointer.paths":                     {"row entry.fields work.paths[]", "event entry.appended fields.work.paths[]"},
 	"WorkspaceCreateBody.admin":             {"event member.added handle"},
 	"WorkspaceCreateBody.name":              {"row workspace.name", "event workspace.created name"},
-	"WorkspaceGrantJoin.roles": {"row workspace_grant.join_roles[]", "event workspace_grant.created join_roles[]", "row membership.role_labels",
+	"WorkspaceGrantJoin.roles": {"row workspace_grant.join_roles", "event workspace_grant.created join_roles[]", "row membership.role_labels",
 		"event member.added roles[]"},
 	"ProvisionWorkspaceCreateBody.name": {"row workspace.name", "event workspace.created name", "event workspace_grant.used name"},
 	"WorkspaceJoin.roles": {"row proposal.body join.roles[]", "event proposal.created body.join.roles[]", "row membership.role_labels",

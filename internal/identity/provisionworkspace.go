@@ -64,7 +64,7 @@ func (g *workspaceGrant) limits(now int64, key string) []problem.Violation {
 	case "used_up":
 		out = append(out, limit("grant", fmt.Sprintf("The grant's %d workspaces are made.", g.Max)))
 	case "expired":
-		out = append(out, limit("grant", "The grant expired."))
+		out = append(out, limit("grant", "The grant expired, or the connection it is for."))
 	case "ended":
 		out = append(out, limit("grant", "The grant ended: "+map[string]string{
 			grantEnded:              "a person ended it",

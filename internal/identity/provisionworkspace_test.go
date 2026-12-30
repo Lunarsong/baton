@@ -139,6 +139,11 @@ func TestProvisionWorkspaceRefused(t *testing.T) {
 		exec(t, w, "UPDATE workspace_grant SET expires_at = ? WHERE id = ?", w.Clock.NowMs(), g)
 		exceeded(t, makeWS(coord, g, "XA", nil), "grant", "expired")
 		exec(t, w, "UPDATE workspace_grant SET expires_at = ? WHERE id = ?", expires, g)
+		exec(t, w, "UPDATE connection SET expires_at = ? WHERE host_label = 'box-c'", w.Clock.NowMs())
+		if r := listWG(t, lead, nil).Grants[0]; r.State != "expired" {
+			t.Errorf("once its connection expired: %+v", r)
+		}
+		exec(t, w, "UPDATE connection SET expires_at = NULL WHERE host_label = 'box-c'")
 
 		held := one[string](t, w, "SELECT scopes FROM connection WHERE host_label = 'box-c'")
 		exec(t, w, `UPDATE connection SET scopes = '["decide","provision","read","write"]' WHERE host_label = 'box-c'`)

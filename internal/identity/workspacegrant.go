@@ -166,14 +166,15 @@ func (g *workspaceGrant) lapsed() string {
 }
 
 // state is the one reading of whether a grant is live, for its use, its
-// list and the giving of another: the state, and why when it ended.
+// list and the giving of another: the state, and why when it ended. It
+// expires with its connection, if that is sooner.
 func (g *workspaceGrant) state(now int64) (state, why string) {
 	switch why := g.lapsed(); {
 	case g.EndedAt.Valid:
 		return "ended", g.EndReason
 	case g.Used >= g.Max && !guardWGCount.Off():
 		return "used_up", ""
-	case now >= g.ExpiresAt && !guardWGExpiry.Off():
+	case (now >= g.ExpiresAt || g.connectionExpires.Valid && now >= g.connectionExpires.Int64) && !guardWGExpiry.Off():
 		return "expired", ""
 	case why != "":
 		return "ended", why
