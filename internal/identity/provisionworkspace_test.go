@@ -188,8 +188,8 @@ func TestProvisionWorkspaceRefused(t *testing.T) {
 // could be read as another's, archived ones included (guard
 // workspace_grant_likes). The answer is the same as a used key's, byte for
 // byte, so that it doesn't tell which keys exist (guard
-// workspace_grant_alike); each try leaves a security event and counts
-// towards the connection's writes a minute.
+// workspace_grant_alike); each try leaves a security event that names the
+// operation, and counts towards the connection's writes a minute.
 func TestProvisionWorkspaceLikes(t *testing.T) {
 	testenv.ForEach(t, func(t *testing.T, engine store.Engine) {
 		const writes = 12
@@ -200,7 +200,7 @@ func TestProvisionWorkspaceLikes(t *testing.T) {
 		lead.Call("workspace.archive", apitest.P{"ws": "OB1"}, body{}).WantStatus(t, http.StatusOK)
 		recorded := func() int64 {
 			w.RunJob(t, "secevent.flush")
-			return one[int64](t, w, "SELECT COALESCE(SUM(count), 0) FROM security_event WHERE code = 'grant_exceeded'")
+			return one[int64](t, w, "SELECT COALESCE(SUM(count), 0) FROM security_event WHERE code = 'grant_exceeded' AND operation = 'provision.workspace_create'")
 		}
 		var first string
 		for i, b := range []body{{"key": "ATLAS"}, {"key": "OB1"}, {"key": "OBI"}, {"key": "ATLA5"}, {"key": "ATLASX"}, {"key": "QUAY", "name": " harbour"}} {
