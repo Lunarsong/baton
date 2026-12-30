@@ -2915,6 +2915,11 @@
             "description": "With truncated: the title is whole, and what was cut is something else",
             "type": "boolean"
           },
+          "to_do": {
+            "description": "On a ticket that was approved and is not closed: its open items, what is still to do before it is closed",
+            "format": "int64",
+            "type": "integer"
+          },
           "truncated": {
             "description": "Something was cut or left out to fit; ticket.get returns the ticket whole",
             "type": "boolean"
@@ -3350,6 +3355,11 @@
               "A print view for invoices"
             ],
             "type": "string"
+          },
+          "to_do": {
+            "description": "For behind, on approved_unmoved: the ticket's open items, what is still to do before it is closed",
+            "format": "int64",
+            "type": "integer"
           },
           "truncated": {
             "type": "boolean"

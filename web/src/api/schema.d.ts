@@ -4201,6 +4201,11 @@ export interface components {
             title: string;
             /** @description With truncated: the title is whole, and what was cut is something else */
             title_whole?: boolean;
+            /**
+             * Format: int64
+             * @description On a ticket that was approved and is not closed: its open items, what is still to do before it is closed
+             */
+            to_do?: number;
             /** @description Something was cut or left out to fit; ticket.get returns the ticket whole */
             truncated?: boolean;
             /** @example bug */
@@ -4429,6 +4434,11 @@ export interface components {
              * @example A print view for invoices
              */
             title?: string;
+            /**
+             * Format: int64
+             * @description For behind, on approved_unmoved: the ticket's open items, what is still to do before it is closed
+             */
+            to_do?: number;
             truncated?: boolean;
             /** @description What happened, in words; cut to fit, marked truncated. Empty in a person's steps_without_tickets row, whose count says it */
             what: string;

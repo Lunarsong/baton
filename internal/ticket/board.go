@@ -156,6 +156,11 @@ func getBoard(ctx context.Context, c *core.ReadCmd, in *api.BoardGetIn) (*api.Bo
 		if err != nil {
 			return err
 		}
+		// What is left to do on an approved ticket (BAT-187).
+		toDo, err := toDoOf(ctx, q, c.WS, cfg, rs)
+		if err != nil {
+			return err
+		}
 		byState := map[string][]api.Card{}
 		forYou := map[string]int{}
 		for _, cd := range cards {
@@ -163,7 +168,7 @@ func getBoard(ctx context.Context, c *core.ReadCmd, in *api.BoardGetIn) (*api.Bo
 			k := api.Card{Key: r.key(sp.Key), Title: r.Title, Type: r.Type, Priority: r.Priority, Labels: r.Labels,
 				Assignees: r.assigneeHandles(), Version: r.Version,
 				Changed:       api.Changed{At: cd.at, Seq: r.UpdatedSeq, By: eventActor(cd.actor, true)},
-				SummaryBehind: isBehind(r, c.Now), OwedByMe: owed[r.ID].Section, LeanOn: owed[r.ID].LeanOn}
+				SummaryBehind: isBehind(r, c.Now), OwedByMe: owed[r.ID].Section, LeanOn: owed[r.ID].LeanOn, ToDo: toDo[r.ID]}
 			if f := flags[r.ID]; f != nil {
 				k.Behind, k.BehindBy = f.Newest, f.By
 			}

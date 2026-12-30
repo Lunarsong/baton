@@ -59,7 +59,7 @@ func MovesToWork(cfg *workflow.Config, typ, state string) []string {
 // moved reason, in a few words, by the states' keys as the API speaks them:
 // the agent's own rows in its digest and needs.get (R382, R384). A reason
 // no move clears says what does.
-func NotMovedMove(cfg *workflow.Config, typ, state, code string) string {
+func NotMovedMove(cfg *workflow.Config, typ, state, code string, toDo int) string {
 	if guardBehindMove.Off() {
 		return ""
 	}
@@ -75,6 +75,10 @@ func NotMovedMove(cfg *workflow.Config, typ, state, code string) string {
 		}
 		return w
 	case api.BehindItemsSettled:
+		// An approved ticket whose last item is settled closes (BAT-187).
+		if e, ok := cfg.ForType(typ).ClosingMove(state); ok && !guardApprovedToDo.Off() {
+			return "move it to " + e.To
+		}
 		if to := MoveInto(cfg, typ, state, workflow.CategoryReview); to != "" {
 			return "move it to " + to
 		}
@@ -93,10 +97,23 @@ func NotMovedMove(cfg *workflow.Config, typ, state, code string) string {
 		}
 	case api.BehindApproved:
 		if e, ok := cfg.ForType(typ).ClosingMove(state); ok {
-			return "move it to " + e.To
+			return approvedMove(e.To, toDo)
 		}
 	}
 	return ""
+}
+
+// approvedMove is what an approved ticket with toDo open items needs before
+// it goes to to: they are done and settled first. With none, what an answer
+// or a note on it still asks for is an item first (BAT-187).
+func approvedMove(to string, toDo int) string {
+	switch {
+	case toDo == 1:
+		return "do its open item, settle it, then move it to " + to
+	case toDo > 1:
+		return fmt.Sprintf("do its %d open items, settle them, then move it to %s", toDo, to)
+	}
+	return "move it to " + to + "; if more was asked, add that as an item first"
 }
 
 // BehindRows are an agent's own Not moved tickets in the workspaces named,
@@ -146,12 +163,13 @@ func BehindRows(ctx context.Context, q store.Queryer, a *core.Actor, workspaces 
 				case f.Newest == api.BehindDone:
 					what = DoneWords(f.By, sp.Config.StateLabel(t.state))
 				case f.Newest == api.BehindApproved:
-					what = ApprovedWords(fmt.Sprintf("%s-%d", sp.Key, t.number))
+					what = ApprovedWords(fmt.Sprintf("%s-%d", sp.Key, t.number), m.ToDo)
 				case !ok:
 					what = "Not moved: " + f.Newest
 				}
 				r.Ticket, r.Code, r.What, r.Read = fmt.Sprintf("%s-%d", sp.Key, t.number), f.Newest, what, "ticket.get"
-				r.State, r.SpanS, r.Move = t.state, (now-m.At)/1000, NotMovedMove(&sp.Config, t.typ, t.state, f.Newest)
+				r.State, r.SpanS, r.ToDo = t.state, (now-m.At)/1000, m.ToDo
+				r.Move = NotMovedMove(&sp.Config, t.typ, t.state, f.Newest, m.ToDo)
 			}
 			out = append(out, r)
 		}

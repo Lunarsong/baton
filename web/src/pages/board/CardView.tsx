@@ -205,7 +205,7 @@ export const CardView = memo(function CardView(p: CardViewProps) {
             {c.arc}
           </span>
         ))}
-      {(c.holder || c.summary_behind || c.fields_missing || mark.forYou || mark.wait || c.paused || badges.length > 0) && (
+      {(c.holder || c.to_do || c.summary_behind || c.fields_missing || mark.forYou || mark.wait || c.paused || badges.length > 0) && (
         <div className={s.cardFlags}>
           {/* Held: the lease's ring and minutes, first in the row; the
               holder named only when it is not an assignee, the host, its
@@ -233,6 +233,12 @@ export const CardView = memo(function CardView(p: CardViewProps) {
                 For you · {mark.forYou}
               </span>
             ))}
+          {/* Approved, with something still to do before it is closed (BAT-187). */}
+          {!!c.to_do && (
+            <Badge tone="warning" title={`Approved, with ${c.to_do} open ${c.to_do === 1 ? 'item' : 'items'} to do before it is closed`} testid="card-to-do">
+              {c.to_do} to do
+            </Badge>
+          )}
           {mark.wait && (
             <Badge title={waitTitle(c)}>
               <Pause size={12} />

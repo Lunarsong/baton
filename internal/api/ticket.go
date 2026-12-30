@@ -541,6 +541,8 @@ type Card struct {
 	Behind        string `json:"behind,omitempty" doc:"Not moved: the newest reason's code, as the view's flags.behind lists them" example:"handoff_unmoved"`
 	BehindBy      string `json:"behind_by,omitempty" doc:"Who made the newest such change, by handle, as the view's flags.behind.by" example:"plan-1"`
 	FieldsMissing bool   `json:"fields_missing,omitempty" doc:"Fields its state requires are empty; the view's flags name them"`
+	// ToDo is what is left on an approved ticket (BAT-187).
+	ToDo int `json:"to_do,omitempty" doc:"On a ticket that was approved and is not closed: its open items, what is still to do before it is closed"`
 	// Wait is its first open wait in words, and OwedByMe the action the
 	// viewer owes on it, which the card shows as For you in the wait's
 	// place (slice 2c plan, ruling 18).

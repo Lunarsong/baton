@@ -10,8 +10,7 @@ import "slices"
 // approval itself), and one only a person or a review closes. It reads the
 // moves, never a state's name.
 func (c *Config) ClosingMove(state string) (Transition, bool) {
-	s, ok := c.StateByName(state)
-	if !ok || s.Category != CategoryReview || s.OpensApproval() || !c.approvedInto(state) {
+	if !c.StaysApproved(state) {
 		return Transition{}, false
 	}
 	for _, e := range c.Workflow.Transitions {
@@ -23,6 +22,15 @@ func (c *Config) ClosingMove(state string) (Transition, bool) {
 		}
 	}
 	return Transition{}, false
+}
+
+// StaysApproved reports whether a ticket in state was approved and is not
+// closed: a review state that an approval leads into and that waits for none
+// itself. What its approver still wants of it, its open items, is shown there
+// as "1 to do" (BAT-187), whoever may close it.
+func (c *Config) StaysApproved(state string) bool {
+	s, ok := c.StateByName(state)
+	return ok && s.Category == CategoryReview && !s.OpensApproval() && c.approvedInto(state)
 }
 
 // approvedInto reports whether some move into state is an approval.

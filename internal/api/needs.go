@@ -418,6 +418,7 @@ type CheckRow struct {
 	// Move is an agent's own behind row's: the move its ticket needs
 	// (R382, R384).
 	Move string `json:"move,omitempty" doc:"For behind, in an agent's own Check: the move the ticket needs, in a few words, by the states' keys; for claim_lost there: the command that takes the ticket again; for steps_without_tickets: how to give the arc's steps their tickets; for tickets_closed: the move into Checking, or the command that claims the arc and makes it" example:"move it to in-progress"`
+	ToDo int    `json:"to_do,omitempty" doc:"For behind, on approved_unmoved: the ticket's open items, what is still to do before it is closed"`
 	// Count is how many a row stands for: refused attempts on one day, or
 	// a group's tickets.
 	Count int `json:"count,omitempty" doc:"How many the row stands for: refused attempts on one day, a group's tickets, or an arc's open steps with no ticket made from them (steps_without_tickets)"`
