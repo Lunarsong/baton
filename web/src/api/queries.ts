@@ -4,7 +4,7 @@ import { allPages } from '../lib/pages'
 import { redactionsCounted } from '../lib/redacted'
 import { useSession } from '../session'
 import { ApiError, api, call, onRefusal, type CallOptions } from './client'
-import type { AgentView, NeedsSection, PersonView, WorkspaceSummary } from './types'
+import type { AgentView, DecisionRow, NeedsSection, PersonView, WorkspaceSummary } from './types'
 import { invalidate, prefetch, TRUST_FEED, TRUST_JUST_READ, TRUST_UNHEARD, useApi } from './useApi'
 
 export const keys = {
@@ -247,6 +247,8 @@ export type DecisionListQuery = {
   waiting_on?: string
   /** With waiting_on: what they may still answer that is asked of someone else (R406). */
   others?: boolean
+  /** With waiting_on: what agents decided without asking and recorded, each standing by itself (BAT-185). */
+  own_records?: boolean
   workspace?: string
   urgency?: 'low' | 'normal' | 'high' | 'urgent'
   kind?: string
@@ -275,6 +277,31 @@ export async function getDecision(key: string, card = false) {
 export function useDecisionList(q: DecisionListQuery | null, trust?: number) {
   const key = q ? decisionKeys.list(new URLSearchParams(Object.entries(q).filter(([, v]) => v !== undefined && v !== '') as [string, string][]).toString()) : null
   return useApi(key, () => call(() => api.GET('/v1/decisions', { params: { query: q! } })), { trust })
+}
+
+/** The most pages of agents' records read for one list, about 20 to a page; past them the list says how many it shows. */
+export const OWN_PAGES = 10
+
+/**
+ * What agents decided without asking and recorded, that the viewer may
+ * confirm or change (BAT-185): every page, so that Confirm all means all.
+ */
+export function useOwnRecords(q: Omit<DecisionListQuery, 'waiting_on' | 'own_records' | 'limit' | 'cursor'> | null) {
+  const query: DecisionListQuery | null = q && { ...q, waiting_on: 'me', own_records: true, limit: 50 }
+  const key = query ? decisionKeys.list(`all&${new URLSearchParams(Object.entries(query).filter(([, v]) => v !== undefined && v !== '') as [string, string][]).toString()}`) : null
+  return useApi(key, async () => {
+    const rows: DecisionRow[] = []
+    let total = 0
+    let cursor: string | undefined
+    for (let page = 0; page < OWN_PAGES; page++) {
+      const r = await call(() => api.GET('/v1/decisions', { params: { query: { ...query!, cursor } } }))
+      for (const d of r.decisions ?? []) if (!rows.some((x) => x.key === d.key)) rows.push(d)
+      total = r.total
+      cursor = r.next_cursor
+      if (!cursor) break
+    }
+    return { rows, total: cursor ? total : rows.length }
+  })
 }
 
 /**

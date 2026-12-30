@@ -1482,6 +1482,15 @@
   gap: var(--space-1);
 }
 
+/* Several keys in one line, which wraps as words do. */
+.chain .chainMany {
+  display: block;
+}
+
+.chain .chainMany a {
+  white-space: nowrap;
+}
+
 /* News the feed brought to a card with no draft: one quiet line (R1-49). */
 .newsLine {
   margin: 0 0 var(--space-3);

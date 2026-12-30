@@ -183,7 +183,10 @@ export function draftProblem(dr: CardDraft, options: { key: string }[], purpose:
       if (parseRefs(dr.evidence).length === 0) return 'Give at least one piece of evidence: a web address or an entry id.'
       break
     case 'override':
-      if (!known(dr.option)) return 'Choose the option that stands instead.'
+      // One recorded without options is answered in words (BAT-185).
+      if (options.length === 0) {
+        if (!visible(dr.text)) return 'Write what you decide instead.'
+      } else if (!known(dr.option)) return 'Choose the option that stands instead.'
       break
     case 'ratify':
       break
@@ -229,7 +232,7 @@ export function answerBody(dr: CardDraft, expectedVersion: number): Omit<Decisio
       b.evidence = parseRefs(dr.evidence)
       break
     case 'override':
-      b.option = dr.option
+      if (dr.option) b.option = dr.option
       if (dr.text !== '') b.text = words(dr.text)
       break
   }
@@ -249,7 +252,7 @@ export function doneText(
   dr: CardDraft,
   options: DecisionOption[],
   ack: { decision: { ratification?: string | null; ratified_by?: string | null }; unblocked?: string[] | null; unblocked_count: number; resolved_delegation?: boolean },
-  ratified?: { by?: string; option?: string },
+  ratified?: { by?: string; option?: string; own?: boolean },
   here?: string,
   /** Name the tickets it unblocked; false when the caller draws them as links. */
   withUnblocked = true,
@@ -267,7 +270,7 @@ export function doneText(
   let what: string
   switch (dr.mode) {
     case 'ratify':
-      what = ratified?.by ? `Ratified: ${ratified.by}’s answer${ratified.option ? ` ${ratified.option}` : ''} stands` : 'Ratified: the answer stands'
+      what = ratified?.own ? `Confirmed: what ${ratified.by || 'the agent'} decided stands` : ratified?.by ? `Ratified: ${ratified.by}’s answer${ratified.option ? ` ${ratified.option}` : ''} stands` : 'Ratified: the answer stands'
       break
     case 'delegate':
       what = `Handed to ${dr.delegateTo.startsWith('role:') ? `role ${dr.delegateTo.slice(5)}` : dr.delegateTo}`
@@ -279,7 +282,7 @@ export function doneText(
       what = `Sent · ${label(dr.option)}, with your changes`
       break
     case 'override':
-      what = `Overridden · now ${label(dr.option)}`
+      what = dr.option ? `Overridden · now ${label(dr.option)}` : 'Changed · your words stand instead'
       break
     case 'final':
       what = `Decided · ${label(dr.option)}`
@@ -342,7 +345,7 @@ export function draftSummary(dr: CardDraft, options: DecisionOption[]): string {
     case 'ratify':
       return 'Ratify the answer.'
     case 'override':
-      return `Override with ${label(dr.option)}.`
+      return dr.option || options.length ? `Override with ${label(dr.option)}.` : 'Change it, in your words.'
   }
 }
 
@@ -538,7 +541,7 @@ export function sendingWhat(dr: CardDraft, options: readonly DecisionOption[]): 
       what = 'Ratify the answer'
       break
     case 'override':
-      what = `Override with ${name(dr.option)}`
+      what = dr.option || options.length ? `Override with ${name(dr.option)}` : 'Your change'
       break
     default:
       what = ''
@@ -721,7 +724,9 @@ const DECIDE_LEAN_WHY = {
  * A tab's line (TAB_WHY), true for what it holds: the Decide tab's says an answer, a lean, or both, as its
  * rows ask; one the viewer asked of someone else (You asked) asks them neither.
  */
-export function tabWhy(tab: DecideTab | 'decided', rows: readonly Pick<DecisionRow, 'waiting_for' | 'asked'>[]): string {
+export function tabWhy(tab: DecideTab | 'decided', rows: readonly Pick<DecisionRow, 'waiting_for' | 'asked'>[], own?: { records: number; ratify: number; waits?: boolean }): string {
+  // What agents decided without asking needs no sign-off (BAT-185).
+  if (tab === 'ratify' && own?.records) return own.ratify ? `${TAB_WHY.ratify} Under them, what agents decided without asking.` : own.waits ? 'Decisions agents made without asking you: confirm each, or change it.' : 'Decisions agents made without asking you. Each stands by itself: confirm it, or change it.'
   if (tab !== 'decide') return TAB_WHY[tab]
   const theirs = rows.filter((r) => !r.asked)
   if (!theirs.some((r) => !asksAnswer(r))) return TAB_WHY.decide
@@ -1105,7 +1110,8 @@ export function decisionActions(d: DecisionView, v: Viewer, kinds: DecisionKind[
     answer,
     delegate: answer && d.state === 'open' && !!k?.delegable,
     ratify: human && d.ratification === 'pending' && ratifies(d, v),
-    override: human && settled && d.in_force && !d.human_backed && holds,
+    // Of an agent's own record the server says who may change it (BAT-185).
+    override: human && settled && d.in_force && !d.human_backed && (d.own_record ? !!d.own_record.may_change : holds),
     reclassify: human && (d.state === 'open' || (settled && d.in_force && !d.human_backed)) && stricterKinds(kinds, d.kind).some((x) => holdsKind(x, v)),
     withdraw: writes(v) && waiting && (raiser || (v.human && d.addressee === v.handle)),
     amend: writes(v) && d.state === 'open' && raiser && (d.answers ?? []).length === 0,

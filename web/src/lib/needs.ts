@@ -486,6 +486,7 @@ const TRIED: Record<string, { words: string; on?: string }> = {
   'token.get': { words: 'read an API token' },
   'token.revoke': { words: 'revoke an API token' },
   'decision.record': { words: 'record a decision in {on}', on: 'a workspace' },
+  'decision.record_own': { words: 'record a decision it made in {on}', on: 'a workspace' },
   'decision.reclassify': {
     words: "reclassify {on}'s answer",
     on: 'a decision',

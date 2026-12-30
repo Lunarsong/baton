@@ -27,6 +27,7 @@ const (
 	CurrentKeys      = 10
 	currentQuestion  = 160
 	currentAnswerCut = 200
+	currentSource    = 60 // where an agent's own record can be seen (BAT-185)
 )
 
 // source is the ticket package's way into the decisions.
@@ -158,6 +159,12 @@ func (source) Current(ctx context.Context, q store.Queryer, ws int64, ticketID s
 			b.Urgency, b.Deadline, b.Addressee = d.Urgency, d.Deadline, d.Addressee
 			if to := d.to(); len(to) > 1 {
 				b.Addressees = to // everyone it asks (R406)
+			}
+		}
+		if d.own() && !guardOwnBrief.Off() {
+			b.Source, _ = core.CutRunes(d.Source, currentSource)
+			if d.Ratification == api.RatificationPending {
+				b.Ratification = d.Ratification
 			}
 		}
 		if a := answers[d.ID]; a != nil {

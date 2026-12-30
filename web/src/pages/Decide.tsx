@@ -33,7 +33,7 @@
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useNavigate, useLocation } from 'react-router'
 import { api, call } from '../api/client'
-import { getDecision, useConfig, useDecisionList, useWorkspaces, type DecisionListQuery, useNeedsCounts, useNeedsSection } from '../api/queries'
+import { getDecision, useConfig, useDecisionList, useOwnRecords, useWorkspaces, type DecisionListQuery, useNeedsCounts, useNeedsSection } from '../api/queries'
 import type { DecisionAnswerBatchResult, DecisionKind, DecisionRow, DecisionView, FeedEvent } from '../api/types'
 import { invalidate } from '../api/useApi'
 import { Page } from '../components/Page'
@@ -89,6 +89,8 @@ import type { ApproveItem } from '../lib/approvals'
 import { APPROVE_BATCH, approveItems, ApproveTab, batchItems, batchWords, useApproveQueue, type KeptApprovals } from './decide/ApproveTab'
 import { DecisionCard, type CardState } from './decide/DecisionCard'
 import { DecidedTab } from './decide/DecidedTab'
+import { OwnRecords } from './decide/OwnRecords'
+import { ownWaits } from '../lib/ownRecords'
 import { QueueCard } from './decide/QueueCard'
 import { QueueRow } from './decide/QueueRow'
 import { aboutOf } from './decide/rowWords'
@@ -188,6 +190,14 @@ export function DecidePage() {
   }, [ordered])
   const shown = q ? ordered : tab === 'approve' || tab === 'decided' ? [] : split[tab]
   const approving = !q && tab === 'approve'
+  // What agents decided without asking (BAT-185): under the Ratify tab's
+  // rows, in its number, and in no other count. The number is unfiltered,
+  // as the tabs' are.
+  const ownCount = useDecisionList({ waiting_on: 'me', own_records: true, limit: 1 })
+  const own = useOwnRecords(!q && tab === 'ratify' ? { workspace: ws || undefined, urgency: urgency || undefined, kind: kind || undefined, ticket: ticket || undefined } : null)
+  const ownRows = !q && tab === 'ratify' ? (own.data?.rows ?? []) : []
+  const ownShown = useRef<string[]>([])
+  if (ownRows.length === 0) ownShown.current = []
   const approveQueue = useApproveQueue(now)
   // The tabs' counts are needs.get's breakdown, the source the app bar's
   // count reads (slice 2c plan, section 0; ruling 21): unfiltered, as the
@@ -275,10 +285,10 @@ export function DecidePage() {
   const queueRef = useRef(false)
   queueRef.current = !batch && !q && tab !== 'decided'
   const emptyRef = useRef(false)
-  emptyRef.current = shown.length === 0
+  emptyRef.current = shown.length + ownRows.length === 0
   const rowsEl = useRef<HTMLUListElement>(null)
   // The rows, and on a phone the card open above them.
-  const atOnce = useAtOnce(() => [rowsEl.current, document.querySelector('[data-testid="queue-card"]')])
+  const atOnce = useAtOnce(() => [rowsEl.current, document.querySelector('[data-testid="queue-card"]'), document.querySelector('[data-testid="own-records"]')])
   const { fresh: marked, arrived, mark: markFresh } = useFresh()
   // The decisions read before news read the queue again at once: the rows
   // the next read adds are marked new.
@@ -291,8 +301,9 @@ export function DecidePage() {
     before.current = null
     markFresh((list.data.decisions ?? []).map((r) => r.key).filter((k) => !had.has(k)))
   }, [list.data, markFresh])
-  const reloadList = useRef(list.reload)
-  reloadList.current = list.reload
+  const readAgain = () => Promise.all([list.reload(), ownCount.reload(), own.reload()])
+  const reloadList = useRef(readAgain)
+  reloadList.current = readAgain
   const onEvents = useCallback(
     (_: string, es: FeedEvent[]) => {
       if (queueRef.current && atOnce(emptyRef.current)) {
@@ -330,10 +341,12 @@ export function DecidePage() {
   }
 
   useShortcuts((a) => {
-    if (batch || shown.length === 0) return false
-    if (a === 'down') setFocus((i) => Math.min(i + 1, shown.length - 1))
+    // Down through the rows, then what agents decided under them.
+    const keys = [...shown.map((r) => r.key), ...ownShown.current]
+    if (batch || keys.length === 0) return false
+    if (a === 'down') setFocus((i) => Math.min(i + 1, keys.length - 1))
     else if (a === 'up') setFocus((i) => Math.max(i - 1, 0))
-    else if (a === 'open' && focus >= 0) leaveThen(() => navigate(`/d/${shown[Math.min(focus, shown.length - 1)].key}`, { state: { from: window.location.search } }))
+    else if (a === 'open' && focus >= 0) leaveThen(() => navigate(`/d/${keys[Math.min(focus, keys.length - 1)]}`, { state: { from: window.location.search } }))
     else return false
     return true
   }, !batch)
@@ -349,13 +362,15 @@ export function DecidePage() {
   // A tab claims a count only once the counts and its list are read: while
   // loading, or when a read failed, it shows "–", never 0 (audit F01).
   const listKnown = list.data !== undefined
-  const counts = { decide: listKnown && nc ? nc.decide : '–', ratify: listKnown && nc ? nc.ratify : '–', approve: nc ? nc.approve : '–' }
+  const counts = { decide: listKnown && nc ? nc.decide : '–', ratify: listKnown && nc && ownCount.data ? nc.ratify + ownCount.data.total : '–', approve: nc ? nc.approve : '–' }
   // Where the waiting work is, for an empty tab (R107): only what was read.
   const elsewhere = elsewhereText(tab, { decide: nc?.decide ?? 0, ratify: nc?.ratify ?? 0, approve: nc?.approve ?? 0 })
+  // What agents decided is no work that waits: the empty tab names it, and Next never leads there.
+  const ownElsewhere = tab !== 'ratify' && !nc?.ratify && ownCount.data?.total ? [{ tab: 'ratify' as const, text: `${ownCount.data.total} decided by agents without you` }] : []
   // Each a link to its tab, as the empty tab of decision-phone.html draws it.
-  const pointers = elsewhere.length ? (
+  const pointers = elsewhere.length + ownElsewhere.length ? (
     <ul className={s.elsewhere} data-testid="decide-elsewhere">
-      {elsewhere.map((e) => (
+      {[...elsewhere, ...ownElsewhere].map((e) => (
         <li key={e.tab}>
           <Link
             to={tabHref(e.tab)}
@@ -455,7 +470,7 @@ export function DecidePage() {
   // The tab's empty state: nothing listed and no card open. A card sent as
   // the tab's last stays open with its Next (decision-phone.html's second
   // screen), so the tab is not empty on screen.
-  const emptyTab = emptyOnScreen(tab, { known: listKnown, listed: shown.length, open: !!openKey })
+  const emptyTab = emptyOnScreen(tab, { known: listKnown, listed: shown.length + ownRows.length, open: !!openKey })
   const chooseTab = (t: string) => {
     tabStands.current = true
     setBatch(false)
@@ -482,7 +497,7 @@ export function DecidePage() {
   }
   const nextHere = mine.find((r) => r.key !== openKey && asksAnswer(r))
   const firstOf: Record<string, string | undefined> = { decide: split.decide.find((r) => !r.asked)?.key, ratify: split.ratify[0]?.key }
-  const nextElsewhere = elsewhere.map((e) => ({ ...e, key: firstOf[e.tab], text: `${e.tab === 'decide' ? `${counts.decide} to answer` : e.tab === 'ratify' ? `${counts.ratify} to ratify` : `${counts.approve} to approve`}${firstOf[e.tab] ? `, ${firstOf[e.tab]}` : ''}` }))
+  const nextElsewhere = elsewhere.map((e) => ({ ...e, key: firstOf[e.tab], text: `${e.tab === 'decide' ? `${counts.decide} to answer` : e.tab === 'ratify' ? `${nc?.ratify} to ratify` : `${counts.approve} to approve`}${firstOf[e.tab] ? `, ${firstOf[e.tab]}` : ''}` }))
   // Nothing else waits in this tab: the next tab with work, or none.
   const nextTab = nextElsewhere.length ? (
     <Button variant="primary" onClick={() => chooseTab(nextElsewhere[0].tab)} data-testid="next-decision" data-tab={nextElsewhere[0].tab}>
@@ -580,6 +595,7 @@ export function DecidePage() {
       />
     </Fragment>
   )
+  const why = tabWhy(tab, split.decide, { records: ownRows.length, ratify: split.ratify.length, waits: ownRows.some(ownWaits) })
   const rowsLabel = q ? 'Search results' : tab === 'ratify' ? 'Waiting for your ratification' : 'Waiting for your answer'
 
   // The tab strip sits right under the heading on every tab, so it never
@@ -601,7 +617,7 @@ export function DecidePage() {
           // The page is Decide; its first tab is what you do there,
           // Answer, so one word never has two counts (round 1, R1-23).
           { id: 'decide', label: 'Answer', count: counts.decide, attention: true },
-          { id: 'ratify', label: 'Ratify', count: counts.ratify, attention: true },
+          { id: 'ratify', label: 'Ratify', count: counts.ratify, attention: !!nc?.ratify || ownRows.some(ownWaits) },
           { id: 'approve', label: 'Approve', count: counts.approve, attention: true },
           // What is done has no count: nothing there waits (R104).
           { id: 'decided', label: 'Decided' },
@@ -630,9 +646,9 @@ export function DecidePage() {
       {/* What the tab holds and what acting there does, in one line, on a
           phone too (R107): Decide's says an answer, a lean, or both. */}
       {!q && !batch && (
-        <p className={s.tabWhy} data-testid="tab-explanation" title={tabWhy(tab, split.decide)}>
+        <p className={s.tabWhy} data-testid="tab-explanation" title={why}>
           <Info size={16} />
-          <span>{tabWhy(tab, split.decide)}</span>
+          <span>{why}</span>
         </p>
       )}
 
@@ -694,6 +710,8 @@ export function DecidePage() {
             <ErrorState inline error={list.error} what="Your decisions" title="The decisions could not be read." onRetry={() => Promise.all([list.reload(), needs.reload()])} />
           ) : list.loading && !list.data ? (
             <Skeleton kind="rows" what="Loading the decisions" />
+          ) : shown.length === 0 && (ownRows.length > 0 || (own.error && !own.data)) ? null : shown.length === 0 && !q && tab === 'ratify' && !own.data ? (
+            <Skeleton kind="rows" what="Loading the decisions" />
           ) : shown.length === 0 ? (
             <EmptyState title={q ? 'No decision matches.' : tab === 'ratify' ? 'Nothing to ratify.' : 'Nothing to decide.'} testid="decide-empty">
               {q
@@ -708,6 +726,9 @@ export function DecidePage() {
               {shown.map(row)}
             </ul>
           )}
+          {/* What agents decided without the viewer (BAT-185), under what waits on them. */}
+          {!batchRows && !!own.error && tab === 'ratify' && !q && <ProblemNotice error={own.error} title="What agents decided without you could not be read." />}
+          {!batchRows && ownRows.length > 0 && <OwnRecords rows={ownRows} total={own.data?.total ?? 0} start={shown.length} focus={focus} onFocus={setFocus} shown={ownShown} after={shown.length > 0 || !!openKey} />}
           {list.data?.next_cursor && !batch && (
             <p className={s.more}>
               Showing {shown.length} of {list.data.total}. Narrow the filters to see the rest.

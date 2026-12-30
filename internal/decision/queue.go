@@ -66,7 +66,9 @@ func waitingFor(cfg *workflow.Config, d *row, p *party, mems []*member) string {
 	}
 	// Ratifications a human gives.
 	if d.Ratification == api.RatificationPending && d.ReclassifiedToID == "" && d.SupersededByID == "" &&
-		(p.role != "" || p.kind == core.KindHuman) && names(d.RatifiedBy) {
+		(p.role != "" || p.kind == core.KindHuman) && names(d.ratifier(mems)) &&
+		// Only to a person who can: a viewer who holds the role confirms none.
+		(p.role != "" || me != nil && me.writes() || guardOwnViewer.Off()) {
 		return "ratify"
 	}
 	switch d.State {
@@ -288,6 +290,11 @@ func fitRow(r *api.DecisionRow, search bool, part string) {
 	r.Question = ""
 	cuts := []func(){
 		func() {
+			if r.OwnRecord != nil {
+				o := *r.OwnRecord
+				o.Source, _ = cutEncoded(o.Source, 40)
+				r.OwnRecord = &o
+			}
 			var n int
 			r.Addressees, n = KeepAddressees(r.Addressees, part, false)
 			r.AddresseesOmitted += n

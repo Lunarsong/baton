@@ -230,6 +230,14 @@ baton call decision.list waiting_on=me
 baton call decision.answer key=PA-D3 --body '{"expected_version":1,"idempotency_key":"PA-D3:answer","kind":"option","option":"B","comment":"Agree; cap the cache at three zoom levels."}'
 ```
 
+An agent that settled something small without asking records it, so that a person finds it in one place and can change it:
+
+```sh
+baton call decision.record_own ws=PA --body '{"idempotency_key":"PA-9:own:receipts","kind":"technical","decided":"Receipts older than two years open as PDF only","why":"The old template is gone; the PDFs were kept.","source":"pull request 47","tickets":["PA-9"]}'
+```
+
+It takes only a kind of decision that agents may answer in the workspace. It holds no ticket up and notifies nobody: it is listed under Dashboard, Decisions, Ratify, where a person confirms or changes it, and it stands by itself after 7 days. What a person was asked stays theirs: ask with `decision.raise`, and never record an answer to it.
+
 The fixed numbers: deadlines are checked every 5 s; `decision.take` lasts 15 minutes; a non-blocking ratification stands after 7 days (the kind's `ratification_stands_after`); a batch holds at most 50 answers; a request blocks at most 20 tickets; text, comments, reasoning and context are at most 4,096 bytes each, a reason 300 characters; *Send* on a card waits 10 s.
 
 **A path a reader needs.** The lint refuses a local path in what an agent writes. When a reader must run or open a file on one host, the writer marks the path with that host in the entry's text, `[PATH](host:LABEL)`:
@@ -571,7 +579,7 @@ Tickets keep their history. Upgrading from slice 1, each gets an empty summary, 
 
 ## Security notes
 
-- **The human-only floor** (approving, closing as won't fix, reopening, priority after creation, every answer to a human-only decision request, delegating, ratifying, overriding, recording and reclassifying decisions, every admin and operator action) needs a human's web session. No token passes it: not an agent's session, not a connection token, not a human's personal token (unless an admin turns `answers_need_web` off, an answer from a personal token is refused, and even then it is shown "via token" and never counts as human-backed).
+- **The human-only floor** (approving, closing as won't fix, reopening, priority after creation, every answer to a human-only decision request, delegating, ratifying, overriding, recording a person's decision and reclassifying one, every admin and operator action) needs a human's web session. No token passes it: not an agent's session, not a connection token, not a human's personal token (unless an admin turns `answers_need_web` off, an answer from a personal token is refused, and even then it is shown "via token" and never counts as human-backed).
 - **Agents setting up agents never pass the floor.** An enrolment request is inert until a human approves it on the web, typing the code the host shows; its token is minted only when the host that asked picks it up, from its own install id and address. A proposal changes nothing until a human sends the operation itself, with the body exactly as proposed. A provisioning grant is off until an admin turns it on, is bounded in uses, time, workspaces, scopes, roles and agents, never gives admin access, the operator flag, a human account or `provision`, and is checked against its grantor's authority at every use.
 - **There is no default password.** The first operator comes from the one-time setup link, which is shown only in the server's log and in an owner-only file in the data directory.
 - **Baton listens on loopback only.** To reach it from other hosts, put the Cloudflare tunnel of *Behind a Cloudflare tunnel with Access* in front; recipes for other reverse proxies come in slice 5. A non-loopback `--listen` is refused unless you pass `--allow-plain-http`, which sends passwords and tokens in clear text. In the same way, `baton enroll` and `baton session start --server` refuse an `http://` server that is not on the same host unless given `--allow-plain-http`.

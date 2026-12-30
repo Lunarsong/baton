@@ -27,6 +27,7 @@ import {
   nextWaiting,
   doneText,
   draftProblem,
+  draftSummary,
   earliestDeadline,
   humanAddressee,
   isDecisionKey,
@@ -813,5 +814,39 @@ describe('leavesAllInForce (BAT-39, R198)', () => {
     expect(allInForceNote([...keys(21), 'PA-D3'])).toBe(
       'The tickets it blocks carry 21 answered decisions, more than Leaves in force lists (20). Asking leaves every one of them in force, and the decision names each.',
     )
+  })
+})
+
+describe('who is offered a change of an agent’s own record (BAT-185)', () => {
+  it('is whom the server says may change it, whatever the page makes of the kind', () => {
+    const d = (may_change: boolean) => ({ key: 'PA-D1', kind: 'technical', state: 'answered', in_force: true, ratification: 'pending', ratified_by: 'lead', raised: { by: { handle: 'impl-1', kind: 'agent' } }, addressee: 'impl-1', own_record: { source: 'pull request 5', may_change } }) as never
+    const v = { handle: 'lead', roles: [], human: true, access: 'member' } as never
+    expect([decisionActions(d(true), v, []).override, decisionActions(d(false), v, []).override]).toEqual([true, false])
+    expect(decisionActions(d(false), v, []).ratify).toBe(true)
+  })
+})
+
+describe('an override of a decision recorded without options (BAT-185)', () => {
+  const dr = { ...newDraft({}), mode: 'override' as const, text: 'Keep both.' }
+  it('is the words alone, and names no option', () => {
+    expect(draftProblem({ ...dr, text: ' ' }, [])).toBe('Write what you decide instead.')
+    expect(draftProblem(dr, [])).toBe('')
+    expect(answerBody(dr, 3)).toEqual({ kind: 'override', expected_version: 3, text: 'Keep both.' })
+    expect(draftSummary(dr, [])).toBe('Change it, in your words.')
+    expect(sendingWhat(dr, [])).toBe('Your change')
+    expect(doneText(dr, [], { decision: {}, unblocked_count: 0 })).toBe('Changed · your words stand instead')
+  })
+  it('still asks for the option where there are some', () => {
+    expect(draftProblem(dr, [{ key: 'A' }])).toBe('Choose the option that stands instead.')
+  })
+})
+
+describe('the Ratify tab says what it holds (BAT-185)', () => {
+  it('never calls what agents decided a sign-off that is needed', () => {
+    expect(tabWhy('ratify', [], { records: 0, ratify: 1 })).toBe(TAB_WHY.ratify)
+    expect(tabWhy('ratify', [], { records: 3, ratify: 0 })).toBe('Decisions agents made without asking you. Each stands by itself: confirm it, or change it.')
+    // One whose kind is closed to agents stands by no day of its own.
+    expect(tabWhy('ratify', [], { records: 3, ratify: 0, waits: true })).toBe('Decisions agents made without asking you: confirm each, or change it.')
+    expect(tabWhy('ratify', [], { records: 3, ratify: 1 })).toBe(`${TAB_WHY.ratify} Under them, what agents decided without asking.`)
   })
 })
