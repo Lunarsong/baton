@@ -384,6 +384,23 @@
   margin-left: auto;
 }
 
+/* Approve keeps the width of its longest words, data-most, whatever it says now. */
+.approve {
+  font-variant-numeric: tabular-nums;
+}
+
+.approve[data-most] {
+  display: inline-grid;
+  justify-items: center;
+}
+
+.approve[data-most]::after {
+  height: 0;
+  overflow: hidden;
+  content: attr(data-most);
+  visibility: hidden;
+}
+
 /* After the move (.rv-done): what was done, Next, the way back. */
 .done {
   display: grid;

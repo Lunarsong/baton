@@ -90,7 +90,7 @@ func loadAsks(c *core.Cmd, t *target, b *api.TicketTransitionBody) (*asksPlan, e
 				return nil, err
 			}
 			if own == nil {
-				p := problem.InvalidReference(fmt.Sprintf("%s is no entry with words of yours on %s, or you took it back or replaced it.", a.Entry, key),
+				p := problem.InvalidReference(fmt.Sprintf("Entry %s has no words of yours on %s, or you took it back or replaced it since.", a.Entry, key),
 					"Name an entry of your own on this ticket, or write what is still to do in text.")
 				p.Field = at + ".entry"
 				refuse(p)

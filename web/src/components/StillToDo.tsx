@@ -3,7 +3,7 @@
 // and one line of their own. With nothing of theirs it is one quiet line
 // that opens the field. What is ticked or written goes with the approval as
 // asks and is an open item of the ticket from then on.
-import { useRef, useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { api, call } from '../api/client'
 import { getEntry } from '../api/queries'
 import type { EntryRow } from '../api/types'
@@ -26,8 +26,10 @@ export interface AsksDraft {
   text: string
 }
 
-/** The most lines listed: with the one written they are the most a move takes, 5. */
+/** The most lines listed: with the one written they are the most a move takes, ASKS. */
 const LINES = 4
+/** The most asks a move takes (ticket.transition). */
+export const ASKS = LINES + 1
 const DAY = 24 * 60 * 60_000
 
 /** The asks a draft sends, the ticks first; none when nothing is asked. */
@@ -71,13 +73,34 @@ function mine(rows: readonly EntryRow[], me: string, now: number): EntryRow[] {
   return rows.filter((r) => r.author_kind === 'human' && r.author === me.slice(0, 20) && now - r.created_at < DAY && !GONE.includes(r.state))
 }
 
-/** The reader's own lines on ticket key, read while on. */
-function useOwnLines(key: string, on: boolean, now: number): OwnLine[] {
+export interface OwnLines {
+  /** Those the step lists, newest first; none until all are read, so that they come at once. */
+  lines: OwnLine[]
+  /** There are older ones of the last day. */
+  more: boolean
+  /** They are read, or could not be. */
+  ready: boolean
+}
+
+let openings = 0
+
+/**
+ * The reader's own lines on ticket key, read while on: afresh each time the
+ * step opens, as a line written since would else come late, and again when
+ * the move is refused (problem), as one of them may be taken back.
+ */
+export function useOwnLines(key: string, on: boolean, now: number, problem?: unknown): OwnLines {
   const { me } = useSession()
   const handle = me?.person.handle ?? ''
-  const list = useApi(on ? `entry.list:${key}:own-words` : null, () =>
+  const [opening] = useState(() => ++openings)
+  const list = useApi(on ? `entry.list:${key}:own-words:${opening}` : null, () =>
     call(() => api.GET('/v1/tickets/{key}/entries', { params: { path: { key }, query: { state: 'all', type: ['note', 'question', 'answer', 'decision'], limit: 50 } } })),
   )
+  const { reload } = list
+  useEffect(() => {
+    if (problem) void reload()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [problem])
   const rows = list.data?.entries ?? []
   // A decision answered with one of its options has its words in the comment, which a row leaves out.
   const bare = mine(rows, handle, now)
@@ -86,32 +109,43 @@ function useOwnLines(key: string, on: boolean, now: number): OwnLine[] {
     .map((r) => r.id)
   const whole = useApi(bare.length > 0 ? `entry.get:${key}:own-words:${bare.join()}` : null, () => Promise.all(bare.map((id) => getEntry(key, id))))
   const words = Object.fromEntries((whole.data ?? []).map((e) => [e.id, (e.decision?.comment ?? '').replace(/\s+/g, ' ').trim()]))
-  return ownLines(rows, handle, now, words)
+  const read = !!(list.data || list.error) && (bare.length === 0 || !!(whole.data || whole.error))
+  const [was, setWas] = useState('')
+  if (on && read && was !== key) setWas(key)
+  const ready = on && (read || was === key)
+  const lines = ready ? ownLines(rows, handle, now, words) : []
+  return { lines: lines.slice(0, LINES), more: lines.length > LINES, ready }
+}
+
+/** The part of draft d that own lists: a tick on a line gone since goes with it. While they are read every tick stands. */
+export function asListed(d: AsksDraft, own: OwnLines): AsksDraft {
+  return own.ready ? { ...d, ticked: d.ticked.filter((id) => own.lines.some((l) => l.id === id)) } : d
 }
 
 export interface StillToDoProps {
-  ticket: string
   /** ticket.get's to_do_owner: who is told. */
   owner: string
+  own: OwnLines
   draft: AsksDraft
   onChange: (d: AsksDraft) => void
+  /** The field is open though nothing of theirs is listed. */
+  opened: boolean
+  onOpen: () => void
   now: number
 }
 
-export function StillToDo({ ticket, owner, draft, onChange, now }: StillToDoProps) {
+export function StillToDo({ owner, own, draft, onChange, opened, onOpen, now }: StillToDoProps) {
   const { me } = useSession()
-  const lines = useOwnLines(ticket, true, now)
-  const [opened, setOpened] = useState(false)
   const input = useRef<HTMLInputElement>(null)
-  const shown = lines.slice(0, LINES)
-  if (shown.length === 0 && !opened && !draft.text) {
+  const shown = own.lines
+  if (shown.length === 0 && !opened) {
     return (
       <div className={s.quiet}>
         <button
           type="button"
           className={s.open}
           onClick={() => {
-            setOpened(true)
+            onOpen()
             requestAnimationFrame(() => input.current?.focus())
           }}
           data-testid="to-do-open"
@@ -149,7 +183,7 @@ export function StillToDo({ ticket, owner, draft, onChange, now }: StillToDoProp
               />
             </li>
           ))}
-          {lines.length > LINES && <li className={s.what}>Your {LINES} newest of the last day. Write an older one below.</li>}
+          {own.more && <li className={s.what}>Your {LINES} newest of the last day. Write an older one below.</li>}
         </ul>
       )}
       <input

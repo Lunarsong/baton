@@ -115,12 +115,12 @@ test('@webkit what the approver ticks and writes is still to do after the approv
   expect(await items(lead.web, plain)).toEqual([])
 })
 
-test('lines that come late do not move Approve', async ({ lead, leadPage: page }) => {
+test('lines that come late move no button and no row', async ({ lead, leadPage: page }) => {
   want(await lead.web.call('POST', '/v1/workspaces', { key: 'PA', name: 'Project A', admin: 'lead' }), 201, 'workspace.create PA')
   const impl = (await agentOn(lead.web, 'PA', 'impl-1', 'box-a', 'implementer', ['read', 'write', 'claim', 'propose'])).session
   const t = await newTicket(lead.web, 'Gift card codes in the order email', { goal: 'The order email shows no whole code.' })
   await toApproval(impl, t)
-  await append(lead.web, t, { type: 'note', body: 'Can the plain-text email hide the code too?' })
+  const note = await append(lead.web, t, { type: 'note', body: 'Can the plain-text email hide the code too?' })
   let asked = false
   let release = () => {}
   const held = new Promise<void>((ok) => (release = ok))
@@ -135,10 +135,31 @@ test('lines that come late do not move Approve', async ({ lead, leadPage: page }
   await expect(sheet.getByTestId('to-do-open')).toBeVisible()
   await expect(approve).toBeEnabled()
   await expect.poll(() => asked).toBe(true)
-  const before = await approve.boundingBox()
+  const places = () => Promise.all([approve, sheet.getByTestId('review-reject'), sheet.getByTestId('review-send-text')].map((x) => x.boundingBox()))
+  const before = await places()
   release()
   await expect(sheet.getByTestId('to-do-line')).toHaveCount(1)
-  expect(await approve.boundingBox()).toEqual(before)
+  expect(await places()).toEqual(before)
+  // No key pressed in the field sends the approval.
+  const text = sheet.getByTestId('to-do-text')
+  await text.fill('Name the sender')
+  for (const k of ['Enter', 'ControlOrMeta+Enter']) await text.press(k)
+  await text.pressSequentially(' a')
+  await expect(sheet.getByTestId('review-done')).toHaveCount(0)
+  expect(await ticketState(lead.web, t)).toBe('awaiting-approval')
+  // A line taken back meanwhile: nothing is approved, the step says why, and the tick goes with the line.
+  await sheet.getByTestId('to-do-line').check()
+  await expect(approve).toHaveText('Approve, 2 to do')
+  want(await lead.web.call('POST', `/v1/tickets/${t}/entries/${note}/state`, { idempotency_key: idemKey('back'), expected_version: 1, state: 'withdrawn' }), 200, 'the note taken back')
+  await approve.click()
+  await expect(sheet).toContainText('or you took it back or replaced it since')
+  expect(await ticketState(lead.web, t)).toBe('awaiting-approval')
+  await expect(sheet.getByTestId('to-do-line')).toHaveCount(0)
+  await expect(text).toHaveValue('Name the sender a')
+  await expect(approve).toHaveText('Approve, 1 to do')
+  await approve.click()
+  await expect(sheet.getByTestId('review-done')).toContainText('with 1 to do.')
+  expect((await items(lead.web, t)).map((i) => i.text)).toEqual(['Name the sender a'])
 })
 
 test('@webkit an approved ticket with something still to do says so on its card, its page and in the panel', async ({ lead, leadPage: page }) => {

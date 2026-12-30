@@ -45,7 +45,7 @@ import { WorkspaceTile } from '../ui/WorkspaceTile'
 import { Markdown } from './Markdown'
 import { OutsideLink } from './OutsideLink'
 import { ProblemNotice } from './ProblemNotice'
-import { asksOf, StillToDo, type AsksDraft } from './StillToDo'
+import { ASKS, asksOf, asListed, StillToDo, useOwnLines, type AsksDraft } from './StillToDo'
 import s from './ReviewStep.module.css'
 
 /** A review step opened on a ticket: which edge it starts on, and the list it came from. */
@@ -110,6 +110,8 @@ export function useReviewParts({ open, busy, done, problem, backCloses, onSend, 
   const [rejecting, setRejecting] = useState<Target | undefined>(undefined)
   const [reason, setReason] = useState('')
   const [draft, setDraft] = useState<AsksDraft>(open.asks ?? NO_ASKS)
+  const [lineOpen, setLineOpen] = useState(!!open.asks?.text)
+  const own = useOwnLines(open.key, !done && !!ticket.data?.to_do_owner, now, problem)
   const order = useOpenOrder(open)
   // Next shows the following ticket in the same step: it starts afresh,
   // with no reason asked (review round 3, B1).
@@ -119,6 +121,7 @@ export function useReviewParts({ open, busy, done, problem, backCloses, onSend, 
     setRejecting(undefined)
     setReason('')
     setDraft(NO_ASKS)
+    setLineOpen(false)
   }
   useEffect(() => {
     if (reject) setRejecting(reject)
@@ -184,7 +187,18 @@ export function useReviewParts({ open, busy, done, problem, backCloses, onSend, 
   const firstHeld = held.waits[0]
   // Only where the approval leaves the ticket to be closed later does the server say whose the rest is.
   const toDoOwner = primary && !rejecting ? ticket.data?.to_do_owner : undefined
-  const asks = toDoOwner ? asksOf(draft) : undefined
+  const asked = asListed(draft, own)
+  // The field stays from the first letter on, whatever becomes of the lines over it.
+  const write = (d: AsksDraft) => {
+    setDraft(d)
+    if (d.text) setLineOpen(true)
+  }
+  const asks = toDoOwner ? asksOf(asked) : undefined
+  // Where the count may change under a finger, Approve is as wide from the
+  // start as with the most asks, so no tick, no letter and no line that
+  // comes late moves a button or a row: else a quick second tap lands on
+  // what took the first one's place.
+  const most = toDoOwner && (!own.ready || own.lines.length > 0 || lineOpen) ? ASKS : undefined
   const othersWords = others.map((o) => moveWord(o).toLowerCase()).join(' or ')
   const body = (
     <div className={s.body} data-testid="review-step" data-state={t.state}>
@@ -256,7 +270,7 @@ export function useReviewParts({ open, busy, done, problem, backCloses, onSend, 
           <span className={s.hint}>Required: {moveWord(rejecting)} waits for it. It goes with the move, so whoever works on it reads why.</span>
         </label>
       )}
-      {toDoOwner && <StillToDo key={t.key} ticket={t.key} owner={toDoOwner} draft={draft} onChange={setDraft} now={now} />}
+      {toDoOwner && <StillToDo key={t.key} owner={toDoOwner} own={own} draft={asked} onChange={write} opened={lineOpen} onOpen={() => setLineOpen(true)} now={now} />}
       <div className={s.row}>
         <div className={s.sendText} data-testid="review-send-text">
           <b>
@@ -288,9 +302,11 @@ export function useReviewParts({ open, busy, done, problem, backCloses, onSend, 
                 </Button>
               ))}
               {primary && (
-                <Button variant="primary" busy={busy} aria-haspopup={firstHeld ? 'dialog' : undefined} onClick={() => onSend(t, primary, outcomeOf(primary), undefined, told, asks && draft)} data-testid="review-approve" data-to={primary.to}>
-                  {moveWord(primary)}
-                  {asks && `, ${asks.length} to do`}
+                <Button variant="primary" busy={busy} aria-haspopup={firstHeld ? 'dialog' : undefined} onClick={() => onSend(t, primary, outcomeOf(primary), undefined, told, asks && asked)} data-testid="review-approve" data-to={primary.to}>
+                  <span className={s.approve} data-most={most && `${moveWord(primary)}, ${most} to do`}>
+                    {moveWord(primary)}
+                    {asks && `, ${asks.length} to do`}
+                  </span>
                 </Button>
               )}
             </>
@@ -299,7 +315,7 @@ export function useReviewParts({ open, busy, done, problem, backCloses, onSend, 
       </div>
     </div>
   )
-  return { kicker, title, body, footer, dirty: rejecting ? reason.trim() !== '' : !busy && !!toDoOwner && draft.text.trim() !== '' }
+  return { kicker, title, body, footer, dirty: (!!rejecting && reason.trim() !== '') || (!busy && !!ticket.data?.to_do_owner && draft.text.trim() !== '') }
 }
 
 const NO_ASKS: AsksDraft = { ticked: [], text: '' }
