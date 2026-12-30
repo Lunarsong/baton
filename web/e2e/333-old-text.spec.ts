@@ -1,0 +1,161 @@
+// Playwright spec 333-old-text (BAT-32, BAT-D139 A): after a redaction the
+// page says where the old text may still be. First a real one: the dialog
+// says that Baton clears its database file by itself, and Server admin says
+// when none is left. Then each other state, patched into the server's own
+// answers, since a test's server is small, has room and is never PostgreSQL:
+// the dialog before and after, to a person who runs the server and to one
+// who doesn't, and Server admin's line or notice, at 1280 and 390 pixels, in
+// light and in dark. With SHOTS_OLD_TEXT set to a folder, each is pictured.
+import { join } from 'node:path'
+import AxeBuilder from '@axe-core/playwright'
+import type { Page } from '@playwright/test'
+import type { components } from '../src/api/schema'
+import { want, type WebClient } from './support/api'
+import { expect, test } from './support/fixtures'
+import { settled } from './support/settled'
+import { append, newTicket, scrollsSideways, setLook } from './support/ticket'
+
+type Schemas = components['schemas']
+type State = Schemas['RedactionOldText']['state']
+
+const shots = process.env.SHOTS_OLD_TEXT
+const phase = process.env.SHOTS_PHASE ?? 'after'
+const SECRET = ['partner', 'staging', '7'].join('-')
+const COPIES = 'Backups and other copies made before this: change a password or key that leaked, and have old backups deleted.'
+
+/** A note that a scan finds, for the dialog. */
+async function hit(web: WebClient) {
+  await append(web, await newTicket(web, 'Redact a note', { goal: 'Gone.' }), { type: 'note', body: `The receipts match on ${SECRET}.` })
+  want(await web.call('POST', '/v1/workspaces/PA/lint/rules', { rule: 'partner', kind: 'literal', pattern: SECRET, reason: 'The partner’s staging name', idempotency_key: `e2e:rule:${Date.now()}` }), 201, 'lint_rule.add')
+}
+
+const dialog = (page: Page) => page.getByTestId('redact-dialog')
+/** Opens Redact… from the scan's hit, on the page of the lint rules. */
+async function openDialog(page: Page) {
+  await page.getByTestId('lint-scan-run').click()
+  await page.getByTestId('lint-scan-redact').first().click()
+  await expect(dialog(page).getByTestId('redact-places')).toBeVisible()
+}
+async function redact(page: Page) {
+  await dialog(page).getByTestId('redact-reason').fill('partner name')
+  await dialog(page).getByTestId('redact-confirm').fill('redact')
+  await dialog(page).getByTestId('redact-apply').click()
+  await expect(dialog(page).getByTestId('redact-done')).toBeVisible()
+}
+
+/** The part in both widths: pictured, inside the window, and without a fault that axe finds. */
+async function look(page: Page, name: string, within: string, show = within) {
+  for (const [width, height] of [
+    [1280, 900],
+    [390, 844],
+  ] as const) {
+    await page.setViewportSize({ width, height })
+    await page.locator(show).last().scrollIntoViewIfNeeded({ timeout: 2_000 }).catch(() => {})
+    await settled(page)
+    if (shots) await page.screenshot({ path: join(shots, `${name}-${width}-${phase}.png`), animations: 'disabled' })
+    expect.soft(await scrollsSideways(page), `${name} at ${width} px scrolls sideways`).toBe(false)
+    expect.soft((await new AxeBuilder({ page }).include(within).analyze()).violations, `${name} at ${width} px`).toEqual([])
+  }
+  await page.setViewportSize({ width: 1280, height: 900 })
+}
+
+test('a redaction is cleared from the database file by itself, and Server admin says when none is left @desktop', async ({ leadPage: page, lead }) => {
+  const { database } = want(await lead.web.call('GET', '/v1/admin/storage'), 200, 'admin.storage')
+  test.skip(database.old_text === 'server', 'PostgreSQL’s files are its own server’s to clear')
+  await hit(lead.web)
+  await page.goto('/w/PA/admin/lint')
+  await openDialog(page)
+  await expect(dialog(page).getByTestId('redact-old-text')).toHaveText('Baton clears what you redact from its database file too, usually within a minute; whoever saves at that moment waits a little.')
+  await redact(page)
+  await expect(dialog(page).getByTestId('redact-still').getByRole('listitem')).toHaveText(['Baton’s database file: cleared on its own, usually within a minute. Server admin says when none is left.', COPIES])
+  await dialog(page).getByRole('link', { name: 'Server admin' }).click()
+  await expect(page).toHaveURL(/\/admin#workspaces$/)
+  // Whichever it says first, the page reads again until none waits.
+  await expect(page.getByTestId('database-line')).toHaveText(/^Database [\d.]+ [KM]B · no redacted text left in its file$/, { timeout: 60_000 })
+  expect(want(await lead.web.call('GET', '/v1/admin/storage'), 200, 'admin.storage').database).toMatchObject({ old_text: 'soon', not_cleared: 0 })
+})
+
+/** For each state, what the dialog says of it before and after, to a person who runs the server and to one who doesn't. */
+const DIALOG: Record<State, { before: [RegExp, RegExp]; after: [RegExp, RegExp] }> = {
+  soon: { before: [/usually within a minute/, /usually within a minute/], after: [/Server admin says when none is left\.$/, /usually within a minute\.$/] },
+  by_hand: { before: [/until you stop the server and run the command/, /until a person who runs this server clears it\.$/], after: [/Stop the server and run the command that Server admin shows\.$/, /Ask a person who runs this server to clear it/] },
+  no_space: { before: [/until you make room/, /until a person who runs this server makes room\.$/], after: [/Make the room that Server admin names/, /Ask a person who runs this server to make room/] },
+  server: { before: [/README says how to clear them/, /A person who runs this server can clear them\.$/], after: [/README says how to clear them/, /A person who runs this server can clear them\.$/] },
+}
+
+for (const theme of ['light', 'dark'] as const) {
+  test(`the dialog in every state, before and after, in ${theme} @desktop`, async ({ leadPage: page, lead }) => {
+    test.setTimeout(180_000)
+    await hit(lead.web)
+    let state: State = 'soon'
+    let runsServer = true
+    const old = (n: number): Schemas['RedactionOldText'] => (state === 'server' ? { state } : { state, not_cleared: n })
+    await page.route('**/v1/auth/session', async (route) => {
+      const r = await route.fetch()
+      const json = await r.json()
+      if (json.person) json.person.operator = runsServer
+      await route.fulfill({ response: r, json })
+    })
+    await page.route('**/v1/workspaces/PA/redactions/plan', async (route) => {
+      const r = await route.fetch()
+      await route.fulfill({ response: r, json: { ...(await r.json()), old_text: old(0) } })
+    })
+    // Nothing is redacted, so that the scan finds the note again for the next state.
+    await page.route('**/v1/workspaces/PA/redactions', async (route) => {
+      const done: Schemas['RedactionApplyOut'] = {
+        event_seq: 1,
+        redaction: { id: 'rd_1', marker: 'redacted by lead, 30 Dec: partner name', counts: { rows: 1, events: 1, copies: 0, files: 0, pictures: 0, responses: 0 }, old_text: old(1) },
+      }
+      await route.fulfill({ status: 201, json: done })
+    })
+    await setLook(lead, theme, { page, path: '/w/PA/admin/lint' })
+    for (runsServer of theme === 'light' ? [true, false] : [true]) {
+      await page.reload()
+      for (state of ['soon', 'by_hand', 'no_space', 'server'] as const) {
+        const name = `dialog-${state}-${runsServer ? 'runs-it' : 'does-not'}-${theme}`
+        const i = runsServer ? 0 : 1
+        await openDialog(page)
+        await look(page, `${name}-1`, '[data-testid="redact-dialog"]', '[data-testid="redact-confirm"]')
+        await expect.soft(dialog(page).getByTestId('redact-old-text')).toHaveText(DIALOG[state].before[i])
+        await redact(page)
+        await look(page, `${name}-2`, '[data-testid="redact-dialog"]')
+        const still = dialog(page).getByTestId('redact-still').getByRole('listitem')
+        await expect.soft(still).toHaveText([DIALOG[state].after[i], COPIES])
+        await expect.soft(still.getByRole('link', { name: 'Server admin' })).toHaveCount(runsServer && state !== 'server' ? 1 : 0)
+        await dialog(page).getByRole('button', { name: 'Close' }).last().click()
+      }
+    }
+  })
+
+  test(`Server admin in every state, in ${theme} @desktop`, async ({ leadPage: page, lead }) => {
+    test.setTimeout(120_000)
+    let database: Schemas['DatabaseFigures'] = { old_text: 'soon' }
+    await page.route('**/v1/admin/storage*', async (route) => {
+      const r = await route.fetch()
+      await route.fulfill({ response: r, json: { ...(await r.json()), database } })
+    })
+    await setLook(lead, theme, { page, path: '/admin' })
+    const line = page.getByTestId('database-line')
+    const owed = page.getByTestId('database-owed')
+    const command = 'baton redaction clear --data /srv/baton/data-of-the-office-server'
+    const states: [string, Schemas['DatabaseFigures'], RegExp, boolean][] = [
+      ['none', { old_text: 'soon', size_bytes: 318e6, not_cleared: 0 }, /no redacted text left in its file$/, false],
+      ['soon', { old_text: 'soon', size_bytes: 318e6, not_cleared: 2 }, /the old text of 2 redactions leaves its file on its own/, false],
+      ['by-hand-none', { old_text: 'by_hand', size_bytes: 700e6, not_cleared: 0 }, /too large to clear the next while people work$/, false],
+      ['server', { old_text: 'server' }, /^PostgreSQL’s own files may keep redacted text/, false],
+      ['by-hand', { old_text: 'by_hand', size_bytes: 700e6, not_cleared: 3, command }, /old text of 3 redactions is still in the database file.*Stop the server/, true],
+      ['by-hand-no-room', { old_text: 'by_hand', size_bytes: 700e6, not_cleared: 3, command, need_bytes: 1.4e9, free_bytes: 0.9e9, folder: '/srv/baton/data-of-the-office-server' }, /First make room: .* 500 MB more than there is/, true],
+      ['no-space', { old_text: 'no_space', size_bytes: 318e6, not_cleared: 1, need_bytes: 636e6, free_bytes: 400e6, folder: '/srv/baton' }, /old text of 1 redaction is still.*636 MB free on the disk that holds \/srv\/baton, 236 MB more/, true],
+    ]
+    for (const [name, d, words, notice] of states) {
+      database = d
+      await page.reload()
+      await expect(notice ? owed : line).toHaveText(words)
+      await expect(notice ? line : owed).toHaveCount(0)
+      await expect(page.getByTestId('clear-command')).toHaveCount(d.command ? 1 : 0)
+      const [tabs, store] = [await page.getByRole('tablist').boundingBox(), await page.getByTestId('storage-line').boundingBox()]
+      expect(store!.y, 'the store’s line is under the tabs, not behind them').toBeGreaterThanOrEqual(tabs!.y + tabs!.height)
+      await look(page, `admin-${name}-${theme}`, notice ? '[data-testid="database-owed"]' : '[data-testid="database-line"]')
+    }
+  })
+}
