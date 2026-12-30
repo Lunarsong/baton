@@ -224,6 +224,7 @@ func TestClearStoppedAfterItsHold(t *testing.T) {
 		st := scrap(t, 8000, func(i int) string { return "Quillfeather " + strings.Repeat("ledger ", 250) })
 		_, err := st.W.ExecContext(ctx, "DELETE FROM scrap WHERE id % 4 = 0")
 		must(t, err)
+		sound(t, st) // and a reader's connection stays open, so the log's file does
 		st.SetClearLimits(store.ClearLimits{Hold: 20 * time.Millisecond})
 		began := time.Now()
 		if _, err = st.Clear(ctx, false, nothing); !errors.Is(err, store.ErrClearStopped) {
@@ -233,11 +234,8 @@ func TestClearStoppedAfterItsHold(t *testing.T) {
 		if len(inFiles(t, st, "000400 Quillfeather")) == 0 {
 			t.Error("the clear was stopped, and the text is gone")
 		}
-		// The last connection to close takes the log's file with it.
-		if fi, err := os.Stat(st.DSN() + "-wal"); err == nil && fi.Size() != 0 {
-			t.Errorf("the log of the stopped clear is left, with %d bytes", fi.Size())
-		} else if err != nil && !errors.Is(err, fs.ErrNotExist) {
-			t.Error(err)
+		if fi, err := os.Stat(st.DSN() + "-wal"); err != nil || fi.Size() != 0 {
+			t.Errorf("the log of the stopped clear is left: %+v, %v", fi, err)
 		}
 		_, err = st.W.ExecContext(ctx, "INSERT INTO scrap (id, body) VALUES (9000, 'after')")
 		must(t, err)

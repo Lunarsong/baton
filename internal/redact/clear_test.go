@@ -163,7 +163,7 @@ func TestRedactionsClearedTogether(t *testing.T) {
 	t.Run(string(store.SQLite), func(t *testing.T) {
 		w := apitest.New(t, store.SQLite)
 		var targets []any
-		for i := range 15 {
+		for i := range 17 {
 			var tk api.TicketCreateOut
 			w.Lead().Call("ticket.create", apitest.P{"ws": apitest.PA}, body{"title": fmt.Sprint("Receipts ", i),
 				"summary": body{"goal": "Pay " + secret}}).WantStatus(t, http.StatusCreated).JSON(t, &tk)
@@ -192,6 +192,62 @@ func TestRedactionsClearedTogether(t *testing.T) {
 		}
 		if n := clears(t, w) - was; n != 2 {
 			t.Fatalf("%d clears once redactions went on for twelve seconds, want 2", n)
+		}
+
+		// After a clear of 0.6 s or more the next waits ten times as long.
+		w.Clock.Advance(time.Hour)
+		w.RunJob(t, redact.JobClear)
+		was = clears(t, w)
+		w.Store().SetClearLimits(store.ClearLimits{Free: func(string) (int64, error) {
+			time.Sleep(300 * time.Millisecond)
+			return 1 << 50, nil
+		}})
+		redacts(t, w, "c0", targets[15])
+		next(3 * time.Second)
+		redacts(t, w, "c1", targets[16])
+		next(3 * time.Second)
+		if n := clears(t, w) - was; n != 1 {
+			t.Errorf("%d clears within six seconds of a slow one's start, want that one", n)
+		}
+		next(time.Hour)
+		if n := clears(t, w) - was; n != 2 || one[int](t, w.Store().R, stillOwed) != 0 {
+			t.Errorf("%d clears once it has rested, want 2; %d not cleared", n, one[int](t, w.Store().R, stillOwed))
+		}
+	})
+}
+
+// A redaction made while a reader keeps the log of the clear before it is not
+// among those that clear reached: it counts as not cleared, with its text in
+// the files, until the next.
+func TestRedactionDuringAKeptLog(t *testing.T) {
+	t.Run(string(store.SQLite), func(t *testing.T) {
+		w := apitest.New(t, store.SQLite)
+		var goals []any
+		for _, title := range []string{"Receipts", "Refunds"} {
+			var tk api.TicketCreateOut
+			w.Lead().Call("ticket.create", apitest.P{"ws": apitest.PA}, body{"title": title, "summary": body{"goal": "Pay " + secret}}).
+				WantStatus(t, http.StatusCreated).JSON(t, &tk)
+			goals = append(goals, body{"object": "summary", "id": tk.Ticket.Key, "field": "goal"})
+		}
+		reader, err := w.OpenReadOnly(t).R.BeginTx(context.Background(), nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer reader.Rollback()
+		one[int](t, reader, "SELECT COUNT(*) FROM summary")
+		redacts(t, w, "x1", goals[0])
+		w.Clock.Advance(3 * time.Second)
+		w.RunJob(t, redact.JobClear)
+		redacts(t, w, "x2", goals[1])
+		reader.Rollback()
+		w.RunJob(t, redact.JobClear)
+		if n := one[int](t, w.Store().R, stillOwed); n != 1 || len(onDisk(t, w.Store().DSN())) == 0 {
+			t.Errorf("%d redactions are not cleared, want the later one; the files hold %v", n, onDisk(t, w.Store().DSN()))
+		}
+		w.Clock.Advance(time.Hour)
+		w.RunJob(t, redact.JobClear)
+		if n := one[int](t, w.Store().R, stillOwed); n != 0 || len(onDisk(t, w.Store().DSN())) > 0 {
+			t.Errorf("after the next clear %d are not cleared; the files hold %v", n, onDisk(t, w.Store().DSN()))
 		}
 	})
 }
