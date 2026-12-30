@@ -38,13 +38,14 @@ type ClearLimits struct {
 	Free func(dir string) (int64, error)
 }
 
-// On a Mac beside other work, a clear of 508 MB took 2 to 3 s; the slowest of
-// any size took 14 ms for each MB, which is 7 s for 512 MiB. One that met its
-// hold went on for up to 3 ms for each MB. So at worst a save waits the hold,
-// those 2 s, 1 s for the log and its lock budget of 5 s, which leaves little
-// of the write time-out of 15 s.
+// On a Mac beside other work, a clear of 508 MB took 2.4 s at most. The
+// slowest of any size, of 3 GB, took 14 ms for each MB: at that pace a file
+// over about 350 MB meets its hold. One that met it went on for up to 3 ms
+// for each MB, 1.5 s for 512 MiB. So at worst a save waits the hold of 5 s,
+// those 1.5 s, 1 s for the log and its lock budget of 5 s: 12.5 s, which
+// leaves 2.5 s of the write time-out of 15 s.
 func defaultClearLimits() ClearLimits {
-	return ClearLimits{Live: 512 << 20, Hold: 7 * time.Second, Free: freeBytes}
+	return ClearLimits{Live: 512 << 20, Hold: 5 * time.Second, Free: freeBytes}
 }
 
 // SetClearLimits gives a test's store limits of its own; a zero field keeps

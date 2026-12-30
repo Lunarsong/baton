@@ -15,6 +15,7 @@ import (
 	"testing"
 	"time"
 
+	"baton/internal/config"
 	"baton/internal/store"
 	"baton/internal/testenv"
 )
@@ -325,6 +326,18 @@ func TestWritersWaitForAClear(t *testing.T) {
 			t.Errorf("beside a write that does not end: %v after %s, %s of it a clear's", err, waited, took)
 		}
 	})
+}
+
+// A save that waits for the longest clear there is beside people, and then
+// for all of its lock budget, still has two seconds of the write time-out.
+// One stopped at its hold was seen to go on for up to 3 ms for each MB.
+func TestLongestClearLeavesASaveTime(t *testing.T) {
+	cfg, l := config.Default(), store.DefaultClearLimits()
+	goesOn := time.Duration(l.Live>>20) * 3 * time.Millisecond
+	waits := l.Hold + goesOn + store.LogHoldFirst + cfg.LockTimeout
+	if left := cfg.WriteTimeout - waits; left < 2*time.Second {
+		t.Errorf("a save may wait %s, which leaves %s of its %s", waits, left, cfg.WriteTimeout)
+	}
 }
 
 // Reads through the memory map go on beside clears that make the file

@@ -13,3 +13,9 @@ func SetAnalyzeSQL(q string) (restore func()) {
 	analyzeSQL = q
 	return func() { analyzeSQL = was }
 }
+
+// The bounds of a clear beside people, for the test of what they leave a
+// save that waits for one.
+var DefaultClearLimits = defaultClearLimits
+
+const LogHoldFirst = logHoldFirst
