@@ -369,6 +369,7 @@ type TicketUpdateIn struct {
 type TicketUpdateBody struct {
 	IdempotencyKey  string         `json:"idempotency_key,omitempty" lint:"identifier" maxLength:"128" pattern:"^[A-Za-z0-9._:-]{1,128}$" doc:"Makes a retry take effect once"`
 	ExpectedVersion *int64         `json:"expected_version,omitempty" minimum:"1" doc:"The ticket's version as last read; required (428 without it)" example:"1"`
+	OverRedacted    bool           `json:"over_redacted,omitempty" doc:"Says its writer has seen that a text it replaces was redacted, and that the new text holds none of the redacted words (409 text_redacted without it)"`
 	Title           string         `json:"title,omitempty" lint:"text" minLength:"1" maxLength:"200"`
 	Type            string         `json:"type,omitempty" lint:"text" minLength:"1" maxLength:"40" doc:"One of the config's types; a change to or from the arc type is refused"`
 	Priority        string         `json:"priority,omitempty" lint:"text" minLength:"1" maxLength:"40" doc:"Human-only after creation in the Basic workflow"`

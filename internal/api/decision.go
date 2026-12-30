@@ -377,6 +377,7 @@ type DecisionAmendIn struct {
 type DecisionAmendBody struct {
 	IdempotencyKey  string                  `json:"idempotency_key,omitempty" lint:"identifier" maxLength:"128" pattern:"^[A-Za-z0-9._:-]{1,128}$" doc:"Makes a retry take effect once"`
 	ExpectedVersion *int64                  `json:"expected_version,omitempty" minimum:"1" doc:"The decision's version as last read; required (428 without it)" example:"1"`
+	OverRedacted    bool                    `json:"over_redacted,omitempty" doc:"Says its writer has seen that a text it replaces was redacted, and that the new text holds none of the redacted words (409 text_redacted without it)"`
 	Kind            string                  `json:"kind,omitempty" lint:"text" minLength:"1" maxLength:"40" doc:"A stricter kind only" example:"scope"`
 	Question        *string                 `json:"question,omitempty" lint:"text" minLength:"1" maxLength:"300" doc:"Replaces the question: one line under 300 characters, ending with \"?\"; the background and pictures go in fields.context"`
 	Options         []DecisionOption        `json:"options,omitempty" minItems:"2" maxItems:"6" doc:"Replaces the options"`

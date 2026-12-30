@@ -299,7 +299,10 @@ func amendHandler() core.Write[api.DecisionAmendIn, lifeTarget, api.DecisionAmen
 			if n > 0 {
 				return problem.DecisionClosed(fmt.Sprintf("%s has an answer; a request is amended only before its first.", t.d.Key()), nil)
 			}
-			return c.CheckVersion(in.Body.ExpectedVersion, t.d.Version, compactDecision(t.d))
+			if err := c.CheckVersion(in.Body.ExpectedVersion, t.d.Version, compactDecision(t.d)); err != nil {
+				return err
+			}
+			return checkAmendRedacted(c, &in.Body, t.d)
 		},
 		Rules: func(c *core.Cmd, in *api.DecisionAmendIn, t *lifeTarget, v *core.Violations) {
 			amendRules(c, in, t, v)
@@ -508,6 +511,33 @@ func amendRules(c *core.Cmd, in *api.DecisionAmendIn, t *lifeTarget, v *core.Vio
 	for _, p := range extra {
 		v.Add(p)
 	}
+}
+
+// checkAmendRedacted refuses text_redacted an amendment that writes over a
+// text of the request a redaction replaced, unless it says over_redacted.
+func checkAmendRedacted(c *core.Cmd, b *api.DecisionAmendBody, d *row) error {
+	var rs []core.Rewrite
+	if b.Question != nil {
+		rs = append(rs, core.Rewrite{Field: "question", Old: d.Question, New: *b.Question})
+	}
+	if b.Options != nil {
+		rs = append(rs, core.Rewrite{Field: "options", Old: d.Options, New: b.Options})
+	}
+	if b.Recommendation != nil && d.Rec != nil {
+		rs = append(rs, core.Rewrite{Field: "recommendation", Old: d.Rec, New: b.Recommendation})
+	}
+	if f := b.Fields; f != nil {
+		if f.Context != nil {
+			rs = append(rs, core.Rewrite{Field: "fields.context", Old: d.Context, New: *f.Context})
+		}
+		if f.Evidence != nil {
+			rs = append(rs, core.Rewrite{Field: "fields.evidence", Old: d.Evidence, New: *f.Evidence})
+		}
+		if f.Looks != nil {
+			rs = append(rs, core.Rewrite{Field: "fields.looks", Old: d.Looks, New: *f.Looks})
+		}
+	}
+	return c.CheckRedacted(core.Rewrites{What: d.Key(), Over: b.OverRedacted, Record: c.RedactedEvent(d.ID), Texts: rs})
 }
 
 func amendApply(c *core.Cmd, in *api.DecisionAmendIn, t *lifeTarget) (*api.DecisionAmendOut, error) {

@@ -383,10 +383,13 @@ func transitionWith(settled *int64, related bool) core.Write[api.TicketTransitio
 			if err := checkVersion(c, in.Body.ExpectedVersion, t.tk); err != nil {
 				return err
 			}
+			key := t.tk.key(c.WSKey)
+			if err := checkMoveRedacted(c, in.Body.Fields, t.tk, key); err != nil {
+				return err
+			}
 			if in.Body.Summary == nil {
 				return nil
 			}
-			key := t.tk.key(c.WSKey)
 			err := checkSummaryVersion(c, in.Body.Summary, "summary", t.tk, key, t.sum, t.sumCh)
 			c.SetTarget(ObjectType, t.tk.ID, key)
 			return err

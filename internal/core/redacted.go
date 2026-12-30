@@ -1,6 +1,7 @@
 package core
 
 import (
+	"encoding/json"
 	"fmt"
 	"slices"
 	"strings"
@@ -25,8 +26,8 @@ func IsRedactionMarker(s string) bool {
 }
 
 // Rewrite is a text a save replaces: the field as the caller names it, and
-// the value it holds and the one the save writes, each a string or a JSON
-// value whose strings are its texts.
+// the value it holds and the one the save writes, each a string or a value
+// whose strings, as JSON writes it, are its texts.
 type Rewrite struct {
 	Field    string
 	Old, New any
@@ -59,6 +60,7 @@ func (r Rewrite) overMarker() string {
 // texts appends a value's strings to out.
 func texts(v any, out []string) []string {
 	switch x := v.(type) {
+	case nil, bool, float64, int, int64, json.Number:
 	case string:
 		return append(out, x)
 	case []any:
@@ -68,6 +70,11 @@ func texts(v any, out []string) []string {
 	case map[string]any:
 		for _, e := range x {
 			out = texts(e, out)
+		}
+	default:
+		var plain any
+		if b, err := json.Marshal(v); err == nil && json.Unmarshal(b, &plain) == nil {
+			return texts(plain, out)
 		}
 	}
 	return out

@@ -115,3 +115,7 @@ fail sqlite redaction_overwrite ./internal/redact TestSaveOverRedactedDocument
 fail postgres redaction_overwrite ./internal/redact TestSaveOverRedactedDocument
 fail sqlite redaction_overwrite ./internal/redact TestSaveOverRedactedSummary
 fail postgres redaction_overwrite ./internal/redact TestSaveOverRedactedSummary
+fail sqlite redaction_overwrite ./internal/redact TestSaveOverRedactedRecords
+fail postgres redaction_overwrite ./internal/redact TestSaveOverRedactedRecords
+fail sqlite redaction_overwrite ./internal/redact TestApproveOverRedactedItem
+fail postgres redaction_overwrite ./internal/redact TestApproveOverRedactedItem

@@ -5994,6 +5994,10 @@
               "null"
             ]
           },
+          "over_redacted": {
+            "description": "Says its writer has seen that a text it replaces was redacted, and that the new text holds none of the redacted words (409 text_redacted without it)",
+            "type": "boolean"
+          },
           "question": {
             "description": "Replaces the question: one line under 300 characters, ending with \"?\"; the background and pictures go in fields.context",
             "maxLength": 300,
@@ -15920,6 +15924,10 @@
             "maxLength": 128,
             "pattern": "^[A-Za-z0-9._:-]{1,128}$",
             "type": "string"
+          },
+          "over_redacted": {
+            "description": "Says its writer has seen that a text it replaces was redacted, and that the new text holds none of the redacted words (409 text_redacted without it)",
+            "type": "boolean"
           },
           "proposal": {
             "description": "Approves this proposal: the body must be the one proposed (422 proposal_mismatch)",
@@ -26935,6 +26943,10 @@
             "type": "array",
             "uniqueItems": true
           },
+          "over_redacted": {
+            "description": "Says its writer has seen that a text it replaces was redacted, and that the new text holds none of the redacted words (409 text_redacted without it)",
+            "type": "boolean"
+          },
           "priority": {
             "description": "Human-only after creation in the Basic workflow",
             "maxLength": 40,
@@ -32618,7 +32630,7 @@
                 }
               }
             },
-            "description": "Conflict: decision_closed, version_conflict, workspace_archived"
+            "description": "Conflict: decision_closed, text_redacted, version_conflict, workspace_archived"
           },
           "413": {
             "content": {
@@ -32737,6 +32749,7 @@
             "scope_missing",
             "session_ended",
             "supersedes_or_unrelated_required",
+            "text_redacted",
             "ticket_closed",
             "token_revoked",
             "too_large",
@@ -43035,7 +43048,7 @@
                 }
               }
             },
-            "description": "Conflict: claim_expired, claim_lost, claim_required, not_holder, version_conflict, workspace_archived"
+            "description": "Conflict: claim_expired, claim_lost, claim_required, not_holder, text_redacted, version_conflict, workspace_archived"
           },
           "413": {
             "content": {
@@ -43155,6 +43168,7 @@
             "role_not_held",
             "scope_missing",
             "session_ended",
+            "text_redacted",
             "ticket_closed",
             "token_revoked",
             "too_large",
@@ -48703,7 +48717,7 @@
                 }
               }
             },
-            "description": "Conflict: request_closed, version_conflict, workspace_archived"
+            "description": "Conflict: request_closed, text_redacted, version_conflict, workspace_archived"
           },
           "413": {
             "content": {
@@ -48825,6 +48839,7 @@
             "role_not_held",
             "scope_missing",
             "session_ended",
+            "text_redacted",
             "ticket_closed",
             "token_revoked",
             "too_large",

@@ -150,3 +150,99 @@ func TestSaveOverRedactedSummary(t *testing.T) {
 		w.Check(t)
 	})
 }
+
+// A ticket's title, a field and its signals, a move's field, an item's
+// texts, one moved from another ticket included, and a decision's
+// (BAT-318). Guard redaction_overwrite.
+func TestSaveOverRedactedRecords(t *testing.T) {
+	testenv.ForEach(t, func(t *testing.T, engine store.Engine) {
+		w := apitest.New(t, engine)
+		lead, ws := w.Lead(), apitest.P{"ws": apitest.PA}
+		send := func(op string, at apitest.P, b body) func(bool) *apitest.Response {
+			return func(over bool) *apitest.Response { return lead.Call(op, at, with(b, over)) }
+		}
+		var tk api.TicketCreateOut
+		lead.Call("ticket.create", ws, body{"idempotency_key": "t", "title": "Pay Zephyrquartz", "fields": body{"result_ref": "Zephyrquartz-7"},
+			"signals": body{"tests": []string{"TestZephyrquartz"}}}).
+			WantStatus(t, http.StatusCreated).JSON(t, &tk)
+		key := apitest.P{"key": tk.Ticket.Key}
+		var it, moved api.ItemAddOut
+		lead.Call("item.add", key, body{"idempotency_key": "i", "text": "Call Zephyrquartz", "done_when": "Zephyrquartz agrees"}).
+			WantStatus(t, http.StatusCreated).JSON(t, &it)
+		item, at := it.Item.ID, apitest.P{"key": tk.Ticket.Key, "id": it.Item.ID}
+		ticket := func(field string) body { return body{"object": "ticket", "id": tk.Ticket.Key, "field": field} }
+		redacts(t, w, "x1", ticket("title"), ticket("fields.result_ref"), ticket("signals.tests[0]"),
+			body{"object": "item", "id": item, "field": "text"}, body{"object": "item", "id": item, "field": "done_when"})
+
+		lead.Call("ticket.update", key, body{"expected_version": 1, "priority": "high"}).WantSuccess(t)
+		stale(t, "title", asked, send("ticket.update", key, body{"idempotency_key": "u1", "expected_version": 2, "title": "Pay Zephyrquartz now"}))
+		stale(t, "signals", asked, send("ticket.update", key, body{"expected_version": 3, "signals": body{"tests": []string{"TestZephyrquartz", "TestB"}}}))
+		p := lead.Call("ticket.transition", key, body{"expected_version": 4, "to": "ready", "fields": body{"result_ref": "Zephyrquartz-8"}}).
+			WantProblem(t, http.StatusConflict, problem.CodeTextRedacted)
+		if p.Field != "fields.result_ref" || !strings.Contains(p.Fix, "ticket.update, which takes "+asked) {
+			t.Errorf("a move's field: field %q, fix %q", p.Field, p.Fix)
+		}
+		stale(t, "fields.result_ref", asked, send("ticket.update", key, body{"expected_version": 4, "fields": body{"result_ref": "Zephyrquartz-8"}}))
+
+		lead.Call("item.update", at, body{"expected_version": 1, "fields": body{"position": 1, "detail": "By phone."}}).WantSuccess(t)
+		stale(t, "fields.done_when", asked, send("item.update", at, body{"expected_version": 2, "fields": body{"done_when": "Zephyrquartz has agreed"}}))
+		// An item moved to another ticket, its words redacted there.
+		var other api.TicketCreateOut
+		lead.Call("ticket.create", ws, body{"idempotency_key": "t2", "title": "Pay later"}).WantStatus(t, http.StatusCreated).JSON(t, &other)
+		lead.Call("item.add", key, body{"idempotency_key": "i2", "text": "Write to Zephyrquartz"}).WantStatus(t, http.StatusCreated).JSON(t, &moved)
+		lead.Call("item.settle", key, body{"idempotency_key": "s", "items": []any{body{"id": moved.Item.ID, "to": "moved", "ticket": other.Ticket.Key, "reason": "Later."}}}).WantSuccess(t)
+		var items api.ItemListOut
+		lead.Call("item.list", apitest.P{"key": other.Ticket.Key}, nil).WantSuccess(t).JSON(t, &items)
+		there := items.Items[0]
+		redacts(t, w, "x3", body{"object": "item", "id": there.ID, "field": "text"})
+		stale(t, "fields.text", asked, send("item.update", apitest.P{"key": other.Ticket.Key, "id": there.ID},
+			body{"expected_version": there.Version, "fields": body{"text": "Write to Zephyrquartz again"}}))
+
+		var d api.DecisionRaiseOut
+		raiser := w.Agent("impl-1", "box-a", "implementer")
+		raiser.Call("decision.raise", ws, body{"idempotency_key": "d", "question": "Does Zephyrquartz go first?",
+			"options":        []any{body{"key": "A", "label": "Yes", "explanation": "Zephyrquartz waits."}, body{"key": "B", "label": "No"}},
+			"recommendation": body{"option": "A", "reason": "Zephyrquartz asked."}, "addressee": "role:owner",
+			"fields": body{"context": "Zephyrquartz is a payer.", "blocks": []string{tk.Ticket.Key}}}).WantStatus(t, http.StatusCreated).JSON(t, &d)
+		decision := func(field string) body { return body{"object": "decision", "id": d.Decision.Key, "field": field} }
+		redacts(t, w, "x2", decision("question"), decision("options[0].explanation"), decision("recommendation.reason"), decision("context"))
+		dk, v := apitest.P{"key": d.Decision.Key}, d.Decision.Version
+		amend := func(field string, b body) {
+			t.Helper()
+			b["expected_version"] = v
+			stale(t, field, asked, func(over bool) *apitest.Response { return raiser.Call("decision.amend", dk, with(b, over)) })
+			v++
+		}
+		raiser.Call("decision.amend", dk, body{"expected_version": v, "fields": body{"urgency": "high"}}).WantSuccess(t)
+		v++
+		amend("question", body{"question": "Does Zephyrquartz go last?"})
+		amend("options", body{"options": []any{body{"key": "A", "label": "Yes", "explanation": "Zephyrquartz waits long."}, body{"key": "B", "label": "No"}}})
+		amend("recommendation", body{"recommendation": body{"option": "B", "reason": "Zephyrquartz asked."}})
+		amend("fields.context", body{"fields": body{"context": "Zephyrquartz pays."}})
+		w.Check(t)
+	})
+}
+
+// An item's change proposed before a redaction of the item (BAT-318): the
+// approval sends the change as proposed, and its approver says over_redacted.
+// Guard redaction_overwrite.
+func TestApproveOverRedactedItem(t *testing.T) {
+	testenv.ForEach(t, func(t *testing.T, engine store.Engine) {
+		w := apitest.New(t, engine)
+		lead, ws := w.Lead(), apitest.P{"ws": apitest.PA}
+		var tk api.TicketCreateOut
+		lead.Call("ticket.create", ws, body{"idempotency_key": "t", "title": "Pay the desk"}).WantStatus(t, http.StatusCreated).JSON(t, &tk)
+		var it api.ItemAddOut
+		lead.Call("item.add", apitest.P{"key": tk.Ticket.Key}, body{"idempotency_key": "i", "text": "Call Zephyrquartz"}).WantStatus(t, http.StatusCreated).JSON(t, &it)
+		change := body{"expected_version": 1, "fields": body{"text": "Call Zephyrquartz twice"}}
+		var prop api.ProposalCreateOut
+		w.Agent("plan-1", "box-l", "coordinator", apitest.WithScopes("read", "write", "propose")).Call("proposal.create", ws, body{"idempotency_key": "p",
+			"operation": "item.update", "reason": "Clearer.", "params": body{"key": tk.Ticket.Key, "id": it.Item.ID}, "body": change}).
+			WantStatus(t, http.StatusCreated).JSON(t, &prop)
+		redacts(t, w, "x", body{"object": "item", "id": it.Item.ID, "field": "text"})
+		change["proposal"] = prop.Proposal.Key
+		stale(t, "fields.text", "Read "+prop.Proposal.Key+": if it holds none", func(over bool) *apitest.Response {
+			return lead.Call("item.update", apitest.P{"key": tk.Ticket.Key, "id": it.Item.ID}, with(change, over))
+		})
+	})
+}

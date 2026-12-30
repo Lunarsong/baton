@@ -5526,6 +5526,8 @@ export interface components {
             kind?: string;
             /** @description Replaces the options */
             options?: components["schemas"]["DecisionOption"][] | null;
+            /** @description Says its writer has seen that a text it replaces was redacted, and that the new text holds none of the redacted words (409 text_redacted without it) */
+            over_redacted?: boolean;
             /** @description Replaces the question: one line under 300 characters, ending with "?"; the background and pictures go in fields.context */
             question?: string;
             recommendation?: components["schemas"]["DecisionRecommendation"];
@@ -9628,6 +9630,8 @@ export interface components {
             fields?: components["schemas"]["ItemUpdateFields"];
             /** @description Makes a retry take effect once */
             idempotency_key?: string;
+            /** @description Says its writer has seen that a text it replaces was redacted, and that the new text holds none of the redacted words (409 text_redacted without it) */
+            over_redacted?: boolean;
             /**
              * @description Approves this proposal: the body must be the one proposed (422 proposal_mismatch)
              * @example PA-P7
@@ -14399,6 +14403,8 @@ export interface components {
              *     ]
              */
             labels?: string[];
+            /** @description Says its writer has seen that a text it replaces was redacted, and that the new text holds none of the redacted words (409 text_redacted without it) */
+            over_redacted?: boolean;
             /** @description Human-only after creation in the Basic workflow */
             priority?: string;
             /** @description Replaces the signals, inside the version; signals need no claim */
@@ -17409,7 +17415,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["ProblemDocument"];
                 };
             };
-            /** @description Conflict: decision_closed, version_conflict, workspace_archived */
+            /** @description Conflict: decision_closed, text_redacted, version_conflict, workspace_archived */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -23804,7 +23810,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["ProblemDocument"];
                 };
             };
-            /** @description Conflict: claim_expired, claim_lost, claim_required, not_holder, version_conflict, workspace_archived */
+            /** @description Conflict: claim_expired, claim_lost, claim_required, not_holder, text_redacted, version_conflict, workspace_archived */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -27021,7 +27027,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["ProblemDocument"];
                 };
             };
-            /** @description Conflict: request_closed, version_conflict, workspace_archived */
+            /** @description Conflict: request_closed, text_redacted, version_conflict, workspace_archived */
             409: {
                 headers: {
                     [name: string]: unknown;

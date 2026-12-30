@@ -86,7 +86,10 @@ func updateHandler() core.Write[api.TicketUpdateIn, target, api.TicketUpdateOut]
 					}
 				}
 			}
-			return checkVersion(c, in.Body.ExpectedVersion, t.tk)
+			if err := checkVersion(c, in.Body.ExpectedVersion, t.tk); err != nil {
+				return err
+			}
+			return checkTicketRedacted(c, in.Body.OverRedacted, t)
 		},
 		Rules: func(c *core.Cmd, in *api.TicketUpdateIn, t *target, v *core.Violations) {
 			r := rules{ws: c.WSKey}
@@ -394,4 +397,42 @@ func oneRow(res interface{ RowsAffected() (int64, error) }, err error, key strin
 		return fmt.Errorf("ticket %s: the conditional update changed %d rows", key, n)
 	}
 	return nil
+}
+
+// checkTicketRedacted refuses text_redacted an update that writes over the
+// ticket's title, a field of it or its signals once a redaction replaced
+// them, unless it says over_redacted.
+func checkTicketRedacted(c *core.Cmd, over bool, t *target) error {
+	r := t.tk
+	rs := []core.Rewrite{{Field: "title", Old: r.Title, New: r.Title}}
+	if s, ok := t.set["title"].(string); ok {
+		rs[0].New = s
+	}
+	if fs, ok := t.set["fields"].(map[string]any); ok {
+		rs = append(rs, fieldRewrites(r, fs)...)
+	}
+	if to, ok := t.set["signals"]; ok {
+		rs = append(rs, core.Rewrite{Field: "signals", Old: t.was["signals"], New: to})
+	}
+	return c.CheckRedacted(core.Rewrites{What: r.key(c.WSKey), Over: over, Record: c.RedactedEvent(r.ID), Texts: rs})
+}
+
+// fieldRewrites are the fields fs sets on a ticket, as texts it replaces.
+func fieldRewrites(r *row, fs map[string]any) []core.Rewrite {
+	var rs []core.Rewrite
+	for _, name := range sortedKeys(fs) {
+		rs = append(rs, core.Rewrite{Field: "fields." + name, Old: r.Fields[name], New: fs[name]})
+	}
+	return rs
+}
+
+// checkMoveRedacted refuses text_redacted a move that writes over a field a
+// redaction replaced. A move takes no over_redacted for its fields:
+// ticket.update sets them, and says it.
+func checkMoveRedacted(c *core.Cmd, fields map[string]any, r *row, key string) error {
+	fix := fmt.Sprintf("Set the field with ticket.update, which takes \"over_redacted\": true once your text holds none of the redacted words, then move %s without it.", key)
+	if p := c.Proposal(); p != nil {
+		fix = fmt.Sprintf("Deny %s and ask %s to propose the move anew without the field, setting it with ticket.update first.", p.Key, p.Proposer)
+	}
+	return c.CheckRedacted(core.Rewrites{What: key, Record: c.RedactedEvent(r.ID), Texts: fieldRewrites(r, fields), Fix: fix})
 }
