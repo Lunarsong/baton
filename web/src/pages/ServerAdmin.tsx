@@ -21,6 +21,7 @@ import { useRestoreWorkspace } from '../components/Archived'
 import { useApi } from '../api/useApi'
 import type { AgentView, ConnectionAddOut, PersonView, WorkspaceSummary } from '../api/types'
 import { AgentWorkspaces } from './AgentWorkspaces'
+import { DatabaseNote } from './DatabaseNote'
 import { AddAgentDialog } from './team/AddAgent'
 import { AddConnectionDialog, CodeDialog } from './team/Connections'
 import { invalidate } from '../api/useApi'
@@ -410,6 +411,7 @@ function useStorage() {
  * Storage, under the title row in the meta role (attach.md; ruling 35): the
  * store and, for the disk store, its free space against the floor under
  * which uploads stop. A quota or floor reached is said in the warning tone.
+ * Under it, whether redacted text is still in the database's own files.
  */
 function StorageLine() {
   const st = useStorage()
@@ -417,9 +419,12 @@ function StorageLine() {
   if (!fig) return st.error ? <ProblemNotice error={st.error} title="The store's figures could not be read." /> : null
   const low = fig.kind === 'disk' && fig.free_bytes !== undefined && fig.min_free_bytes > 0 && fig.free_bytes < fig.min_free_bytes * 2
   return (
-    <p className={cx(f.storeLine, low && f.warnTone)} data-testid="storage-line">
-      {storeLine(fig)}
-    </p>
+    <>
+      <p className={cx(f.storeLine, low && f.warnTone)} data-testid="storage-line">
+        {storeLine(fig)}
+      </p>
+      <DatabaseNote database={st.data!.database} reload={st.reload} />
+    </>
   )
 }
 

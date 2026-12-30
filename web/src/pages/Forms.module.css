@@ -162,6 +162,12 @@
   line-height: var(--line-sm);
   color: var(--text-muted);
 }
+.databaseOwed {
+  margin-bottom: var(--space-4);
+}
+.databaseOwed p + p {
+  margin-top: 6px;
+}
 .warnTone {
   color: var(--warning);
   font-weight: 700;

@@ -1,0 +1,59 @@
+// Server admin on the database's own files (admin.storage's database;
+// BAT-32): how many redactions' old text may still be there. While somebody
+// has to do something for it to go, a notice says how many, why, and what:
+// the command to run with the server stopped, or the room to make. Otherwise
+// one quiet line. Only a count of 0 says that none is left; on PostgreSQL
+// there is no count, since Baton cannot tell.
+import { useEffect } from 'react'
+import type { components } from '../api/schema'
+import { Secret } from '../components/Secret'
+import { bytesText } from '../lib/attachments'
+import { plural } from '../lib/format'
+import { Alert } from '../ui/Alert'
+import f from './Forms.module.css'
+
+type Figures = components['schemas']['DatabaseFigures']
+
+/** How often the figures are read again while some redactions wait. */
+const AGAIN_MS = 15_000
+
+/** The quiet line: "Database 318 MB · no redacted text left in its file". */
+export function databaseLine(d: Figures): string {
+  if (d.old_text === 'server' || d.not_cleared === undefined) return 'PostgreSQL’s own files may keep redacted text for a time that Baton can’t see; Baton’s README says how to clear them, under Security notes'
+  const size = `Database ${bytesText(d.size_bytes ?? 0)}`
+  if (d.not_cleared > 0) return `${size} · the old text of ${plural(d.not_cleared, 'redaction')} leaves its file on its own, usually within a minute`
+  const next = { soon: '', by_hand: 'too large to clear the next while people work', no_space: 'too little room on the disk to clear the next' }[d.old_text]
+  return [size, 'no redacted text left in its file', next].filter(Boolean).join(' · ')
+}
+
+/** "636 MB free on the disk that holds /srv/baton, 236 MB more than there is" */
+const room = (d: Figures) => `${bytesText(d.need_bytes ?? 0)} free on the disk that holds ${d.folder}, ${bytesText((d.need_bytes ?? 0) - (d.free_bytes ?? 0))} more than there is`
+
+export function DatabaseNote({ database: d, reload }: { database: Figures; reload: () => Promise<void> }) {
+  const waiting = (d.not_cleared ?? 0) > 0
+  useEffect(() => {
+    if (!waiting) return
+    const t = setInterval(() => void reload(), AGAIN_MS)
+    return () => clearInterval(t)
+  }, [waiting, reload])
+  if (!waiting || d.old_text === 'soon') {
+    return (
+      <p className={f.storeLine} data-testid="database-line">
+        {databaseLine(d)}
+      </p>
+    )
+  }
+  return (
+    <Alert tone="warning" role="none" className={f.databaseOwed} testid="database-owed" title={`The old text of ${plural(d.not_cleared ?? 0, 'redaction')} is still in the database file`}>
+      {d.old_text === 'by_hand' ? (
+        <>
+          <p>The file, {bytesText(d.size_bytes ?? 0)}, is too large to clear while people work. Stop the server, run this on its computer, and start the server again.</p>
+          {d.need_bytes !== undefined && <p>First make room: clearing it needs {room(d)}.</p>}
+          {d.command && <Secret label="Command to clear it" value={d.command} oneLine testId="clear-command" />}
+        </>
+      ) : (
+        <p>Clearing it needs {room(d)}. Make room, and Baton clears it on its own about a minute later.</p>
+      )}
+    </Alert>
+  )
+}
