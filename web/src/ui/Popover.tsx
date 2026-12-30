@@ -1,6 +1,6 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { cx } from '../lib/cx'
-import { focusLeft } from '../lib/focusLeft'
+import { escapes, focusLeft } from '../lib/focusLeft'
 import { Button, type ButtonVariant } from './Button'
 import s from './Popover.module.css'
 
@@ -114,7 +114,7 @@ export function Popover({ label, text, name, icon, variant = 'secondary', size =
     if (!open) return
     const el = box.current
     const onKey = (e: KeyboardEvent) => {
-      if (e.key !== 'Escape' || !el?.contains(document.activeElement)) return
+      if (e.key !== 'Escape' || !escapes(el)) return
       e.preventDefault()
       setOpen(false)
       button()?.focus()

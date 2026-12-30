@@ -1,18 +1,18 @@
 import { useEffect, type RefObject } from 'react'
-import { focusLeft } from './focusLeft'
+import { escapes, focusLeft } from './focusLeft'
 
 /**
  * Closes a menu on a press elsewhere, and, as a disclosure does, when focus
  * leaves it, so it never covers what focus lands on (round 2, R2-09; WCAG
- * 2.4.11). Esc closes it while focus is in it or on its button, and gives
- * focus back to the button.
+ * 2.4.11). Esc closes it while focus is in it, on its button or where a
+ * press on it left it (escapes), and gives focus back to the button.
  */
 export function useMenuClosing(open: boolean, close: () => void, box: RefObject<HTMLElement | null>, button: () => HTMLElement | null | undefined) {
   useEffect(() => {
     if (!open) return
     const el = box.current
     const onKey = (e: KeyboardEvent) => {
-      if (e.key !== 'Escape' || !el?.contains(document.activeElement)) return
+      if (e.key !== 'Escape' || !escapes(el)) return
       close()
       button()?.focus()
     }

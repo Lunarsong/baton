@@ -42,29 +42,30 @@ const kinds: [string, ReactNode][] = [
   ['a picker', <GroupedPicker label="Assignees" groups={memberGroups(members, {})} multi={false} value={[]} onChange={() => {}} />],
 ]
 
-describe.each(kinds)('%s and focus that leaves it', (_, menu) => {
-  const mount = () => {
-    const around = document.createElement('div')
-    around.tabIndex = 0
-    const other = document.createElement('input')
-    const host = document.createElement('div')
-    around.append(host, other)
-    document.body.append(around)
-    const root = createRoot(host)
-    act(() => root.render(menu))
-    cleanup.push(() => {
-      act(() => root.unmount())
-      around.remove()
-    })
-    const button = host.querySelector<HTMLElement>('[aria-expanded="false"]')!
-    act(() => button.click())
-    const field = host.querySelector<HTMLElement>('input')!
-    act(() => field.focus())
-    return { around, other, field, open: () => button.getAttribute('aria-expanded') === 'true' }
-  }
+/** A menu, open with its field focused, in a box that takes focus and holds another field. */
+function mount(menu: ReactNode) {
+  const around = document.createElement('div')
+  around.tabIndex = 0
+  const other = document.createElement('input')
+  const host = document.createElement('div')
+  around.append(host, other)
+  document.body.append(around)
+  const root = createRoot(host)
+  act(() => root.render(menu))
+  cleanup.push(() => {
+    act(() => root.unmount())
+    around.remove()
+  })
+  const button = host.querySelector<HTMLElement>('[aria-expanded="false"]')!
+  act(() => button.click())
+  const field = host.querySelector<HTMLElement>('input')!
+  act(() => field.focus())
+  return { around, other, field, button, open: () => button.getAttribute('aria-expanded') === 'true' }
+}
 
+describe.each(kinds)('%s and focus that leaves it', (_, menu) => {
   it('stays open as a press in it puts focus on a box around it, and closes for another field', () => {
-    const m = mount()
+    const m = mount(menu)
     act(() => void m.field.dispatchEvent(new Event('pointerdown', { bubbles: true })))
     act(() => m.around.focus())
     expect(document.activeElement).toBe(m.around)
@@ -75,9 +76,24 @@ describe.each(kinds)('%s and focus that leaves it', (_, menu) => {
   })
 
   it('closes as Shift+Tab lands on a box around it', () => {
-    const m = mount()
+    const m = mount(menu)
     act(() => void m.around.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', shiftKey: true, bubbles: true })))
     act(() => m.around.focus())
     expect(m.open()).toBe(false)
+  })
+})
+
+// A picker holds the focus in its search box as it opens.
+describe.each(kinds.slice(0, 2))('%s and Escape', (_, menu) => {
+  it('closes on Escape once a press in it put focus on a box around it, or nowhere, and gives its button the focus', () => {
+    for (const nowhere of [false, true]) {
+      const m = mount(menu)
+      act(() => void m.field.dispatchEvent(new Event('pointerdown', { bubbles: true })))
+      act(() => (nowhere ? m.field.blur() : m.around.focus()))
+      expect(m.open()).toBe(true)
+      act(() => void (document.activeElement ?? document.body).dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })))
+      expect(m.open(), nowhere ? 'nowhere' : 'around').toBe(false)
+      expect(document.activeElement).toBe(m.button)
+    }
   })
 })

@@ -17,3 +17,12 @@ if (typeof window !== 'undefined') {
 export function focusLeft(el: Element | null | undefined, to: EventTarget | null): boolean {
   return to instanceof Node && !!el && !el.contains(to) && (byKey || !to.contains(el))
 }
+
+/**
+ * Whether Escape is for the open menu el: focus is in it, or on a box around
+ * it or nowhere, where the press that opened it left it in Safari.
+ */
+export function escapes(el: Element | null | undefined): boolean {
+  const at = document.activeElement
+  return !!el && (!at || el.contains(at) || at.contains(el))
+}
