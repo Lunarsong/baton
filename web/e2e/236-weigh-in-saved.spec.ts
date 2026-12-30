@@ -8,7 +8,7 @@
 import AxeBuilder from '@axe-core/playwright'
 import type { Page } from '@playwright/test'
 import { humanOn, want, type WebClient } from './support/api'
-import { decision } from './support/decision'
+import { commentBox, decision } from './support/decision'
 import { expect, test } from './support/fixtures'
 import { readabilityWorld } from './support/readability'
 import { key } from './support/ticket'
@@ -60,6 +60,7 @@ test('a weigh-in’s saved leaning shows with Change, Send waits while the card 
   await expect(page.locator('html')).toHaveAttribute('data-palette', 'graphite')
   await expect(bar).not.toHaveAttribute('data-saved', /.+/)
   await pick('B')
+  await (await commentBox(card)).fill('It fits the guide.')
   await expect(send).toBeEnabled()
   await send.click()
   await expect(bar).toContainText('You lean B.')
@@ -89,6 +90,7 @@ test('a weigh-in’s saved leaning shows with Change, Send waits while the card 
   // The stale tab sends B again: the server records nothing new, and its bar says so after its reread.
   await expect(stale.getByTestId('lean-bar')).not.toHaveAttribute('data-saved', /.+/)
   await stale.locator('[data-testid="decision-card"] [data-testid="option"][data-option="B"]').click()
+  await (await commentBox(stale.getByTestId('decision-card'))).fill('It fits the guide.')
   const leaned = stale.waitForResponse((r) => r.request().method() === 'POST' && r.url().endsWith(`/v1/decisions/${w.D4}/lean`))
   await stale.getByTestId('lean-send').click()
   const reply = await (await leaned).json()
