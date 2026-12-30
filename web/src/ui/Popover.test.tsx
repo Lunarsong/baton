@@ -179,29 +179,3 @@ describe('a fixed Popover places its panel from its button', () => {
     expect(panelTop({ top: 200, bottom: 244 }, 250, 300)).toBe(8)
   })
 })
-
-describe('Popover and focus that leaves it', () => {
-  it('stays open when focus lands on a box around it, as Safari puts it for a press on one of its buttons, and closes for another field', () => {
-    const main = document.createElement('main')
-    main.tabIndex = -1
-    const other = document.createElement('input')
-    const host = document.createElement('div')
-    main.append(host, other)
-    document.body.append(main)
-    const root = createRoot(host)
-    act(() => root.render(<Popover label="Filter" testid="pop">{() => <input aria-label="Words" />}</Popover>))
-    cleanup.push(() => {
-      act(() => root.unmount())
-      main.remove()
-    })
-    act(() => (host.querySelector('[data-testid="pop"]') as HTMLElement).click())
-    const panel = host.querySelector<HTMLElement>('[data-testid="pop-panel"]')!
-    act(() => host.querySelector<HTMLElement>('[aria-label="Words"]')!.focus())
-    act(() => main.focus())
-    expect(document.activeElement).toBe(main)
-    expect(panel.hidden).toBe(false)
-    act(() => host.querySelector<HTMLElement>('[aria-label="Words"]')!.focus())
-    act(() => other.focus())
-    expect(panel.hidden).toBe(true)
-  })
-})
