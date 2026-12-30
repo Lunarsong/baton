@@ -30,6 +30,8 @@ const (
 	// MaxTypeLen how long each may be.
 	MaxTypes   = 20
 	MaxTypeLen = 80
+	// OrderNewest is order's value for a read back from the head.
+	OrderNewest = "newest"
 )
 
 var (
@@ -46,6 +48,9 @@ type query struct {
 	wait  time.Duration
 	limit int
 	full  bool
+	// newest reads back from the head, or from before when it is set.
+	newest bool
+	before int64
 	// ticketKey names the ticket filter (PA-7); ticketID is its row's id,
 	// found once the scope is checked.
 	ticketKey, ticketID string
@@ -201,8 +206,14 @@ func parse(c *core.ReadCmd, in *api.EventReadIn) (*query, error) {
 		return nil, problem.Validation("limit", fmt.Sprintf("limit is 1 to %d; without it a page holds %d.", MaxLimit, DefaultLimit))
 	case in.Wait < 0 || in.Wait > MaxWait:
 		return nil, problem.Validation("wait", fmt.Sprintf("wait is 0 to %d seconds.", MaxWait))
+	case in.Order != "" && in.Order != "oldest" && in.Order != OrderNewest:
+		return nil, problem.Validation("order", "order is oldest or newest.")
+	case in.Before < 0 || in.Before > 0 && in.Order != OrderNewest:
+		return nil, problem.Validation("before", "before is a sequence number, sent with order=newest: the previous page's next_before.")
+	case in.Order == OrderNewest && (in.After > 0 || in.Mark != "" || in.Wait > 0):
+		return nil, problem.Validation("order", "order=newest reads back from the head: send it without after, mark and wait, then follow newer events from its next_after.")
 	}
-	q := &query{after: api.Place{Seq: in.After, Mark: in.Mark}, limit: in.Limit, wait: time.Duration(in.Wait) * time.Second, full: in.Full}
+	q := &query{after: api.Place{Seq: in.After, Mark: in.Mark}, limit: in.Limit, wait: time.Duration(in.Wait) * time.Second, full: in.Full, newest: in.Order == OrderNewest && !feedNewest.Off(), before: in.Before}
 	if q.limit == 0 {
 		q.limit = DefaultLimit
 	}
@@ -317,7 +328,7 @@ func (f *Feed) page(ctx context.Context, c *core.ReadCmd, q *query, after int64)
 		out.NextAfter, out.NextMark = head, api.MarkOf(headHash)
 		if out.HasMore {
 			last := rows[len(rows)-1]
-			out.NextAfter, out.NextMark = last.seq, api.MarkOf(last.hash)
+			q.goOn(out, last)
 		}
 		out.HeadSeq = head
 		if feedHead.Off() {
@@ -326,7 +337,7 @@ func (f *Feed) page(ctx context.Context, c *core.ReadCmd, q *query, after int64)
 		if out.Events, err = f.events(ctx, db, c, q, rows); err != nil {
 			return err
 		}
-		fitPage(out, rows)
+		q.fitPage(out, rows)
 		return nil
 	})
 	if err != nil {
@@ -338,13 +349,25 @@ func (f *Feed) page(ctx context.Context, c *core.ReadCmd, q *query, after int64)
 	return out, nil
 }
 
+// goOn says in p where the page after it starts, last being the last event
+// p holds: after it, or before it in a read back from the head, whose
+// next_after stays the head.
+func (q *query) goOn(p *api.EventReadOut, last row) {
+	p.HasMore = true
+	if q.newest {
+		p.NextBefore = last.seq
+		return
+	}
+	p.NextAfter, p.NextMark = last.seq, api.MarkOf(last.hash)
+}
+
 // whole reports a page of every event after its cursor but the caller's
-// own: only such a page raises the session's window (seen.Saw; ruling 6),
+// own, which one read back from the head is not: only such a page raises the session's window (seen.Saw; ruling 6),
 // since a page filtered by ticket, type, decision, actor kind or audience
 // delivers some events up to its last and not the others, and a window
 // moved past those would skip them.
 func (q *query) whole() bool {
-	return q.ticketKey == "" && len(q.types) == 0 && len(q.prefixes) == 0 && q.decisionKey == "" && q.actorKind == "" && !q.addressed
+	return !q.newest && q.ticketKey == "" && len(q.types) == 0 && len(q.prefixes) == 0 && q.decisionKey == "" && q.actorKind == "" && !q.addressed
 }
 
 // fitPage stops a page at core.FeedPageBudget bytes as well as at its limit
@@ -352,12 +375,12 @@ func (q *query) whole() bool {
 // that the cursor always moves: a page cut short says has_more, and its
 // next_after is the last event it holds, from which the next page carries
 // on.
-func fitPage(out *api.EventReadOut, rows []row) {
+func (q *query) fitPage(out *api.EventReadOut, rows []row) {
 	all := out.Events
 	cut := func(p *api.EventReadOut, k int) {
 		p.Events = all[:k]
 		if k < len(all) {
-			p.HasMore, p.NextAfter, p.NextMark = true, rows[k-1].seq, api.MarkOf(rows[k-1].hash)
+			q.goOn(p, rows[k-1])
 		}
 	}
 	n := core.FitPage(len(all), core.FeedPageBudget, func(k int) int {
@@ -370,12 +393,19 @@ func fitPage(out *api.EventReadOut, rows []row) {
 
 // sql is the page's event query: the events of workspace ws after the
 // cursor and no later than head that the filters keep, one more than the
-// limit. to is the audience there of the caller, self, for addressed_to=me.
+// limit, the newest first when the read goes back from the head. to is the audience there of the caller, self, for addressed_to=me.
 func (q *query) sql(ws, after, head int64, self string, to addressees) (string, []any) {
+	order := " ORDER BY seq LIMIT ?"
+	if q.newest {
+		order = " ORDER BY seq DESC LIMIT ?"
+		if q.before > 0 {
+			head = min(head, q.before-1)
+		}
+	}
 	cond, cargs := q.where(ws, after, head, q.ticketID, q.ticketKey, self, to)
 	args := append([]any{ws, after, head}, cargs...)
 	args = append(args, int64(q.limit+1))
-	return eventColumns + ` FROM event WHERE workspace_id = ? AND seq > ? AND seq <= ?` + cond + " ORDER BY seq LIMIT ?", args
+	return eventColumns + ` FROM event WHERE workspace_id = ? AND seq > ? AND seq <= ?` + cond + order, args
 }
 
 // eventColumns are the columns a page reads of each event, as row holds

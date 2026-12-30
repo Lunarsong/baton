@@ -27,6 +27,8 @@ var (
 		"addressed_to=me leaves out, for a coordinator that answers for people, the questions asked of any person, so its baton wait sleeps on while needs.get lists them")
 	feedFocusByTicket = guard.Declare("feed_focus_by_ticket",
 		"event.read by ticket leaves out the versions of the focus that move the project, so its page never says that it was paused")
+	feedNewest = guard.Declare("feed_newest",
+		"event.read with order=newest begins at the oldest event as without it, so a long project's page tells its first moves and not its last")
 	feedFilters = guard.Declare("feed_filters",
 		"event.read and event.list ignore decision=, actor_kind= and exclude_self=, so a filtered long-poll wakes on any event")
 )
