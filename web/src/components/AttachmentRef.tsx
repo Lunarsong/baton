@@ -49,7 +49,8 @@ export function AttachmentRef({ id, info: read, label = 'Attachment', words, bac
       {redacted ? (
         <span className={s.nm}>Redacted</span>
       ) : (picture && !linkHeld) || text ? (
-        <button type="button" className={s.link} {...(text ? { 'data-text-file': id, title: info.filename } : { 'data-picture': id })} onClick={() => setOpen(true)}>
+        // Safari gives a clicked button no focus: it takes it, so the viewer has where to put it back.
+        <button type="button" className={s.link} {...(text ? { 'data-text-file': id, title: info.filename } : { 'data-picture': id })} onClick={(e) => (e.currentTarget.focus(), setOpen(true))}>
           {name}
         </button>
       ) : (

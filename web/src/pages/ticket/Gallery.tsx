@@ -279,7 +279,7 @@ export function Gallery({ ticket, canWrite, admin, placeName, onGoToEntry }: Gal
     const what = r.kind === 'text' ? linesText(r.lines) || 'text' : r.kind === 'archive' ? (r.linted_inside ?? 'archive') : 'file'
     if (r.kind === 'text')
       return (
-        <button type="button" className={s.file} aria-label={`Open ${r.filename}`} data-text-file={r.id} onClick={() => setOpenText(r)}>
+        <button type="button" className={s.file} aria-label={`Open ${r.filename}`} data-text-file={r.id} onClick={(e) => (e.currentTarget.focus(), setOpenText(r))}>
           <FileIcon size={22} />
           {ext && <span className={s.ext}>{ext}</span>}
           <small>{what}</small>

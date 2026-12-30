@@ -17,7 +17,7 @@ const LOG = Array.from({ length: 200 }, (_, i) => `10:${String(i % 60).padStart(
 const upload = async (c: BearerClient, ticket: string, name: string, text: string): Promise<string> =>
   want(await c.upload(ticket, { name, bytes: Buffer.from(text), type: 'text/plain' }), 201, `attachment.upload ${name}`).attachment.id
 
-test('a text file named on a decision opens in place and closes back to a half-written answer', async ({ leadPage: page, lead }) => {
+test('a text file named on a decision opens in place and closes back to a half-written answer @webkit', async ({ leadPage: page, lead }) => {
   test.setTimeout(120_000)
   const phone = test.info().project.name === 'phone'
   const impl = await agentOn(lead.web, 'PA', 'impl-1', 'box-a', 'implementer', ['read', 'write', 'attach'])
