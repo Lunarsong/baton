@@ -434,7 +434,7 @@ type TicketTransitionBody struct {
 // their own on it, or an entry of theirs there.
 type TicketAsk struct {
 	Text  string `json:"text,omitempty" lint:"text" maxLength:"2000" doc:"What is still to do; past 200 characters the item's text is their start and its detail the whole. Give either text or entry" example:"Hide the code in the plain-text email too"`
-	Entry string `json:"entry,omitempty" lint:"identifier" pattern:"^e_[0-9A-HJKMNP-TV-Z]{26}$" doc:"An entry you wrote on this ticket that says it, instead of text: the item takes its words, your own before any they quote" example:"e_01JA6Z3E4M7Q8R2S5T6V7W8X9Y"`
+	Entry string `json:"entry,omitempty" lint:"identifier" pattern:"^e_[0-9A-HJKMNP-TV-Z]{26}$" doc:"An entry you wrote on this ticket that says it, neither taken back nor replaced, instead of text: the item takes its words, your own before any they quote" example:"e_01JA6Z3E4M7Q8R2S5T6V7W8X9Y"`
 }
 
 // ProposalKey and ProposalBody make ticket.transition proposable

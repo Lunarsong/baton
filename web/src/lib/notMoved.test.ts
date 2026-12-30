@@ -4,6 +4,7 @@
 // states' names.
 import { describe, expect, it } from 'vitest'
 import codesFile from '../../../internal/api/testdata/behind_codes.json'
+import approvedFile from '../../../internal/workflow/testdata/stays_approved.json'
 import type { CheckRow, Config } from '../api/types'
 import { basic as seed, card } from './fixtures.test-util'
 import { groupMemberWhy, movesToWork, notMovedMove, notMovedRows, notMovedWhy, notMovedWords, staysApproved, toDoOf } from './notMoved'
@@ -154,5 +155,13 @@ describe('an approved ticket with something still to do (BAT-187)', () => {
 
   it('whose items are all settled needs its close, not a review it has had', () => {
     expect(notMovedMove(seed, 'approved', 'items_settled_unmoved')).toBe('Move it to done')
+  })
+})
+
+// The server judges the same cases (internal/workflow TestStaysApproved).
+describe('staysApproved, as the server says it', () => {
+  it.each(approvedFile.map((c) => [c.name, c] as const))('%s', (_, c) => {
+    const cfg = { workflow: { states: c.states, transitions: c.transitions } } as unknown as Config
+    expect(c.states.map((x) => x.name).filter((x) => staysApproved(cfg, x))).toEqual(c.stays)
   })
 })

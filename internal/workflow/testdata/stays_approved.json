@@ -1,0 +1,187 @@
+[
+  {"name": "a person's approval out of a waiting state", "stays": ["approved"],
+    "states": [
+      {"name": "ready", "category": "ready"},
+      {"name": "doing", "category": "active"},
+      {"name": "in-review", "category": "review"},
+      {"name": "waiting", "category": "review", "awaits_human": true},
+      {"name": "approved", "category": "review"},
+      {"name": "done", "category": "done"},
+      {"name": "dropped", "category": "closed"}
+    ],
+    "transitions": [
+      {"from": ["doing"], "to": "in-review"},
+      {"from": ["in-review"], "to": "waiting"},
+      {"from": ["waiting"], "to": "approved", "label": "approve", "guards": {"human_only": true}},
+      {"from": ["waiting"], "to": "in-review", "label": "reject", "guards": {"human_only": true}},
+      {"from": ["approved"], "to": "done"}
+    ]},
+  {"name": "an approval opened to agents: the forward move out of the waiting state, and not the move back", "stays": ["approved"],
+    "states": [
+      {"name": "ready", "category": "ready"},
+      {"name": "doing", "category": "active"},
+      {"name": "in-review", "category": "review"},
+      {"name": "waiting", "category": "review", "awaits_human": true},
+      {"name": "approved", "category": "review"},
+      {"name": "done", "category": "done"},
+      {"name": "dropped", "category": "closed"}
+    ],
+    "transitions": [
+      {"from": ["in-review"], "to": "waiting"},
+      {"from": ["waiting"], "to": "in-review"},
+      {"from": ["waiting"], "to": "approved"},
+      {"from": ["approved"], "to": "done"}
+    ]},
+  {"name": "two forward moves out of a waiting state: the one labelled approve is the approval, whatever its case, before a later one", "stays": ["approved"],
+    "states": [
+      {"name": "ready", "category": "ready"},
+      {"name": "doing", "category": "active"},
+      {"name": "waiting", "category": "review", "awaits_human": true},
+      {"name": "parked", "category": "review"},
+      {"name": "approved", "category": "review"},
+      {"name": "done", "category": "done"},
+      {"name": "dropped", "category": "closed"}
+    ],
+    "transitions": [
+      {"from": ["waiting"], "to": "parked"},
+      {"from": ["waiting"], "to": "approved", "label": " Approve "},
+      {"from": ["parked"], "to": "done"},
+      {"from": ["approved"], "to": "done"}
+    ]},
+  {"name": "two forward moves, neither labelled: the one only a person makes", "stays": ["approved"],
+    "states": [
+      {"name": "ready", "category": "ready"},
+      {"name": "doing", "category": "active"},
+      {"name": "waiting", "category": "review", "awaits_human": true},
+      {"name": "parked", "category": "review"},
+      {"name": "approved", "category": "review"},
+      {"name": "done", "category": "done"},
+      {"name": "dropped", "category": "closed"}
+    ],
+    "transitions": [
+      {"from": ["waiting"], "to": "parked"},
+      {"from": ["waiting"], "to": "approved", "guards": {"human_only": true}}
+    ]},
+  {"name": "two forward moves alike: the workflow's first", "stays": ["approved"],
+    "states": [
+      {"name": "ready", "category": "ready"},
+      {"name": "doing", "category": "active"},
+      {"name": "waiting", "category": "review", "awaits_human": true},
+      {"name": "parked", "category": "review"},
+      {"name": "approved", "category": "review"},
+      {"name": "done", "category": "done"},
+      {"name": "dropped", "category": "closed"}
+    ],
+    "transitions": [
+      {"from": ["waiting"], "to": "approved"},
+      {"from": ["waiting"], "to": "parked"}
+    ]},
+  {"name": "no waiting state: a person's move from one review state to the next", "stays": ["approved"],
+    "states": [
+      {"name": "ready", "category": "ready"},
+      {"name": "doing", "category": "active"},
+      {"name": "in-review", "category": "review"},
+      {"name": "approved", "category": "review"},
+      {"name": "done", "category": "done"},
+      {"name": "dropped", "category": "closed"}
+    ],
+    "transitions": [
+      {"from": ["in-review"], "to": "approved", "guards": {"human_only": true}},
+      {"from": ["approved"], "to": "done"}
+    ]},
+  {"name": "a move that needs another's review, out of a working state", "stays": ["approved"],
+    "states": [
+      {"name": "ready", "category": "ready"},
+      {"name": "doing", "category": "active"},
+      {"name": "approved", "category": "review"},
+      {"name": "done", "category": "done"},
+      {"name": "dropped", "category": "closed"}
+    ],
+    "transitions": [
+      {"from": ["doing"], "to": "approved", "guards": {"review_by_other": true}}
+    ]},
+  {"name": "a move that needs another session's review", "stays": ["approved"],
+    "states": [
+      {"name": "ready", "category": "ready"},
+      {"name": "doing", "category": "active"},
+      {"name": "approved", "category": "review"},
+      {"name": "done", "category": "done"},
+      {"name": "dropped", "category": "closed"}
+    ],
+    "transitions": [
+      {"from": ["doing"], "to": "approved", "guards": {"review_by_other": "session"}}
+    ]},
+  {"name": "a person's move out of a working state approves nothing", "stays": [],
+    "states": [
+      {"name": "ready", "category": "ready"},
+      {"name": "doing", "category": "active"},
+      {"name": "checking", "category": "review"},
+      {"name": "done", "category": "done"},
+      {"name": "dropped", "category": "closed"}
+    ],
+    "transitions": [
+      {"from": ["doing"], "to": "checking", "guards": {"human_only": true}},
+      {"from": ["checking"], "to": "done"}
+    ]},
+  {"name": "a person's move back approves nothing", "stays": [],
+    "states": [
+      {"name": "ready", "category": "ready"},
+      {"name": "doing", "category": "active"},
+      {"name": "checking", "category": "review"},
+      {"name": "later", "category": "review"},
+      {"name": "done", "category": "done"},
+      {"name": "dropped", "category": "closed"}
+    ],
+    "transitions": [
+      {"from": ["later"], "to": "checking", "guards": {"human_only": true}}
+    ]},
+  {"name": "a second waiting state is not approved yet, the state after it is", "stays": ["approved"],
+    "states": [
+      {"name": "ready", "category": "ready"},
+      {"name": "doing", "category": "active"},
+      {"name": "first", "category": "review", "awaits_human": true},
+      {"name": "second", "category": "review", "awaits_human": true},
+      {"name": "approved", "category": "review"},
+      {"name": "done", "category": "done"},
+      {"name": "dropped", "category": "closed"}
+    ],
+    "transitions": [
+      {"from": ["first"], "to": "second", "guards": {"human_only": true}},
+      {"from": ["second"], "to": "approved", "guards": {"human_only": true}}
+    ]},
+  {"name": "a state the arcs approvers approve waits too", "stays": ["approved"],
+    "states": [
+      {"name": "ready", "category": "ready"},
+      {"name": "doing", "category": "active"},
+      {"name": "plan", "category": "review", "approvers": "arcs"},
+      {"name": "approved", "category": "review"},
+      {"name": "done", "category": "done"},
+      {"name": "dropped", "category": "closed"}
+    ],
+    "transitions": [
+      {"from": ["plan"], "to": "approved"}
+    ]},
+  {"name": "an approval that closes the ticket leaves nothing approved and open", "stays": [],
+    "states": [
+      {"name": "ready", "category": "ready"},
+      {"name": "doing", "category": "active"},
+      {"name": "waiting", "category": "review", "awaits_human": true},
+      {"name": "done", "category": "done"},
+      {"name": "dropped", "category": "closed"}
+    ],
+    "transitions": [
+      {"from": ["waiting"], "to": "done", "label": "approve", "guards": {"human_only": true}},
+      {"from": ["waiting"], "to": "dropped", "guards": {"human_only": true}}
+    ]},
+  {"name": "an approval into a working state is no review state", "stays": [],
+    "states": [
+      {"name": "ready", "category": "ready"},
+      {"name": "waiting", "category": "review", "awaits_human": true},
+      {"name": "merging", "category": "active"},
+      {"name": "done", "category": "done"}
+    ],
+    "transitions": [
+      {"from": ["waiting"], "to": "merging", "label": "approve", "guards": {"human_only": true}},
+      {"from": ["merging"], "to": "done"}
+    ]}
+]

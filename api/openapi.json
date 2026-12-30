@@ -21595,7 +21595,7 @@
             ]
           },
           "occurrences": {
-            "description": "At most 20 other places holding 16 or more of the same characters",
+            "description": "At most 20 other places holding 16 or more of the same characters, after the items made of a target entry",
             "items": {
               "$ref": "#/components/schemas/RedactionOccurrence"
             },
@@ -25594,7 +25594,7 @@
         "additionalProperties": false,
         "properties": {
           "entry": {
-            "description": "An entry you wrote on this ticket that says it, instead of text: the item takes its words, your own before any they quote",
+            "description": "An entry you wrote on this ticket that says it, neither taken back nor replaced, instead of text: the item takes its words, your own before any they quote",
             "examples": [
               "e_01JA6Z3E4M7Q8R2S5T6V7W8X9Y"
             ],

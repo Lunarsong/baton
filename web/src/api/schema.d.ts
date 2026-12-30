@@ -12003,7 +12003,7 @@ export interface components {
             earlier_count: number;
             /** @description At most 5 lines, from what keeps copies outside Baton */
             observers: string[] | null;
-            /** @description At most 20 other places holding 16 or more of the same characters */
+            /** @description At most 20 other places holding 16 or more of the same characters, after the items made of a target entry */
             occurrences: components["schemas"]["RedactionOccurrence"][] | null;
             /** Format: int64 */
             occurrences_count: number;
@@ -13780,7 +13780,7 @@ export interface components {
         };
         TicketAsk: {
             /**
-             * @description An entry you wrote on this ticket that says it, instead of text: the item takes its words, your own before any they quote
+             * @description An entry you wrote on this ticket that says it, neither taken back nor replaced, instead of text: the item takes its words, your own before any they quote
              * @example e_01JA6Z3E4M7Q8R2S5T6V7W8X9Y
              */
             entry?: string;
