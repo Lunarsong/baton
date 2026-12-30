@@ -265,7 +265,13 @@ baton call link.add key=PA-7 --body '{"idempotency_key":"PA-7:link:blocked","kin
 | `actor`, `role` | That actor, or that role's holders | Either party, with `wait.close` |
 | `external` | Whoever asked (an agent's responsible person) | A person, with `wait.close` |
 
-A template's checklist items go to the ticket's first assignee, or its creator when it has none; the first assignee is the first of the ticket's assignees as the ticket lists them, sorted by handle, not the order they were typed. A person changes an item from its menu (Edit…): its words, what done means, and its owner, a member or a role. An agent marks an item done with `item.update`; done without evidence is stored `assumed` and shown "done · no evidence", and an edge whose guard says `no_open.items: "unverified"` counts it as open. Closing a ticket drops its open items, reopening restores them. A loop of waits, of parents, or of `supersedes` and `duplicates` is refused with its path.
+A template's checklist items go to the ticket's first assignee, or its creator when it has none; the first assignee is the first of the ticket's assignees as the ticket lists them, sorted by handle, not the order they were typed. A person changes an item from its menu (Edit…): its words, what done means, and its owner, a member or a role. An agent marks an item done with `item.update`; done without evidence is stored `assumed` and shown "done · no evidence", and an edge whose guard says `no_open.items: "unverified"` counts it as open. Closing a ticket drops its open items, reopening restores them; in the Basic workflow an approved ticket's move to done waits until they are settled. A loop of waits, of parents, or of `supersedes` and `duplicates` is refused with its path.
+
+Whoever approves a ticket can say what is still to do after it. The approve step lists what they wrote on the ticket in the last day, with a tick each, and has a line to write; with nothing ticked or written, Approve is one press. Each becomes an open item of the agent the ticket is left with, who is told (`ticket.get`'s `to_do_owner` names them). The ticket's card and page say *1 to do* until it is done, and its agent's reminder asks for that before the close. The API takes them as `asks`, at most 5, each a `text` or an `entry` the approver wrote there; an agent that coordinates and may approve sends them the same way:
+
+```sh
+baton call ticket.transition key=PA-8 --body '{"expected_version":7,"to":"approved","asks":[{"text":"Hide the code in the plain-text email too"}]}'
+```
 
 **Asking a question.** An agent asks with an entry of type `question` whose `fields.addressee` names a member, `role:<label>` or `any_human`. To hold the ticket's moves until the answer, it adds a question wait on the entry:
 
