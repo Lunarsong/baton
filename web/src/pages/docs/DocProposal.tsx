@@ -23,6 +23,7 @@
 // shown with the server's fix and Carry my edits over. The phone's design
 // draws no Edit before approving (design-docs-phone.html).
 import { useEffect, useId, useMemo, useRef, useState } from 'react'
+import { flushSync } from 'react-dom'
 import { Link, useParams, useSearchParams } from 'react-router'
 import { api, ApiError, call } from '../../api/client'
 import type { components } from '../../api/schema'
@@ -34,7 +35,7 @@ import { andNumbers, approvalDiff, sectionsTouched, blockedWords, changesWords, 
 import { hasMarks, mergeWhole, type Base } from '../../lib/docEdit'
 import { docHref, readWhole, type DocWhole } from '../../lib/docs'
 import { projectWords } from '../../lib/problem'
-import { useDraft } from '../../lib/drafts'
+import { useDraft, useShellAsks } from '../../lib/drafts'
 import { ago } from '../../lib/format'
 import { useNow, usePhone } from '../../lib/hooks'
 import { useSubmit } from '../../lib/useSubmit'
@@ -237,6 +238,12 @@ function Review({ ws, docKey, p, setP, whole, since, draft, setDraft, head }: Re
   const refused = refusal(send.error, p.key, proposer, editing)
   // Leaving the page with edits asks first (R361); those of a Send that counts go with it.
   useDraft(editing && edit.text !== edit.start && !send.undo.waiting && !send.busy)
+  const keepEditing = () => {
+    flushSync(() => setAsking(false))
+    // The ask's buttons go: focus goes back to the editor, not to the page.
+    document.getElementById('doc-proposal-text')?.focus()
+  }
+  useShellAsks(() => asking && keepEditing())
   const marks = editing && hasMarks(edit.text)
   const own = send.error instanceof ApiError && send.error.problem.code === 'own_proposal'
   const locked = send.undo.waiting || send.busy
@@ -470,14 +477,7 @@ function Review({ ws, docKey, p, setP, whole, since, draft, setDraft, head }: Re
                   // Cancel with edits asks first, as the house editors do.
                   <>
                     <span className={s.askQ}>Discard your edits?</span>
-                    <Button
-                      onClick={() => {
-                        setAsking(false)
-                        // The ask's buttons go: focus goes back to the editor, not to the page.
-                        document.getElementById('doc-proposal-text')?.focus()
-                      }}
-                      autoFocus
-                    >
+                    <Button onClick={keepEditing} autoFocus>
                       Keep editing
                     </Button>
                     <Button variant="danger" onClick={stopEdit}>

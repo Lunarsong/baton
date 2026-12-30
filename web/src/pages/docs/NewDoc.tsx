@@ -5,6 +5,7 @@
 // (doc-edit-a.html), carrying what was typed. Cancel asks first when
 // anything was typed.
 import { useEffect, useRef, useState } from 'react'
+import { flushSync } from 'react-dom'
 import { Link, useNavigate, useParams } from 'react-router'
 import { api, call } from '../../api/client'
 import { invalidate } from '../../api/useApi'
@@ -12,7 +13,7 @@ import { Page, useWorkspaceLabel } from '../../components/Page'
 import { ProblemNotice } from '../../components/ProblemNotice'
 import { cx } from '../../lib/cx'
 import { composeSection } from '../../lib/docEdit'
-import { useDraft } from '../../lib/drafts'
+import { useDraft, useShellAsks } from '../../lib/drafts'
 import { Button } from '../../ui/Button'
 import { MarkdownEditor } from '../../ui/MarkdownEditor'
 import { TextField } from '../../ui/TextField'
@@ -36,11 +37,17 @@ export function NewDocPage() {
   const keep = useRef<HTMLDivElement>(null)
   const changed = title.trim() !== '' || heading.trim() !== '' || body.trim() !== ''
   // Leaving the page while it has changes asks first (R361); the whole text's link carries the typing.
-  useDraft(changed)
+  useDraft(changed && !busy)
   const back = `/w/${ws}/docs`
   // What the whole text starts with when the link is followed.
   const carried = { title, text: heading.trim() || body.trim() ? composeSection(2, heading, body) : undefined }
 
+  // The ask's buttons go: focus goes back to the editor, not to the page.
+  const keepEditing = () => {
+    flushSync(() => setAsking(false))
+    document.getElementById('new-title')?.focus()
+  }
+  useShellAsks(() => asking && keepEditing())
   useEffect(() => {
     if (asking) keep.current?.querySelector('button')?.focus()
   }, [asking])
@@ -78,7 +85,7 @@ export function NewDocPage() {
           {asking ? (
             <div ref={keep} className={de.discard} role="alertdialog" aria-labelledby="new-discard" data-testid="doc-edit-discard">
               <span id="new-discard">Discard your text?</span>
-              <Button onClick={() => setAsking(false)}>Keep editing</Button>
+              <Button onClick={keepEditing}>Keep editing</Button>
               <Button variant="danger" onClick={() => navigate(back)}>
                 Discard
               </Button>
