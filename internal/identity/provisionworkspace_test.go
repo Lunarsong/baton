@@ -331,11 +331,11 @@ func TestProvisionWorkspaceChecked(t *testing.T) {
 		if len(rows) != 2 {
 			t.Fatalf("lead's Check: %+v", rows)
 		}
-		r, want := rows[0], "coord-1 made the workspace XA, Project A2, under your grant (1 of 3)"
+		r, want := rows[0], "coord-1 made the workspace XA, Project A2, as you allowed (1 of 3)"
 		if r.What != want || r.Workspace != "XA" || r.Object != g || r.Actor != "coord-1" || r.Read != "workspace_grant.list" || r.At == 0 {
 			t.Errorf("lead's Check: %+v, want %q", r, want)
 		}
-		if n := core.EncodedLen(&rows[1]); n > core.RowBudget || !strings.HasSuffix(rows[1].What, "under your grant (2 of 3)") {
+		if n := core.EncodedLen(&rows[1]); n > core.RowBudget || !strings.HasSuffix(rows[1].What, "as you allowed (2 of 3)") {
 			t.Errorf("a long name's row, %d bytes: %+v", n, rows[1])
 		}
 		lead.Call("workspace.archive", apitest.P{"ws": "XA"}, body{}).WantStatus(t, http.StatusOK)

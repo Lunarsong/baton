@@ -584,7 +584,7 @@ func workspacesMade(ctx context.Context, q store.Queryer, human string, mine map
 			r.Workspace = used.Workspace
 		}
 		core.Cut(&used.Name, core.DisplayBytes)
-		r.What = fmt.Sprintf("%s made the workspace %s, %s, under your grant (%d of %d)", r.Actor, used.Workspace, used.Name, used.Used, used.Max)
+		r.What = fmt.Sprintf("%s made the workspace %s, %s, as you allowed (%d of %d)", r.Actor, used.Workspace, used.Name, used.Used, used.Max)
 		out = append(out, r)
 	}
 	return out, rows.Err()
