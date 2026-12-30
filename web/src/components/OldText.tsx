@@ -18,13 +18,14 @@ export function oldTextBefore(state: State, runsServer: boolean): string {
     case 'by_hand':
       return `Baton’s database file is too large to clear while people work: it keeps what you redact until ${runsServer ? 'you stop the server and run the command that Server admin then shows' : 'a person who runs this server clears it'}.`
     case 'no_space':
-      return `The disk has too little room to clear Baton’s database file: it keeps what you redact until ${runsServer ? 'you make room. Server admin then says how much' : 'a person who runs this server makes room'}.`
+      return `The disk has too little room to clear Baton’s database file: it keeps what you redact until ${runsServer ? 'you make room; once you redact, Server admin says how much' : 'a person who runs this server makes room'}.`
     case 'server':
-      return `PostgreSQL’s own files may keep what you redact for a time that Baton can’t see or shorten. ${clearPostgres(runsServer)}`
+      return `PostgreSQL’s own files may keep what you redact for a time that Baton can’t see or shorten. ${shortenPostgres(runsServer)}`
   }
 }
 
-const clearPostgres = (runsServer: boolean) => (runsServer ? 'Baton’s README says how to clear them, under Security notes.' : 'A person who runs this server can clear them.')
+// Not "clear": what the README gives leaves the text in the log until PostgreSQL writes over it.
+const shortenPostgres = (runsServer: boolean) => (runsServer ? 'Baton’s README says how you can, under Security notes.' : 'A person who runs this server can shorten it.')
 
 /** After it: each place that may still hold the old text, and what to do there. */
 export function StillHeld({ state, runsServer }: { state: State; runsServer: boolean }) {
@@ -50,7 +51,7 @@ export function StillHeld({ state, runsServer }: { state: State; runsServer: boo
               ) : (
                 'the disk has too little room to clear it. Ask a person who runs this server to make room; Baton then clears it on its own.'
               ))}
-            {state === 'server' && `for a time that Baton can’t see or shorten. ${clearPostgres(runsServer)}`}
+            {state === 'server' && `for a time that Baton can’t see or shorten. ${shortenPostgres(runsServer)}`}
           </span>
         </li>
         <li>

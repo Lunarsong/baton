@@ -80,7 +80,7 @@ const DIALOG: Record<State, { before: [RegExp, RegExp]; after: [RegExp, RegExp] 
   soon: { before: [/usually within a minute/, /usually within a minute/], after: [/Server admin says when none is left\.$/, /usually within a minute\.$/] },
   by_hand: { before: [/until you stop the server and run the command/, /until a person who runs this server clears it\.$/], after: [/Stop the server and run the command that Server admin shows\.$/, /Ask a person who runs this server to clear it/] },
   no_space: { before: [/until you make room/, /until a person who runs this server makes room\.$/], after: [/Make the room that Server admin names/, /Ask a person who runs this server to make room/] },
-  server: { before: [/README says how to clear them/, /A person who runs this server can clear them\.$/], after: [/README says how to clear them/, /A person who runs this server can clear them\.$/] },
+  server: { before: [/README says how you can/, /A person who runs this server can shorten it\.$/], after: [/README says how you can/, /A person who runs this server can shorten it\.$/] },
 }
 
 for (const theme of ['light', 'dark'] as const) {

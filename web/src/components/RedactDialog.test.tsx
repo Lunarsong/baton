@@ -297,20 +297,20 @@ describe('RedactDialog, where the old text may still be (BAT-32)', () => {
     [
       'no_space',
       'runs the server',
-      'The disk has too little room to clear Baton’s database file: it keeps what you redact until you make room. Server admin then says how much.',
+      'The disk has too little room to clear Baton’s database file: it keeps what you redact until you make room; once you redact, Server admin says how much.',
       'Baton’s database file: the disk has too little room to clear it. Make the room that Server admin names; Baton then clears it on its own.',
     ],
     [
       'server',
       'does not',
-      'PostgreSQL’s own files may keep what you redact for a time that Baton can’t see or shorten. A person who runs this server can clear them.',
-      'PostgreSQL’s own files: for a time that Baton can’t see or shorten. A person who runs this server can clear them.',
+      'PostgreSQL’s own files may keep what you redact for a time that Baton can’t see or shorten. A person who runs this server can shorten it.',
+      'PostgreSQL’s own files: for a time that Baton can’t see or shorten. A person who runs this server can shorten it.',
     ],
     [
       'server',
       'runs the server',
-      'PostgreSQL’s own files may keep what you redact for a time that Baton can’t see or shorten. Baton’s README says how to clear them, under Security notes.',
-      'PostgreSQL’s own files: for a time that Baton can’t see or shorten. Baton’s README says how to clear them, under Security notes.',
+      'PostgreSQL’s own files may keep what you redact for a time that Baton can’t see or shorten. Baton’s README says how you can, under Security notes.',
+      'PostgreSQL’s own files: for a time that Baton can’t see or shorten. Baton’s README says how you can, under Security notes.',
     ],
   ]
   it.each(cases)('%s, to somebody who %s', async (state, who, before, after) => {
