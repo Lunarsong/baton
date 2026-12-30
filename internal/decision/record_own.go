@@ -325,7 +325,7 @@ func openKindsText(cfg *workflow.Config, ws, role string) string {
 	}
 	agents := "agents"
 	for _, k := range cfg.DecisionKindList() {
-		if !k.HumanOnly() {
+		if !k.HumanOnly() && role != "" {
 			agents = "agents acting as " + role // others may
 		}
 	}
