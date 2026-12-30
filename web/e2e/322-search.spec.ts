@@ -362,6 +362,17 @@ test('on a phone it fills the screen, every target is 44 pixels and nothing is c
   }
 })
 
+test('at 320 a four-letter key and a count of 12 leave the magnifier in the bar @phone @webkit', async ({ leadPage: page, lead }) => {
+  want(await lead.web.call('POST', '/v1/workspaces', { key: 'SHOP', name: 'Shop floor', admin: 'lead' }), 201, 'workspace.create SHOP')
+  await page.route((u) => u.pathname === '/v1/needs' && u.searchParams.get('fields') === 'counts', (route) => rewrite(route, (body) => void (body.counts.total = 12)))
+  await page.setViewportSize({ width: 320, height: 700 })
+  await page.goto('/w/SHOP/board')
+  await expect(page.getByTestId('phone-needs')).toContainText('12')
+  await page.evaluate(() => document.fonts.ready)
+  await expect(button(page)).toBeVisible()
+  expect(await button(page).boundingBox()).toMatchObject({ width: 44, height: 44 })
+})
+
 for (const look of ['light', 'dark'] as const)
   test(`axe finds nothing on the bar and the search, with rows, none and at rest, ${look} @webkit`, async ({ leadPage: page, lead }, info) => {
     await world(lead.web)
