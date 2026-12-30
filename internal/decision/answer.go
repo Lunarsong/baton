@@ -243,15 +243,16 @@ func authorizeAnswer(c *core.Cmd, b *api.DecisionAnswerFields, t *answerTarget) 
 		if guardRatifyFloor.Off() {
 			return nil
 		}
-		who := ratifierWhoCan(c, j, d.RatifiedBy)
+		by := d.ratifier(j.mems)
+		who := ratifierWhoCan(c, j, by)
 		if j.agent() {
 			return c.Refuse(problem.HumanOnlyDecision(fmt.Sprintf("Ratifying %s is a human's answer; %s.", key, c.Actor.Describe()), who))
 		}
 		if !j.web() {
 			return c.Refuse(problem.HumanOnly(fmt.Sprintf("Ratifying %s needs a web session; %s.", key, c.Actor.Describe()), who))
 		}
-		if d.RatifiedBy != "" && !j.names(d.RatifiedBy) {
-			return c.Refuse(problem.HumanOnlyDecision(fmt.Sprintf("%s's answer is ratified by %s; %s is not.", key, d.RatifiedBy, c.Actor.Handle), who))
+		if by != "" && !j.names(by) {
+			return c.Refuse(problem.HumanOnlyDecision(fmt.Sprintf("%s's answer is ratified by %s; %s is not.", key, by, c.Actor.Handle), who))
 		}
 	}
 	// An answer that would supersede a human-backed decision needs
@@ -526,7 +527,13 @@ func answerRules(c *core.Cmd, b *api.DecisionAnswerFields, t *answerTarget, v *c
 			add(notAllowed(fmt.Sprintf("%s has no ratification pending.", key), "Nothing to ratify."))
 		}
 	case api.AnswerOverride:
-		needOption()
+		// A recorded decision may have no options: the answer that replaces
+		// its own is then in words.
+		if len(d.Options) > 0 || b.Option != "" || guardOverrideWords.Off() {
+			needOption()
+		} else if workflow.Blank(b.Text) {
+			add(problem.Validation("text", fmt.Sprintf("%s has no options: an override of it gives your answer in text.", key)))
+		}
 		switch {
 		case d.State != api.DecisionAnswered && d.State != api.DecisionDefaulted:
 			add(notAllowed(fmt.Sprintf("%s is %s; an override replaces an answer in force.", key, d.State), "Answer it instead."))

@@ -399,3 +399,23 @@ fail sqlite coord_self_answer ./internal/decision TestCoordinatorNeverOwnDecisio
 fail postgres coord_self_answer ./internal/decision TestCoordinatorNeverOwnDecision
 fail sqlite coord_kind_roles ./internal/decision TestCoordinatorDecisions
 fail postgres coord_kind_roles ./internal/decision TestCoordinatorDecisions
+
+# BAT-185: an agent records a decision it made without asking: of a kind
+# open to it, waiting for a person, about no person's decision, standing
+# only while its kind is open, and quiet.
+fail sqlite record_own_kind ./internal/decision TestRecordOwnKinds
+fail postgres record_own_kind ./internal/decision TestRecordOwnKinds
+fail sqlite record_own_pending ./internal/decision TestRecordOwn
+fail postgres record_own_pending ./internal/decision TestRecordOwn
+fail sqlite record_own_unrelated ./internal/decision TestRecordOwnLeavesPersonsAlone
+fail postgres record_own_unrelated ./internal/decision TestRecordOwnLeavesPersonsAlone
+fail sqlite record_own_kind_shut ./internal/decision TestRecordOwnKindShut
+fail postgres record_own_kind_shut ./internal/decision TestRecordOwnKindShut
+fail sqlite record_own_ratifier_gone ./internal/decision TestRecordOwnRatifierGone
+fail postgres record_own_ratifier_gone ./internal/decision TestRecordOwnRatifierGone
+fail sqlite record_own_quiet ./internal/decision TestRecordOwn
+fail postgres record_own_quiet ./internal/decision TestRecordOwn
+fail sqlite override_words ./internal/decision TestRecordOwn
+fail postgres override_words ./internal/decision TestRecordOwn
+fail sqlite own_record_quiet ./internal/decision TestRecordOwn
+fail postgres own_record_quiet ./internal/decision TestRecordOwn

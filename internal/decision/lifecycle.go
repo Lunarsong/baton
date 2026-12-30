@@ -1222,6 +1222,9 @@ type recordTarget struct {
 	unrelated []string
 	// linked is the pictures_linked warning (R223.3).
 	linked *problem.Violation
+	// own is an agent's record of its own decision (record_own.go), nil for
+	// a person's.
+	own *ownRecord
 }
 
 func recordHandler() core.Write[api.DecisionRecordIn, recordTarget, api.DecisionRecordOut] {
@@ -1422,6 +1425,9 @@ func recordApply(c *core.Cmd, in *api.DecisionRecordIn, t *recordTarget) (*api.D
 		Evidence: f.Evidence})
 	a.Source = b.Source
 	d.EffectiveAnswerID = a.ID
+	if t.own != nil {
+		t.own.put(c, d, a)
+	}
 	pl := recordedPayload{raisedPayload: raisedPayload{Key: d.Key(), Number: d.Number, Kind: d.Kind, Question: d.Question, Context: d.Context,
 		Options: d.Options, Addressee: d.Addressee, Addressees: d.to(), Urgency: d.Urgency, Evidence: d.Evidence, UnrelatedTo: d.UnrelatedTo, UnrelatedToAll: f.UnrelatedToAll,
 		Changed: t.changed, Source: d.Source, About: refKeys(t.about)}}
@@ -1433,6 +1439,7 @@ func recordApply(c *core.Cmd, in *api.DecisionRecordIn, t *recordTarget) (*api.D
 	}
 	ap := payloadOf(d, a)
 	ap.State, ap.Effective = api.DecisionAnswered, true
+	ap.Ratification, ap.RatifiedBy, ap.RatificationDue = d.Ratification, d.RatifiedBy, d.RatificationDue
 	if t.sup != nil {
 		ap.Superseded = t.sup.Key()
 	}
@@ -1470,7 +1477,8 @@ func recordApply(c *core.Cmd, in *api.DecisionRecordIn, t *recordTarget) (*api.D
 	if err := resolveDecision(c, d, storedOf(nil), true, true); err != nil {
 		return nil, err
 	}
-	out := &api.DecisionRecordOut{Answer: a.ID, EntriesCreated: []api.EntryCreated{}, EventSeq: seq}
+	out := &api.DecisionRecordOut{Answer: a.ID, EntriesCreated: []api.EntryCreated{}, EventSeq: seq, RatifiedBy: d.RatifiedBy,
+		StandsAt: d.RatificationDue}
 	if t.sup != nil {
 		res, err := c.Q.ExecContext(c.Ctx, `UPDATE decision SET superseded_by_id = ?, version = version + 1, updated_at = ?, updated_by = ?
 			WHERE workspace_id = ? AND id = ? AND superseded_by_id IS NULL AND reclassified_to_id IS NULL AND state IN ('answered', 'defaulted')`,
@@ -1493,7 +1501,7 @@ func recordApply(c *core.Cmd, in *api.DecisionRecordIn, t *recordTarget) (*api.D
 	byTicket := map[string]string{}
 	if !guardRecordEntries.Off() {
 		fields := api.DecisionEntryFields{Decision: d.Key(), Answer: a.ID, Kind: d.Kind, AnswerKind: a.Kind, Option: a.Option, Comment: a.Comment,
-			Images: a.Images, HumanBacked: a.HumanBacked, Text: a.Text}
+			Reasoning: a.Reasoning, Images: a.Images, HumanBacked: a.HumanBacked, Text: a.Text}
 		if t.sup != nil {
 			fields.Supersedes = t.sup.Key()
 		}

@@ -43,6 +43,7 @@ decision/share.go shareRules problem.HumanOnlyDecision 1 closed
 decision/authority.go judge.humanOnly problem.HumanOnly 1 power:decisions
 decision/authority.go judge.humanOnlyDecision problem.HumanOnlyDecision 1 power:decisions
 decision/lifecycle.go recordHandler problem.HumanOnlyDecision 1 closed
+decision/record_own.go recordOwnHandler problem.HumanOnlyDecision 1 closed
 
 # Proposals and docs.
 proposal/hook.go floorRefusal problem.HumanOnly 2 power:proposals+power:proposals

@@ -173,7 +173,7 @@ func Replay(ctx context.Context, q store.Queryer) error {
 				continue
 			}
 			w = &wantDecision{Kind: p.Kind, State: api.DecisionAnswered, Question: p.Question, Addressee: p.Addressee,
-				Addressees: joinedTo(p.Addressee, p.Addressees), EffectiveAnswer: p.Answer.Answer}
+				Addressees: joinedTo(p.Addressee, p.Addressees), EffectiveAnswer: p.Answer.Answer, Ratification: p.Answer.Ratification}
 			want[id] = w
 			idOf[key(p.Key)] = id
 		case EventAmended:

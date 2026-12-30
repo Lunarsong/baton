@@ -81,6 +81,9 @@ func verdictFirst(fields, body string) string {
 // Replies on the tickets a person filed, for FYI (D67; R241): never
 // counted, within D71's 7 days, the newest of each ticket.
 
+var guardOwnRecordQuiet = guard.Declare("own_record_quiet",
+	"each decision an agent recorded as its own is an FYI row for whoever made its ticket")
+
 var guardReplyOwn = guard.Declare("fyi_reply_own",
 	"FYI shows the person's own entries on a ticket it filed, and answers to its own questions, which You asked shows")
 
@@ -99,8 +102,9 @@ const replyTextLen = 120
 // person's own shows none; an answer to one of the person's own
 // questions is left out, since You asked shows it, and so is a question
 // in answer, the questions the person's Answer lists, by entry id
-// (BAT-212), and a lapsed claim's note, of which only its agent is told
-// (BAT-247). A finding written with its
+// (BAT-212), a lapsed claim's note, of which only its agent is told
+// (BAT-247), and a decision an agent recorded as its own, which waits
+// under Ratify (BAT-185). A finding written with its
 // review, in the same review.submit, folds into the review's row (R294):
 // the row leads to the review and its words start with the verdict. With
 // words false a row carries no title or text, for a read that counts them.
@@ -121,13 +125,15 @@ func Replies(ctx context.Context, q store.Queryer, human string, answer map[stri
 		// entries, on SQLite, which would walk the workspace's every entry.
 		rows, err := q.QueryContext(ctx, `SELECT e.id, e.ticket_id, k.key, t.number, t.title, e.type, e.body, COALESCE(e.fields, ''), e.created_at, e.created_seq,
 			COALESCE(a.handle, ''), e.author_id, COALESCE(x.author_id, ''),
-			COALESCE(r.id, ''), COALESCE(r.body, ''), COALESCE(r.fields, ''), COALESCE(r.created_seq, 0)
+			COALESCE(r.id, ''), COALESCE(r.body, ''), COALESCE(r.fields, ''), COALESCE(r.created_seq, 0),
+			CASE WHEN d.source IS NOT NULL AND d.raised_by_kind = 'agent' AND d.raised_by = e.author_id THEN 1 ELSE 0 END
 			FROM ticket t CROSS JOIN entry e
 			JOIN workspace k ON k.id = e.workspace_id
 			LEFT JOIN actor a ON a.id = e.author_id
 			LEFT JOIN entry x ON e.type = ? AND x.workspace_id = e.workspace_id AND x.id = e.target_entry_id
 			LEFT JOIN entry r ON e.type = ? AND r.workspace_id = e.workspace_id AND r.id = e.target_entry_id AND r.type = ?
 				AND r.author_id = e.author_id AND r.created_at = e.created_at
+			LEFT JOIN decision d ON d.workspace_id = e.workspace_id AND d.id = e.decision_id
 			WHERE t.workspace_id = ? AND e.workspace_id = t.workspace_id AND e.ticket_id = t.id AND t.created_by = ?
 			AND e.created_seq > ? AND e.created_at >= ? AND e.state <> ?
 			ORDER BY e.created_seq DESC`, api.EntryAnswer, api.EntryFinding, api.EntryReview, w, human, from, since, api.EntryWithdrawn)
@@ -137,14 +143,17 @@ func Replies(ctx context.Context, q store.Queryer, human string, answer map[stri
 		seen := map[string]bool{}
 		for rows.Next() {
 			var id, ticketID, key, title, typ, body, fields, by, author, asker, review, rbody, rfields string
-			var n, at, seq, rseq int64
+			var n, at, seq, rseq, ownRecord int64
 			if err := rows.Scan(&id, &ticketID, &key, &n, &title, &typ, &body, &fields, &at, &seq, &by, &author, &asker,
-				&review, &rbody, &rfields, &rseq); err != nil {
+				&review, &rbody, &rfields, &rseq, &ownRecord); err != nil {
 				rows.Close()
 				return nil, err
 			}
 			if review != "" {
 				id, typ, seq, body = review, api.EntryReview, rseq, verdictFirst(rfields, rbody)
+			}
+			if ownRecord == 1 && !guardOwnRecordQuiet.Off() {
+				continue
 			}
 			if typ == api.EntryNote && author == core.System("").ID && strings.HasPrefix(body, ticket.LapseNote) {
 				continue

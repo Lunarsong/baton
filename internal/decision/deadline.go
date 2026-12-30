@@ -43,8 +43,10 @@ var (
 
 // candidate is a decision the job read as due: its workspace and key.
 type candidate struct {
-	ws  int64
-	key string
+	ws        int64
+	key, kind string
+	// own is an agent's record of its own decision (record_own.go).
+	own bool
 }
 
 // dueCandidates reads, without the lock, the decisions due at now: open or
@@ -62,7 +64,8 @@ func dueCandidates(ctx context.Context, q store.Queryer, now int64) ([]candidate
 	if guardDelegatedEscalates.Off() {
 		waiting = "('open')"
 	}
-	rows, err := q.QueryContext(ctx, `SELECT d.workspace_id, w.key, d.number FROM decision d JOIN workspace w ON w.id = d.workspace_id
+	rows, err := q.QueryContext(ctx, `SELECT d.workspace_id, w.key, d.number, d.kind,
+		CASE WHEN d.source IS NOT NULL AND d.raised_by_kind = 'agent' THEN 1 ELSE 0 END FROM decision d JOIN workspace w ON w.id = d.workspace_id
 		WHERE (d.state IN `+waiting+` AND d.deadline IS NOT NULL AND d.deadline <= ? AND d.escalated_at IS NULL
 			AND d.on_deadline IN ('apply_default', 'escalate'))
 		OR (d.ratification = 'pending' AND d.ratification_due IS NOT NULL AND d.ratification_due <= ? `+reclassified+`)
@@ -75,14 +78,18 @@ func dueCandidates(ctx context.Context, q store.Queryer, now int64) ([]candidate
 	for rows.Next() {
 		var c candidate
 		var wsKey string
-		var n int64
-		if err := rows.Scan(&c.ws, &wsKey, &n); err != nil {
+		var n, own int64
+		if err := rows.Scan(&c.ws, &wsKey, &n, &c.kind, &own); err != nil {
 			return nil, err
 		}
-		c.key = keyOf(wsKey, n)
+		c.key, c.own = keyOf(wsKey, n), own == 1
 		out = append(out, c)
 	}
-	return out, rows.Err()
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	rows.Close()
+	return stillOpenToAgents(ctx, q, out)
 }
 
 // deadlineJob is the job's Run: one command per due decision.
@@ -141,7 +148,7 @@ func deadlineApply(c *core.Cmd, t *answerTarget) (*api.DecisionDeadlineOut, erro
 	out := &api.DecisionDeadlineOut{Decision: d.Key(), Applied: "none"}
 	// A non-blocking ratification stands, not ratified (appendix A6).
 	if d.Ratification == api.RatificationPending && d.RatificationDue > 0 && d.RatificationDue <= now && !guardRatificationStood.Off() &&
-		d.ReclassifiedToID == "" {
+		d.ReclassifiedToID == "" && (!d.own() || openToAgents(&t.sp.Config, d.Kind)) {
 		version := d.Version + 1
 		seq, err := c.Emit(core.EventIn{Type: EventStood, ObjectType: ObjectType, ObjectID: d.ID, VersionAfter: version,
 			Payload: stoodPayload{Key: d.Key(), Answer: d.EffectiveAnswerID, Due: d.RatificationDue}, Audience: raiserOf(d)})

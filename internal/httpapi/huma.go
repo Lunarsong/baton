@@ -148,6 +148,7 @@ var mounts = []mount{
 	typed[api.DecisionAnswerBatchIn, api.DecisionAnswerBatchOut]{},
 	typed[api.TicketTransitionManyIn, api.TicketTransitionManyOut]{},
 	typed[api.DecisionRecordIn, api.DecisionRecordOut]{},
+	typed[api.DecisionRecordOwnIn, api.DecisionRecordOut]{},
 	typed[api.DecisionReclassifyIn, api.DecisionReclassifyOut]{},
 	typed[api.DecisionTakeIn, api.DecisionTakeOut]{},
 	typed[api.DecisionShareIn, api.DecisionShareOut]{},

@@ -486,8 +486,8 @@ type DecisionReopenOut struct {
 // never the system. Each is at most 4,096 bytes of UTF-8 (413 too_large).
 type DecisionAnswerFields struct {
 	Kind      string        `json:"kind" lint:"identifier" enum:"option,change,other,delegate,final,ratify,override" doc:"option (agree picks the recommendation), change, other, delegate, final, ratify or override" example:"option"`
-	Option    string        `json:"option,omitempty" lint:"identifier" pattern:"^[A-Za-z0-9]{1,8}$" doc:"The option picked: option, change, final, override" example:"A"`
-	Text      string        `json:"text,omitempty" lint:"text" maxLength:"4096" doc:"change and other: the answer's words, stored byte for byte; at most 4,096 bytes"`
+	Option    string        `json:"option,omitempty" lint:"identifier" pattern:"^[A-Za-z0-9]{1,8}$" doc:"The option picked: option, change, final, override; an override of a decision without options gives text instead" example:"A"`
+	Text      string        `json:"text,omitempty" lint:"text" maxLength:"4096" doc:"change and other, and an override of a decision without options: the answer's words, stored byte for byte; at most 4,096 bytes"`
 	Comment   string        `json:"comment,omitempty" lint:"text" maxLength:"4096" doc:"Any answer: a comment, stored byte for byte; at most 4,096 bytes"`
 	Reasoning string        `json:"reasoning,omitempty" lint:"text" maxLength:"4096" doc:"final: the reasoning (422 reasoning_required without it); at most 4,096 bytes"`
 	Evidence  []EvidenceRef `json:"evidence,omitempty" maxItems:"10" doc:"final: at least one; at most 10"`
@@ -653,8 +653,42 @@ type DecisionRecordOut struct {
 	EntriesCreated      []EntryCreated `json:"entries_created"`
 	EntriesCreatedCount int            `json:"entries_created_count"`
 	EventSeq            int64          `json:"event_seq"`
+	// RatifiedBy and StandsAt are of an agent's own record alone.
+	RatifiedBy string `json:"ratified_by,omitempty" doc:"decision.record_own: who may confirm it, a handle or role:<label>" example:"lead"`
+	StandsAt   int64  `json:"stands_at,omitempty" doc:"decision.record_own: when it stands if nobody confirms or changes it, UTC milliseconds" example:"1791806400000"`
 	// Warnings never refuse, as decision.raise's (R223).
 	Warnings []problem.Violation `json:"warnings,omitempty" doc:"What was kept but is worth a look: pictures_missing and captions_out_of_order say where the options' pictures do not line up; pictures_linked names the tickets its pictures live on that joined about; bare_attachment, one for each field that writes attachment ids bare, under that field (options by key, as options[B].explanation), says how to show the picture: in the context the line that cites it; in an option, whose text is plain, the entry for that option's images; an id that is no file of the workspace stays text, and a picture withdrawn or redacted cannot be shown"`
+}
+
+// decision.record_own
+
+// DecisionOwnRecord is what a list says of an agent's record of its own
+// decision.
+type DecisionOwnRecord struct {
+	Source   string `json:"source" doc:"Where it can be seen; cut at 100 characters" example:"pull request 47"`
+	StandsAt int64  `json:"stands_at,omitempty" doc:"When it stands if nobody confirms or changes it, UTC milliseconds; past when agents may no longer answer its kind, so it waits for a person" example:"1791806400000"`
+}
+
+// DecisionRecordOwnIn records a decision the calling agent made without
+// asking: of a kind agents may answer, in its own name, for a person to
+// confirm or change (BAT-185).
+type DecisionRecordOwnIn struct {
+	WS   string `path:"ws" lint:"identifier" pattern:"^[A-Z][A-Z0-9]{1,9}$" doc:"The workspace key" example:"PA"`
+	Body DecisionRecordOwnBody
+}
+
+// DecisionRecordOwnBody is the decision in one sentence, why, where it can
+// be seen, and the tickets it concerns. It names no decision to replace: an
+// agent's record replaces nothing.
+type DecisionRecordOwnBody struct {
+	IdempotencyKey string   `json:"idempotency_key,omitempty" lint:"identifier" maxLength:"128" pattern:"^[A-Za-z0-9._:-]{1,128}$" doc:"Makes a retry take effect once"`
+	Kind           string   `json:"kind" lint:"text" minLength:"1" maxLength:"40" doc:"A kind agents may answer in the workspace" example:"technical"`
+	Decided        string   `json:"decided" lint:"text" minLength:"1" maxLength:"300" doc:"What you decided, in one sentence a person can confirm; at most 300 characters. It is the decision's title and its answer, byte for byte" example:"Receipts older than two years open as PDF only"`
+	Why            string   `json:"why" lint:"text" minLength:"1" maxLength:"4096" doc:"Why, and what it would take to change it; stored byte for byte, at most 4,096 bytes" example:"The old template is gone; the PDFs were kept."`
+	Source         string   `json:"source" lint:"text" minLength:"1" maxLength:"300" doc:"Where it can be seen, such as the pull request; at most 300 characters" example:"pull request 47"`
+	Tickets        []string `json:"tickets" lint:"identifier" minItems:"1" maxItems:"20" uniqueItems:"true" pattern:"^[A-Z][A-Z0-9]{1,9}-[1-9][0-9]{0,17}$" doc:"The tickets or projects it concerns: it is written on each, and none waits" example:"[\"PA-9\"]"`
+	UnrelatedTo    []string `json:"unrelated_to,omitempty" lint:"identifier" maxItems:"20" uniqueItems:"true" pattern:"^[A-Z][A-Z0-9]{1,9}-D[1-9][0-9]{0,17}$" doc:"The decisions on its tickets that a person answered or is asked, each of which this is not about" example:"[\"PA-D3\"]"`
+	UnrelatedToAll bool     `json:"unrelated_to_all,omitempty" doc:"It is about none of the decisions on its tickets that a person answered or is asked; its unrelated_to then names each"`
 }
 
 // decision.reclassify
@@ -996,6 +1030,9 @@ type DecisionRow struct {
 	RaisedBy          string `json:"raised_by" doc:"The raiser's handle" example:"impl-1"`
 	RaisedAt          int64  `json:"raised_at"`
 	Ratification      string `json:"ratification,omitempty" enum:"pending,ratified,overridden,stood"`
+	// OwnRecord marks a decision its raiser, an agent, made without asking
+	// and recorded (decision.record_own).
+	OwnRecord *DecisionOwnRecord `json:"own_record,omitempty" doc:"Of a decision an agent made without asking and recorded: where it can be seen, and when it stands"`
 	// Asked says the caller raised it and addressed it to another named
 	// person or agent, and it does not wait for the caller's ratification:
 	// never counted as the caller's (ruling 30).
