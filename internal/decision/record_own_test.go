@@ -110,7 +110,11 @@ func TestRecordOwn(t *testing.T) {
 
 		// Its row keeps to a list's budget, words that encode long included.
 		long := w.recordedOwn(w.impl, w.own("technical", []string{tk}, body{"decided": strings.Repeat("\"", 300), "source": strings.Repeat("\"", 300)})).Decision.Key
-		for _, r := range w.list(w.lead, url.Values{"waiting_on": {"me"}}).Decisions {
+		rows = w.list(w.lead, url.Values{"waiting_on": {"me"}, "own_records": {"true"}}).Decisions
+		if len(rows) != 2 {
+			t.Fatalf("%d rows under lead's Ratify, want both records", len(rows))
+		}
+		for _, r := range rows {
 			if n := len(canon.MustMarshal(r)); n > decision.RowBudget || r.OwnRecord == nil || r.OwnRecord.Source == "" || r.Question == "" {
 				t.Errorf("%s's row is %d bytes, over %d, or lost its words: %+v", r.Key, n, decision.RowBudget, r)
 			}
@@ -171,6 +175,16 @@ func TestRecordOwnKinds(t *testing.T) {
 		}
 		w.recordOwn(w.lead, w.own("technical", []string{tk}, nil)).WantProblem(t, http.StatusUnprocessableEntity, problem.CodeTransitionNotAllowed)
 		w.recordOwn(w.humanCLI("lead"), w.own("technical", []string{tk}, nil)).WantProblem(t, http.StatusUnprocessableEntity, problem.CodeTransitionNotAllowed)
+		// Open to agents of other roles alone: the refusal says to whom.
+		w.setKinds(func(k *workflow.DecisionKind) {
+			if k.Name == "technical" {
+				k.AnswerableBy = []string{"role:reviewer", "role:coordinator"}
+			}
+		})
+		refused("another role's kind", "technical", "No kind of decision is open to agents acting as implementer in PA")
+		if p := w.recordOwn(w.impl, w.own("technical", []string{tk}, nil)).WantProblem(t, http.StatusForbidden, problem.CodeHumanOnlyDecision); !strings.Contains(p.Detail, "agents acting as reviewer or coordinator, decide 'technical'") {
+			t.Errorf("another role's kind: the refusal says %q", p.Detail)
+		}
 		w.setKinds(func(k *workflow.DecisionKind) {
 			k.AnswerableBy, k.AutoDefault = []string{workflow.AnswerableHuman}, false
 		})

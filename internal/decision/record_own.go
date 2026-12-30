@@ -279,7 +279,11 @@ func recordOwnHandler() core.Write[api.DecisionRecordOwnIn, recordTarget, api.De
 			if !t.auth.Known || t.auth.agentMay(role) || guardOwnKind.Off() {
 				return nil // a kind the config lacks is refused by the rules
 			}
-			p := problem.HumanOnlyDecision(fmt.Sprintf("Only people decide '%s' in %s, so %s may not record one it made.", t.kind, c.WSKey, c.Actor.Handle),
+			who := "people"
+			if !t.auth.HumanOnly {
+				who = "people, and agents acting as " + strings.Join(t.auth.AgentRoles, " or ") + ","
+			}
+			p := problem.HumanOnlyDecision(fmt.Sprintf("Only %s decide '%s' in %s, so %s may not record one it made.", who, t.kind, c.WSKey, c.Actor.Handle),
 				whoCanAnswer(c, t.auth, nil, t.mems))
 			p.Fix = "Ask with decision.raise. " + openKindsText(&t.sp.Config, c.WSKey, role)
 			return c.Refuse(p)
@@ -316,5 +320,11 @@ func openKindsText(cfg *workflow.Config, ws, role string) string {
 	if kinds := agentKinds(cfg, role); len(kinds) > 0 {
 		return fmt.Sprintf("Of its own decisions an agent here may record: %s.", strings.Join(kinds, ", "))
 	}
-	return fmt.Sprintf("No kind of decision is open to agents in %s: an admin opens one in the workspace's settings, by who may answer it.", ws)
+	agents := "agents"
+	for _, k := range cfg.DecisionKindList() {
+		if !k.HumanOnly() {
+			agents = "agents acting as " + role // others may
+		}
+	}
+	return fmt.Sprintf("No kind of decision is open to %s in %s: an admin opens one in the workspace's settings, by who may answer it.", agents, ws)
 }
