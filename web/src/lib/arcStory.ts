@@ -64,7 +64,7 @@ const NAMED = 3
 const MANY = 3
 
 const obj = (v: unknown) => (v && typeof v === 'object' ? (v as Record<string, unknown>) : {})
-/** Who, by handle alone: a line says what was done, not on which machine. */
+/** Who, by handle alone: a line says what was done, not on which computer. */
 const hand = (a?: { handle?: string; kind?: string }) => a?.handle || (a?.kind === 'system' ? 'system' : 'someone')
 const bare = (who = '') => who.split(' on ')[0]!
 const day = (at: number) => new Date(at).toDateString()
