@@ -163,7 +163,7 @@ func TestRedactionsClearedTogether(t *testing.T) {
 	t.Run(string(store.SQLite), func(t *testing.T) {
 		w := apitest.New(t, store.SQLite)
 		var targets []any
-		for i := range 15 {
+		for i := range 17 {
 			var tk api.TicketCreateOut
 			w.Lead().Call("ticket.create", apitest.P{"ws": apitest.PA}, body{"title": fmt.Sprint("Receipts ", i),
 				"summary": body{"goal": "Pay " + secret}}).WantStatus(t, http.StatusCreated).JSON(t, &tk)
@@ -193,6 +193,99 @@ func TestRedactionsClearedTogether(t *testing.T) {
 		if n := clears(t, w) - was; n != 2 {
 			t.Fatalf("%d clears once redactions went on for twelve seconds, want 2", n)
 		}
+
+		// After a clear of 0.6 s or more the next waits ten times as long.
+		w.Clock.Advance(time.Hour)
+		w.RunJob(t, redact.JobClear)
+		was = clears(t, w)
+		w.Store().SetClearLimits(store.ClearLimits{Free: func(string) (int64, error) {
+			time.Sleep(300 * time.Millisecond)
+			return 1 << 50, nil
+		}})
+		redacts(t, w, "c0", targets[15])
+		next(3 * time.Second)
+		redacts(t, w, "c1", targets[16])
+		next(3 * time.Second)
+		if n := clears(t, w) - was; n != 1 {
+			t.Errorf("%d clears within six seconds of a slow one's start, want that one", n)
+		}
+		next(time.Hour)
+		if n := clears(t, w) - was; n != 2 || one[int](t, w.Store().R, stillOwed) != 0 {
+			t.Errorf("%d clears once it has rested, want 2; %d not cleared", n, one[int](t, w.Store().R, stillOwed))
+		}
+	})
+}
+
+// What an earlier run of the server left owed is cleared a minute after the
+// next start, not beside it; what is redacted after a start waits for no
+// minute.
+func TestClearAfterAStartWaits(t *testing.T) {
+	t.Run(string(store.SQLite), func(t *testing.T) {
+		w := apitest.New(t, store.SQLite)
+		targets := busyTicket(t, w, "Receipts")
+		redacts(t, w, "x1", targets[0])
+		w.Clock.Advance(5 * time.Second)
+		again := redact.Module()
+		again.Provide(&w.App.Deps)
+		after := func(d time.Duration) int {
+			t.Helper()
+			w.Clock.Advance(d)
+			if err := again.Jobs(w.App.Deps)[0].Run(context.Background()); err != nil {
+				t.Fatal(err)
+			}
+			return one[int](t, w.Store().R, stillOwed)
+		}
+		if n := after(time.Second); n != 1 {
+			t.Errorf("a second after the start %d are not cleared, want 1", n)
+		}
+		if n := after(58 * time.Second); n != 1 {
+			t.Errorf("59 seconds after the start %d are not cleared, want 1", n)
+		}
+		if n := after(time.Second); n != 0 {
+			t.Errorf("a minute after the start %d are not cleared, want none", n)
+		}
+		again = redact.Module()
+		again.Provide(&w.App.Deps)
+		redacts(t, w, "x2", targets[1])
+		if n := after(3 * time.Second); n != 0 {
+			t.Errorf("three seconds after a redaction made since the start %d are not cleared, want none", n)
+		}
+	})
+}
+
+// A redaction made while a reader keeps the log of the clear before it is not
+// among those that clear reached: it counts as not cleared, with its text in
+// the files, until the next.
+func TestRedactionDuringAKeptLog(t *testing.T) {
+	t.Run(string(store.SQLite), func(t *testing.T) {
+		w := apitest.New(t, store.SQLite)
+		var goals []any
+		for _, title := range []string{"Receipts", "Refunds"} {
+			var tk api.TicketCreateOut
+			w.Lead().Call("ticket.create", apitest.P{"ws": apitest.PA}, body{"title": title, "summary": body{"goal": "Pay " + secret}}).
+				WantStatus(t, http.StatusCreated).JSON(t, &tk)
+			goals = append(goals, body{"object": "summary", "id": tk.Ticket.Key, "field": "goal"})
+		}
+		reader, err := w.OpenReadOnly(t).R.BeginTx(context.Background(), nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer reader.Rollback()
+		one[int](t, reader, "SELECT COUNT(*) FROM summary")
+		redacts(t, w, "x1", goals[0])
+		w.Clock.Advance(3 * time.Second)
+		w.RunJob(t, redact.JobClear)
+		redacts(t, w, "x2", goals[1])
+		reader.Rollback()
+		w.RunJob(t, redact.JobClear)
+		if n := one[int](t, w.Store().R, stillOwed); n != 1 || len(onDisk(t, w.Store().DSN())) == 0 {
+			t.Errorf("%d redactions are not cleared, want the later one; the files hold %v", n, onDisk(t, w.Store().DSN()))
+		}
+		w.Clock.Advance(time.Hour)
+		w.RunJob(t, redact.JobClear)
+		if n := one[int](t, w.Store().R, stillOwed); n != 0 || len(onDisk(t, w.Store().DSN())) > 0 {
+			t.Errorf("after the next clear %d are not cleared; the files hold %v", n, onDisk(t, w.Store().DSN()))
+		}
 	})
 }
 
@@ -204,6 +297,7 @@ func TestRedactionsClearedTogether(t *testing.T) {
 // clear_hold.
 func TestOldTextStates(t *testing.T) {
 	testenv.ForEach(t, func(t *testing.T, engine store.Engine) {
+		t.Setenv("SQLITE_TMPDIR", t.TempDir()) // on the database's disk
 		var log bytes.Buffer
 		w := apitest.New(t, engine, apitest.WithLog(&log))
 		st, lead := w.Store(), w.Lead()
@@ -280,7 +374,7 @@ func TestOldTextStates(t *testing.T) {
 		st.SetClearLimits(store.ClearLimits{Free: func(string) (int64, error) { return 9, nil }})
 		later("on a full disk")
 		f := figures()
-		if p := said(plan()); p != "no_space 1" || f.OldText != "no_space" || f.NeedBytes != 2*f.SizeBytes || f.SizeBytes == 0 || f.FreeBytes == nil ||
+		if p := said(plan()); p != "no_space 1" || f.OldText != "no_space" || f.NeedBytes != 3*f.SizeBytes || f.SizeBytes == 0 || f.FreeBytes == nil ||
 			*f.FreeBytes != 9 || f.Folder != filepath.Dir(st.DSN()) || f.Command != "" || f.NotCleared == nil || *f.NotCleared != 1 {
 			t.Errorf("on a full disk the plan says %s, admin.storage %+v", p, f)
 		}
@@ -316,6 +410,53 @@ func TestOldTextStates(t *testing.T) {
 			t.Errorf("once cleared the plan says %s, admin.storage %+v", p, f)
 		}
 		if in := onDisk(t, st.DSN()); len(in) > 0 {
+			t.Errorf("once cleared, %v", in)
+		}
+	})
+}
+
+// A clear that fails is tried again, after a longer time at each failure, so
+// that one that can never succeed does not hold up saves each minute; and
+// what it leaves counts as not cleared until one succeeds.
+func TestClearThatFailsIsTriedLessOften(t *testing.T) {
+	t.Run(string(store.SQLite), func(t *testing.T) {
+		w := apitest.New(t, store.SQLite)
+		redacts(t, w, "x1", busyTicket(t, w, "Receipts")...)
+		var run func(context.Context) error
+		for _, m := range w.App.Modules {
+			if m.Name == "redact" {
+				run = m.Jobs(w.App.Deps)[0].Run
+			}
+		}
+		failures := func(d time.Duration) (n int) {
+			for range d / (10 * time.Second) {
+				w.Clock.Advance(10 * time.Second)
+				if run(context.Background()) != nil {
+					n++
+				}
+			}
+			return n
+		}
+		// SQLite writes no file anew inside a transaction, and the writer has
+		// one connection.
+		exec := func(q string) {
+			t.Helper()
+			if _, err := w.Store().W.ExecContext(context.Background(), q); err != nil {
+				t.Fatal(err)
+			}
+		}
+		exec("BEGIN")
+		if n := failures(3 * time.Hour); n < 5 || n > 12 {
+			t.Errorf("a clear that fails is tried %d times in three hours, want 5 to 12", n)
+		}
+		exec("ROLLBACK")
+		if n := one[int](t, w.Store().R, stillOwed); n != 1 {
+			t.Errorf("after the failures %d redactions are not cleared, want 1", n)
+		}
+		if n := failures(2 * time.Hour); n != 0 || one[int](t, w.Store().R, stillOwed) != 0 {
+			t.Errorf("once it can succeed: %d failures, %d not cleared", n, one[int](t, w.Store().R, stillOwed))
+		}
+		if in := onDisk(t, w.Store().DSN()); len(in) > 0 {
 			t.Errorf("once cleared, %v", in)
 		}
 	})

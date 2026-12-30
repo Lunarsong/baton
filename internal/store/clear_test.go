@@ -15,6 +15,7 @@ import (
 	"testing"
 	"time"
 
+	"baton/internal/config"
 	"baton/internal/store"
 	"baton/internal/testenv"
 )
@@ -180,6 +181,7 @@ func TestClearWaitsForAReader(t *testing.T) {
 // and what is missing, and nothing has changed. Guard clear_room.
 func TestClearNeedsRoom(t *testing.T) {
 	t.Run(string(store.SQLite), func(t *testing.T) {
+		t.Setenv("SQLITE_TMPDIR", t.TempDir()) // on the database's disk, wherever the host keeps its own
 		st := scrap(t, 200, func(int) string { return "Quillfeather" })
 		_, err := st.W.ExecContext(ctx, "DELETE FROM scrap WHERE id > 3")
 		must(t, err)
@@ -188,7 +190,10 @@ func TestClearNeedsRoom(t *testing.T) {
 		if is.Size == 0 || is.Short != nil || is.ByHand || len(is.Needs) != 2 || is.Needs[0].Dir != filepath.Dir(st.DSN()) || is.Needs[0].Need != 2*is.Size || is.Needs[1].Need != is.Size {
 			t.Fatalf("with room for it: %+v", is)
 		}
-		for i, n := range is.Needs {
+		// One disk has to hold both.
+		disk := is.Needs[0]
+		disk.Need += is.Needs[1].Need
+		for i, n := range []store.Space{disk, is.Needs[1]} {
 			st.SetClearLimits(store.ClearLimits{Free: func(dir string) (int64, error) {
 				if dir == n.Dir {
 					return n.Need - 1, nil
@@ -204,7 +209,7 @@ func TestClearNeedsRoom(t *testing.T) {
 				t.Error("the clear was refused, and the text is gone")
 			}
 		}
-		st.SetClearLimits(store.ClearLimits{Free: func(string) (int64, error) { return 2 * is.Size, nil }})
+		st.SetClearLimits(store.ClearLimits{Free: func(string) (int64, error) { return 3 * is.Size, nil }})
 		if empty, err := st.Clear(ctx, false, nothing); err != nil || !empty {
 			t.Fatalf("with just the room it needs: %v, %v", empty, err)
 		}
@@ -220,6 +225,7 @@ func TestClearStoppedAfterItsHold(t *testing.T) {
 		st := scrap(t, 8000, func(i int) string { return "Quillfeather " + strings.Repeat("ledger ", 250) })
 		_, err := st.W.ExecContext(ctx, "DELETE FROM scrap WHERE id % 4 = 0")
 		must(t, err)
+		sound(t, st) // and a reader's connection stays open, so the log's file does
 		st.SetClearLimits(store.ClearLimits{Hold: 20 * time.Millisecond})
 		began := time.Now()
 		if _, err = st.Clear(ctx, false, nothing); !errors.Is(err, store.ErrClearStopped) {
@@ -229,11 +235,8 @@ func TestClearStoppedAfterItsHold(t *testing.T) {
 		if len(inFiles(t, st, "000400 Quillfeather")) == 0 {
 			t.Error("the clear was stopped, and the text is gone")
 		}
-		// The last connection to close takes the log's file with it.
-		if fi, err := os.Stat(st.DSN() + "-wal"); err == nil && fi.Size() != 0 {
-			t.Errorf("the log of the stopped clear is left, with %d bytes", fi.Size())
-		} else if err != nil && !errors.Is(err, fs.ErrNotExist) {
-			t.Error(err)
+		if fi, err := os.Stat(st.DSN() + "-wal"); err != nil || fi.Size() != 0 {
+			t.Errorf("the log of the stopped clear is left: %+v, %v", fi, err)
 		}
 		_, err = st.W.ExecContext(ctx, "INSERT INTO scrap (id, body) VALUES (9000, 'after')")
 		must(t, err)
@@ -325,6 +328,39 @@ func TestWritersWaitForAClear(t *testing.T) {
 			t.Errorf("beside a write that does not end: %v after %s, %s of it a clear's", err, waited, took)
 		}
 	})
+}
+
+// The files are said to be empty of old text only once the database's file
+// ends where the database does: past it, as on Windows, where a mapped file
+// cannot be made smaller, lies what was there before.
+func TestLogEmptyButFileLonger(t *testing.T) {
+	t.Run(string(store.SQLite), func(t *testing.T) {
+		st := scrap(t, 200, func(int) string { return "plain" })
+		if empty, err := st.Clear(ctx, false, nothing); err != nil || !empty {
+			t.Fatalf("the clear: %v, %v", empty, err)
+		}
+		fi, err := os.Stat(st.DSN())
+		must(t, err)
+		must(t, os.Truncate(st.DSN(), fi.Size()+4096))
+		if empty, err := st.EmptyLog(ctx); err != nil || empty {
+			t.Errorf("with a page past the database's end: %v, %v, want false", empty, err)
+		}
+		if empty, err := st.Clear(ctx, false, nothing); err != nil || !empty {
+			t.Errorf("once the file is cut to the database: %v, %v", empty, err)
+		}
+	})
+}
+
+// A save that waits for the longest clear there is beside people, and then
+// for all of its lock budget, still has two seconds of the write time-out.
+// One stopped at its hold was seen to go on for up to 3 ms for each MB.
+func TestLongestClearLeavesASaveTime(t *testing.T) {
+	cfg, l := config.Default(), store.DefaultClearLimits()
+	goesOn := time.Duration(l.Live>>20) * 3 * time.Millisecond
+	waits := l.Hold + goesOn + store.LogHoldFirst + cfg.LockTimeout
+	if left := cfg.WriteTimeout - waits; left < 2*time.Second {
+		t.Errorf("a save may wait %s, which leaves %s of its %s", waits, left, cfg.WriteTimeout)
+	}
 }
 
 // Reads through the memory map go on beside clears that make the file

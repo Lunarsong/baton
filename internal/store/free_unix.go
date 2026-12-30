@@ -12,3 +12,10 @@ func volumeFree(dir string) (int64, error) {
 	}
 	return int64(st.Bavail) * int64(st.Bsize), nil
 }
+
+// oneVolume says whether two folders lie on one volume, whose free space
+// they share.
+func oneVolume(a, b string) bool {
+	var x, y unix.Stat_t
+	return unix.Stat(a, &x) == nil && unix.Stat(b, &y) == nil && x.Dev == y.Dev
+}

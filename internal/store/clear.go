@@ -38,13 +38,14 @@ type ClearLimits struct {
 	Free func(dir string) (int64, error)
 }
 
-// On a Mac beside other work, a clear of 508 MB took 2 to 3 s; the slowest of
-// any size took 14 ms for each MB, which is 7 s for 512 MiB. One that met its
-// hold went on for up to 3 ms for each MB. So at worst a save waits the hold,
-// those 2 s, 1 s for the log and its lock budget of 5 s, which leaves little
-// of the write time-out of 15 s.
+// On a Mac beside other work, a clear of 508 MB took 2.4 s at most. The
+// slowest of any size, of 3 GB, took 14 ms for each MB: at that pace a file
+// over about 350 MB meets its hold. One that met it went on for up to 3 ms
+// for each MB, 1.5 s for 512 MiB. So at worst a save waits the hold of 5 s,
+// those 1.5 s, 1 s for the log and its lock budget of 5 s: 12.5 s, which
+// leaves 2.5 s of the write time-out of 15 s.
 func defaultClearLimits() ClearLimits {
-	return ClearLimits{Live: 512 << 20, Hold: 7 * time.Second, Free: freeBytes}
+	return ClearLimits{Live: 512 << 20, Hold: 5 * time.Second, Free: freeBytes}
 }
 
 // SetClearLimits gives a test's store limits of its own; a zero field keeps
@@ -185,7 +186,8 @@ type ClearState struct {
 	// PostgreSQL.
 	Size int64
 	// Needs is the free space that a clear takes for a time, by folder, and
-	// Short the first of it that is not there.
+	// Short the first of it that is not there; where both folders are on one
+	// disk, Short asks the first for the sum.
 	Needs []Space
 	Short *SpaceError
 	// ByHand says that it waits for somebody to stop the server and run
@@ -214,8 +216,15 @@ func (s *Store) ClearState(ctx context.Context, q Queryer) (ClearState, error) {
 		if n.Free, err = s.clear.Free(n.Dir); err != nil {
 			return c, fmt.Errorf("clear: free space in %s: %w", n.Dir, err)
 		}
-		if n.Free < n.Need && c.Short == nil {
-			c.Short = &SpaceError{*n}
+	}
+	// One disk has to hold both.
+	data := c.Needs[0]
+	if oneVolume(data.Dir, c.Needs[1].Dir) {
+		data.Need += c.Needs[1].Need
+	}
+	for _, n := range []Space{c.Needs[1], data} {
+		if n.Free < n.Need {
+			c.Short = &SpaceError{n}
 		}
 	}
 	return c, nil
@@ -311,6 +320,18 @@ func (s *Store) EmptyLog(ctx context.Context) (empty bool, err error) {
 	return s.emptyLog(ctx, logHoldAgain)
 }
 
+// fileCut says whether the database's file ends where the database does. On
+// Windows a file that a reader maps cannot be made smaller, and what lies
+// past the database's end is from before the clear.
+func (s *Store) fileCut(ctx context.Context, q Queryer) (bool, error) {
+	size, err := fileSize(ctx, q)
+	if err != nil {
+		return false, fmt.Errorf("clear: %w", err)
+	}
+	fi, err := os.Stat(s.dsn)
+	return err == nil && fi.Size() <= size, err
+}
+
 // emptyLog moves the log into the database file and cuts it to nothing, with
 // the writer held. SQLite does so only at a moment when no reader is in the
 // log. With no writer, those that begin once the log is in the file read the
@@ -334,7 +355,7 @@ func (s *Store) emptyLog(ctx context.Context, hold time.Duration) (bool, error) 
 		if err := db.QueryRowContext(ctx, "PRAGMA wal_checkpoint(TRUNCATE)").Scan(&busy, &inLog, &moved); err != nil && !IsBusy(err) {
 			return false, fmt.Errorf("clear: the log: %w", err)
 		} else if err == nil && busy == 0 {
-			return true, nil
+			return s.fileCut(ctx, db)
 		}
 		if !time.Now().Before(end) {
 			return false, nil
