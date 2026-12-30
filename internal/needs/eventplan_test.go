@@ -402,7 +402,7 @@ func TestAgentReadsByIndex(t *testing.T) {
 			switch {
 			case strings.Contains(s, "e.author_id = ? AND e.state <> ?"):
 				of = "asker"
-			case strings.Contains(s, "v.actor_session_id = e.author_session_id"):
+			case strings.Contains(s, "v.actor_session_id IN (e.author_session_id, ?)"):
 				of = "session's own mark"
 			case strings.Contains(s, "FROM entry n") && strings.Contains(s, "n.author_id = c.actor_id"):
 				of = "lost"

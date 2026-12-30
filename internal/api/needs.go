@@ -123,7 +123,8 @@ type Party struct {
 	Acting map[int64]string `json:"-"`
 	// Session is, for an agent read as its session, that session: a
 	// question it asked, answered by another session of its agent, is told
-	// to it alone. Empty for a person, and when no session is read.
+	// to it, and to the others once it is gone (entry.ToldSession). Empty
+	// for a person, and when no session is read.
 	Session string `json:"-"`
 }
 

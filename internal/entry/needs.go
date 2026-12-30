@@ -357,9 +357,9 @@ type askedQuestion struct {
 // Asked lists the questions actor p asked here (You asked, D66 B; R241):
 // each open one, and each answered by someone else since since, with its
 // answer, unless the asker wrote on its ticket after the answer, which
-// acts on it as a reply. To the session of an agent that asked (p.Session)
-// another session of the agent is someone else when the question names no
-// one (otherSession), and to no other of its sessions. A row's State is open or answered. An open
+// acts on it as a reply. To a session of an agent (p.Session) another
+// session of the agent is someone else when the question names no one and
+// ToldSession has it told. A row's State is open or answered. An open
 // row's answer is its newest reply by someone else (replyOf, R306),
 // which its asker may mark as the answer. Whether the asker accepted an
 // answer, or set a reply aside, is its question read marker, which
@@ -402,14 +402,15 @@ func Asked(ctx context.Context, q store.Queryer, p api.Party, since int64) ([]ap
 // askedIn reads actor's questions in the workspaces, in openIn's order and
 // in one statement as it does: the open ones, and those someone else
 // answered since since, for session, one of actor's, another session of
-// actor too when session asked. closed_by is the same for both, so its own
-// answer is told by the event of its marking, the only way a session
-// answers what it asked.
+// actor too (ToldSession). closed_by is the same for both, so an answer
+// that session or the one that asked marked itself is told by the event of
+// its marking.
 func askedIn(ctx context.Context, q store.Queryer, spaces []int64, actor, session string, since int64) ([]askedQuestion, error) {
 	if len(spaces) == 0 {
 		return nil, nil
 	}
-	args := []any{api.LabelQuestion, actor, api.EntryOpen, api.EntryAnswered, since, session}
+	now, _ := core.NowOf(ctx)
+	args := []any{api.LabelQuestion, actor, api.EntryOpen, api.EntryAnswered, since, session, session, session, now, session}
 	for _, ws := range spaces {
 		args = append(args, ws)
 	}
@@ -427,8 +428,8 @@ func askedIn(ctx context.Context, q store.Queryer, spaces []int64, actor, sessio
 		LEFT JOIN actor a ON a.id = e.author_id
 		WHERE e.type = '`+api.EntryQuestion+`' AND e.author_id = ?
 		AND (e.state = ? OR e.state = ? AND e.closed_at >= ? AND (e.closed_by <> e.author_id
-			OR e.addressee IS NULL AND e.author_session_id = NULLIF(?, '') AND NOT EXISTS (SELECT 1 FROM event v WHERE v.workspace_id = e.workspace_id AND v.object_id = e.id
-				AND v.type || '' = '`+EventStateSet+`' AND v.at = e.closed_at AND v.actor_session_id = e.author_session_id)))
+			OR ? <> '' AND NOT EXISTS (SELECT 1 FROM event v WHERE v.workspace_id = e.workspace_id AND v.object_id = e.id
+				AND v.type || '' = '`+EventStateSet+`' AND v.at = e.closed_at AND v.actor_session_id IN (e.author_session_id, ?)) AND `+ToldSession("e")+`))
 		AND +e.workspace_id IN `+store.Marks(len(spaces))+` ORDER BY e.created_seq`, args...)
 	if err != nil {
 		return nil, err

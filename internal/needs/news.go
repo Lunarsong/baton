@@ -277,22 +277,24 @@ func (n *newsRead) mark(rows []api.OwedRow, checks ...[]api.CheckRow) {
 // ticket. A question's change of state is news when it is the one that
 // left it answered, with an entry already written. An answer by another
 // session of the caller's agent to a question that names no one is news to
-// the session that asked alone.
-const ownAudience = ` AND (e.type IN ('decision.answered', 'decision.defaulted', 'decision.superseded', 'decision.moot', 'decision.withdrawn', 'decision.reclassified', 'ratification.stood')
+// the session that asked, and once it is gone to the others
+// (entry.ToldSession).
+var ownAudience = ` AND (e.type IN ('decision.answered', 'decision.defaulted', 'decision.superseded', 'decision.moot', 'decision.withdrawn', 'decision.reclassified', 'ratification.stood')
 		AND EXISTS (SELECT 1 FROM decision d WHERE d.workspace_id = e.workspace_id AND d.id = e.object_id AND d.raised_by = ?)
 	OR e.type IN ('wait.satisfied', 'wait.closed', 'wait.cancelled')
 		AND EXISTS (SELECT 1 FROM wait w WHERE w.workspace_id = e.workspace_id AND w.id = e.object_id AND w.owed_to = ?)
 	OR e.type = 'entry.appended'
 		AND EXISTS (SELECT 1 FROM entry x JOIN entry y ON y.workspace_id = x.workspace_id AND y.id = x.target_entry_id
 			WHERE x.workspace_id = e.workspace_id AND x.id = e.object_id AND x.type = 'answer' AND y.type = 'question' AND y.author_id = ?
-				AND (e.actor_id <> y.author_id OR y.author_session_id = ? AND y.addressee IS NULL))
+				AND (e.actor_id <> y.author_id OR e.actor_session_id <> y.author_session_id AND ` + entry.ToldSession("y") + `))
 	OR e.type = 'entry.state_set'
 		AND EXISTS (SELECT 1 FROM entry x WHERE x.workspace_id = e.workspace_id AND x.id = e.object_id AND x.type = 'question' AND x.author_id = ?
-			AND x.state = 'answered' AND x.closed_at = e.at AND (e.actor_id <> x.author_id OR x.author_session_id = ? AND x.addressee IS NULL)))`
+			AND x.state = 'answered' AND x.closed_at = e.at AND (e.actor_id <> x.author_id OR ` + entry.ToldSession("x") + `)))`
 
 // anyAudience is ownAudience with needs_news_own off.
 const anyAudience = ` AND e.type IN ('decision.answered', 'decision.defaulted', 'decision.superseded', 'decision.moot', 'decision.withdrawn', 'decision.reclassified', 'ratification.stood',
-	'wait.satisfied', 'wait.closed', 'wait.cancelled') AND ? <> '' AND ? <> '' AND ? <> '' AND CAST(? AS TEXT) IS NOT NULL AND ? <> '' AND CAST(? AS TEXT) IS NOT NULL`
+	'wait.satisfied', 'wait.closed', 'wait.cancelled') AND ? <> '' AND ? <> '' AND ? <> '' AND CAST(? AS TEXT) IS NOT NULL AND CAST(? AS BIGINT) >= 0 AND CAST(? AS TEXT) IS NOT NULL
+	AND ? <> '' AND CAST(? AS TEXT) IS NOT NULL AND CAST(? AS BIGINT) >= 0 AND CAST(? AS TEXT) IS NOT NULL`
 
 // newsQuery reads a workspace's news: the time and the hash of the event at
 // the cursor;
@@ -348,8 +350,9 @@ func (s *newsSpace) read(ctx context.Context, q store.Queryer, a *core.Actor, li
 		audience = anyAudience
 	}
 	session := agentSession(a)
+	now, _ := core.NowOf(ctx)
 	rows, err := q.QueryContext(ctx, newsQuery(audience), s.id, s.from.Seq, s.id, s.from.Seq,
-		s.id, core.AudienceActor+a.ID, s.from.Seq, s.head, a.ID, session, a.ID, a.ID, a.ID, session, a.ID, session,
+		s.id, core.AudienceActor+a.ID, s.from.Seq, s.head, a.ID, session, a.ID, a.ID, a.ID, session, now, session, a.ID, session, now, session,
 		s.id, s.from.Seq, s.head, a.ID, a.ID, s.head, limit)
 	if err != nil {
 		return false, fmt.Errorf("news of %s: %w", s.key, err)

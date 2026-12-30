@@ -151,15 +151,103 @@ func TestSiblingAnswerInYouAsked(t *testing.T) {
 		const pw = "a-new-password-for-pat"
 		again := w.SignedIn(w.Anonymous().WithToken(apitest.LinkToken(reset.ResetLink)).Call("password.link_accept", nil,
 			body{"password": pw}).WantSuccess(t), "pat", pw)
-		var here string
+		var signIn string
 		again.Call("entry.append", apitest.P{"key": tk}, body{"idempotency_key": w.key("n"), "type": "note", "body": "Here again."}).WantStatus(t, http.StatusCreated)
-		if err := w.Store().R.QueryRowContext(t.Context(), "SELECT author_session_id FROM entry WHERE body = 'Here again.'").Scan(&here); err != nil {
+		if err := w.Store().R.QueryRowContext(t.Context(), "SELECT author_session_id FROM entry WHERE body = 'Here again.'").Scan(&signIn); err != nil {
 			t.Fatal(err)
 		}
-		w.exec("UPDATE entry SET author_session_id = ? WHERE id = ?", here, q.Entry.ID)
-		if here == "" {
+		w.exec("UPDATE entry SET author_session_id = ? WHERE id = ?", signIn, q.Entry.ID)
+		if signIn == "" {
 			t.Fatal("a person's entry names no sign-in")
 		}
 		wantTold(t, "a person signed in twice, of their own answer", news(t, again, start))
+		again.Call("entry.append", apitest.P{"key": tk}, body{"idempotency_key": w.key("q"), "type": "question", "body": "Which total?"}).
+			WantStatus(t, http.StatusCreated).JSON(t, &q)
+		start = here(t, w, apitest.PA)
+		mark(again, q, add(w.lead, "status", nil))
+		w.exec("UPDATE entry SET author_session_id = 's_ended' WHERE id = ?", q.Entry.ID)
+		if got := row(again, q); got != "" {
+			t.Errorf("You asked of a person who asked in a sign-in that ended, and marked the answer in another, has the question as %q", got)
+		}
+		wantTold(t, "a person of what they marked in another sign-in", news(t, again, start))
+	})
+}
+
+// TestSiblingAnswerOnceTheAskerIsGone (BAT-319): once the session that asked
+// a question that names no one has ended, or its time is up, the agent's
+// other sessions are told in its place that another answered it, one that
+// starts later too, each until it writes on the ticket itself. The one that
+// answered, by an answer, a mark or the entry another marked, never is, and
+// nobody is of what the session that asked did itself.
+func TestSiblingAnswerOnceTheAskerIsGone(t *testing.T) {
+	testenv.ForEach(t, func(t *testing.T, eng store.Engine) {
+		for _, gone := range []string{"ended", "expired"} {
+			w := newWorld(t, eng)
+			asker := w.impl.SecondSession(t, "implementer")
+			tk := w.ticket(apitest.PA, "Totals on the receipt")
+			add := func(by *apitest.Client, typ string, fields body) (out api.EntryAppendOut) {
+				b := body{"idempotency_key": w.key("w"), "type": typ, "body": "The one with tax."}
+				if fields != nil {
+					b["fields"] = fields
+				}
+				by.Call("entry.append", apitest.P{"key": tk}, b).WantStatus(t, http.StatusCreated).JSON(t, &out)
+				return out
+			}
+			mark := func(by *apitest.Client, q api.EntryAppendOut, answer string) {
+				by.Call("entry.set_state", apitest.P{"key": tk, "id": q.Entry.ID}, body{"idempotency_key": w.key("m"), "expected_version": q.Entry.Version,
+					"state": api.EntryAnswered, "answer": answer}).WantStatus(t, http.StatusOK)
+			}
+			two, three := w.impl, w.impl.SecondSession(t, "implementer")
+			start := here(t, w, apitest.PA)
+			byAnswer, byMark, byThird, byItself := add(asker, "question", nil), add(asker, "question", nil), add(asker, "question", nil), add(asker, "question", nil)
+			named := add(asker, "question", body{"addressee": apitest.LeadHandle})
+			said := add(w.lead, "status", nil)
+			add(asker, "answer", body{"target": byItself.Entry.ID})
+			add(two, "answer", body{"target": byAnswer.Entry.ID})
+			mark(two, byMark, said.Entry.ID)
+			mark(two, byThird, add(three, "status", nil).Entry.ID)
+			mark(asker, byItself, said.Entry.ID)
+			mark(two, named, add(w.lead, "status", nil).Entry.ID)
+			rows := func(c *apitest.Client) (n int) {
+				for _, s := range needs(t, c, nil).Sections {
+					for _, r := range s.Asked {
+						if r.State != api.EntryAnswered {
+							continue
+						}
+						if n++; r.Object != byAnswer.Entry.ID && r.Object != byMark.Entry.ID && r.Object != byThird.Entry.ID {
+							t.Errorf("%s: You asked of another session has %+v", gone, r)
+						}
+					}
+				}
+				return n
+			}
+			want := func(what string, c *apitest.Client, n int) {
+				t.Helper()
+				if got := rows(c); got != n {
+					t.Errorf("%s: You asked of %s has %d answered questions, want %d", gone, what, got, n)
+				}
+				var told []string
+				for range n {
+					told = append(told, "question_answered "+tk)
+				}
+				wantTold(t, gone+": "+what, news(t, c, start), told...)
+			}
+			want("the session that answered, while the one that asked lives", two, 0)
+			want("a third session, while the one that asked lives", three, 0)
+			want("the session that asked", asker, 3)
+			if gone == "ended" {
+				asker.Call("session.end", apitest.P{"id": asker.SessionID}, body{}).WantStatus(t, http.StatusOK)
+			} else {
+				w.exec("UPDATE session SET expires_at = ? WHERE id = ?", w.Clock.NowMs(), asker.SessionID)
+			}
+			want("the session that answered", two, 0)
+			want("a third session, whose entry answered one of the three", three, 2)
+			want("a session that starts later", w.impl.SecondSession(t, "implementer"), 3)
+			w.Clock.Advance(time.Minute)
+			add(three, "note", nil)
+			if n := rows(three); n != 0 {
+				t.Errorf("%s: You asked of a third session has %d answered questions once it wrote on the ticket", gone, n)
+			}
+		}
 	})
 }
