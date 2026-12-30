@@ -145,6 +145,14 @@ it('Enter before the rows of these words are there waits for them; the arrows ch
   expect(place).toBe('/t/PA-2')
 })
 
+it('a row whose title has the words says what its ticket is for', async () => {
+  await show()
+  await type('export')
+  await pass(200)
+  await answer(0, { rows: [row('PA-1', { goal: 'Each export opens.' }), row('PA-2')] })
+  expect(rows()).toEqual([expect.stringMatching(/Goal: Each export opens\.$/), expect.not.stringContaining('Goal')])
+})
+
 it('opens a row in a new tab with Mod+Enter and stays, and Escape closes with the words kept', async () => {
   const opened = vi.spyOn(window, 'open').mockReturnValue(null)
   const heard = vi.fn()
