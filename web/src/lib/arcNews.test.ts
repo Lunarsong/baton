@@ -64,6 +64,8 @@ describe('what is new since the reader looked (BAT-82)', () => {
     expect(news({ events: [paused(at(9), 'rae'), back(at(12, 9))] })).toEqual(['back since 09:00'])
     expect(news({ events: [paused(at(9)), back(at(10)), focus(at(11), 'now #1 to next #1')] })).toEqual(['paused by lead, and back since Thu\u00a009:00'])
     expect(news({ events: [focus(at(9), 'next #1 to now #1')] })).toEqual(['moved to Now by lead'])
+    // The reader brought it back; where somebody moved it after that is news to them.
+    expect(news({ events: [paused(at(9)), back(at(10), 'rae'), focus(at(11), 'now #1 to next #1')] })).toEqual(['moved to Next by lead'])
   })
 
   it('puts a project that was finished, dropped or sent back first, and says only its last move', () => {

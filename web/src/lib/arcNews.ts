@@ -57,7 +57,7 @@ export function arcNews({ me, since, turns, cut, kids, entries, more, writer = (
   const places = move?.kind === 'end' ? [] : fresh.filter((t) => t.kind === 'paused' || t.kind === 'back' || t.kind === 'placed')
   const place = places.at(-1)
   const back = place?.kind === 'paused' ? undefined : places.findLast((t) => t.kind === 'back')
-  if (back) {
+  if (back && (back.by !== me || back === place)) {
     const pause = places.slice(0, places.indexOf(back)).findLast((t) => t.kind === 'paused')
     if (back.by !== me) parts.push(pause && pause.by !== me ? `${byWhom('paused', pause.by)}, and back since ${dayClock(back.at, now)}` : `back since ${dayClock(back.at, now)}`)
   } else if (place && place.by !== me) parts.push(byWhom(place.short!, place.by))
