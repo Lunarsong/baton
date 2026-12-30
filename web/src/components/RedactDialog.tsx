@@ -358,7 +358,7 @@ export function RedactDialog({ ws, targets: first, subject, about, onClose, onDo
             <TextField label="Why" value={reason} onChange={(e) => setReason(e.target.value)} maxLength={200} hint={`In place of the words: ${marker}`} data-testid="redact-reason" />
             <div className={s.reach}>
               <p data-testid="redact-old-text">{oldTextBefore(plan.old_text.state, !!me.person.operator)}</p>
-              <p>Baton can’t reach a backup taken before now, anyone who has already read it, or a browser’s own copy of a file it showed.</p>
+              <p>Baton can’t reach anyone who has already read it, or a browser’s own copy of a file it showed.</p>
             </div>
             <TextField label={`Type ${CONFIRM_WORD} to confirm`} value={typed} onChange={(e) => setTyped(e.target.value)} autoComplete="off" spellCheck={false} data-testid="redact-confirm" />
           </div>

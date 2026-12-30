@@ -22,6 +22,7 @@ vi.mock('../session', () => {
 type Figures = components['schemas']['DatabaseFigures']
 let database: Figures
 let reads = 0
+let stopped = false
 let host: HTMLElement
 let root: ReturnType<typeof createRoot>
 
@@ -29,10 +30,12 @@ beforeEach(() => {
   vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] })
   clearCache()
   reads = 0
+  stopped = false
   // The page's other reads never answer: this is about the one.
   vi.spyOn(api, 'GET').mockImplementation(((path: string) => {
     if (path !== '/v1/admin/storage') return new Promise(() => {})
     reads++
+    if (stopped) return Promise.reject(new TypeError('Failed to fetch'))
     const store = { kind: 'disk', free_bytes: 182e9, min_free_bytes: 5e9, stored_bytes: 0 }
     return Promise.resolve({ data: { store, database, workspaces: [], total: 0 }, response: new Response(null, { status: 200 }) })
   }) as never)
@@ -104,6 +107,20 @@ describe('Server admin on the old text of redactions', () => {
       'Clearing it needs 636 MB free on the disk that holds /srv/baton, 636 MB more than there is. Make room, and Baton clears it on its own about a minute later.',
     ])
     expect(command()).toBeUndefined()
+  })
+
+  it('keeps the command in sight while the server is stopped to run it, and says when none is left once it is back', async () => {
+    await draw({ old_text: 'by_hand', size_bytes: 700e6, not_cleared: 1, command: 'baton redaction clear --data /srv/baton' })
+    stopped = true
+    const before = reads
+    await act(async () => void (await vi.advanceTimersByTimeAsync(30_000)))
+    expect(reads).toBeGreaterThan(before)
+    expect(command()).toBe('baton redaction clear --data /srv/baton')
+    stopped = false
+    database = { old_text: 'by_hand', size_bytes: 690e6, not_cleared: 0 }
+    await act(async () => void (await vi.advanceTimersByTimeAsync(15_000)))
+    expect(notice()).toBeNull()
+    expect(line()).toContain('no redacted text left')
   })
 
   it('reads again while some wait, so that it says when none is left, and then no more', async () => {

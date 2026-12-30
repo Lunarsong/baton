@@ -332,6 +332,8 @@ describe('RedactDialog, where the old text may still be (BAT-32)', () => {
       host.remove()
     })
     expect(document.querySelector('[data-testid="redact-old-text"]')?.textContent).toBe(before)
+    // Copies are said once, after, where something can be done about them.
+    expect(document.querySelector('[data-testid="redact-dialog"]')!.textContent).not.toContain('backup')
     // A link here would leave a half-filled form.
     expect(document.querySelector('[data-testid="redact-dialog"] a')).toBeNull()
     type(document.querySelector<HTMLInputElement>('[data-testid="redact-reason"]')!, 'a key')
