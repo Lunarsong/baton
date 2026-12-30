@@ -96,6 +96,6 @@ describe('single-key shortcuts turned off (ui_shortcuts_off)', () => {
 describe('the shortcuts help with single keys off', () => {
   it('lists only Esc, Tab, Enter and the chords with Cmd or Ctrl', () => {
     const left = keyMap.filter((k) => worksWithSingleKeysOff(k.keys)).map((k) => `${k.where}: ${k.keys.join(' ')}`)
-    expect(left).toEqual(['Anywhere: Esc', 'On the board: Enter', 'On a ticket: Mod+Enter', 'On a decision card: Tab', 'On a decision card: Mod+Enter'])
+    expect(left).toEqual(['Anywhere: Mod+K', 'Anywhere: Esc', 'On the board: Enter', 'On a ticket: Mod+Enter', 'On a decision card: Tab', 'On a decision card: Mod+Enter'])
   })
 })
