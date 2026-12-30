@@ -84,7 +84,8 @@ export function WholeTextPage() {
     testid: 'doc-whole-page',
     crumbs: [{ label: wsLabel, to: `/w/${ws}/board` }, { label: 'Docs', to: `/w/${ws}/docs` }, ...(key ? [{ label: title, to: `/w/${ws}/docs/${key}` }, { label: 'Edit' }] : [{ label: 'New document' }])],
   }
-  if (key && doc.error) return <Page {...head}><ErrorState error={doc.error} what="the document" onRetry={() => void doc.reload()} /></Page>
+  // Refused as it is read again, as after a redaction, the editor stays with what was typed: a save reads it again first.
+  if (key && doc.error && !doc.data) return <Page {...head}><ErrorState error={doc.error} what="the document" onRetry={() => void doc.reload()} /></Page>
   if (key && !doc.data) return <Page {...head}><Skeleton what="the document" kind="rows" rows={6} /></Page>
   return (
     <Page {...head}>
