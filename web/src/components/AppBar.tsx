@@ -126,8 +126,10 @@ function fits(bar: HTMLElement, cut: boolean): boolean {
  * arrow are whole and its name shows, never hidden. Below 1,100 the bar's
  * media rule folds it; where the switcher's tile and arrow would then not
  * fit, as on a phone 320 wide or beside a long key, the Dashboard's word
- * gives way to its mark and count ("short"), its name still said, and only
- * then may the tile's key be cut short (WorkspaceSwitcher.module.css).
+ * gives way to its mark and count and the gaps between the controls close
+ * ("short"); then Search goes into Menu, as its first row (data-search
+ * "menu"); and only then does the tile's key take two lines ("lines",
+ * WorkspaceSwitcher.module.css). Nothing in the bar is ever cut there.
  * onFold hears each measure that leaves the nav behind Menu.
  */
 function useFit(bar: RefObject<HTMLElement | null>, onFold: () => void) {
@@ -144,7 +146,10 @@ function useFit(bar: RefObject<HTMLElement | null>, onFold: () => void) {
         delete el.dataset.fit
         delete el.dataset.search
         const sw = el.querySelector('[data-testid="workspace-switcher-name"]')?.closest('button')
-        if (sw && sw.scrollWidth > sw.clientWidth) el.dataset.fit = 'short'
+        const over = () => !!sw && sw.scrollWidth > sw.clientWidth
+        if (over()) el.dataset.fit = 'short'
+        if (over()) el.dataset.search = 'menu'
+        if (over()) el.dataset.fit = 'lines'
         fold.current()
         return
       }
@@ -522,6 +527,20 @@ export function AppBar({ ws, arcPage, archived, onHelp, onSearch }: { ws: string
         </button>
         {open && (
           <nav id="appbar-nav" className={s.navmenu} aria-label="Main">
+            {/* Shown where the bar has no room for Search's magnifier. */}
+            {onSearch && (
+              <button
+                type="button"
+                className={cx(s.navmenuItem, s.navmenuSearch)}
+                onClick={() => {
+                  setOpen(false)
+                  onSearch()
+                }}
+                data-testid="menu-search"
+              >
+                Search
+              </button>
+            )}
             {here && (
               <Link to={arcsBase} className={cx(s.navmenuItem, inArcs && s.active)} aria-current={inArcs ? 'page' : undefined}>
                 Projects

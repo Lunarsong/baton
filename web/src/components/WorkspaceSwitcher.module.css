@@ -157,17 +157,18 @@
     padding: 0 var(--space-2);
   }
 
-  /* The key is all the phone's switcher shows: whole until the Dashboard's
-     word has given way (AppBar.tsx's useFit), then cut short with an
-     ellipsis where that is not enough. The button's name and its list say
-     it whole. */
-  [data-fit='short'] .button > [data-ws] {
+  /* The key is all the phone's switcher shows, so it is never cut: where
+     the bar has given it all the room there is (AppBar.tsx's useFit), a
+     long key takes two lines. */
+  [data-fit='lines'] .button > [data-ws] {
     display: block;
     flex: 0 1 auto;
-    overflow: hidden;
-    line-height: 24px;
+    height: 28px;
+    padding-block: 2px;
+    line-height: 12px;
     text-align: center;
-    text-overflow: ellipsis;
+    overflow-wrap: anywhere;
+    white-space: normal;
   }
 
   .name {

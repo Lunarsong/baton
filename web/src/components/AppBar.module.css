@@ -431,6 +431,11 @@
   color: var(--text);
 }
 
+.bar:not([data-search='menu']) .navmenuSearch,
+.bar[data-search='menu'] .search {
+  display: none;
+}
+
 .navmenuItem > kbd {
   margin-left: auto;
 }
@@ -581,7 +586,7 @@
   }
 }
 
-.bar[data-fit='short'] .needsWord {
+.bar:is([data-fit='short'], [data-fit='lines']) .needsWord {
   display: none;
 }
 
@@ -597,6 +602,11 @@
 @media (max-width: 699px) {
   .bar {
     padding: 0 var(--space-2) 0 10px;
+  }
+
+  /* The controls, 44 pixels each, stand side by side before one gives way. */
+  .bar:is([data-fit='short'], [data-fit='lines']) {
+    gap: 0;
   }
 
   .navmenu {

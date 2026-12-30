@@ -38,8 +38,11 @@ export function ShellLoading() {
   )
 }
 
-/** The bar's Search button, where the focus goes back to when the page itself had it. */
-const searchButton = () => document.querySelector<HTMLElement>('[data-testid="bar-search"]')
+/** The bar's Search button, or Menu where Search is a row of it: where the focus goes back to when the page itself had it. */
+const searchButton = () => {
+  const button = document.querySelector<HTMLElement>('[data-testid="bar-search"]')
+  return button?.getClientRects().length ? button : document.querySelector<HTMLElement>('[aria-controls="appbar-nav"]')
+}
 
 /**
  * Every signed-in page: the app bar, the page, and the app's own keys (?
