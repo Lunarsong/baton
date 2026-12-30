@@ -260,6 +260,7 @@ func TestRedactionDuringAKeptLog(t *testing.T) {
 // clear_hold.
 func TestOldTextStates(t *testing.T) {
 	testenv.ForEach(t, func(t *testing.T, engine store.Engine) {
+		t.Setenv("SQLITE_TMPDIR", t.TempDir()) // on the database's disk
 		var log bytes.Buffer
 		w := apitest.New(t, engine, apitest.WithLog(&log))
 		st, lead := w.Store(), w.Lead()

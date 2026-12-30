@@ -181,6 +181,7 @@ func TestClearWaitsForAReader(t *testing.T) {
 // and what is missing, and nothing has changed. Guard clear_room.
 func TestClearNeedsRoom(t *testing.T) {
 	t.Run(string(store.SQLite), func(t *testing.T) {
+		t.Setenv("SQLITE_TMPDIR", t.TempDir()) // on the database's disk, wherever the host keeps its own
 		st := scrap(t, 200, func(int) string { return "Quillfeather" })
 		_, err := st.W.ExecContext(ctx, "DELETE FROM scrap WHERE id > 3")
 		must(t, err)
@@ -189,7 +190,7 @@ func TestClearNeedsRoom(t *testing.T) {
 		if is.Size == 0 || is.Short != nil || is.ByHand || len(is.Needs) != 2 || is.Needs[0].Dir != filepath.Dir(st.DSN()) || is.Needs[0].Need != 2*is.Size || is.Needs[1].Need != is.Size {
 			t.Fatalf("with room for it: %+v", is)
 		}
-		// The test's folders lie on one disk, which has to hold both.
+		// One disk has to hold both.
 		disk := is.Needs[0]
 		disk.Need += is.Needs[1].Need
 		for i, n := range []store.Space{disk, is.Needs[1]} {

@@ -187,7 +187,7 @@ type ClearState struct {
 	Size int64
 	// Needs is the free space that a clear takes for a time, by folder, and
 	// Short the first of it that is not there; where both folders are on one
-	// disk, the first needs the sum.
+	// disk, Short asks the first for the sum.
 	Needs []Space
 	Short *SpaceError
 	// ByHand says that it waits for somebody to stop the server and run
