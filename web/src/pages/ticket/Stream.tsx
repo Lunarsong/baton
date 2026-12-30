@@ -198,10 +198,19 @@ export function Stream(p: StreamProps) {
   knownRef.current = known
   const membersRef = useRef(p.members)
   membersRef.current = p.members
+  // The moves come after the entries, and by themselves: they are drawn once it is remembered where the reader is, at an
+  // entry a link opened, in the composer, or at what is in view.
+  const [told, setTold] = useState<ReadonlySet<string>>(() => new Set())
+  const moveIds = (p.moves ?? []).map((m) => m.id).join()
   useLayoutEffect(() => {
     place.current?.()
     place.current = undefined
-  }, [rows])
+  }, [rows, told])
+  useLayoutEffect(() => {
+    const box = list.current
+    place.current = box?.contains(document.activeElement) ? rememberFocus(box) : rememberPlace(box?.children ?? [])
+    setTold(new Set(moveIds ? moveIds.split(',') : []))
+  }, [moveIds])
 
   const load = useCallback(
     async (f: EntryFilters, after?: string) => {
@@ -313,7 +322,7 @@ export function Stream(p: StreamProps) {
   const on = filtersOn(filters)
   // The moves stand between the entries that are drawn: none under a filter, and none older than the entries still to load.
   const from = cursor ? Math.min(...rows.map((r) => r.created_at)) : 0
-  const moves = on || (loading && rows.length === 0) ? [] : (p.moves ?? []).filter((m) => m.at >= from)
+  const moves = on || (loading && rows.length === 0) ? [] : (p.moves ?? []).filter((m) => m.at >= from && told.has(m.id))
   const woven = weave(items, (it) => (it.kind === 'entry' ? it.row : it.rows[0]!).created_at, moves, (id) => open.has(id))
   /** The focusable items in order: an entry, a collapsed line, a run, a move, or a long run of moves' line. */
   const order = woven.flatMap((w) => {

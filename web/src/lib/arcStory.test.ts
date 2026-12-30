@@ -49,6 +49,10 @@ describe('a project’s turns (BAT-82)', () => {
       ['lead paused the project', 'lead brought the project back into Now', 'lead moved the project from Now to Next'])
   })
 
+  it('gives a place in the focus its own line when no version says that the approval gave it', () => {
+    expect(told([move('plan-review', 'building', at(4), 'lead'), focus(at(4, 9, 1), 'PA-7: later to now #1 (at least 1)')])).toEqual(['lead approved the plan', 'lead moved the project from Later to Now'])
+  })
+
   it('reads a version stored whole from the place the project had before', () => {
     const whole = (when: number, body: object) => ev('focus.changed', when, 'lead', { version: 2, body }, 'PA')
     expect(told([focus(at(5), 'PA-7: later to next #2'), whole(at(6), { next: [{ arc: 'PA-7' }] }), whole(at(7), { next: [{ arc: 'PA-70' }], paused: [{ arc: 'PA-7' }] }), whole(at(8), { now: [{ arc: 'PA-7' }] })])).toEqual(

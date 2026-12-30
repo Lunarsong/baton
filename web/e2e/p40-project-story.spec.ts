@@ -90,7 +90,7 @@ async function story(L: WebClient) {
   await at(1, '11:20')
   await close(kid('Pay part'))
   await at(0, '09:10')
-  await append(impl1.session, arc, { type: 'note', body: 'Part payment works with the bank’s new test cards. Refunds are next: they need the order’s payment record, which the last ticket added.' })
+  const newest = await append(impl1.session, arc, { type: 'note', body: 'Part payment works with the bank’s new test cards. Refunds are next: they need the order’s payment record, which the last ticket added.' })
   // A second project, planned, approved and paused, on which nobody wrote.
   await at(6, '10:00')
   const quiet = await newArc(L, 'Gift cards by post', { summary: { goal: 'A shopper orders a printed gift card and it arrives in two days.' } })
@@ -111,7 +111,7 @@ async function story(L: WebClient) {
   await changeFocus(L, (b) => ({ ...b, next: [], paused: [{ arc: quiet }] }))
   await new Promise((r) => setTimeout(r, 15))
   marks.push({ real: Date.now(), story: Date.now() })
-  return { arc, quiet, rae, told, from: marks[0]!.real }
+  return { arc, quiet, newest, rae, told, from: marks[0]!.real }
 }
 
 const rows = (page: Page) => page.getByTestId('stream-move')
@@ -185,6 +185,27 @@ test('a project’s Activity tells its moves between the notes, live, and asks f
   await expect(rows(page).last()).not.toContainText('Gift cards by mail stay.')
   await rows(page).last().getByRole('button', { name: 'Show all' }).click()
   await expect(rows(page).last()).toContainText('Gift cards by mail stay.”')
+})
+
+test('a link to an entry of a project stays on it when the moves come in above it later @webkit', async ({ leadPage: page, lead }) => {
+  test.setTimeout(120_000)
+  const { arc, newest } = await story(lead.web)
+  // A long history is read after the entries are drawn: hold it back.
+  await page.route('**/events?**', async (route) => {
+    const u = new URL(route.request().url())
+    if (u.searchParams.get('ticket') === arc && !Number(u.searchParams.get('wait'))) await new Promise((r) => setTimeout(r, 2500))
+    await route.continue().catch(() => undefined)
+  })
+  await page.goto(`/t/${arc}#entry-${newest}`)
+  const note = page.locator(`[data-item="${newest}"]`)
+  await expect(note).toBeInViewport({ ratio: 0.9 })
+  expect(await rows(page).count()).toBe(0)
+  const before = (await note.boundingBox())!.y
+  await expect(rows(page)).toHaveCount(TOLD.length)
+  await page.waitForTimeout(500)
+  await expect(note).toBeInViewport({ ratio: 0.9 })
+  expect(Math.abs((await note.boundingBox())!.y - before)).toBeLessThan(40)
+  await page.unrouteAll({ behavior: 'ignoreErrors' })
 })
 
 test('pictures of a project’s Activity', async ({ browser, baton, lead }) => {
