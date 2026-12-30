@@ -59,6 +59,8 @@ var (
 		"a question that waits on a coordinator is on no list of its while its session acts in another role")
 	guardUnnamedPerson = guard.Declare("unnamed_person",
 		"a question whose asker's responsible person may no longer write there waits on that person, so nobody has it")
+	guardOtherSession = guard.Declare("other_session",
+		"a question that names no one stays open when another session of the agent that asked it answers it, so it waits on the coordinators for good")
 	guardUnnamedMarked = guard.Declare("unnamed_marked",
 		"a question that names no one is marked answered by its asker alone, so whoever it waits on cannot take it off their list")
 	guardUnnamedAudience = guard.Declare("unnamed_audience",
@@ -430,9 +432,20 @@ func eachRow(ctx context.Context, q store.Queryer, query string, args []any, sca
 	return rows.Err()
 }
 
-// mayAnswerUnnamed says actor a may answer a question by author that names
-// no one, and so mark it answered: anyone but its asker, whoever it goes to.
-func mayAnswerUnnamed(a *core.Actor, author string) bool { return a.ID != author }
+// mayAnswerUnnamed says actor a may answer question q, which names no one,
+// and so mark it answered: anyone but its asker, whoever it goes to. Of an
+// agent the asker is the session that asked: another session of the agent
+// works beside it, as another program on the same computer does.
+func mayAnswerUnnamed(a *core.Actor, q *entry) bool {
+	return a.ID != q.AuthorID || otherSession(q, a.SessionID)
+}
+
+// otherSession says session, one of the agent that asked question q, is not
+// the one that asked it.
+func otherSession(q *entry, session string) bool {
+	return q.AuthorKind == core.KindAgent && q.Addressee == "" && session != "" && q.AuthorSession != "" && session != q.AuthorSession &&
+		!guardOtherSession.Off()
+}
 
 // coordinators are the handles of the coordinators x, which names no one,
 // goes to: its event's goes_to.

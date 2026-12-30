@@ -358,7 +358,7 @@ func (t *appendTarget) checkAddressee(c *core.Cmd, addr string) error {
 // answerCloses reports whether an answer from the command's actor closes
 // an open question (slice 2a plan, ruling 5): its addressee, a holder of
 // its role, a human for any_human, or, with no addressee, anyone but the
-// asker.
+// asker (mayAnswerUnnamed).
 func answerCloses(c *core.Cmd, q *entry, cfg *workflow.Config) (bool, error) {
 	a := c.Actor
 	if guardQuestionClose.Off() {
@@ -366,7 +366,7 @@ func answerCloses(c *core.Cmd, q *entry, cfg *workflow.Config) (bool, error) {
 	}
 	switch {
 	case q.Addressee == "":
-		return mayAnswerUnnamed(a, q.AuthorID), nil
+		return mayAnswerUnnamed(a, q), nil
 	case q.Addressee == "any_human":
 		return a.Kind == core.KindHuman || cfg != nil && !guardCoordQuestions.Off() && c.ActsForPeople(cfg, workflow.PowerQuestions), nil
 	case strings.HasPrefix(q.Addressee, "role:"):

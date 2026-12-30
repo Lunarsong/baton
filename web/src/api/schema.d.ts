@@ -8229,7 +8229,7 @@ export interface components {
         };
         EntrySetStateBody: {
             /**
-             * @description To answered: the entry that answered the question, any entry of the ticket written since it by anyone but its asker
+             * @description To answered: the entry that answered the question, any entry of the ticket written since it by anyone but its asker, and for an agent's question that names no one by another session of that agent
              * @example e_01JA6Z3E4M7Q8R2S5T6V7W8X9Y
              */
             answer?: string;

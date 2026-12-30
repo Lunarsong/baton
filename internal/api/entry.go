@@ -381,7 +381,7 @@ type EntrySetStateBody struct {
 	Resolution      *Resolution `json:"resolution,omitempty" doc:"To resolved: what resolved the finding"`
 	Reason          string      `json:"reason,omitempty" lint:"text" maxLength:"200" doc:"To declined: why; to withdrawn, optionally; at most 200 characters"`
 	SupersededBy    string      `json:"superseded_by,omitempty" lint:"identifier" pattern:"^e_[0-9A-HJKMNP-TV-Z]{26}$" doc:"To superseded: the newer entry of the ticket that supersedes it" example:"e_01JA6Z3E4M7Q8R2S5T6V7W8X9Y"`
-	Answer          string      `json:"answer,omitempty" lint:"identifier" pattern:"^e_[0-9A-HJKMNP-TV-Z]{26}$" doc:"To answered: the entry that answered the question, any entry of the ticket written since it by anyone but its asker" example:"e_01JA6Z3E4M7Q8R2S5T6V7W8X9Y"`
+	Answer          string      `json:"answer,omitempty" lint:"identifier" pattern:"^e_[0-9A-HJKMNP-TV-Z]{26}$" doc:"To answered: the entry that answered the question, any entry of the ticket written since it by anyone but its asker, and for an agent's question that names no one by another session of that agent" example:"e_01JA6Z3E4M7Q8R2S5T6V7W8X9Y"`
 }
 
 // EntrySetStateOut acknowledges the move (at most 200 bytes).

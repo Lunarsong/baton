@@ -290,6 +290,10 @@ fail sqlite unnamed_coordinator ./internal/entry TestUnnamedQuestionGoesTo
 fail postgres unnamed_coordinator ./internal/entry TestUnnamedQuestionGoesTo
 fail sqlite unnamed_reach ./internal/entry TestUnnamedQuestionGoesTo
 fail postgres unnamed_reach ./internal/entry TestUnnamedQuestionGoesTo
+fail sqlite other_session ./internal/entry TestQuestionAnsweredByAgentsOtherSession
+fail postgres other_session ./internal/entry TestQuestionAnsweredByAgentsOtherSession
+fail sqlite asker_self_answer ./internal/entry TestQuestionAnsweredByAgentsOtherSession
+fail postgres asker_self_answer ./internal/entry TestQuestionAnsweredByAgentsOtherSession
 fail sqlite unnamed_marked ./internal/entry TestUnnamedQuestionMarkedAnswered
 fail postgres unnamed_marked ./internal/entry TestUnnamedQuestionMarkedAnswered
 fail sqlite unnamed_audience ./internal/entry TestUnnamedQuestionTold
