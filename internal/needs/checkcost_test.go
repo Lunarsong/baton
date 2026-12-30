@@ -33,7 +33,9 @@ var checkReads = map[string]struct {
 		regexp.MustCompile(`SCAN (t|c|v|w|f|d|da|qn|s|m)\b`)},
 	"claim flags": {"COALESCE(lc.end_reason, '')", regexp.MustCompile(`SEARCH t USING INDEX ticket_state \(workspace_id=\? AND state=\?\)`), nil},
 	"stale":       {"SELECT t.id, t.number, t.state, a.handle, a.id FROM ticket", regexp.MustCompile(`(?s)SEARCH t USING INDEX ticket_state \(workspace_id=\? AND state=\?\).*SEARCH ta USING COVERING INDEX \w+ \(workspace_id=\? AND ticket_id=\? AND actor_id=\?\)`), nil},
-	"review":      {"FROM ticket_assignee x WHERE", regexp.MustCompile(`SEARCH t USING INDEX ticket_state \(workspace_id=\? AND state=\?\)`), nil},
+	// The person's workspace grants first, then each one's few events.
+	"workspaces made": {"FROM workspace_grant g CROSS JOIN event", regexp.MustCompile(`(?s)SEARCH g USING INDEX workspace_grant_giver \(giver=\?\).*SEARCH e USING INDEX event_object \(`), nil},
+	"review":          {"FROM ticket_assignee x WHERE", regexp.MustCompile(`SEARCH t USING INDEX ticket_state \(workspace_id=\? AND state=\?\)`), nil},
 }
 
 // TestCheckReadsWhatItShows: the reads of a person's Check and Review visit
