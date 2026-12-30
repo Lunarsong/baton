@@ -599,7 +599,7 @@ func specs() []registry.Spec {
 			Errors: []string{problem.CodeHumanOnlyDecision, problem.CodeInvalidReference, problem.CodeTicketClosed,
 				problem.CodeSupersessionConflict, problem.CodeSupersedesOrUnrelatedRequired, problem.CodeEvidenceRequired}},
 		{Name: "decision.record_own", Method: post, Path: "/v1/workspaces/{ws}/decisions/record-own",
-			Summary: "Record a decision the calling agent made without asking, of a kind agents may answer: it waits for a person to confirm or change it, holds nothing up, and stands after the kind's days; agents only",
+			Summary: "Record a decision the calling agent made without asking, of a kind agents may answer: it waits for a person to confirm or change it, holds nothing up, and stands after the kind's days unless the kind's ratification blocks; agents only",
 			Creds:   writeCred, Access: registry.Writer, Scope: registry.Decide, Stream: inWS, Key: registry.KeyAccepted, Status: 201,
 			In: DecisionRecordOwnIn{}, Out: DecisionRecordOut{},
 			Events: []string{"decision.recorded", "entry.appended"},

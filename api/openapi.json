@@ -7558,7 +7558,7 @@
             "type": "string"
           },
           "stands_at": {
-            "description": "When it stands if nobody confirms or changes it, UTC milliseconds; absent when it does not stand by itself and waits for a person: agents may no longer answer its kind, or the kind's ratification blocks",
+            "description": "When it stands if nobody confirms or changes it, UTC milliseconds; absent when it does not stand by itself and waits for a person: agents may no longer answer its kind, or the kind's ratification blocks, or did when it was recorded",
             "examples": [
               1791806400000
             ],
@@ -32179,12 +32179,12 @@
             }
           },
           {
-            "description": "With waiting_on: instead, the decisions agents made without asking and recorded, which they may confirm or change; each stands by itself, so waiting_on alone leaves them out",
+            "description": "With waiting_on: instead, the decisions agents made without asking and recorded, which they may confirm or change; no ticket waits on them, so waiting_on alone leaves them out",
             "explode": false,
             "in": "query",
             "name": "own_records",
             "schema": {
-              "description": "With waiting_on: instead, the decisions agents made without asking and recorded, which they may confirm or change; each stands by itself, so waiting_on alone leaves them out",
+              "description": "With waiting_on: instead, the decisions agents made without asking and recorded, which they may confirm or change; no ticket waits on them, so waiting_on alone leaves them out",
               "type": "boolean"
             }
           },
@@ -55009,7 +55009,7 @@
             "bearer": []
           }
         ],
-        "summary": "Record a decision the calling agent made without asking, of a kind agents may answer: it waits for a person to confirm or change it, holds nothing up, and stands after the kind's days; agents only",
+        "summary": "Record a decision the calling agent made without asking, of a kind agents may answer: it waits for a person to confirm or change it, holds nothing up, and stands after the kind's days unless the kind's ratification blocks; agents only",
         "tags": [
           "decision"
         ],

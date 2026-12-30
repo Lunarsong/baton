@@ -247,7 +247,7 @@ export type DecisionListQuery = {
   waiting_on?: string
   /** With waiting_on: what they may still answer that is asked of someone else (R406). */
   others?: boolean
-  /** With waiting_on: what agents decided without asking and recorded, each standing by itself (BAT-185). */
+  /** With waiting_on: what agents decided without asking and recorded, which no ticket waits on (BAT-185). */
   own_records?: boolean
   workspace?: string
   urgency?: 'low' | 'normal' | 'high' | 'urgent'

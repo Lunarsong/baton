@@ -667,7 +667,7 @@ type DecisionRecordOut struct {
 // decision.
 type DecisionOwnRecord struct {
 	Source   string `json:"source" doc:"Where it can be seen; cut at 100 characters" example:"pull request 47"`
-	StandsAt int64  `json:"stands_at,omitempty" doc:"When it stands if nobody confirms or changes it, UTC milliseconds; absent when it does not stand by itself and waits for a person: agents may no longer answer its kind, or the kind's ratification blocks" example:"1791806400000"`
+	StandsAt int64  `json:"stands_at,omitempty" doc:"When it stands if nobody confirms or changes it, UTC milliseconds; absent when it does not stand by itself and waits for a person: agents may no longer answer its kind, or the kind's ratification blocks, or did when it was recorded" example:"1791806400000"`
 	// MayChange is the caller's: who may confirm a record may not always
 	// change it.
 	MayChange bool `json:"may_change,omitempty" doc:"The caller may change it, with decision.answer's override, which takes its kind's authority; who confirms it is ratified_by, and may be someone without it"`
@@ -971,7 +971,7 @@ type DecisionListIn struct {
 	Others    bool   `query:"others" doc:"With waiting_on: instead, what they may still answer that is asked of someone else, never counted (the Dashboard's quiet line; R406)"`
 	// OwnRecords lists apart what agents recorded as their own: each stands
 	// by itself, so none is among what waits on a person (BAT-185).
-	OwnRecords bool   `query:"own_records" doc:"With waiting_on: instead, the decisions agents made without asking and recorded, which they may confirm or change; each stands by itself, so waiting_on alone leaves them out"`
+	OwnRecords bool   `query:"own_records" doc:"With waiting_on: instead, the decisions agents made without asking and recorded, which they may confirm or change; no ticket waits on them, so waiting_on alone leaves them out"`
 	Workspace  string `query:"workspace" pattern:"^[A-Z][A-Z0-9]{1,9}$" doc:"Only this workspace (project)" example:"PA"`
 	Urgency    string `query:"urgency" enum:"low,normal,high,urgent" doc:"Only this urgency"`
 	Kind       string `query:"kind" maxLength:"40" pattern:"^[A-Za-z0-9][A-Za-z0-9._-]{0,39}$" doc:"Only this kind" example:"technical"`

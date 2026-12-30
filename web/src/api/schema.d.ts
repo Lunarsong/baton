@@ -2039,7 +2039,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Record a decision the calling agent made without asking, of a kind agents may answer: it waits for a person to confirm or change it, holds nothing up, and stands after the kind's days; agents only */
+        /** Record a decision the calling agent made without asking, of a kind agents may answer: it waits for a person to confirm or change it, holds nothing up, and stands after the kind's days unless the kind's ratification blocks; agents only */
         post: operations["decision.record_own"];
         delete?: never;
         options?: never;
@@ -6204,7 +6204,7 @@ export interface components {
             source: string;
             /**
              * Format: int64
-             * @description When it stands if nobody confirms or changes it, UTC milliseconds; absent when it does not stand by itself and waits for a person: agents may no longer answer its kind, or the kind's ratification blocks
+             * @description When it stands if nobody confirms or changes it, UTC milliseconds; absent when it does not stand by itself and waits for a person: agents may no longer answer its kind, or the kind's ratification blocks, or did when it was recorded
              * @example 1791806400000
              */
             stands_at?: number;
@@ -17171,7 +17171,7 @@ export interface operations {
                 waiting_on?: string;
                 /** @description With waiting_on: instead, what they may still answer that is asked of someone else, never counted (the Dashboard's quiet line; R406) */
                 others?: boolean;
-                /** @description With waiting_on: instead, the decisions agents made without asking and recorded, which they may confirm or change; each stands by itself, so waiting_on alone leaves them out */
+                /** @description With waiting_on: instead, the decisions agents made without asking and recorded, which they may confirm or change; no ticket waits on them, so waiting_on alone leaves them out */
                 own_records?: boolean;
                 /** @description Only this workspace (project) */
                 workspace?: string;

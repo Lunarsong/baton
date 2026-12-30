@@ -17,11 +17,12 @@ import (
 // without asking. Four limits hold it. Its kind is one the workspace lets
 // agents answer, by the kind alone. It always waits for a person to
 // confirm or change it, whatever the kind's ratification says, holds
-// nothing up, and stands after the kind's days. It names where it can be
-// seen and the tickets it concerns. And it is the recording agent's, never
-// a person's: it replaces no decision, and names each one on its tickets
-// that a person answered, is asked, or was asked by the agent before it
-// withdrew the question, as one it is not about.
+// nothing up, and stands after the kind's days unless the kind's
+// ratification blocks. It names where it can be seen and the tickets it
+// concerns. And it is the recording agent's, never a person's: it replaces
+// no decision, and names each one on its tickets that a person answered, is
+// asked, or was asked by the agent before it withdrew the question, as one
+// it is not about.
 
 var (
 	guardOwnKind = guard.Declare("record_own_kind",
