@@ -140,9 +140,11 @@ type BlockingItem struct {
 // ItemsBlocking is what the item source gives besides ItemSource: the
 // items a no_open guard counts, open ones first, by position, at most
 // limit, so a blocked refusal names them (slice 2c plan, section 8, step
-// 8).
+// 8), those added or changed after event since alone; and how many open
+// ones were.
 type ItemsBlocking interface {
-	Blocking(ctx context.Context, q store.Queryer, ws int64, ticketID string, unverified bool, limit int) ([]BlockingItem, error)
+	Blocking(ctx context.Context, q store.Queryer, ws int64, ticketID string, since int64, unverified bool, limit int) ([]BlockingItem, error)
+	OpenSince(ctx context.Context, q store.Queryer, ws int64, ticketID string, since int64) (int, error)
 }
 
 // OwedSource is how this package learns what a viewer owes on each ticket,

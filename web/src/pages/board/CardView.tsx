@@ -8,6 +8,7 @@ import { cx } from '../../lib/cx'
 import { actorShort, ago, agoShort } from '../../lib/format'
 import { opensInPlace } from '../../lib/peek'
 import { cardMark } from '../../lib/review'
+import { ToDoChip } from '../../components/ToDoChip'
 import { Badge } from '../../ui/Badge'
 import { Level } from '../../ui/Level'
 import { StepsLine } from '../../ui/StepsLine'
@@ -205,7 +206,7 @@ export const CardView = memo(function CardView(p: CardViewProps) {
             {c.arc}
           </span>
         ))}
-      {(c.holder || c.summary_behind || c.fields_missing || mark.forYou || mark.wait || c.paused || badges.length > 0) && (
+      {(c.holder || c.to_do || c.summary_behind || c.fields_missing || mark.forYou || mark.wait || c.paused || badges.length > 0) && (
         <div className={s.cardFlags}>
           {/* Held: the lease's ring and minutes, first in the row; the
               holder named only when it is not an assignee, the host, its
@@ -233,6 +234,8 @@ export const CardView = memo(function CardView(p: CardViewProps) {
                 For you · {mark.forYou}
               </span>
             ))}
+          {/* Approved, with something still to do before it is closed (BAT-187). */}
+          <ToDoChip n={c.to_do} testid="card-to-do" />
           {mark.wait && (
             <Badge title={waitTitle(c)}>
               <Pause size={12} />

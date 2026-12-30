@@ -375,6 +375,10 @@ describe('a Not moved row names its ticket, what the agent did and where a perso
     expect(checkHref(row(code))).toBe('/t/PA-2')
   })
 
+  it('approved_unmoved with something still to do says so, and asks for no close yet (BAT-187)', () => {
+    expect(refusedWords({ ...row('approved_unmoved'), to_do: 1 })).toMatchObject({ title: 'impl-1 still has 1 to do on PA-2 since it was approved', why: 'Not moved for a day', where: 'you can see what is left on PA-2' })
+  })
+
   it('approved_unmoved: two or more are one line, said of them all (BAT-269)', () => {
     const line: CheckRow = { ...row('approved_unmoved'), ticket: undefined, group: 'g3.approved_unmoved.a_1', count: 2, tickets: ['PA-2', 'PA-3'] }
     expect(groupWords(line)).toMatchObject({ title: 'impl-1 has not closed 2 tickets since they were approved', why: 'Not moved for a day' })

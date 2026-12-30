@@ -32,6 +32,11 @@ func readyForApproval() *NoOpen {
 	return &NoOpen{Findings: []string{"blocker"}, Items: NoOpenItemsUnverified}
 }
 
+// toClose is the Basic seed's no_open guard into done: no open blocker
+// findings and no open item, so what an approver still asked for (BAT-187)
+// is done, or dropped with a reason, before the ticket is closed.
+func toClose() *NoOpen { return &NoOpen{Findings: []string{"blocker"}, Items: true} }
+
 // Basic returns the Basic seed config (design 5, plan section 5): nine
 // states, each with a label in words (BAT-75), the edges between them with their guards, the fields those states
 // require, two types, four priorities, no labels, priority human-only after
@@ -47,7 +52,7 @@ func readyForApproval() *NoOpen {
 //	in-review → awaiting-approval         no_open blocker findings, items "unverified"; no_open_waits
 //	awaiting-approval → approved          human_only ("approve"); no_open blocker findings; no_open_waits
 //	awaiting-approval → in-review         human_only ("reject")
-//	approved → done                       enter: merged_revision, or result_ref; no_open blocker findings; no_open_waits
+//	approved → done                       enter: merged_revision, or result_ref; no_open blocker findings, items; no_open_waits
 //	any open state → wont-fix             human_only; enter: wont_fix_reason
 //	done → ready, wont-fix → ready        human_only ("reopen"); requires_reason
 //	duplicate → ready                     any member ("unmerge"); requires_reason; only ticket.mark_duplicate enters duplicate
@@ -82,7 +87,7 @@ func Basic() Config {
 				{From: []string{"awaiting-approval"}, To: "in-review", Label: "reject",
 					Guards: Guards{HumanOnly: true}},
 				{From: []string{"approved"}, To: "done",
-					Guards: Guards{NoOpen: noBlockerFindings(), NoOpenWaits: waits()}},
+					Guards: Guards{NoOpen: toClose(), NoOpenWaits: waits()}},
 				{From: []string{"backlog", "ready", "in-progress", "in-review", "awaiting-approval", "approved"}, To: "wont-fix",
 					Guards: Guards{HumanOnly: true}},
 				{From: []string{"done", "wont-fix"}, To: "ready", Label: "reopen",

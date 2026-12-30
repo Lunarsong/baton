@@ -190,10 +190,18 @@ func (source) OpenCount(ctx context.Context, q store.Queryer, ws int64, ticketID
 	return n, nil
 }
 
-// Blocking lists the items a no_open guard counts, open ones first and
-// then, with unverified, those done without evidence, at most limit
+// OpenSince counts the ticket's open items added or changed after event since
 // (ticket.ItemsBlocking).
-func (source) Blocking(ctx context.Context, q store.Queryer, ws int64, ticketID string, unverified bool, limit int) ([]ticket.BlockingItem, error) {
+func (source) OpenSince(ctx context.Context, q store.Queryer, ws int64, ticketID string, since int64) (n int, err error) {
+	err = q.QueryRowContext(ctx, "SELECT COUNT(*) FROM item WHERE workspace_id = ? AND ticket_id = ? AND state = 'open' AND touched_seq > ?", ws, ticketID, since).
+		Scan(&n)
+	return n, err
+}
+
+// Blocking lists the items a no_open guard counts, open ones first and
+// then, with unverified, those done without evidence, at most limit, of
+// those added or changed after event since (ticket.ItemsBlocking).
+func (source) Blocking(ctx context.Context, q store.Queryer, ws int64, ticketID string, since int64, unverified bool, limit int) ([]ticket.BlockingItem, error) {
 	open, err := ofTicket(ctx, q, ws, ticketID, api.ItemOpen)
 	if err != nil {
 		return nil, err
@@ -214,6 +222,9 @@ func (source) Blocking(ctx context.Context, q store.Queryer, ws int64, ticketID 
 	for _, it := range all {
 		if len(out) == limit {
 			break
+		}
+		if it.TouchedSeq <= since {
+			continue
 		}
 		text, _ := core.CutText(it.Text, blockingText)
 		out = append(out, ticket.BlockingItem{ID: it.ID, Text: text, Owner: it.Owner, Unverified: it.unverified()})

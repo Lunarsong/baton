@@ -1,0 +1,87 @@
+/* The approve step's "Still to do after this?" (approve-b.png). */
+.step {
+  display: grid;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.head {
+  margin: 0;
+  font-size: 14px;
+  line-height: 20px;
+  color: var(--text-muted);
+}
+
+.head b {
+  font-weight: 700;
+  color: var(--text);
+}
+
+/* The lines give way before the bar covers the work on a short screen. */
+.lines {
+  display: grid;
+  gap: var(--space-2);
+  max-height: 34dvh;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.line {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  min-height: 0;
+  font-weight: 500;
+}
+
+.line > input {
+  flex: none;
+  margin-top: 1px;
+}
+
+.words {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  line-height: 20px;
+}
+
+.what {
+  display: block;
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 18px;
+  color: var(--text-muted);
+}
+
+.told {
+  margin: 0;
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--text-muted);
+}
+
+.quiet {
+  display: flex;
+}
+
+.open {
+  min-height: var(--control-h-sm);
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--text-muted);
+  font: inherit;
+  font-size: 14px;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+.open:hover {
+  color: var(--text);
+}

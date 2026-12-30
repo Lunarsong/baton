@@ -431,7 +431,7 @@ func Read(ctx context.Context, q store.Queryer, s identity.SessionRef, since map
 			if f := flags[id]; f != nil {
 				tk := tickets[id]
 				r := api.DigestRow{Ticket: tk.key, Text: tk.title, Why: f.Newest, Seq: f.Since,
-					Move: ticket.NotMovedMove(&sp.cfg, tk.typ, tk.state, f.Newest)}
+					Move: ticket.NotMovedMove(&sp.cfg, tk.typ, tk.state, f.Newest, f.ToDo())}
 				// working_unmoved's row names the agent that worked on it
 				// and the state it stands in (R381); handoff_unmoved's, the
 				// agent that handed it off (R389).

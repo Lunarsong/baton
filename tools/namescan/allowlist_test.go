@@ -145,6 +145,7 @@ var textPlaces = map[string][]string{
 	"TicketCreateBody.title":                {"row ticket.title", "event ticket.created title", "row entry.body", "event entry.appended body"},
 	"TicketCreateBody.type":                 {"row ticket.type", "event ticket.created type"},
 	"TicketTransitionBody.reason":           {"event ticket.transitioned reason", "row proposal.body reason", "event proposal.created body.reason"},
+	"TicketAsk.text":                        {"row item.text", "event item.added text", "row item.detail", "event item.added detail"},
 	"TicketTransitionManyBody.reason":       {"event ticket.transitioned reason"},
 	"TicketTransitionBody.to":               {"row ticket.state", "event ticket.transitioned to"},
 	"TicketTransitionManyBody.to":           {"row ticket.state", "event ticket.transitioned to"},

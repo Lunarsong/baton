@@ -136,6 +136,15 @@ func facts(ctx context.Context, q store.Queryer, ws int64, cfg *workflow.Config,
 		return f, ef, err
 	}
 	f.UnverifiedItems = all - f.OpenItems
+	if f.OpenItems > 0 && cfg.StaysApproved(tk.State) && tk.Type != cfg.ArcType() {
+		since, ok := items.(ItemsBlocking)
+		if !ok {
+			return f, ef, errNoItemSource
+		}
+		if f.AskedItems, err = since.OpenSince(ctx, q, ws, tk.ID, tk.StateEnteredSeq); err != nil {
+			return f, ef, err
+		}
+	}
 	return f, ef, nil
 }
 
@@ -253,7 +262,12 @@ func transitionWith(settled *int64, related bool) core.Write[api.TicketTransitio
 			if t.res.Open["items"]+t.res.Open[workflow.OpenItemsUnverified] > 0 {
 				if lister, ok := Items().(ItemsBlocking); ok {
 					unverified := t.res.Open[workflow.OpenItemsUnverified] > 0
-					if t.items, err = lister.Blocking(c.Ctx, c.Q, c.WS, t.tk.ID, unverified, maxBlockingItems); err != nil {
+					// Where the edge names no items, only those asked for stop it.
+					var since int64
+					if on, _ := t.res.Edge.Guards.NoOpen.ItemsRule(); !on {
+						since = t.tk.StateEnteredSeq
+					}
+					if t.items, err = lister.Blocking(c.Ctx, c.Q, c.WS, t.tk.ID, since, unverified, maxBlockingItems); err != nil {
 						return nil, err
 					}
 				}
@@ -264,6 +278,9 @@ func transitionWith(settled *int64, related bool) core.Write[api.TicketTransitio
 				}
 			}
 			if t.place, err = arcPlace(c, &t.sp.Config, t.tk, b, &t.res); err != nil {
+				return nil, err
+			}
+			if t.asks, err = loadAsks(c, t, b); err != nil {
 				return nil, err
 			}
 			if b.ConfirmOpenWaits {
@@ -524,6 +541,13 @@ func transitionWith(settled *int64, related bool) core.Write[api.TicketTransitio
 			}
 			if err := moved(c, &t.sp.Config, ref, r.State, b.To, t.res.HumanOnly); err != nil {
 				return nil, err
+			}
+			// What its approver still wants of it, items from now on: after
+			// the move, so the acknowledgement lists them (BAT-187).
+			if t.asks != nil && t.asks.add != nil {
+				if err := t.asks.add(c); err != nil {
+					return nil, err
+				}
 			}
 			// The move out of duplicate into an open state is the unmerge
 			// (find-step plan, section 5): the merger returns what the
@@ -879,6 +903,9 @@ func transitionRules(c *core.Cmd, in *api.TicketTransitionIn, t *target, r *rule
 	r.add(t.refProbs...)
 	r.add(checkImmutable(t.tpl, t.tk.Fields, b.Fields)...)
 	r.add(t.sumProbs...)
+	if t.asks != nil {
+		r.add(t.asks.probs...)
+	}
 	// A place the focus refuses refuses the approval: the arc stays,
 	// and so does the focus (arcs plan, section 2).
 	if t.place != nil && t.place.Refusal != nil {

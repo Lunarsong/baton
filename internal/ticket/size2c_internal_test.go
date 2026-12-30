@@ -206,6 +206,19 @@ func TestCardTitleAtWriteLimits(t *testing.T) {
 		t.Fatalf("a card with its claim and arc members at the write limits is %d bytes with %d title characters (holder %v, flags %v, arc %q, paused %v); want at most %d and at least 61, the members kept",
 			n, len(r.Title), r.Holder, r.ClaimFlags, r.Arc, r.Paused, CardBudget)
 	}
+	// to_do goes on an approved ticket alone, whose longest Not moved reason
+	// beside open items is approved_unmoved: with every item a ticket may
+	// have open it is 6 bytes over the card above, which CardBudget holds
+	// (BAT-187).
+	toDo := card()
+	toDo.Holder = &api.CardHolder{Actor: h40, HostLabel: h40, Responsible: h40, TakenAt: 1791715443733, ExpiresAt: 1791715443733, LeaseS: 7200, NotRenewing: true}
+	toDo.ClaimFlags = []string{api.FlagStale, api.FlagUnheld, api.FlagStranded, api.FlagIdle, api.FlagParked}
+	toDo.IdleSince, toDo.StaleSince, toDo.SelfReviewed = 1791715443733, 1791715443733, true
+	toDo.Behind, toDo.ToDo = api.BehindApproved, 50
+	fitCard(&toDo)
+	if n := encodedLen(&toDo); n > CardBudget || len(toDo.Title) < 61 || toDo.ToDo != 50 || toDo.Holder == nil {
+		t.Errorf("an approved card with items to do at the write limits is %d bytes with %d title characters, to_do %d; want at most %d, at least 61, to_do kept", n, len(toDo.Title), toDo.ToDo, CardBudget)
+	}
 	// fitCard cuts lean_on whole after the wait's target, so the card keeps
 	// its 61 title characters, and its For you opens the ticket.
 	fitCard(&lean)
