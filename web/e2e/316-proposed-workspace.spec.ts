@@ -161,6 +161,7 @@ test('once its connection has changed, a workspace its proposer joins can’t be
   await send.click()
   await expect(page.getByTestId('proposal-join-changed')).toContainText('coord-1’s connection has changed.')
   await expect(send).toBeDisabled()
+  await page.getByTestId('proposal-send-bar').getByRole('button', { name: 'Deny…' }).click()
   await expect(page.getByTestId('deny-reason')).toHaveValue('Your connection has changed or ended since you proposed this. Propose it again.')
   want(await lead.web.call('GET', '/v1/workspaces/PORT'), 404, 'workspace.get')
 })

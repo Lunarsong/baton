@@ -111,6 +111,10 @@ func TestWorkspaceProposed(t *testing.T) {
 		w := newWSWorld(t, engine)
 		dan := w.Human("dan", apitest.Admin, apitest.PA)
 		key := w.proposed(w.coord, apitest.PA, "workspace.create", nil, newSpace("NEW", "New port", "ops"))
+		// One whose proposer joins nothing is stored, and so hashed, with no join.
+		if b := w.text("SELECT body FROM proposal"); b != `{"admin":"ops","key":"NEW","name":"New port"}` {
+			t.Errorf("stored as %s", b)
+		}
 		if n := w.count("SELECT COUNT(*) FROM workspace WHERE key = 'NEW'"); n != 0 {
 			t.Fatalf("the proposal made the workspace")
 		}
