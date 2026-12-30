@@ -291,6 +291,8 @@ test('Show reads older entries up to where the new part begins, and the line cou
   const arc = await newArc(lead.web, 'Gift cards by mail', { summary: { goal: 'A shopper sends a gift card by mail.' } })
   await append(impl.session, arc, { type: 'note', body: 'Read before.' })
   await looks(rae, arc)
+  // The reader's own is not new to them: the mark stands below it.
+  await append(rae, arc, { type: 'note', body: 'Mine, after I looked.' })
   // More than the page reads at first.
   for (let i = 1; i <= 25; i++) await append(impl.session, arc, { type: 'note', body: `Week ${i} of the test.` })
   await page.context().addCookies([rae.browserCookie(baton.url)])
@@ -302,7 +304,7 @@ test('Show reads older entries up to where the new part begins, and the line cou
   await expect(mark).toBeFocused()
   await expect(mark).toBeInViewport({ ratio: 1 })
   const around = page.locator('[data-testid="stream"] ol > li').filter({ has: mark })
-  await expect(around.locator('xpath=preceding-sibling::li[1]')).toContainText('Read before.')
+  await expect(around.locator('xpath=preceding-sibling::li[1]')).toContainText('Mine, after I looked.')
   await expect(around.locator('xpath=following-sibling::li[1]')).toContainText('Week 1 of the test.')
   await expect(page.getByTestId('arc-news')).toContainText('At least 20 new entries')
 })
