@@ -32,7 +32,7 @@ import { HostMarkStep } from './HostMarkStep'
 import { backToAsker, memberOf, questionGroups, type Asker } from '../../lib/addressees'
 import { questionLine, useSuggest, type OnTicket } from '../../lib/autoAssign'
 import { ANY_HUMAN } from '../../lib/raiseAddressee'
-import { afterRedaction } from '../../lib/redacted'
+import { afterRedaction, saidRedacted } from '../../lib/redacted'
 import { GroupedPicker } from '../../ui/picker/Picker'
 import { AUTOMATIC } from '../../ui/picker/types'
 import { appendBody, checkEntry, COMPOSER_TYPES, emptyDraft, ENTRY_BODY_MAX, entryTitle, questionsToMe, TYPE_LABELS, type ComposerType, type EntryDraft, type Viewer } from '../../lib/entries'
@@ -60,7 +60,7 @@ import { Popover, PopoverItem } from '../../ui/Popover'
 import { handoffBody, planTyped } from '../../lib/handoff'
 import { useDraft } from '../../lib/drafts'
 import { stateLabel } from '../../lib/workflow'
-import { handoffButton, HandoffExtras, oneCommand, refusedTitle, useHandoff } from './Handoff'
+import { handoffButton, HandoffExtras, HandoffRefused, oneCommand, useHandoff } from './Handoff'
 import { claimKey } from './HoldLine'
 import hs from './Handoff.module.css'
 import { AutoLineWords } from '../../components/AutoLineWords'
@@ -180,8 +180,11 @@ function useEntryDraft(ticket: string, start: ComposerStart, onAdded: (id: strin
       const f = (appendBody(draft).fields ?? {}) as { stopped_at?: string; next?: string[]; work?: HandoffWriteBody['work'] }
       // Handed off again for the same words after a lost reply, it is the same
       // request, its versions too: the first may have moved them.
-      const key = idem.get(JSON.stringify([ticket, draft, ho.plan, ho.after]))
+      // Handed off again once told that the summary was redacted, it says so, as another request.
+      const over = saidRedacted(add.error)
+      const key = idem.get(JSON.stringify([ticket, draft, ho.plan, ho.after, over]))
       const hb: HandoffWriteBody = tried.current?.idempotency_key === key ? tried.current : { ...handoffBody({ stopped_at: f.stopped_at ?? draft.stopped_at, next: f.next ?? [], work: f.work, body: draft.body }, ho.mine, ho.plan, ho.versions, ho.fields, ho.after), idempotency_key: key }
+      if (over && hb.summary) hb.summary.over_redacted = true
       tried.current = hb
       try {
         const r = await call(() => api.POST('/v1/tickets/{key}/handoff', { params: { path: { key: ticket } }, body: hb }))
@@ -440,7 +443,7 @@ export function Composer({ ticket, start, config, members, asker, defaultTo, onT
       }
     >
       <form id="composer" className={s.form} noValidate onKeyDown={onKeyDown} onSubmit={(e) => (e.preventDefault(), void add.run())} data-testid="composer">
-        <ProblemNotice error={add.error} title={draft.type === 'handoff' ? refusedTitle(add.error) : undefined} />
+        {draft.type === 'handoff' ? <HandoffRefused error={add.error} ticket={ticket} /> : <ProblemNotice error={add.error} />}
         {start.target && (fixed || replies) && (
           <blockquote className={s.target} data-testid="composer-target">
             <span className={s.muted}>
@@ -637,7 +640,7 @@ export function InlineComposer({
           <p className={hs.title} id="ho-h">
             Hand off {ticket}
           </p>
-          <ProblemNotice error={add.error} title={refusedTitle(add.error)} />
+          <HandoffRefused error={add.error} ticket={ticket} />
           <TypeFields c={c} config={config} />
           <HandoffExtras h={c.ho} checked={c.checked} error={add.error} />
           <div className={hs.bar} data-testid="composer-bar">

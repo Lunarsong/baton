@@ -11,7 +11,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
 import { api, call } from '../../api/client'
-import { invalidate } from '../../api/useApi'
+import { reread } from '../../api/useApi'
 import { ProblemNotice } from '../../components/ProblemNotice'
 import { RedactedUnder } from '../../components/RedactedUnder'
 import { Pencil, Plus, Warning } from '../../icons'
@@ -197,7 +197,7 @@ export function SectionEditor({ ws, doc, version, sections, target, refs, onClos
       // Redacted before the page heard of it: read again, and said beside Save.
       if (saidRedacted(e)) {
         setRedacted(true)
-        invalidate(`doc.read:${ws}:${doc}`)
+        await reread(`doc.read:${ws}:${doc}`)
       } else setErr(e)
     } finally {
       setBusy(false)

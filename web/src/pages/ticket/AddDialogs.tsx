@@ -8,7 +8,7 @@ import { useEffect, useId, useRef, useState, type FormEvent } from 'react'
 import { api, call } from '../../api/client'
 import { needsKeys } from '../../api/queries'
 import type { CurrentView, MemberView } from '../../api/types'
-import { invalidate, useApi } from '../../api/useApi'
+import { invalidate, reread, useApi } from '../../api/useApi'
 import { ProblemNotice } from '../../components/ProblemNotice'
 import { RedactedUnder } from '../../components/RedactedUnder'
 import { overRedacted, saidRedacted } from '../../lib/redacted'
@@ -312,7 +312,7 @@ export function EditItemDialog({ ticket, id, members, me, step, onDone, onClose 
       idem.settle(e)
       if (!saidRedacted(e)) throw e
       setRedacted(true)
-      invalidate(`item.get:${ticket}:${id}`)
+      await reread(`item.get:${ticket}:${id}`)
     }
   })
   return (

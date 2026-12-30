@@ -94,7 +94,7 @@ export function redactedUnder<T extends object>(was: T, now: T, draft: T): { dra
 }
 
 /** Whether a value is a redaction's marker, or has a text that is one, as the server tests it (core.IsRedactionMarker). */
-function marked(v: unknown): boolean {
+export function marked(v: unknown): boolean {
   if (typeof v === 'string') return v.startsWith('redacted by ') && new TextEncoder().encode(v).length <= 120
   return typeof v === 'object' && v !== null && Object.values(v).some(marked)
 }

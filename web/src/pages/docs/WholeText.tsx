@@ -13,7 +13,7 @@ import { useEffect, useMemo, useRef, useState, type SyntheticEvent } from 'react
 import { flushSync } from 'react-dom'
 import { useLocation, useNavigate, useParams } from 'react-router'
 import { api, call } from '../../api/client'
-import { invalidate, useApi } from '../../api/useApi'
+import { invalidate, reread, useApi } from '../../api/useApi'
 import { Page, useWorkspaceLabel } from '../../components/Page'
 import { ProblemNotice } from '../../components/ProblemNotice'
 import { RedactedUnder } from '../../components/RedactedUnder'
@@ -192,7 +192,7 @@ function WholeText({ ws, doc, read }: { ws: string; doc?: string; read?: Read })
       // Redacted before the page heard of it: read again, and said beside Save.
       if (saidRedacted(e)) {
         setRedacted(true)
-        invalidate(`doc.whole:${ws}:${doc}`)
+        await reread(`doc.whole:${ws}:${doc}`)
       } else if (doc && isVersionConflict(e)) {
         try {
           setRefused(await readDoc(ws, doc))

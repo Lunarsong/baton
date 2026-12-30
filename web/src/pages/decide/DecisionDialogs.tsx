@@ -6,7 +6,7 @@ import { useEffect, useState, type FormEvent } from 'react'
 import { api, call } from '../../api/client'
 import type { DecisionKind, DecisionReclassifyOut, DecisionView } from '../../api/types'
 import { ProblemNotice } from '../../components/ProblemNotice'
-import { invalidate } from '../../api/useApi'
+import { reread } from '../../api/useApi'
 import { RedactedUnder } from '../../components/RedactedUnder'
 import { fromLocalInput, parseTicketKeys, stricterKinds, TEXT_MAX_BYTES, toLocalInput, URGENCIES, whoAnswersText, holdsKind, type Viewer } from '../../lib/decisions'
 import { overRedacted, redactedUnder, saidRedacted } from '../../lib/redacted'
@@ -163,7 +163,7 @@ export function AmendDialog({ d, kinds, onClose, onDone }: Common & { kinds: Dec
       idem.settle(e)
       if (!saidRedacted(e)) throw e
       setRedacted(true)
-      invalidate((k) => k.startsWith('decision.'))
+      await reread((k) => k.startsWith('decision.'))
     }
   })
   return (
