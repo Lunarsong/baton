@@ -2,9 +2,11 @@
 // Redact… (slice 4 plan, sections 4 and 6; D6): the plan's places by count,
 // never the text; the button waits for a reason and the typed word; a text
 // changed after the plan was read is refused, nothing redacted, and the plan
-// can be read again.
+// can be read again. It says where the old text may still be, before and
+// after, as the server has it (BAT-32).
 import { act } from 'react'
 import { createRoot } from 'react-dom/client'
+import { MemoryRouter } from 'react-router'
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 import { ApiError } from '../api/client'
 import { occurrenceName, placeLines, RedactDialog } from './RedactDialog'
@@ -21,7 +23,11 @@ const plan = {
   observers: [],
   earlier: [] as { target: number; seq: number; type: string; at: number; place: string; excerpt: string }[],
   earlier_count: 0,
+  old_text: { state: 'soon', not_cleared: 0 } as { state: string; not_cleared?: number },
 }
+/** The apply's answer; without one it refuses with version_conflict. */
+let ack: unknown
+const person = { handle: 'lead', operator: false }
 const calls: string[] = []
 const bodies: unknown[] = []
 vi.mock('../api/client', async (orig) => {
@@ -37,12 +43,13 @@ vi.mock('../api/client', async (orig) => {
         calls.push(path)
         bodies.push(init?.body)
         if (path.endsWith('/plan')) return { data: plan }
+        if (ack) return { data: { redaction: ack } }
         throw new (real.ApiError as typeof ApiError)({ type: 'x', title: 'Conflict', status: 409, code: 'version_conflict', detail: 'It changed.', fix: 'Read it again.', retryable: false })
       }),
     },
   }
 })
-vi.mock('../session', () => ({ useMe: () => ({ person: { handle: 'lead' } }) }))
+vi.mock('../session', () => ({ useMe: () => ({ person }) }))
 
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
 beforeAll(() => {
@@ -57,6 +64,9 @@ let cleanup: (() => void)[] = []
 afterEach(() => {
   for (const c of cleanup) c()
   cleanup = []
+  ack = undefined
+  person.operator = false
+  plan.old_text = { state: 'soon', not_cleared: 0 }
 })
 
 function type(el: HTMLInputElement, v: string) {
@@ -247,5 +257,89 @@ describe('RedactDialog, only the earlier values', () => {
     const sent = bodies[bodies.length - 1] as { targets: { id: string; earlier_only?: boolean }[]; events?: number[] }
     expect(sent.targets).toEqual([{ object: 'ticket', id: 'PA-1', field: 'title', earlier_only: true }])
     expect(sent.events).toEqual([4])
+  })
+})
+
+describe('RedactDialog, where the old text may still be (BAT-32)', () => {
+  const COPIES = 'Backups and other copies made before this: change a password or key that leaked, and have old backups deleted.'
+  // The state; who reads it; the sentence before Redact; the line after it.
+  const cases: [string, 'runs the server' | 'does not', string, string][] = [
+    [
+      'soon',
+      'does not',
+      'Baton clears what you redact from its database file too, usually within a minute; whoever saves at that moment waits a little.',
+      'Baton’s database file: cleared on its own, usually within a minute.',
+    ],
+    [
+      'soon',
+      'runs the server',
+      'Baton clears what you redact from its database file too, usually within a minute; whoever saves at that moment waits a little.',
+      'Baton’s database file: cleared on its own, usually within a minute. Server admin says when none is left.',
+    ],
+    [
+      'by_hand',
+      'does not',
+      'Baton’s database file is too large to clear while people work: it keeps what you redact until a person who runs this server clears it.',
+      'Baton’s database file: too large to clear while people work. Ask a person who runs this server to clear it; Server admin shows them how.',
+    ],
+    [
+      'by_hand',
+      'runs the server',
+      'Baton’s database file is too large to clear while people work: it keeps what you redact until you stop the server and run the command that Server admin then shows.',
+      'Baton’s database file: too large to clear while people work. Stop the server and run the command that Server admin shows.',
+    ],
+    [
+      'no_space',
+      'does not',
+      'The disk has too little room to clear Baton’s database file: it keeps what you redact until a person who runs this server makes room.',
+      'Baton’s database file: the disk has too little room to clear it. Ask a person who runs this server to make room; Baton then clears it on its own.',
+    ],
+    [
+      'no_space',
+      'runs the server',
+      'The disk has too little room to clear Baton’s database file: it keeps what you redact until you make room. Server admin then says how much.',
+      'Baton’s database file: the disk has too little room to clear it. Make the room that Server admin names; Baton then clears it on its own.',
+    ],
+    [
+      'server',
+      'does not',
+      'PostgreSQL’s own files may keep what you redact for a time that Baton can’t see or shorten. A person who runs this server can clear them.',
+      'PostgreSQL’s own files: for a time that Baton can’t see or shorten. A person who runs this server can clear them.',
+    ],
+    [
+      'server',
+      'runs the server',
+      'PostgreSQL’s own files may keep what you redact for a time that Baton can’t see or shorten. Baton’s README says how to clear them, under Security notes.',
+      'PostgreSQL’s own files: for a time that Baton can’t see or shorten. Baton’s README says how to clear them, under Security notes.',
+    ],
+  ]
+  it.each(cases)('%s, to somebody who %s', async (state, who, before, after) => {
+    person.operator = who === 'runs the server'
+    plan.old_text = state === 'server' ? { state } : { state, not_cleared: 0 }
+    ack = { id: 'rd_1', at: 1, marker: 'redacted by lead, 12 Oct: a key', counts: plan.counts, old_text: state === 'server' ? { state } : { state, not_cleared: 1 } }
+    const host = document.createElement('div')
+    document.body.append(host)
+    const root = createRoot(host)
+    await act(async () =>
+      root.render(
+        <MemoryRouter>
+          <RedactDialog ws="PA" targets={[{ object: 'entry', id: 'e_1', field: 'body' }]} subject="PA-9’s note" onClose={() => {}} />
+        </MemoryRouter>,
+      ),
+    )
+    cleanup.push(() => {
+      act(() => root.unmount())
+      host.remove()
+    })
+    expect(document.querySelector('[data-testid="redact-old-text"]')?.textContent).toBe(before)
+    // A link here would leave a half-filled form.
+    expect(document.querySelector('[data-testid="redact-dialog"] a')).toBeNull()
+    type(document.querySelector<HTMLInputElement>('[data-testid="redact-reason"]')!, 'a key')
+    type(document.querySelector<HTMLInputElement>('[data-testid="redact-confirm"]')!, 'redact')
+    await act(async () => document.querySelector<HTMLButtonElement>('[data-testid="redact-apply"]')!.click())
+    expect([...document.querySelectorAll('[data-testid="redact-still"] li')].map((x) => x.textContent)).toEqual([after, COPIES])
+    // Server admin opens for those who run the server alone, and the link says so to nobody else.
+    const link = document.querySelector('[data-testid="redact-still"] a')
+    expect(link?.getAttribute('href') ?? null).toBe(person.operator && state !== 'server' ? '/admin#workspaces' : null)
   })
 })

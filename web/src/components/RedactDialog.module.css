@@ -66,13 +66,17 @@
   gap: var(--space-3);
 }
 .reach {
-  margin: 0;
+  display: grid;
+  gap: 6px;
   padding: 8px 12px;
   border-radius: var(--radius-sm);
   background: var(--surface-2);
   color: var(--text-muted);
   font-size: 14px;
   line-height: 20px;
+}
+.reach p {
+  margin: 0;
 }
 .applying,
 .muted {
