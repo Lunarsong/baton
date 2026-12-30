@@ -121,10 +121,11 @@ export function SaveViewDialog({ ws, wsName, state, laneWords, picked, me, admin
     <Dialog
       title="Save view"
       onClose={onClose}
+      dirty={name.trim() !== '' && name !== (picked ? `${picked.name}, changed` : '') && !busy}
       testid="board-save-dialog"
       footer={
         <>
-          <Button variant="ghost" onClick={onClose}>
+          <Button variant="ghost" onClick={onClose} data-dialog-cancel>
             Cancel
           </Button>
           <Button variant={replaceable ? 'secondary' : 'primary'} busy={busy} onClick={() => void save()} data-testid="board-save-new">

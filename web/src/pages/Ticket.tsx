@@ -1104,7 +1104,7 @@ function EditForm({ t: latest, cfg, ws, onDone, onReload, onCancel }: { t: Ticke
       title={`Edit ${t.key}`}
       onClose={onCancel}
       wide
-      dirty={dirty}
+      dirty={dirty && !submit.busy}
       initialFocus="[name=title]"
       returnFocus={() => document.querySelector<HTMLElement>('[data-testid="edit-ticket"]')}
       testid="edit-form"

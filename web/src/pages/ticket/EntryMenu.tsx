@@ -15,6 +15,7 @@ import { entryTitle, mayMake, moveCandidates, MOVE_LABELS, moveWhoText, question
 import { plainText } from '../../lib/markdown'
 import { dayClock, limitText } from '../../lib/format'
 import { useIdemKey, useSubmit } from '../../lib/useSubmit'
+import { useDraft } from '../../lib/drafts'
 import { Button } from '../../ui/Button'
 import { Dialog } from '../../ui/Dialog'
 import { Picker } from '../../ui/Picker'
@@ -261,6 +262,7 @@ function MoveForm({ ticket, entry, move, rows, offered, viewer, onBack, onDone }
     }
   })
 
+  useDraft((reason.trim() !== '' || value.trim() !== '') && !send.busy)
   const missing =
     (move.to === 'resolved' && !value.trim()) || (move.to === 'declined' && !reason.trim()) || ((move.to === 'superseded' || move.to === 'answered') && !pick)
   function submit(e: FormEvent) {

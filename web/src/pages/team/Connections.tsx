@@ -931,9 +931,12 @@ export function ReasonDialog({ title, lead, action, onClose, send }: { title: st
     <Dialog
       title={title}
       onClose={onClose}
+      dirty={reason.trim() !== '' && !submit.busy}
       footer={
         <>
-          <Button onClick={onClose}>Cancel</Button>
+          <Button onClick={onClose} data-dialog-cancel>
+            Cancel
+          </Button>
           <Button type="submit" form="reason-form" variant="danger" busy={submit.busy}>
             {action}
           </Button>

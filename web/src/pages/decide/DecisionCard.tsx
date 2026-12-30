@@ -14,7 +14,7 @@
 // until read again); already answered (the answer verbatim, Override where
 // allowed); refused by the lint, each match marked in the words as sent
 // with its fix, the draft kept to edit; or refused, saying who can.
-import { Fragment, useEffect, useId, useMemo, useRef, useState, type KeyboardEvent, type ReactNode, type RefObject } from 'react'
+import { Fragment, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode, type RefObject } from 'react'
 import { Link } from 'react-router'
 import type { DecisionAnswerOut, DecisionKind, DecisionOption, DecisionView } from '../../api/types'
 import { KeyText } from '../../components/KeyText'
@@ -827,7 +827,7 @@ export interface Leaning {
  * viewer is not asked to weigh in. onHeld is a page that holds the Send
  * for the undo window with a line of its own, and hears it held.
  */
-export function useLeaning(d: DecisionView | undefined, card: { state: CardState; setState: (s: CardState) => void }, viewerHandle: string, by: string, reread: () => Promise<unknown> | void, on = true, onHeld?: (h: Hold) => void): Leaning {
+export function useLeaning(d: DecisionView | undefined, card: { state: CardState; setState: (s: CardState) => void; rest?: (on: boolean) => void }, viewerHandle: string, by: string, reread: () => Promise<unknown> | void, on = true, onHeld?: (h: Hold) => void): Leaning {
   const saved = useMemo(() => (on && d ? savedLeaning(d.leanings, viewerHandle) : undefined), [on, d, viewerHandle])
   const [changing, setChanging] = useState(false)
   const [busy, setBusy] = useState(false)
@@ -859,6 +859,12 @@ export function useLeaning(d: DecisionView | undefined, card: { state: CardState
   }, [d?.key, savedKey, changing])
   const body = leanBody(dr)
   const same = leanSame(saved, dr, lastHere()?.sent)
+  const rests = hold.waiting || hold.busy || same
+  const { rest } = card
+  useLayoutEffect(() => {
+    rest?.(rests)
+    return () => rest?.(false)
+  }, [rest, rests])
   const send = async () => {
     if (!d || !body || busy || hold.waiting || hold.busy || same) return
     const json = JSON.stringify(body)

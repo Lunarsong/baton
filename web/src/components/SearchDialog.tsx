@@ -8,7 +8,7 @@ import { Component, lazy, Suspense, useCallback, useLayoutEffect, useMemo, useRe
 import { useWorkspaces } from '../api/queries'
 import { forgetOnClear } from '../api/useApi'
 import { cx } from '../lib/cx'
-import { hasDraft, useDraft } from '../lib/drafts'
+import { hasDraft } from '../lib/drafts'
 import { searchChord } from '../lib/keys'
 import { SearchField } from '../ui/SearchField'
 import s from './Search.module.css'
@@ -45,10 +45,6 @@ export function SearchDialog({ ws, onClose, onLeft, opener }: SearchDialogProps)
   const names = useMemo(() => new Map((list ?? []).filter((w) => w.access).map((w) => [w.key, w.name || w.key] as const)), [list])
   const here = ws && names.has(ws) ? ws : undefined
   const scope = all ? undefined : here
-
-  // A dialog or a composer under this one may hold text that no draft tells of: a row that leads away then asks first.
-  const [overText] = useState(() => !!document.querySelector('[data-dirty]'))
-  useDraft(overText)
 
   const leaving = useRef(false)
   const openerRef = useRef(opener)

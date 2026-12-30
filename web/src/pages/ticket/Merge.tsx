@@ -187,7 +187,7 @@ export function MergeDialog({ ticket, version, ws, rows = [], of: preset, admin,
     <Dialog
       title={`Mark ${ticket} as a duplicate`}
       onClose={onClose}
-      dirty={!!(other || reason)}
+      dirty={!!(other || reason) && !submit.busy}
       testid="merge"
       footer={
         <>

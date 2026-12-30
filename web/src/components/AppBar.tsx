@@ -513,7 +513,7 @@ export function AppBar({ ws, arcPage, archived, onHelp, onSearch }: { ws: string
             <NavLink to="/me/tokens" className={({ isActive }) => cx(s.menuItem, isActive && s.active)}>
               Personal tokens
             </NavLink>
-            <button type="button" className={s.menuItem} onClick={() => void signOut()}>
+            <button type="button" className={s.menuItem} onClick={() => leaveThen(() => void signOut())}>
               Sign out
             </button>
           </div>
@@ -600,7 +600,7 @@ export function AppBar({ ws, arcPage, archived, onHelp, onSearch }: { ws: string
             <NavLink to="/me/tokens" className={item}>
               Personal tokens
             </NavLink>
-            <button type="button" className={s.navmenuItem} onClick={() => void signOut()}>
+            <button type="button" className={s.navmenuItem} onClick={() => leaveThen(() => void signOut())}>
               Sign out
             </button>
           </nav>

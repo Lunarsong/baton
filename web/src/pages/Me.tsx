@@ -26,6 +26,7 @@ import { checkNewPassword } from '../lib/password'
 import { conflictActor } from '../lib/problem'
 import { setSingleKeys } from '../lib/shortcuts'
 import { useSubmit } from '../lib/useSubmit'
+import { useDraft } from '../lib/drafts'
 import { useMe, useSession } from '../session'
 import { Badge } from '../ui/Badge'
 import { Button } from '../ui/Button'
@@ -345,6 +346,7 @@ function NameForm() {
     await refresh()
     toast('Display name saved.', 'success')
   })
+  useDraft(name.trim() !== '' && name.trim() !== me.person.display_name && !submit.busy)
   return (
     <>
       <ProblemNotice error={submit.error} />

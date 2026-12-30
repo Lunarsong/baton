@@ -43,6 +43,7 @@ import { plainTable } from '../ui/Table'
 import { useDecisionPictures } from './decide/Pictures'
 import { PictureStrip } from '../ui/PictureStrip'
 import { decisionsHref } from '../lib/dashboard'
+import { leaveThen } from '../lib/drafts'
 
 export function DecisionPage() {
   const { key = '' } = useParams()
@@ -224,7 +225,7 @@ function DecisionPageFor({ decisionKey: key }: { decisionKey: string }) {
       </Button>
     ) : null,
     actions.ratify && purpose !== 'ratify' ? (
-      <Button key="ratify" onClick={() => navigate(decisionsHref('?tab=ratify'))} data-testid="action-ratify">
+      <Button key="ratify" onClick={() => leaveThen(() => navigate(decisionsHref('?tab=ratify')))} data-testid="action-ratify">
         Ratify
       </Button>
     ) : null,

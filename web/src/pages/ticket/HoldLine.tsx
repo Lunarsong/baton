@@ -265,7 +265,7 @@ function ClaimDialog({ act, p, c, names, onDone, onCancel, onReread }: { act: Ac
     <Dialog
       title={title}
       onClose={onCancel}
-      dirty={!!reason.trim()}
+      dirty={[reason, waitWhy].some((w) => !!w.trim()) && !submit.busy}
       testid={`claim-dialog-${act}`}
       footer={
         <>

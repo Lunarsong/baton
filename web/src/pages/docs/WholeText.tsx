@@ -10,6 +10,7 @@
 // beside the text marks the section the caret is in; a section clicked there
 // takes the caret to its heading.
 import { useEffect, useMemo, useRef, useState, type SyntheticEvent } from 'react'
+import { flushSync } from 'react-dom'
 import { useLocation, useNavigate, useParams } from 'react-router'
 import { api, call } from '../../api/client'
 import { invalidate, useApi } from '../../api/useApi'
@@ -21,7 +22,7 @@ import { cx } from '../../lib/cx'
 import { hasMarks, headingStarts, isVersionConflict, mergeWhole, pictureAt, type Base } from '../../lib/docEdit'
 import { changedWords, readWhole, type DocRead, type DocSection } from '../../lib/docs'
 import { useNow } from '../../lib/hooks'
-import { useDraft } from '../../lib/drafts'
+import { useDraft, useShellAsks } from '../../lib/drafts'
 import { useUploads } from '../../lib/uploads'
 import { Button } from '../../ui/Button'
 import { ErrorState } from '../../ui/ErrorState'
@@ -119,7 +120,7 @@ function WholeText({ ws, doc, read }: { ws: string; doc?: string; read?: Read })
   const atts = useApi(doc ? `attachment.list:${doc}` : null, () => call(() => api.GET('/v1/tickets/{key}/attachments', { params: { path: { key: doc! } } })))
   const changed = doc ? text !== start || note.trim() !== '' || mine !== undefined : title.trim() !== '' || text !== start
   // Leaving the page while it has changes asks first (R361).
-  useDraft(changed)
+  useDraft(changed && !busy)
   const found = useMemo(() => headingStarts(text), [text])
   // The section the caret is in, marked in the list beside the text.
   const [caret, setCaret] = useState(0)
@@ -144,6 +145,12 @@ function WholeText({ ws, doc, read }: { ws: string; doc?: string; read?: Read })
   }, [asking])
 
   const cancel = () => (changed ? setAsking(true) : navigate(back))
+  const keepEditing = () => {
+    flushSync(() => setAsking(false))
+    // The ask's buttons go: focus goes back to the editor, not to the page.
+    document.getElementById('whole-text')?.focus()
+  }
+  useShellAsks(() => asking && keepEditing())
 
   const save = async () => {
     if (!doc && !title.trim()) return setTitleErr('Write a title.')
@@ -201,15 +208,7 @@ function WholeText({ ws, doc, read }: { ws: string; doc?: string; read?: Read })
   const ask = (
     <div ref={keep} className={de.discard} role="alertdialog" aria-labelledby="whole-discard" data-testid="doc-edit-discard">
       <span id="whole-discard">Discard your text?</span>
-      <Button
-        onClick={() => {
-          setAsking(false)
-          // The ask's buttons go: focus goes back to the editor, not to the page.
-          document.getElementById('whole-text')?.focus()
-        }}
-      >
-        Keep editing
-      </Button>
+      <Button onClick={keepEditing}>Keep editing</Button>
       <Button variant="danger" onClick={() => navigate(back)}>
         Discard
       </Button>

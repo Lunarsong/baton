@@ -32,6 +32,7 @@ import { useIdemKey } from '../../lib/useSubmit'
 import type { Target } from '../../api/types'
 import { Button } from '../../ui/Button'
 import s from './ApprovalCall.module.css'
+import { useDraft } from '../../lib/drafts'
 
 /** "Review the work, then approve or reject it." */
 function callLine(moves: ApprovalMoves): string {
@@ -254,6 +255,7 @@ function ApprovalLean({ ticketKey, by, mine, onDone, hold }: { ticketKey: string
   const draft = { mode: 'option' as const, option: lean ?? '', text: '', comment: line }
   const same = leanSame(saved && { option: saved.lean, line: saved.line }, draft)
   const held = undo.waiting || undo.busy
+  useDraft(line.trim() !== '' && line !== (saved?.line ?? '') && !busy && !held)
   const locked = !!saved && !changing
   const canSend = !!lean && !busy && !held && !same
   const unsent = saved ? !same : !!lean || line.trim() !== ''

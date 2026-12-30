@@ -100,6 +100,7 @@ import { NextStep } from '../ui/NextStep'
 import { setTitle } from '../lib/title'
 import { decisionsHref } from '../lib/dashboard'
 import { DashTabs } from './dashboard/DashTabs'
+import { leaveThen, useDraft } from '../lib/drafts'
 
 type Tab = 'decide' | 'ratify' | 'approve' | 'decided'
 const TABS: readonly Tab[] = ['decide', 'ratify', 'approve', 'decided']
@@ -331,7 +332,7 @@ export function DecidePage() {
     if (batch || shown.length === 0) return false
     if (a === 'down') setFocus((i) => Math.min(i + 1, shown.length - 1))
     else if (a === 'up') setFocus((i) => Math.max(i - 1, 0))
-    else if (a === 'open' && focus >= 0) navigate(`/d/${shown[Math.min(focus, shown.length - 1)].key}`, { state: { from: window.location.search } })
+    else if (a === 'open' && focus >= 0) leaveThen(() => navigate(`/d/${shown[Math.min(focus, shown.length - 1)].key}`, { state: { from: window.location.search } }))
     else return false
     return true
   }, !batch)
@@ -798,6 +799,8 @@ export function Batch({ rows, marks, now, onDone, onFinished }: { rows: Decision
     refused: (h) => setError(h.error),
   })
   const busy = undo.busy
+  // Words typed on a card and not sent are kept, as on a decision's own page.
+  useDraft(cards.some(({ state: { ack, draft: d } }) => !ack && !!(d.text || d.comment || d.reasoning || d.evidence).trim()) && !undo.waiting && !busy)
   const { me: who, membership } = useSession()
   // Roles, decision kinds and members differ by workspace: each card is
   // judged by its own workspace's, each read once for the batch.

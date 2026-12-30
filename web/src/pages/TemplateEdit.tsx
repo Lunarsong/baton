@@ -18,6 +18,7 @@ import { Plus, Trash } from '../icons'
 import { COMPOSER_TYPES } from '../lib/entries'
 import { editBody, FIELD_TYPES, mayEdit, newField, versionChanges, versionText, type TargetKind, type TemplateField, type TemplateSection } from '../lib/templates'
 import { useIdemKey, useSubmit } from '../lib/useSubmit'
+import { leaveThen, useDraft } from '../lib/drafts'
 import { useSession } from '../session'
 import { Button } from '../ui/Button'
 import { Checkbox } from '../ui/Check'
@@ -96,6 +97,7 @@ function Editor({ ws, active, types }: { ws: string; active?: import('../lib/tem
       throw e
     }
   })
+  useDraft((changes.length > 0 || (!active && tkey.trim() !== '')) && !save.busy)
   const conflict = save.error instanceof ApiError && save.error.code === 'version_conflict'
   const rowKeys = (i: number, n: number, name: string, move: (to: number) => void) => (e: KeyboardEvent) => reorderKey(e, i, n, name, move, announce)
 
@@ -216,7 +218,7 @@ function Editor({ ws, active, types }: { ws: string; active?: import('../lib/tem
         </Panel>
 
         <div className={s.foot}>
-          <Button onClick={() => navigate(active ? `/w/${ws}/templates/${active.key}` : `/w/${ws}/templates`)}>Cancel</Button>
+          <Button onClick={() => leaveThen(() => navigate(active ? `/w/${ws}/templates/${active.key}` : `/w/${ws}/templates`))}>Cancel</Button>
           <Checkbox label="Activate it now" checked={activate} onChange={(e) => setActivate(e.target.checked)} />
           <Button type="submit" variant="primary" busy={save.busy} disabled={!tkey.trim()} data-testid="template-save">
             Save version

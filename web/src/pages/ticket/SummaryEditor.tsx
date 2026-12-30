@@ -11,7 +11,9 @@
 // Reload, which takes the newest summary and keeps the draft of every field
 // the user changed.
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react'
+import { flushSync } from 'react-dom'
 import { api, ApiError, call } from '../../api/client'
+import { useDraft, useShellAsks } from '../../lib/drafts'
 import { getSummary } from '../../api/queries'
 import type { SummaryView } from '../../api/types'
 import { Markdown } from '../../components/Markdown'
@@ -125,6 +127,9 @@ function Editor({ ticket, first, latest, onSaved, onCancel, onDirty }: SummaryEd
     }
   })
 
+  useDraft(dirty && !save.busy)
+  useShellAsks(() => flushSync(() => setAsking(false)))
+
   const conflict = save.error instanceof ApiError && save.error.code === 'version_conflict'
   // A refusal shows at the top of the form, which a long edit has scrolled away: it is brought into view.
   const notice = useRef<HTMLDivElement>(null)
@@ -183,8 +188,6 @@ function Editor({ ticket, first, latest, onSaved, onCancel, onDirty }: SummaryEd
       className={s.editor}
       data-block="summary"
       data-testid="summary-editor"
-      // Search, opened over it, asks before a row leads away from the text.
-      data-dirty={dirty || undefined}
       aria-label="Edit the summary"
       noValidate
       onKeyDown={onKeyDown}

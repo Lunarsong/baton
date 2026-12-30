@@ -10,6 +10,7 @@
 // saves. Edit as JSON asks before it drops an open card's changes, and the
 // JSON's own unsaved edits are an open draft (R361): leaving the page asks.
 import { useEffect, useRef, useState, type FormEvent } from 'react'
+import { flushSync } from 'react-dom'
 import { useLocation, useNavigate, useParams } from 'react-router'
 import { api, ApiError, call } from '../api/client'
 import { keys, useConfig } from '../api/queries'
@@ -22,7 +23,7 @@ import { ConfigCards, FloorLine, floorCheck } from './ConfigCards'
 import c from './ConfigCards.module.css'
 import { CARDS, floorNote, openOfHash, type CardId } from '../lib/configCards'
 import { preparedFrom } from '../lib/prepared'
-import { useDraft } from '../lib/drafts'
+import { useDraft, useShellAsks } from '../lib/drafts'
 import { Dialog } from '../ui/Dialog'
 import d from '../ui/Dialog.module.css'
 import { ProblemNotice } from '../components/ProblemNotice'
@@ -76,8 +77,6 @@ export function AdminConfigPage() {
   // Every problem in the draft, from config.validate: after a refusal that
   // left some out, or a check.
   const [full, setFull] = useState<{ violations: Violation[]; checked: boolean }>()
-  // The JSON's unsaved edits are an open draft (R361), whichever view shows.
-  useDraft(admin && text !== baseline)
   // The open card's changes: Edit as JSON asks before it drops them.
   const [cardChanges, setCardChanges] = useState(0)
   const [jsonAsk, setJsonAsk] = useState(false)
@@ -91,9 +90,11 @@ export function AdminConfigPage() {
     if (asking) askRef.current?.querySelector('button')?.focus()
   }, [asking])
   const keepCard = () => {
-    setJsonAsk(false)
+    flushSync(() => setJsonAsk(false))
     document.querySelector<HTMLElement>('[data-testid="cfg-json"]')?.focus()
   }
+
+  useShellAsks(() => asking && keepCard())
 
   // Fill the editor from the server once; reloading fetches it afresh.
   const loaded = config.data
@@ -174,6 +175,8 @@ export function AdminConfigPage() {
     invalidate(`board.get:${ws}`)
   })
 
+  // The JSON's edits, not saved and not being saved, are an open draft (R361), whichever view shows.
+  useDraft(admin && text !== baseline && !submit.busy)
   const checking = useSubmit(async () => {
     const parsed = parseJSON(text)
     if (!parsed.ok) {

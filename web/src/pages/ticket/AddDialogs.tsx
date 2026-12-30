@@ -103,7 +103,7 @@ export function AddWaitDialog({ ticket, members, me, cur, onDone, onClose }: { t
     <Dialog
       title="Add a wait"
       onClose={onClose}
-      dirty={!!(target || reason || ref || event)}
+      dirty={!!(target || reason || ref || event) && !submit.busy}
       testid="add-wait"
       footer={
         <>
@@ -195,7 +195,7 @@ export function AddItemDialog({ ticket, members, me, onDone, onClose }: { ticket
     <Dialog
       title="Add an item"
       onClose={onClose}
-      dirty={!!(text || doneWhen)}
+      dirty={!!(text || doneWhen) && !submit.busy}
       testid="add-item"
       footer={
         <>
@@ -304,7 +304,7 @@ export function EditItemDialog({ ticket, id, members, me, step, onDone, onClose 
     <Dialog
       title={step ? 'Edit the step' : 'Edit the item'}
       onClose={onClose}
-      dirty={Object.keys(changes).length > 0}
+      dirty={Object.keys(changes).length > 0 && !submit.busy}
       testid="edit-item"
       footer={
         <>
@@ -399,7 +399,7 @@ export function AddLinkDialog({ ticket, onDone, onClose }: { ticket: string; onD
     <Dialog
       title="Add a link"
       onClose={onClose}
-      dirty={!!(target || url)}
+      dirty={!!(target || url) && !submit.busy}
       testid="add-link"
       footer={
         <>

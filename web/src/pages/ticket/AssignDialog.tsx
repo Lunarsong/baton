@@ -67,7 +67,7 @@ export function AssignDialog({ t, members, onDone, onCancel, onReload, returnFoc
     <Dialog
       title={`Assign ${t.key}`}
       onClose={onCancel}
-      dirty={dirty}
+      dirty={dirty && !submit.busy}
       returnFocus={returnFocus}
       initialFocus='[data-testid="picker-open"]'
       testid="assign-form"
