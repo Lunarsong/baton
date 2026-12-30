@@ -258,42 +258,44 @@ export function useReviewParts({ open, busy, done, problem, backCloses, onSend, 
       )}
       {toDoOwner && <StillToDo key={t.key} ticket={t.key} owner={toDoOwner} draft={draft} onChange={setDraft} now={now} />}
       <div className={s.row}>
-        <div className={s.sendText}>
+        <div className={s.sendText} data-testid="review-send-text">
           <b>
             {rejecting || primary ? `${moveWord((rejecting ?? primary)!)} ${t.key}` : `Review ${t.key}`}
           </b>
           <span>{rejecting ? `Moves it back to ${stateName(rejecting.to)}` : primary ? `Moves it to ${stateName(primary.to)}` : `${moveWord(moves.approve)} is for ${whoApproves(moves.approve)}`}</span>
         </div>
-        {rejecting ? (
-          <>
-            <Button
-              onClick={() => {
-                setRejecting(undefined)
-                setReason('')
-              }}
-              data-testid="review-cancel-reject"
-            >
-              Cancel
-            </Button>
-            <Button variant="danger" busy={busy} disabled={!reason.trim()} onClick={() => onSend(t, rejecting, outcomeOf(rejecting), reason.trim(), told)} data-testid="review-reject-send">
-              {moveWord(rejecting)}
-            </Button>
-          </>
-        ) : (
-          <>
-            {others.map((o) => (
-              <Button key={o.to} aria-haspopup="true" onClick={() => setRejecting(o)} data-testid="review-reject" data-to={o.to}>
-                {moveWord(o)}…
+        <div className={s.sends}>
+          {rejecting ? (
+            <>
+              <Button
+                onClick={() => {
+                  setRejecting(undefined)
+                  setReason('')
+                }}
+                data-testid="review-cancel-reject"
+              >
+                Cancel
               </Button>
-            ))}
-            {primary && (
-              <Button variant="primary" busy={busy} aria-haspopup={firstHeld ? 'dialog' : undefined} onClick={() => onSend(t, primary, outcomeOf(primary), undefined, told, asks && draft)} data-testid="review-approve" data-to={primary.to}>
-                {moveWord(primary)}
-                {asks && `, ${asks.length} to do`}
+              <Button variant="danger" busy={busy} disabled={!reason.trim()} onClick={() => onSend(t, rejecting, outcomeOf(rejecting), reason.trim(), told)} data-testid="review-reject-send">
+                {moveWord(rejecting)}
               </Button>
-            )}
-          </>
-        )}
+            </>
+          ) : (
+            <>
+              {others.map((o) => (
+                <Button key={o.to} aria-haspopup="true" onClick={() => setRejecting(o)} data-testid="review-reject" data-to={o.to}>
+                  {moveWord(o)}…
+                </Button>
+              ))}
+              {primary && (
+                <Button variant="primary" busy={busy} aria-haspopup={firstHeld ? 'dialog' : undefined} onClick={() => onSend(t, primary, outcomeOf(primary), undefined, told, asks && draft)} data-testid="review-approve" data-to={primary.to}>
+                  {moveWord(primary)}
+                  {asks && `, ${asks.length} to do`}
+                </Button>
+              )}
+            </>
+          )}
+        </div>
       </div>
     </div>
   )
