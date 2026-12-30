@@ -70,7 +70,7 @@ import { Gallery, galleryKey } from './ticket/Gallery'
 import { PagesPanel } from './ticket/PagesPanel'
 import { DuplicateBanner, mergeable } from './ticket/Merge'
 import { ranksOf, SimilarSection } from './ticket/SimilarSection'
-import { Stream, type EntryMoveStart, type StreamHandle, type StreamProps } from './ticket/Stream'
+import { Stream, type EntryMoveStart, type StreamHandle } from './ticket/Stream'
 import { SummaryEditor } from './ticket/SummaryEditor'
 import { ReadyLine } from './ticket/Handoff'
 import { claimKey, HoldLine, useClaim } from './ticket/HoldLine'
@@ -130,7 +130,7 @@ function Ticket({ ticketKey: key }: { ticketKey: string }) {
   const [composer, setComposer] = useState<ComposerStart>()
   const [menuFor, setMenuFor] = useState<{ row: EntryRow; start?: EntryMoveStart }>()
   const [newIds, setNewIds] = useState<string[]>([])
-  const [changed, setChanged] = useState<StreamProps['changed']>([])
+  const [changed, setChanged] = useState<{ id: string; seq: number }[]>([])
   const [rows, setRows] = useState<EntryRow[]>([])
   // The answers that wait on the viewer, who asked: while the viewer's You
   // asked row offers Accept, Reply and Reopen, the page offers them under
@@ -339,10 +339,9 @@ function Ticket({ ticketKey: key }: { ticketKey: string }) {
       const appended = es.filter((e) => e.type === 'entry.appended').map((e) => e.object)
       if (appended.length) setNewIds((xs) => [...new Set([...xs, ...appended.filter((id) => !rowIds.current.has(id) && !mine.current.has(id))])])
       // A move changes its entry; an append may supersede one, or answer a
-      // question: each is re-read in place, as one whose text was redacted is.
+      // question: each is re-read in place.
       const moved = es.flatMap((e) => {
         if (e.type === 'entry.state_set') return [{ id: e.object, seq: e.seq }]
-        if (e.type === 'redaction.applied') return ((e.data ?? {}) as { targets?: { object: string; id: string }[] }).targets?.flatMap((x) => (x.object === 'entry' ? [{ id: x.id, seq: e.seq, redacted: true }] : [])) ?? []
         if (e.type !== 'entry.appended') return []
         const d = (e.data ?? {}) as { supersedes?: string; type?: string; fields?: { target?: string } }
         const ids = [d.supersedes, d.type === 'answer' ? d.fields?.target : undefined].filter((x): x is string => !!x)

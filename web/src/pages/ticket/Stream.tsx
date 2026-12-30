@@ -36,7 +36,7 @@ import { wsOfTicket } from '../../lib/current'
 import { stateLabel } from '../../lib/workflow'
 import { cx } from '../../lib/cx'
 import { askedAutomatically } from '../../lib/autoAssign'
-import { ACTIVITY_CHIPS, answeredBy, answeredQuestions, chipOf, drawnCollapsed, entryName, entryTitle, evidenceName, filterQuery, filtersOn, groupStream, NO_FILTERS, repliesTo, runText, STATE_CHOICES, TYPE_LABELS, whyText, writerOf, type EntryFilters, type StreamItem } from '../../lib/entries'
+import { ACTIVITY_CHIPS, answeredBy, answeredQuestions, authorOf, chipOf, drawnCollapsed, entryName, entryTitle, evidenceName, filterQuery, filtersOn, groupStream, NO_FILTERS, repliesTo, runText, STATE_CHOICES, TYPE_LABELS, whyText, writerOf, type EntryFilters, type StreamItem } from '../../lib/entries'
 import { ago, agoTight, dateTime, dayClock, plural, shortId } from '../../lib/format'
 import { rememberPlace } from '../../lib/holdPlace'
 import { useOverflow } from '../../lib/hooks'
@@ -105,8 +105,8 @@ export interface StreamProps {
   collapsedCount?: number
   /** The chips' counts. */
   counts?: ChipCounts
-  /** Entries whose state the feed reported changed, or whose text was redacted, re-read in place. */
-  changed: { id: string; seq: number; redacted?: boolean }[]
+  /** Entries whose state the feed reported changed, re-read in place. */
+  changed: { id: string; seq: number }[]
   onShownNew: () => void
   /** An open question's Reply, which answers it. */
   onReply: (r: EntryRow) => void
@@ -207,9 +207,8 @@ export function Stream(p: StreamProps) {
   const onRows = p.onRows
   useEffect(() => onRows?.(rows), [rows, onRows])
 
-  // A state change or a redaction the feed reported: the row, and the
-  // entry's line under what it answers, is re-read and changed in place,
-  // never moved.
+  // A state change the feed reported: the row, and the entry's line under
+  // what it answers, is re-read and changed in place, never moved.
   const knownRef = useRef(known)
   knownRef.current = known
   const lastChanged = useRef(0)
@@ -221,10 +220,8 @@ export function Stream(p: StreamProps) {
       if (!rows.some((r) => r.id === c.id) && !knownRef.current.lines.has(c.id)) continue
       void getEntry(p.ticket, c.id)
         .then((e) => {
-          // The marker stands in place of the words it took.
-          const redacted = !!c.redacted && e.body.startsWith('redacted by ')
-          setRows((xs) => xs.map((r) => (r.id === e.id ? { ...r, state: e.state, version: e.version, why: e.why, ...(redacted ? { excerpt: e.body, truncated: false, joined: false } : {}) } : r)))
-          setKnown((k) => relearn(k, e, redacted))
+          setRows((xs) => xs.map((r) => (r.id === e.id ? { ...r, state: e.state, version: e.version, why: e.why } : r)))
+          setKnown((k) => relearn(k, e))
         })
         .catch(() => {})
     }
@@ -236,7 +233,7 @@ export function Stream(p: StreamProps) {
     return p.canWrite && repliesTo(r, writer, p.viewer, p.members) ? writer : undefined
   }
   // Each entry's replies, whichever page or filter leaves them out (lib/replies).
-  const replies = repliesOf(rows, known)
+  const replies = repliesOf(rows, known, p.members)
   // An answer that waits on the viewer is never a collapsed line (R277).
   const drawnShut = (r: EntryRow) => drawnCollapsed(r, replies, p.waiting)
   // The timeline is oldest first, so the newest entry sits by the composer (R121b).
@@ -422,15 +419,15 @@ export function Stream(p: StreamProps) {
   /** "n earlier replies": every reply to an entry, read alone. */
   async function readEarlier(id: string) {
     const r = await allPages((after?: string) => call(() => api.GET('/v1/tickets/{key}/entries', { params: { path: { key: p.ticket }, query: { replies_to: id, state: 'all', limit: 200, cursor: after } } })), 'entries')
-    setKnown((k) => learn(k, { as_of_seq: r.as_of_seq, replies: [{ entry: id, total: r.total, lines: (r.entries ?? []).map((x) => k.lines.get(x.id) ?? lineOf(x)) }] }))
+    setKnown((k) => learn(k, { as_of_seq: r.as_of_seq, replies: [{ entry: id, total: r.total, lines: (r.entries ?? []).map((x) => k.lines.get(x.id) ?? lineOf(x, p.members)) }] }))
   }
   /** An entry's two ends (BAT-78): what it answers, and the lines of its replies. Each leads to the whole entry there. */
   const ends = (r: EntryRow) => {
     const to = answersTo(r)
     const under = replies.get(r.id)
     return {
-      top: to && <ReplyingTo id={to} answer={r.type === 'answer'} to={answeredLine(r, known, (id) => byId.get(id))} viewer={p.viewer} onGo={(id) => goTo(id, true)} />,
-      foot: under && <ReplyLines replies={under} writer={r.author} now={Date.now()} onEarlier={() => readEarlier(r.id)} onGo={(id) => goTo(id, true)} />,
+      top: to && <ReplyingTo id={to} answer={r.type === 'answer'} to={answeredLine(r, known, (id) => byId.get(id), p.members)} viewer={p.viewer} onGo={(id) => goTo(id, true)} />,
+      foot: under && <ReplyLines replies={under} writer={authorOf(r, p.members)} now={Date.now()} onEarlier={() => readEarlier(r.id)} onGo={(id) => goTo(id, true)} />,
       count: under && repliesText(under),
     }
   }

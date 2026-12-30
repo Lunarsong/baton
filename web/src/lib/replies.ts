@@ -5,7 +5,8 @@
 // the stream loaded since then counts with them, so one just posted stands
 // under an entry whose page was read before it. An entry's reply is an
 // answer to it or a note that names it; a correction is none.
-import type { EntryLine, EntryList, EntryReplies, EntryRow, EntryView } from '../api/types'
+import type { EntryLine, EntryList, EntryReplies, EntryRow, EntryView, MemberView } from '../api/types'
+import { authorOf } from './entries'
 import { guard } from './guard'
 import { plainText } from './markdown'
 
@@ -45,19 +46,19 @@ export function learn(k: KnownReplies, page: Pick<EntryList, 'as_of_seq' | 'answ
   return { of, under, lines }
 }
 
-/** A line once its entry was read again (its state moved, or its text was redacted); k itself when it holds none. */
-export function relearn(k: KnownReplies, e: Pick<EntryView, 'id' | 'state' | 'why' | 'body'>, redacted: boolean): KnownReplies {
+/** A line once its entry was read again, its state moved; k itself when it holds none. */
+export function relearn(k: KnownReplies, e: Pick<EntryView, 'id' | 'state' | 'why'>): KnownReplies {
   const was = k.lines.get(e.id)
   if (!was) return k
-  const line = { ...was, state: e.state, corrected: e.why?.reason === 'corrected', redacted: was.redacted || redacted }
-  if (line.redacted || line.state === 'withdrawn') delete line.excerpt
+  const line = { ...was, state: e.state, corrected: e.why?.reason === 'corrected' }
+  if (line.state === 'withdrawn') delete line.excerpt
   return { ...k, lines: new Map(k.lines).set(e.id, line) }
 }
 
-/** A loaded row as a line. */
-export function lineOf(r: EntryRow): EntryLine {
-  const { id, type, state, seq, created_at, author, author_kind, truncated } = r
-  return { id, type, state, seq, created_at, author, author_kind, truncated, corrected: r.why?.reason === 'corrected', excerpt: state === 'withdrawn' ? undefined : r.excerpt }
+/** A loaded row as a line, its writer named whole by the members. */
+export function lineOf(r: EntryRow, members?: readonly MemberView[]): EntryLine {
+  const { id, type, state, seq, created_at, author_kind, truncated } = r
+  return { id, type, state, seq, created_at, author: authorOf(r, members), author_kind, truncated, corrected: r.why?.reason === 'corrected', excerpt: state === 'withdrawn' ? undefined : r.excerpt }
 }
 
 /** An entry's replies as the page shows them: how many, and those read, oldest first. */
@@ -67,7 +68,7 @@ export interface Replies {
 }
 
 /** Each entry's replies, from the reads and the rows loaded (newest first). */
-export function repliesOf(rows: readonly EntryRow[], k: KnownReplies): Map<string, Replies> {
+export function repliesOf(rows: readonly EntryRow[], k: KnownReplies, members?: readonly MemberView[]): Map<string, Replies> {
   const loaded = new Map<string, EntryRow[]>()
   for (const r of rows) {
     const to = answersTo(r)
@@ -79,7 +80,7 @@ export function repliesOf(rows: readonly EntryRow[], k: KnownReplies): Map<strin
     const since = countsNew.off() ? [] : (loaded.get(id) ?? [])
     const lines = new Map<string, EntryLine>()
     for (const x of k.under.get(id) ?? []) lines.set(x, k.lines.get(x)!)
-    for (const r of since) if (!lines.has(r.id)) lines.set(r.id, k.lines.get(r.id) ?? lineOf(r))
+    for (const r of since) if (!lines.has(r.id)) lines.set(r.id, k.lines.get(r.id) ?? lineOf(r, members))
     const total = (read?.total ?? 0) + since.filter((r) => r.seq > (read?.at ?? -1)).length
     if (total) out.set(id, { total: Math.max(total, lines.size), lines: [...lines.values()].sort((a, b) => a.seq - b.seq) })
   }
@@ -87,11 +88,11 @@ export function repliesOf(rows: readonly EntryRow[], k: KnownReplies): Map<strin
 }
 
 /** What a reply answers, as a line: from its page's read, or its row; undefined while neither names it. */
-export function answeredLine(r: EntryRow, k: KnownReplies, rowOf: (id: string) => EntryRow | undefined): EntryLine | undefined {
+export function answeredLine(r: EntryRow, k: KnownReplies, rowOf: (id: string) => EntryRow | undefined, members?: readonly MemberView[]): EntryLine | undefined {
   const to = answersTo(r)
   if (!to) return undefined
   const row = rowOf(to)
-  return k.lines.get(to) ?? (row && lineOf(row))
+  return k.lines.get(to) ?? (row && lineOf(row, members))
 }
 
 /** What became of an entry, before its words or in their place: "Withdrawn", "Redacted", "Corrected", "Superseded". */

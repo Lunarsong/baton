@@ -401,6 +401,12 @@ export function writerOf(r: Pick<EntryRow, 'author' | 'truncated'>, whole?: Pick
   return whole?.created?.by?.handle ?? (r.truncated && r.author.length >= ROW_HANDLE ? undefined : r.author)
 }
 
+/** A row's writer as a line names them: a handle the row cut is whole again when one member alone fits it. */
+export function authorOf(r: Pick<EntryRow, 'author' | 'author_kind' | 'truncated'>, members: readonly Pick<MemberView, 'handle' | 'kind'>[] = []): string {
+  const fit = writerOf(r) ? [] : members.filter((m) => m.kind === r.author_kind && m.handle.startsWith(r.author))
+  return fit.length === 1 ? fit[0]!.handle : r.author
+}
+
 /**
  * Whether an entry offers Reply, a note that names its writer (BAT-78): one
  * by somebody else whom a mention tells, a member whose account is in use,

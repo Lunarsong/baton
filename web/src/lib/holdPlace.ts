@@ -34,17 +34,26 @@ export function holdPlace(e: Element, change: () => void): void {
   if (moved) scroller.scrollBy({ top: moved, behavior: 'instant' })
 }
 
-/** Where the first of items in view stands: the function given back scrolls it there again, once what is above it has changed. */
+/**
+ * Where the first of items in view stands: the function given back scrolls
+ * it there again, once what is above it has changed. When only the foot of
+ * the first is in view, the next stands for it: a line the first gains at
+ * its foot would push down all that is read.
+ */
 export function rememberPlace(items: Iterable<Element>): () => void {
+  let read: { e: Element; was: number; scroller: Element } | undefined
   for (const e of items) {
     const scroller = scrollerOf(e)
     const top = scroller === document.scrollingElement ? 0 : scroller.getBoundingClientRect().top
     const was = e.getBoundingClientRect()
     if (!was.height || was.bottom <= top) continue
-    return () => {
-      const moved = e.isConnected ? e.getBoundingClientRect().top - was.top : 0
-      if (moved) scroller.scrollBy({ top: moved, behavior: 'instant' })
-    }
+    if (read && was.top >= top + scroller.clientHeight / 2) break
+    const first = !read
+    read = { e, was: was.top, scroller }
+    if (!first || was.top >= top) break
   }
-  return () => undefined
+  return () => {
+    const moved = read?.e.isConnected ? read.e.getBoundingClientRect().top - read.was : 0
+    if (moved) read!.scroller.scrollBy({ top: moved, behavior: 'instant' })
+  }
 }

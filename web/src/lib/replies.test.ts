@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import type { EntryLine, EntryRow } from '../api/types'
+import type { EntryLine, EntryRow, MemberView } from '../api/types'
 import { cutToFit, wordEnds } from './cutWords'
 import { answeredLine, answersTo, learn, lineOf, lineSays, lineWords, NO_REPLIES, relearn, renewed, repliesOf, repliesText } from './replies'
 
@@ -20,6 +20,12 @@ describe('repliesOf (ui_reply_lines_new)', () => {
     expect(repliesOf([row('n', 12, { target: 'f' }), F], NO_REPLIES).get('f')).toMatchObject({ total: 1, lines: [{ id: 'n', excerpt: 'words of n' }] })
     expect(repliesOf([row('x', 12, { type: 'correction', target: 'f' }), F], NO_REPLIES).size).toBe(0)
   })
+  it('names a writer whole whose handle the row cut, when one member alone fits it', () => {
+    const cut = row('n', 12, { target: 'f', author: 'implementer-of-the-e', truncated: true })
+    const by = (...handles: string[]) => repliesOf([cut, F], NO_REPLIES, handles.map((handle) => ({ handle, kind: 'agent' })) as MemberView[]).get('f')!.lines[0]!.author
+    expect(by('impl-1', 'implementer-of-the-exports-2')).toBe('implementer-of-the-exports-2')
+    expect(by('implementer-of-the-exports-1', 'implementer-of-the-exports-2')).toBe('implementer-of-the-e')
+  })
   it('knows what a row answers, from the read or a loaded row', () => {
     const r = row('n', 12, { target: 'f' })
     expect(answeredLine(r, NO_REPLIES, () => F)?.author).toBe('codex-2')
@@ -31,8 +37,8 @@ describe('repliesOf (ui_reply_lines_new)', () => {
 describe('a line (ui_reply_lines_say)', () => {
   it('says what became of its reply, and keeps none of the words taken back', () => {
     const k = learn(NO_REPLIES, { as_of_seq: 9, replies: [{ entry: 'f', total: 1, lines: [line('e', 7)] }] })
-    const now = (state: string, reason: NonNullable<EntryRow['why']>['reason'], redacted = false) => relearn(k, { id: 'e', state, why: { reason, at: 9 }, body: '' }, redacted).lines.get('e')!
-    const said = [now('withdrawn', 'withdrawn'), now('current', 'aged', true), now('superseded', 'corrected'), now('superseded', 'superseded'), now('current', 'aged')].map((l) => `${lineSays(l)}: ${lineWords(l)}`)
+    const now = (state: string, reason: NonNullable<EntryRow['why']>['reason']) => relearn(k, { id: 'e', state, why: { reason, at: 9 } }).lines.get('e')!
+    const said = [now('withdrawn', 'withdrawn'), line('e', 7, { redacted: true, excerpt: undefined }), now('superseded', 'corrected'), now('superseded', 'superseded'), now('current', 'aged')].map((l) => `${lineSays(l)}: ${lineWords(l)}`)
     expect(said).toEqual(['Withdrawn: ', 'Redacted: ', 'Corrected: words of e', 'Superseded: words of e', 'undefined: words of e'])
     expect(lineOf(row('e', 7, { state: 'withdrawn' })).excerpt).toBeUndefined()
   })
