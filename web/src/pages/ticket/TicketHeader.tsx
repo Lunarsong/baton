@@ -20,7 +20,8 @@ import { failureText } from '../../lib/problem'
 import { Popover, PopoverItem } from '../../ui/Popover'
 import { useToast } from '../../ui/Toast'
 import { behindSaid, behindWords } from '../../lib/behind'
-import { toDoOf, toDoTitle } from '../../lib/notMoved'
+import { ToDoChip } from '../../components/ToDoChip'
+import { toDoOf } from '../../lib/notMoved'
 import { stateLabel } from '../../lib/workflow'
 import { Badge } from '../../ui/Badge'
 import type { FeedStatus } from '../../lib/feed'
@@ -393,7 +394,6 @@ export function TicketFacts({ t, cur, members, now, live, faces = 24, config, ru
   const sum = cur?.summary
   const kindOf = (h: string) => members.find((m) => m.handle === h)?.kind
   const assignees = t.assignees ?? []
-  const toDo = toDoOf(config, t, cur?.items?.count)
   return (
     <div className={s.factsRow} data-testid="facts-row">
       <div className={s.facts} data-testid="header-meta">
@@ -401,11 +401,7 @@ export function TicketFacts({ t, cur, members, now, live, faces = 24, config, ru
           {t.type && <StepsLine word={typeWord(t, config?.arc_type)} testid="ticket-type" />}
           <StateChip state={stateLabel(config, t.state)} category={t.category} testid="ticket-state" title={`${stateLabel(config, t.state)} (key ${t.state})`} />
           {/* Approved, with something still to do before it is closed, as its card says (BAT-187). */}
-          {toDo > 0 && (
-            <Badge tone="warning" title={toDoTitle(toDo)} testid="ticket-to-do">
-              {toDo} to do
-            </Badge>
-          )}
+          <ToDoChip n={toDoOf(config, t, cur?.items?.count)} testid="ticket-to-do" />
           <Level level={t.priority} testid="ticket-priority" />
         </span>
         {cur?.flags?.behind && (

@@ -73,9 +73,6 @@ export function toDoOf(cfg: Config | undefined, t: { type?: string; state: strin
   return openItems && t.type !== (cfg?.arc_type ?? 'arc') && staysApproved(cfg, t.state) ? openItems : 0
 }
 
-/** The hover words of the "1 to do" chip. */
-export const toDoTitle = (n: number) => `Approved, with ${n} open ${n === 1 ? 'item' : 'items'} to do before it is closed`
-
 /** The moves that take a ticket in a backlog or ready state into work: into the first active state, after one into a ready state when it has no such move of its own. */
 export function movesToWork(cfg: Config | undefined, state: string): string[] {
   const to = moveInto(cfg, state, 'active')
