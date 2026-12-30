@@ -115,6 +115,8 @@ type TicketGetOut struct {
 	// ticket), and the sequence number to move that marker to.
 	SinceSeen *ArcSinceSeen `json:"since_seen,omitempty" doc:"On an arc, for a person with a marker on it (read_marker.set, scope ticket): the arc and its direct children changed since by someone else; left out for an agent and for a person with no marker on the arc"`
 	ReadSeq   int64         `json:"read_seq,omitempty" doc:"On an arc, for a person: the workspace's latest sequence number at this read, the seq read_marker.set with scope ticket takes to mark the arc seen; left out for an agent and on any other ticket"`
+	// ToDoOwner is who is left with an approver's asks (BAT-187).
+	ToDoOwner string `json:"to_do_owner,omitempty" doc:"While the ticket waits for an approval that takes asks (ticket.transition): who they go to, by handle: of its agent assignees the one that held it last, or with no one assigned the agent that held it last; else the first person assigned; else you. With view=current only" example:"impl-1"`
 	// PicturesCount is an arc's pictures and its steps' pictures and
 	// diagrams, which ticket.pictures reads (BAT-148).
 	PicturesCount int `json:"pictures_count,omitempty" doc:"An arc's pictures (fields.pictures) and its steps' pictures and mermaid diagrams, as ticket.pictures reads them; left out at none"`
@@ -420,9 +422,19 @@ type TicketTransitionBody struct {
 	// Place is where an arc's plan approval puts it in the focus, written
 	// in the same command (arcs plan, section 2).
 	Place string `json:"place,omitempty" lint:"identifier" pattern:"^(now:\\d{1,2}|next|later)$" doc:"With an arc's plan approval: its place in the focus, written in the same command: now:<rank> with a rank from 1 to 20, next or later" example:"now:1"`
+	// Asks are what the approver still wants of the ticket (BAT-187): each
+	// is an open item from the approval on.
+	Asks []TicketAsk `json:"asks,omitempty" maxItems:"5" doc:"With an approval that leaves the ticket approved, to be closed later (Basic's awaiting-approval to approved): what is still to do on it, at most 5. Each becomes an open item in the same command, unless the ticket has the same one open, owned by ticket.get's to_do_owner; on any other move they are refused"`
 	// Proposal approves an agent's proposal of a move along a human-only
 	// edge (BAT-42): a person sends the move as proposed.
 	Proposal string `json:"proposal,omitempty" lint:"identifier" pattern:"^[A-Z][A-Z0-9]{1,9}-P[1-9][0-9]{0,17}$" doc:"Approves this proposal: the body must be the one proposed (422 proposal_mismatch)" example:"PA-P7"`
+}
+
+// TicketAsk is one thing its approver still wants of a ticket: words of
+// their own on it, or an entry of theirs there.
+type TicketAsk struct {
+	Text  string `json:"text,omitempty" lint:"text" maxLength:"2000" doc:"What is still to do; past 200 characters the item's text is their start and its detail the whole. Give either text or entry" example:"Hide the code in the plain-text email too"`
+	Entry string `json:"entry,omitempty" lint:"identifier" pattern:"^e_[0-9A-HJKMNP-TV-Z]{26}$" doc:"An entry you wrote on this ticket that says it, instead of text: the item takes its words, your own before any they quote" example:"e_01JA6Z3E4M7Q8R2S5T6V7W8X9Y"`
 }
 
 // ProposalKey and ProposalBody make ticket.transition proposable
@@ -434,8 +446,9 @@ func (in *TicketTransitionIn) ProposalBody() any {
 	b := in.Body
 	b.Proposal, b.IdempotencyKey = "", ""
 	// A proposal carries no confirm (R246): the person approving gives
-	// any confirm the move needs, as a normal move does.
-	b.ConfirmOpenWaits, b.ConfirmWIP = false, false
+	// any confirm the move needs, as a normal move does. Nor does it carry
+	// asks (BAT-187): they are the approver's own.
+	b.ConfirmOpenWaits, b.ConfirmWIP, b.Asks = false, false, nil
 	return b
 }
 
@@ -450,11 +463,11 @@ type TicketTransitionOut struct {
 	PendingGuards []string `json:"pending_guards,omitempty" doc:"Guards passed as pending; the event records them"`
 	// Waits lists the waits the move opened, satisfied, cancelled or
 	// reopened, Items the open items it dropped or restored (slice 2c plan,
-	// section 2), and Questions the open questions it closed with the
+	// section 2) or its asks added, and Questions the open questions it closed with the
 	// ticket or a reopen opened again. OpenWaits counts the ticket's open
 	// waits after a reopen that passes 20.
 	Waits     *Effects `json:"waits,omitempty" doc:"The waits it opened, closed or reopened"`
-	Items     *Effects `json:"items,omitempty" doc:"The open items it dropped or restored"`
+	Items     *Effects `json:"items,omitempty" doc:"The open items it dropped or restored, or its asks added"`
 	Questions *Effects `json:"questions,omitempty" doc:"The open questions it closed with the ticket, or a reopen opened again"`
 	OpenWaits int      `json:"open_waits,omitempty" doc:"After a reopen that passes 20: the ticket's open waits"`
 	// Warnings never refuse: the move and its summary edit are kept, as

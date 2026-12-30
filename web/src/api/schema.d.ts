@@ -1747,7 +1747,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Move a ticket along a workflow edge, optionally with a summary edit in the same command, reporting every broken rule at once; human-only edges need a web session, or a coordinator whose power opens the move, and a person's approval of an arc's plan or acceptance of its outcome needs a web session; a move into a state that awaits a human opens an approval wait and the move out closes it; a move into a done or closed state closes its open questions (closed with the ticket, the waits on them closed too), cancels its other open waits, drops its open items and satisfies the waits on it; the reopen opens those questions and their waits again and restores those items. An agent proposes a move along a human-only edge with proposal.create, for a person to approve under Approve, and never asks for it in chat */
+        /** Move a ticket along a workflow edge, optionally with a summary edit in the same command, reporting every broken rule at once; human-only edges need a web session, or a coordinator whose power opens the move, and a person's approval of an arc's plan or acceptance of its outcome needs a web session; a move into a state that awaits a human opens an approval wait and the move out closes it; a move into a done or closed state closes its open questions (closed with the ticket, the waits on them closed too), cancels its other open waits, drops its open items and satisfies the waits on it; the reopen opens those questions and their waits again and restores those items. An approval that leaves the ticket to be closed later may say in asks what is still to do, each an open item from then on. An agent proposes a move along a human-only edge with proposal.create, for a person to approve under Approve, and never asks for it in chat */
         post: operations["ticket.transition"];
         delete?: never;
         options?: never;
@@ -13778,6 +13778,18 @@ export interface components {
              */
             send_back_to?: string;
         };
+        TicketAsk: {
+            /**
+             * @description An entry you wrote on this ticket that says it, instead of text: the item takes its words, your own before any they quote
+             * @example e_01JA6Z3E4M7Q8R2S5T6V7W8X9Y
+             */
+            entry?: string;
+            /**
+             * @description What is still to do; past 200 characters the item's text is their start and its detail the whole. Give either text or entry
+             * @example Hide the code in the plain-text email too
+             */
+            text?: string;
+        };
         TicketCreateBody: {
             /**
              * @description auto: the board picks the assignee from the agents who worked on similar tickets, as assignee.suggest does, and assigned says whom and why; name no assignees with it. With no state, the ticket files in its type's first ready state when that state's required fields are met and its creator may make the move there, else in the initial state with the warning auto_not_ready
@@ -13940,6 +13952,11 @@ export interface components {
             /** @description On an arc, for a person with a marker on it (read_marker.set, scope ticket): the arc and its direct children changed since by someone else; left out for an agent and for a person with no marker on the arc */
             since_seen?: components["schemas"]["ArcSinceSeen"];
             ticket: components["schemas"]["TicketView"];
+            /**
+             * @description While the ticket waits for an approval that takes asks (ticket.transition): who they go to, by handle: of its agent assignees the one that held it last, or with no one assigned the agent that held it last; else the first person assigned; else you. With view=current only
+             * @example impl-1
+             */
+            to_do_owner?: string;
         };
         TicketListOut: {
             /**
@@ -14159,6 +14176,8 @@ export interface components {
             rows: components["schemas"]["SimilarRow"][] | null;
         };
         TicketTransitionBody: {
+            /** @description With an approval that leaves the ticket approved, to be closed later (Basic's awaiting-approval to approved): what is still to do on it, at most 5. Each becomes an open item in the same command, unless the ticket has the same one open, owned by ticket.get's to_do_owner; on any other move they are refused */
+            asks?: components["schemas"]["TicketAsk"][] | null;
             /** @description A recorded confirmation to move past open waits: a person's in a web session, a coordinator's while the workspace's pass_waits power is on, or an Admin agent's */
             confirm_open_waits?: boolean;
             /** @description A recorded confirmation to move without a review by someone else: a person's in a web session, a coordinator's while the workspace's pass_review power is on, or an Admin agent's; the card then says self-reviewed */
@@ -14256,7 +14275,7 @@ export interface components {
             approved_by_review?: components["schemas"]["ReviewApproval"];
             /** Format: int64 */
             event_seq: number;
-            /** @description The open items it dropped or restored */
+            /** @description The open items it dropped or restored, or its asks added */
             items?: components["schemas"]["Effects"];
             /**
              * Format: int64
@@ -28218,7 +28237,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["ProblemDocument"];
                 };
             };
-            /** @description Unprocessable Entity: dependency_cycle, evidence_required, field_immutable, focus_invalid, handoff_required, idempotency_key_reused, invalid_reference, items_unsettled, not_proposable, proposal_mismatch, redaction_lint, required_fields_missing, review_required, summary_edit_required, transition_not_allowed, use_mark_duplicate */
+            /** @description Unprocessable Entity: dependency_cycle, evidence_required, field_immutable, focus_invalid, handoff_required, idempotency_key_reused, invalid_reference, items_unsettled, not_proposable, proposal_mismatch, redaction_lint, required_fields_missing, review_required, summary_edit_required, too_many_items, transition_not_allowed, use_mark_duplicate */
             422: {
                 headers: {
                     [name: string]: unknown;

@@ -77,6 +77,9 @@ type target struct {
 	// place is where the move puts an arc in the focus, judged in Load:
 	// its refusal is reported in Rules, its write made in Apply.
 	place *Placement
+	// asks are what the approver still wants of it, judged in Load: its
+	// refusals are reported in Rules, its items made in Apply (BAT-187).
+	asks *asksPlan
 	// noSource marks a move judged without the entries' facts, for want of
 	// an entry source: it is refused, never passed (ruling R33).
 	noSource bool

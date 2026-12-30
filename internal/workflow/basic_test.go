@@ -47,9 +47,9 @@ var basicTable = []basicRow{
 	// awaiting-approval → in-review | human_only ("reject")
 	{from: []string{"awaiting-approval"}, to: "in-review", label: "reject", guards: Guards{HumanOnly: true},
 		pendingAgent: []string{}, pendingHuman: []string{}},
-	// approved → done | Enter: merged_revision, or result_ref; no_open blocker findings; no_open_waits
+	// approved → done | Enter: merged_revision, or result_ref; no_open blocker findings, items; no_open_waits
 	{from: []string{"approved"}, to: "done",
-		guards:       Guards{NoOpen: &NoOpen{Findings: []string{"blocker"}}, NoOpenWaits: stopWork},
+		guards:       Guards{NoOpen: &NoOpen{Findings: []string{"blocker"}, Items: true}, NoOpenWaits: stopWork},
 		pendingAgent: []string{}, pendingHuman: []string{}},
 	// any open state → wont-fix | human_only; enter: wont_fix_reason
 	{from: []string{"backlog", "ready", "in-progress", "in-review", "awaiting-approval", "approved"}, to: "wont-fix",

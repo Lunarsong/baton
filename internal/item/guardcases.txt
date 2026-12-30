@@ -78,3 +78,10 @@ fail none item_fit ./internal/item TestRowCutWithLongestKeys
 # An approved ticket says how many of its open items are left (BAT-187).
 fail sqlite approved_to_do ./internal/item TestApprovedToDo
 fail postgres approved_to_do ./internal/item TestApprovedToDo
+
+# An approver's asks become items on an approval alone, and only from their
+# own words on the ticket (BAT-187).
+fail sqlite asks_approval ./internal/item TestApproveAsksRefused
+fail postgres asks_approval ./internal/item TestApproveAsksRefused
+fail sqlite ask_own_entry ./internal/item TestApproveAsksRefused
+fail postgres ask_own_entry ./internal/item TestApproveAsksRefused
