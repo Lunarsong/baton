@@ -7,7 +7,7 @@ import { act } from 'react'
 import { createRoot } from 'react-dom/client'
 import { MemoryRouter } from 'react-router'
 import { afterEach, describe, expect, it } from 'vitest'
-import type { TicketView } from '../../api/types'
+import type { CurrentView, TicketView } from '../../api/types'
 import { basic } from '../../lib/fixtures.test-util'
 import { TicketFacts, TicketHeader, typeWord } from './TicketHeader'
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
@@ -66,5 +66,24 @@ describe('the type word (R465)', () => {
     expect(typeWord(ticket({ type: 'arc' }))).toBe('Project')
     expect(typeWord(ticket({ type: 'arc', parent: 'PA-1' }))).toBe('Effort')
     expect(typeWord(ticket({ type: 'epic' }), 'epic')).toBe('Project')
+  })
+})
+
+describe('what is still to do on an approved ticket (BAT-187)', () => {
+  const cur = (count: number) => ({ items: { items: [], count } }) as unknown as CurrentView
+  const facts = (t: Partial<TicketView>, c: CurrentView | undefined) => mount(<TicketFacts t={ticket({ category: 'review', ...t })} cur={c} members={[]} now={0} config={basic} />).querySelector<HTMLElement>('[data-testid="ticket-to-do"]')
+
+  it('is a chip after the state, as the card has it', () => {
+    const chip = facts({ state: 'approved' }, cur(2))!
+    expect(chip.textContent).toBe('2 to do')
+    expect(chip.title).toBe('Approved, with 2 open items to do before it is closed')
+    expect(chip.previousElementSibling!.getAttribute('data-testid')).toBe('ticket-state')
+  })
+
+  it('is on no other: none open, a ticket in review, a project, one not read yet', () => {
+    expect(facts({ state: 'approved' }, cur(0))).toBeNull()
+    expect(facts({ state: 'in-review' }, cur(2))).toBeNull()
+    expect(facts({ state: 'approved', type: 'arc' }, cur(2))).toBeNull()
+    expect(facts({ state: 'approved' }, undefined)).toBeNull()
   })
 })

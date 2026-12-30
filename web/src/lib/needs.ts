@@ -686,7 +686,7 @@ export function refusedWords(r: CheckRow, stateName: (key: string) => string = (
       // state while held, and the agent hears the same on its next call.
       // A claimed ticket's row falls due at half the idle limit, so it
       // never says "for a day" (R313).
-      const w = behindWords(r.code)
+      const w = behindWords(r.code, r.to_do)
       const claimed = r.code === 'claimed_unmoved'
       const span = r.span_s ?? 0
       const hours = Math.floor(span / 3600)
@@ -713,7 +713,8 @@ export function refusedWords(r: CheckRow, stateName: (key: string) => string = (
         why: !stale ? why : handoff ? 'Not moved, and nothing has changed since: nobody is working on it' : `${why}; nothing has changed since: nobody is working on it`,
         tone: 'warn',
         notes: r.code === 'claimed_unmoved' || r.code === 'items_untouched' ? ['it hears this on its next call'] : undefined,
-        where: !r.ticket ? undefined : stale ? `you can pick it up, move it or reassign it, on ${tk}` : `you can move it on ${tk}`,
+        // What is still to do on an approved ticket comes before its close (BAT-187).
+        where: !r.ticket ? undefined : stale ? `you can pick it up, move it or reassign it, on ${tk}` : r.to_do ? `you can see what is left on ${tk}` : `you can move it on ${tk}`,
       }
     }
     default:

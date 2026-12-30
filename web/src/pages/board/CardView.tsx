@@ -8,6 +8,7 @@ import { cx } from '../../lib/cx'
 import { actorShort, ago, agoShort } from '../../lib/format'
 import { opensInPlace } from '../../lib/peek'
 import { cardMark } from '../../lib/review'
+import { toDoTitle } from '../../lib/notMoved'
 import { Badge } from '../../ui/Badge'
 import { Level } from '../../ui/Level'
 import { StepsLine } from '../../ui/StepsLine'
@@ -235,7 +236,7 @@ export const CardView = memo(function CardView(p: CardViewProps) {
             ))}
           {/* Approved, with something still to do before it is closed (BAT-187). */}
           {!!c.to_do && (
-            <Badge tone="warning" title={`Approved, with ${c.to_do} open ${c.to_do === 1 ? 'item' : 'items'} to do before it is closed`} testid="card-to-do">
+            <Badge tone="warning" title={toDoTitle(c.to_do)} testid="card-to-do">
               {c.to_do} to do
             </Badge>
           )}

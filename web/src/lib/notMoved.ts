@@ -4,10 +4,11 @@
 // the move it needs. The moves are the ones an agent's own Not moved rows
 // say (internal/ticket/behindmove.go), by the states' names.
 import type { Card, CheckRow, Config } from '../api/types'
+import { forwardEdge } from './approvalCall'
 import { behindWords } from './behind'
 import { stateWords } from './arcPage'
 import { spanWords } from './claims'
-import { categoryOf, stateLabel, states, transitions } from './workflow'
+import { categoryOf, configTargets, stateLabel, states, transitions } from './workflow'
 
 /** One row of the list: the ticket, why it is Not moved, and the move it needs. */
 export interface NotMovedRow {
@@ -44,16 +45,36 @@ export function closingMove(cfg: Config | undefined, state: string): string {
 }
 
 /**
- * Whether a ticket in state was approved and waits only to be closed: a
- * review state, waiting for no approval itself, that a later-than-review
- * move leads into (the server's StaysApproved).
+ * Whether a ticket in state was approved and is not closed: a review state
+ * that waits for no approval itself and that an approval leads into, the
+ * server's StaysApproved. An approval is a move on in the workflow's order
+ * that needs another's review, one only a person makes out of a review
+ * state, or the forward move out of a state that waits for an approval.
  */
-function staysApproved(cfg: Config | undefined, state: string): boolean {
-  const names = states(cfg).map((x) => x.name)
-  const at = names.indexOf(state)
-  if (categoryOf(cfg, state) !== 'review' || states(cfg)[at]?.awaits_human) return false
-  return transitions(cfg).some((e) => e.to === state && (e.from ?? []).some((f) => names.indexOf(f) < at && !!states(cfg)[names.indexOf(f)]?.awaits_human))
+export function staysApproved(cfg: Config | undefined, state: string): boolean {
+  const all = states(cfg)
+  const at = all.findIndex((x) => x.name === state)
+  const waits = (i: number) => !!all[i]?.awaits_human || all[i]?.approvers === 'arcs'
+  if (all[at]?.category !== 'review' || waits(at)) return false
+  return transitions(cfg).some(
+    (e) =>
+      e.to === state &&
+      (e.from ?? []).some((f) => {
+        const i = all.findIndex((x) => x.name === f)
+        if (i < 0 || i >= at) return false
+        if (e.guards?.review_by_other || (e.guards?.human_only && all[i].category === 'review')) return true
+        return waits(i) && forwardEdge(cfg, f, configTargets(cfg, f))?.to === state
+      }),
+  )
 }
+
+/** How many of its items a ticket that was approved still has to do, as its card's to_do says: 0 on any other. A project's items are its steps. */
+export function toDoOf(cfg: Config | undefined, t: { type?: string; state: string }, openItems: number | undefined): number {
+  return openItems && t.type !== (cfg?.arc_type ?? 'arc') && staysApproved(cfg, t.state) ? openItems : 0
+}
+
+/** The hover words of the "1 to do" chip. */
+export const toDoTitle = (n: number) => `Approved, with ${n} open ${n === 1 ? 'item' : 'items'} to do before it is closed`
 
 /** The moves that take a ticket in a backlog or ready state into work: into the first active state, after one into a ready state when it has no such move of its own. */
 export function movesToWork(cfg: Config | undefined, state: string): string[] {
@@ -99,10 +120,8 @@ export function notMovedWhy(code: string | undefined, by: string | undefined, st
       return `${who} worked on this but hasn't moved it out of ${state}`
     case 'handoff_unmoved':
       return by ? `${by} handed it off a day ago and nobody picked it up` : 'handed off a day ago and nobody picked it up'
-    case 'approved_unmoved':
-      if (toDo > 0) return `${who} still has ${toDo} to do on it since it was approved`
   }
-  return `${who} ${behindWords(code).did}`
+  return `${who} ${behindWords(code, toDo).did}`
 }
 
 /** The Not moved tickets among keys, in their order, each with its words. */

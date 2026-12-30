@@ -88,8 +88,17 @@ const WORDS: Record<BehindCode, Words> = {
   },
 }
 
-/** A Not moved reason in words; a code not listed reads by its name. */
-export function behindWords(code: string | undefined): Words {
+/** approved_unmoved on a ticket with n items still to do (BAT-187): they come before the close. */
+const approvedToDo = (n: number): Words => ({
+  full: `approved, ${n} to do`,
+  did: `still has ${n} to do on it since it was approved`,
+  didOn: (k) => `still has ${n} to do on ${k} since it was approved`,
+  clears: 'Once that is done, close it. It clears when the ticket moves.',
+})
+
+/** A Not moved reason in words, with an approved ticket's items still to do; a code not listed reads by its name. */
+export function behindWords(code: string | undefined, toDo = 0): Words {
+  if (code === 'approved_unmoved' && toDo > 0) return approvedToDo(toDo)
   const w = code ? WORDS[code as BehindCode] : undefined
   if (w) return w
   const c = code || 'not moved'
@@ -102,8 +111,8 @@ export function behindWords(code: string | undefined): Words {
  * hasn't moved it out of Backlog" (the state when given), "impl-1 handed it
  * off but did not move it"; without a handle, its full words.
  */
-export function behindSaid(code: string | undefined, by?: string, state?: string): string {
-  const w = behindWords(code)
+export function behindSaid(code: string | undefined, by?: string, state?: string, toDo = 0): string {
+  const w = behindWords(code, toDo)
   if (!by) return w.full
   if (code === 'working_unmoved') return `${by} worked on this but hasn't moved it${state ? ` out of ${state}` : ''}`
   return `${by} ${w.did}`
