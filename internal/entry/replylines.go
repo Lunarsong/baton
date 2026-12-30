@@ -19,6 +19,8 @@ import (
 var (
 	guardLinesWithheld = guard.Declare("reply_lines_withheld",
 		"a reply's line shows the words of a withdrawn or redacted entry")
+	guardRowRedacted = guard.Declare("entry_row_redacted",
+		"an entry's row says nothing of a redaction of its text, fields or evidence, or of a file it cites, so a page keeps the words it read whole")
 	guardLinesAnswers = guard.Declare("reply_lines_answers",
 		"a correction counts among the replies to the entry it corrects, and a finding among those to its review")
 	guardLinesWhole = guard.Declare("reply_lines_whole",

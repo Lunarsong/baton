@@ -163,16 +163,17 @@ function leave(key: string): void {
  * fetched again, the rest are dropped. For live events (heard), a read
  * whose fetch began after the page's own write of those events is left as
  * it is: it already shows them. Heard as a list (a batch of several
- * workspaces), the read is left only when it shows every one.
+ * workspaces), the read is left only when it shows every one. The reads
+ * are sent at once, or as send lets them go.
  */
-export function invalidate(match: string | ((key: string) => boolean), heard?: Heard | readonly Heard[]): void {
+export function invalidate(match: string | ((key: string) => boolean), heard?: Heard | readonly Heard[], send: (read: () => Promise<void>) => Promise<void> = (read) => read()): void {
   const test = typeof match === 'string' ? (k: string) => k === match || k.startsWith(match + ':') : match
   const all = heard === undefined ? [] : 'ws' in heard ? [heard] : heard
   for (const key of [...entries.keys()]) {
     if (!test(key)) continue
     const shows = entries.get(key)?.shows
     if (all.length && all.every((h) => (shows?.[h.ws] ?? 0) >= h.seq)) continue
-    if ((listeners.get(key)?.size ?? 0) > 0) void refetch(key)
+    if ((listeners.get(key)?.size ?? 0) > 0) void send(() => refetch(key))
     else entries.delete(key)
   }
 }

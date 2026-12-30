@@ -7,7 +7,7 @@ import type { FeedEvent } from '../api/types'
 import { tellHearers } from './feed'
 import { redactedUnder, redactionsCounted, useOnRedaction, useRedactions } from './redacted'
 
-const event = (type: string, seq = 1) => ({ seq, type, workspace: 'PA', at: 1, object: 'x' }) as unknown as FeedEvent
+const event = (type: string, seq = 1, object = 'x') => ({ seq, type, workspace: 'PA', at: 1, object }) as unknown as FeedEvent
 
 /** A page with one read of the cache and one it keeps itself; how often each was read. */
 async function page() {
@@ -81,6 +81,75 @@ describe('a redaction reaches the page (ui_redaction_counted, ui_redaction_heard
     expect([kept.mock.calls.length, typed.mock.calls.length]).toEqual([1, 0])
     clearCache()
     expect([kept.mock.calls.length, typed.mock.calls.length]).toEqual([2, 1])
+  })
+})
+
+describe('a redaction told of twice is read for once (ui_redaction_once)', () => {
+  const feed = (...ids: string[]) => act(async () => tellHearers(ids.map((id, i) => event('redaction.applied', i + 1, id))))
+  const count = (n: number, last: string) => act(async () => redactionsCounted(n, last))
+
+  it('whichever of the feed and the counts tells first', async () => {
+    const p = await page()
+    await count(3, 'rd_03')
+    await feed('rd_04')
+    await count(4, 'rd_04')
+    expect(p.read()).toBe(1)
+    await count(5, 'rd_05')
+    await feed('rd_05')
+    expect(p.read()).toBe(2)
+    await p.leave()
+  })
+
+  it('and reads for another made between them, one the feed did not bring', async () => {
+    const p = await page()
+    await count(3, 'rd_03')
+    // rd_04 is of another workspace: only the counts tell of it, with rd_05.
+    await feed('rd_05')
+    await count(5, 'rd_05')
+    expect(p.read()).toBe(2)
+    // rd_06 is counted while rd_07, which the feed brought, is not yet.
+    await feed('rd_07')
+    await count(6, 'rd_06')
+    expect(p.read()).toBe(4)
+    await count(7, 'rd_07')
+    expect(p.read()).toBe(4)
+    await p.leave()
+  })
+
+  it('and reads for one the first counts held already, which the page may have been read before', async () => {
+    const p = await page()
+    await count(3, 'rd_03')
+    await feed('rd_03')
+    expect(p.read()).toBe(1)
+    // It is not taken for the next one, which the feed does not bring.
+    await count(4, 'rd_04')
+    expect(p.read()).toBe(2)
+    await p.leave()
+  })
+})
+
+describe('what is read again goes four at a time (ui_redaction_few)', () => {
+  it('and each read is made once the one before it answers', async () => {
+    let now = 0
+    let most = 0
+    const answer: (() => void)[] = []
+    const slow = vi.fn(async () => {
+      most = Math.max(most, ++now)
+      await new Promise<void>((ok) => answer.push(ok))
+      now--
+    })
+    function Page() {
+      for (const k of ['a', 'b', 'c', 'd', 'e', 'f', 'g']) useApi(k, slow)
+      return null
+    }
+    const root = createRoot(document.createElement('div'))
+    await act(async () => root.render(createElement(Page)))
+    await act(async () => answer.splice(0).forEach((ok) => ok()))
+    most = 0
+    await act(async () => tellHearers([event('redaction.applied')]))
+    while (answer.length) await act(async () => answer.splice(0).forEach((ok) => ok()))
+    expect([slow.mock.calls.length, most]).toEqual([14, 4])
+    await act(async () => root.unmount())
   })
 })
 

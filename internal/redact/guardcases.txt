@@ -101,3 +101,7 @@ fail sqlite redact_names_few_tickets ./internal/redact TestRedactionNamesFewTick
 fail postgres redact_names_few_tickets ./internal/redact TestRedactionNamesFewTickets
 fail sqlite event_unaddressed ./internal/redact TestRedactionTellsNoOne
 fail postgres event_unaddressed ./internal/redact TestRedactionTellsNoOne
+fail sqlite entry_row_redacted ./internal/redact TestRowsSayRedacted
+fail postgres entry_row_redacted ./internal/redact TestRowsSayRedacted
+fail sqlite decision_row_redacted ./internal/redact TestRowsSayRedacted
+fail postgres decision_row_redacted ./internal/redact TestRowsSayRedacted

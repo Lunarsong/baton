@@ -42,7 +42,7 @@ import { rememberPlace } from '../../lib/holdPlace'
 import { useOverflow } from '../../lib/hooks'
 import { plainText } from '../../lib/markdown'
 import { allPages } from '../../lib/pages'
-import { useOnRedaction, useRedactions } from '../../lib/redacted'
+import { afterRedaction, useOnRedaction, useRedactions } from '../../lib/redacted'
 import { limiter } from '../../lib/queue'
 import { answeredLine, answersTo, learn, lineOf, NO_REPLIES, relearn, renewed, repliesOf, repliesText, type KnownReplies } from '../../lib/replies'
 import { Badge, stateLook } from '../../ui/Badge'
@@ -61,6 +61,20 @@ import { ReplyingTo, ReplyLines } from './ReplyLines'
 import s from './Stream.module.css'
 
 const readWhole = limiter(3)
+
+/** After a redaction: how long words it may have taken out stay while their entry is read again, and how soon a read that was refused is made again. */
+const LET_GO_MS = 1000
+const AGAIN_MS = 3000
+
+/**
+ * Whether an entry read whole shows an attachment its text only names: its
+ * row says when a file it cites was redacted, never one it names.
+ */
+function namesFile(e: EntryView): boolean {
+  if (!e.refs?.length) return false
+  const own = JSON.stringify([e.body, e.evidence, e.fields, e.decision])
+  return e.refs.some((r) => !own.includes(`attachment:${r.id}`) && !own.includes(`"attachment":"${r.id}"`))
+}
 
 /** The entries read whole for their fields, or for the evidence they cite. */
 const READ_WHOLE: readonly string[] = ['handoff', 'decision', 'finding', 'evidence', 'status']
@@ -175,6 +189,8 @@ export function Stream(p: StreamProps) {
   const place = useRef<() => void>(undefined)
   // A redaction took words out since the rows were read: none of them is kept, nor a line under one.
   const gone = useRef(false)
+  const again = useRef<ReturnType<typeof setTimeout>>(undefined)
+  useEffect(() => () => clearTimeout(again.current), [])
   const knownRef = useRef(known)
   knownRef.current = known
   const membersRef = useRef(p.members)
@@ -187,14 +203,17 @@ export function Stream(p: StreamProps) {
   const load = useCallback(
     async (f: EntryFilters, after?: string) => {
       const g = after ? gen.current : ++gen.current
+      clearTimeout(again.current)
       setLoading(true)
       setError(undefined)
       try {
-        const read = (cursor?: string) => call(() => api.GET('/v1/tickets/{key}/entries', { params: { path: { key: p.ticket }, query: filterQuery(f, cursor) } }))
+        const send = gone.current ? afterRedaction : <T,>(read: () => Promise<T>) => read()
+        const read = (cursor?: string) => send(() => call(() => api.GET('/v1/tickets/{key}/entries', { params: { path: { key: p.ticket }, query: filterQuery(f, cursor) } })))
         let r = await read(after)
         if (g !== gen.current) return
         const got = r.entries ?? []
         const xs = rowsRef.current
+        let refs = r.refs ?? []
         const afresh = !after && gone.current
         if (afresh) {
           // As many as the reader had, and the lines they had opened, before
@@ -207,11 +226,12 @@ export function Stream(p: StreamProps) {
             if (!more) break
             r = more
             got.push(...(r.entries ?? []))
+            refs = mergeRefs(refs, r.refs)
             said = learn(said, r)
           }
           for (const [id, lines] of knownRef.current.under) {
             if (lines.size <= (said.under.get(id)?.size ?? 0) || !got.some((x) => x.id === id)) continue
-            const all = await earlierReplies(p.ticket, id, membersRef.current).catch(() => undefined)
+            const all = await send(() => earlierReplies(p.ticket, id, membersRef.current)).catch(() => undefined)
             if (g !== gen.current) return
             if (all) said = all(said)
           }
@@ -227,12 +247,15 @@ export function Stream(p: StreamProps) {
         readWith.current = f
         setRows(rowsRef.current)
         if (!afresh) setKnown((k) => learn(after || joined ? k : NO_REPLIES, r))
-        setListRefs((refs) => (after || joined ? mergeRefs(refs, r.refs) : (r.refs ?? [])))
+        setListRefs((had) => (after || joined ? mergeRefs(had, refs) : refs))
         setCursor(older.current)
         setTotal(r.total)
         return { entries: got, next: older.current }
       } catch (e) {
-        if (g === gen.current) setError(e)
+        if (g !== gen.current) return
+        setError(e)
+        // Rows read before a redaction may hold its words: they are read again until the server answers.
+        if (gone.current) again.current = setTimeout(() => void load(f), AGAIN_MS)
       } finally {
         if (g === gen.current) setLoading(false)
       }
@@ -794,12 +817,15 @@ export function EntryCard(p: CardProps) {
   // they cite. An answer that waits on the viewer is read whole too, as its
   // collapsed line would open (R277).
   // A row that says all of its entry has no use for a whole one, as once its
-  // words are redacted: one read before is let go of.
+  // words are redacted: one read before is let go of. A redaction leaves the
+  // version as it was, so the row says it was redacted, and is read again
+  // after each one: that one may be of it.
   const readIt = r.truncated || r.joined || p.waits || READ_WHOLE.includes(r.type)
   const [read, setRead] = useState<EntryView>()
   const whole = readIt ? read : undefined
   const redactions = useRedactions()
-  const readAt = useRef(redactions)
+  const again = r.redacted ? redactions + 1 : 0
+  const readAt = useRef<number>(undefined)
   const body = useRef<HTMLDivElement>(null)
   const cut = useOverflow(body, [whole, p.showAll, r.excerpt])
   // A link asked for it whole: open it once cut, when the excerpt or the
@@ -814,31 +840,45 @@ export function EntryCard(p: CardProps) {
   const [retrying, setRetrying] = useState(false)
   const [tries, setTries] = useState(0)
   const line = useRef<HTMLParagraphElement>(null)
+  useOnRedaction(() => {
+    if (!read || !namesFile(read)) return
+    readAt.current = -1
+    setTries((n) => n + 1)
+  })
   useEffect(() => {
     if (!readIt) return
     let live = true
-    void readWhole(() => readEntryWhole(p.ticket, r.id)).then(
+    // Read before a redaction, it may hold the words: they are not kept while a busy server is slow to answer, nor once it refuses.
+    const due = readAt.current !== undefined && readAt.current !== again
+    const timers: ReturnType<typeof setTimeout>[] = []
+    if (due) timers.push(setTimeout(() => setRead(undefined), LET_GO_MS))
+    const get = () => readWhole(() => readEntryWhole(p.ticket, r.id))
+    void (due ? afterRedaction(get) : get()).then(
       (e) => {
         if (!live) return
         // Retry goes with its line: a keyboard's focus stays on the card (WCAG 2.4.3).
         if (line.current?.contains(document.activeElement)) line.current.closest('article')?.focus({ preventScroll: true })
-        readAt.current = redactions
+        timers.forEach(clearTimeout)
+        readAt.current = again
         setRead(e)
         setFailed(false)
         setRetrying(false)
       },
       () => {
         if (!live) return
-        // Words read before a redaction may be the ones it took out.
-        if (readAt.current !== redactions) setRead(undefined)
+        if (due) {
+          setRead(undefined)
+          timers.push(setTimeout(() => setTries((n) => n + 1), AGAIN_MS))
+        }
         setFailed(true)
         setRetrying(false)
       },
     )
     return () => {
       live = false
+      timers.forEach(clearTimeout)
     }
-  }, [p.ticket, r.id, readIt, r.version, tries, redactions])
+  }, [p.ticket, r.id, readIt, r.version, tries, again])
   // What a failed read leaves out: the rest of a cut body, a hand-off's or a
   // decision's fields, or the line breaks of a body its excerpt set on one
   // line (BAT-80). The excerpt stays an excerpt, its "…" and all.
@@ -1090,7 +1130,7 @@ function CollapsedLine({ ticket, row: r, open, focused, onToggle, onFocus, onGo,
     if (!open) return setWhole(undefined)
     let live = true
     readAt.current = redactions
-    getEntry(ticket, r.id).then(
+    ;(whole ? afterRedaction(() => getEntry(ticket, r.id)) : getEntry(ticket, r.id)).then(
       (e) => live && setWhole(e),
       (e: unknown) => live && (setWhole(undefined), setError(e)),
     )

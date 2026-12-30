@@ -193,6 +193,10 @@ type EntryRow struct {
 	// Joined says an uncut row's excerpt sets lines of its text on one
 	// line; a cut row says Truncated instead.
 	Joined bool `json:"joined,omitempty" doc:"The excerpt, not cut, sets lines of the text on one line; entry.get returns them as written"`
+	// Redacted says a redaction took out words the entry was written with,
+	// in its text, fields or evidence, or a file it cites: its version stays
+	// as it was, so this is how one who read it whole learns to read it again.
+	Redacted bool `json:"redacted,omitempty" doc:"Words of its text, fields or evidence, or a file it cites, were redacted, which leaves its version as it was: if you keep the entry from an earlier read, read it again"`
 }
 
 // EntryView is one entry, whole.

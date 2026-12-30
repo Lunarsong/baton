@@ -91,7 +91,7 @@ import { arcPhase, decisionKeys, decisionsFact, planApproval, stateWords, waitsF
 import { blockRows } from '../lib/decisions'
 import { needsPlace } from '../lib/arcNeeds'
 import s from './Ticket.module.css'
-import { useOnRedaction } from '../lib/redacted'
+import { afterRedaction, REDACTED, useOnRedaction } from '../lib/redacted'
 import { setTitle } from '../lib/title'
 
 /**
@@ -328,8 +328,9 @@ function Ticket({ ticketKey: key }: { ticketKey: string }) {
     (es: FeedEvent[]) => {
       // The ticket is read again for the batch, unless the page's own write
       // of its events already read it (R375).
+      // A redaction's own reads follow the batch (lib/redacted).
       const heard = heardOf(ws, es)
-      invalidate(keys.ticket(key), heard)
+      if (es.some((e) => e.type !== REDACTED)) invalidate(keys.ticket(key), heard)
       // The viewer's own new entries (an answer given in place, a move's
       // entry) show at once: nothing moves under them that they did not do
       // (round 2, R2-32). Others' wait behind "n new entries".
@@ -352,7 +353,7 @@ function Ticket({ ticketKey: key }: { ticketKey: string }) {
       // The gallery's read is read again, once for the batch, only when its
       // events change what it shows; the activity's counts come with the
       // ticket's read above.
-      if (es.some((e) => e.type.startsWith('attachment.') || e.type === 'redaction.applied')) invalidate(galleryKey(key), heard)
+      if (es.some((e) => e.type.startsWith('attachment.'))) invalidate(galleryKey(key), heard)
       // A claim taken, renewed away, released, taken over or broken: the claim line reads it again.
       if (es.some((e) => e.type.startsWith('claim.'))) invalidate(claimKey(key), heard)
       // An arc's Pictures panel, only when the batch names what it shows (R383).
@@ -376,7 +377,7 @@ function Ticket({ ticketKey: key }: { ticketKey: string }) {
         setComposer((c) => (c?.target?.id === id ? { ...c, target: { ...c.target, ...q } } : c))
         setMenuFor((m) => (m?.row.id === id ? { ...m, row: { ...m.row, ...q } } : m))
       }
-      getEntry(key, id).then(
+      afterRedaction(() => getEntry(key, id)).then(
         (e) => quote({ excerpt: entryTarget(e).excerpt, truncated: entryTarget(e).truncated }),
         () => quote({ excerpt: '', truncated: true }),
       )
@@ -1257,7 +1258,7 @@ export function useHistory(ws: string | undefined, key: string, startAfter: numb
       }
       return { after, mark }
     }
-    historyAgain.current = () => void history().catch((e) => live && setError(e))
+    historyAgain.current = () => void afterRedaction(history).catch((e) => live && setError(e))
     ;(async () => {
       const last = await history()
       if (!live) return

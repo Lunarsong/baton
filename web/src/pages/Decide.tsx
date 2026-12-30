@@ -99,7 +99,7 @@ import s from './decide/Decide.module.css'
 import { NextStep } from '../ui/NextStep'
 import { setTitle } from '../lib/title'
 import { decisionsHref } from '../lib/dashboard'
-import { useOnRedaction, useRedactions } from '../lib/redacted'
+import { useRedactions } from '../lib/redacted'
 import { DashTabs } from './dashboard/DashTabs'
 
 type Tab = 'decide' | 'ratify' | 'approve' | 'decided'
@@ -1032,7 +1032,8 @@ function resultState(st: CardState, r: DecisionAnswerBatchResult | undefined, se
 /**
  * The whole question of each row the list cut to its 400 bytes (appendix
  * C2): a row whose question cannot be read cannot be triaged, so each cut
- * one is read once, with view=card, a few at a time.
+ * one is read once, with view=card, a few at a time, and one that says it
+ * was redacted again after each redaction.
  */
 function useWholeQuestions(rows: DecisionRow[]): Record<string, string> {
   const [got, setGot] = useState<Record<string, string>>({})
@@ -1044,18 +1045,17 @@ function useWholeQuestions(rows: DecisionRow[]): Record<string, string> {
     },
     [],
   )
+  const redactions = useRedactions()
   const sig = rows
     .filter((r) => r.truncated)
-    .map((r) => r.key)
+    .map((r) => (r.redacted ? `${r.key}@${redactions}` : r.key))
     .join(',')
-  const redactions = useRedactions()
-  useOnRedaction(() => {
-    asked.current.clear()
-    setGot({})
-  })
   useEffect(() => {
-    const keys = sig.split(',').filter((k) => k && !asked.current.has(k))
-    for (const k of keys) asked.current.add(k)
+    const due = sig.split(',').filter((k) => k && !asked.current.has(k))
+    for (const k of due) asked.current.add(k)
+    const keys = due.map((k) => k.split('@')[0])
+    // One read before the redaction is let go of, whatever its read again answers.
+    setGot((g) => (keys.some((k) => k in g) ? Object.fromEntries(Object.entries(g).filter(([k]) => !keys.includes(k))) : g))
     let next = 0
     const one = async () => {
       while (next < keys.length) {
@@ -1068,6 +1068,6 @@ function useWholeQuestions(rows: DecisionRow[]): Record<string, string> {
       }
     }
     void Promise.all(Array.from({ length: 3 }, one))
-  }, [sig, redactions])
+  }, [sig])
   return got
 }

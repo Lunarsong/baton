@@ -11,7 +11,7 @@ import { getDecision, useDecisionList, type DecisionListQuery } from '../../api/
 import type { DecisionRow, DecisionView } from '../../api/types'
 import { cutText } from '../../lib/decisions'
 import { actorLine, actorShort, ago, dateTime } from '../../lib/format'
-import { useOnRedaction, useRedactions } from '../../lib/redacted'
+import { useRedactions } from '../../lib/redacted'
 import { EmptyState } from '../../ui/EmptyState'
 import { ErrorState } from '../../ui/ErrorState'
 import { Key } from '../../ui/Key'
@@ -110,7 +110,7 @@ function DecidedRow({ r, d, now }: { r: DecisionRow; d: DecisionView | null | un
  */
 function useCards(rows: DecisionRow[]): Record<string, DecisionView | null> {
   const [got, setGot] = useState<Record<string, DecisionView | null>>({})
-  const asked = useRef(new Map<string, number>())
+  const asked = useRef(new Map<string, string>())
   const mounted = useRef(true)
   useEffect(
     () => () => {
@@ -119,13 +119,14 @@ function useCards(rows: DecisionRow[]): Record<string, DecisionView | null> {
     [],
   )
   // A row read again at a newer version is read again (an override, a ratification).
-  const sig = rows.map((r) => `${r.key}@${r.version}`).join(',')
-  // So is every row after a redaction, which leaves its version as it was.
+  // So is one that says it was redacted, which leaves its version as it was,
+  // after each redaction: this one may be of it again.
   const redactions = useRedactions()
-  useOnRedaction(() => asked.current.clear())
+  const at = (r: DecisionRow) => `${r.key}@${r.version}${r.redacted ? `:${redactions}` : ''}`
+  const sig = rows.map(at).join(',')
   useEffect(() => {
-    const todo = rows.filter((r) => asked.current.get(r.key) !== r.version)
-    for (const r of todo) asked.current.set(r.key, r.version)
+    const todo = rows.filter((r) => asked.current.get(r.key) !== at(r))
+    for (const r of todo) asked.current.set(r.key, at(r))
     let next = 0
     const one = async () => {
       while (next < todo.length) {
@@ -138,8 +139,8 @@ function useCards(rows: DecisionRow[]): Record<string, DecisionView | null> {
       }
     }
     void Promise.all(Array.from({ length: 4 }, one))
-    // sig stands for the rows' keys and versions.
+    // sig stands for the rows' keys, versions and marks.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [sig, redactions])
+  }, [sig])
   return got
 }

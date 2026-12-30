@@ -104,7 +104,8 @@ export function hearEvents(h: Hearer): () => void {
  * read is read again too (lib/redacted).
  */
 export function tellHearers(events: FeedEvent[]): void {
-  if (events.some((e) => e.type === REDACTED)) redactionHeard()
+  const redactions = events.filter((e) => e.type === REDACTED)
+  if (redactions.length) redactionHeard(redactions.map((e) => e.object))
   for (const h of hearers) h(events)
 }
 

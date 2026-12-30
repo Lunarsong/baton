@@ -6509,6 +6509,8 @@ export interface components {
             /** @description With q: the recommendation's reason, cut at 140 characters */
             reason?: string;
             reclassified_to?: string;
+            /** @description Words of it, or of an answer to it, were redacted, which leaves its version as it was: if you keep the decision from an earlier read, read it again */
+            redacted?: boolean;
             /**
              * @description With waiting_for lean: who asks the caller's view, by handle
              * @example lead
@@ -8252,6 +8254,8 @@ export interface components {
              * @example F3
              */
             number?: string;
+            /** @description Words of its text, fields or evidence, or a file it cites, were redacted, which leaves its version as it was: if you keep the entry from an earlier read, read it again */
+            redacted?: boolean;
             /**
              * Format: int64
              * @description The event that appended it
@@ -10651,6 +10655,11 @@ export interface components {
              * @description Workspaces read beyond those named
              */
             heads_more?: number;
+            /**
+             * @description With fields=counts: the newest of those redactions, by its id, which its redaction.applied event has as object: had you that event, you know of it already. A later redaction's id sorts after an earlier one's
+             * @example rd_01JA6Z3E4M7Q8R2S5T6V7W8X9Y
+             */
+            last_redaction?: string;
             /** @description With since: the workspaces since names that the caller may not read now, or that do not exist, by key; next_since keeps the place of each, so its news goes on from there once the caller may read it */
             left_out?: string[] | null;
             /**

@@ -129,7 +129,7 @@ test('a redaction elsewhere disturbs nobody who is typing, and an entry unfolded
   ]
   const was = await Promise.all(open.map(at))
   for (const w of was) expect(w.value).toContain('Half a though')
-  const heard = Promise.all(open.map((p) => p.waitForResponse((r) => r.url().includes('/v1/me') || r.url().includes('/v1/workspaces/PA/config') || r.url().includes('/v1/decisions'), { timeout: 20_000 })))
+  const heard = Promise.all(open.map((p) => p.waitForResponse(async (r) => r.url().includes('fields=counts') && !!((await r.json()) as { last_redaction?: string }).last_redaction, { timeout: 20_000 })))
   await redact(lead.web, [{ object: 'entry', id: e, field: 'body' }])
   await expect(page.getByTestId('peek-latest')).not.toContainText('Marblewren', { timeout: 18_000 })
   await heard

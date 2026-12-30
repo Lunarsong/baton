@@ -32,6 +32,7 @@ import { HostMarkStep } from './HostMarkStep'
 import { backToAsker, memberOf, questionGroups, type Asker } from '../../lib/addressees'
 import { questionLine, useSuggest, type OnTicket } from '../../lib/autoAssign'
 import { ANY_HUMAN } from '../../lib/raiseAddressee'
+import { afterRedaction } from '../../lib/redacted'
 import { GroupedPicker } from '../../ui/picker/Picker'
 import { AUTOMATIC } from '../../ui/picker/types'
 import { appendBody, checkEntry, COMPOSER_TYPES, emptyDraft, ENTRY_BODY_MAX, entryTitle, questionsToMe, TYPE_LABELS, type ComposerType, type EntryDraft, type Viewer } from '../../lib/entries'
@@ -801,7 +802,8 @@ export function useQuestionsToMe(read: { ticket: { key: string }; as_of_seq?: nu
     if (!ticket || !handle) return
     let live = true
     const at = Math.max(seqRef.current ?? 0, when ?? 0) || undefined
-    openQuestions(ticket).then(
+    // A redaction is one of what it is read again for, with the rest of the page.
+    afterRedaction(() => openQuestions(ticket)).then(
       (qs) => live && setRows({ rows: questionsToMe(qs, { handle, roles: roles ? roles.split(',') : [] }), at, read: true }),
       () => undefined,
     )

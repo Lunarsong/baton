@@ -8401,6 +8401,10 @@
           "reclassified_to": {
             "type": "string"
           },
+          "redacted": {
+            "description": "Words of it, or of an answer to it, were redacted, which leaves its version as it was: if you keep the decision from an earlier read, read it again",
+            "type": "boolean"
+          },
           "shared_by": {
             "description": "With waiting_for lean: who asks the caller's view, by handle",
             "examples": [
@@ -12701,6 +12705,10 @@
               "F3"
             ],
             "type": "string"
+          },
+          "redacted": {
+            "description": "Words of its text, fields or evidence, or a file it cites, were redacted, which leaves its version as it was: if you keep the entry from an earlier read, read it again",
+            "type": "boolean"
           },
           "seq": {
             "description": "The event that appended it",
@@ -18391,6 +18399,13 @@
             "description": "Workspaces read beyond those named",
             "format": "int64",
             "type": "integer"
+          },
+          "last_redaction": {
+            "description": "With fields=counts: the newest of those redactions, by its id, which its redaction.applied event has as object: had you that event, you know of it already. A later redaction's id sorts after an earlier one's",
+            "examples": [
+              "rd_01JA6Z3E4M7Q8R2S5T6V7W8X9Y"
+            ],
+            "type": "string"
           },
           "left_out": {
             "description": "With since: the workspaces since names that the caller may not read now, or that do not exist, by key; next_since keeps the place of each, so its news goes on from there once the caller may read it",

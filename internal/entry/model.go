@@ -157,6 +157,8 @@ type details struct {
 	closedBy   string
 	bodyLength int
 	redacted   bool
+	// fileGone says a file it cites, or that file's name, was redacted.
+	fileGone bool
 }
 
 // excerptChars is how much of a body a list row reads: more than a row can
@@ -184,7 +186,9 @@ func loadDetails(ctx context.Context, q store.Queryer, ws int64, ids []string, w
 	for _, id := range ids {
 		args = append(args, id)
 	}
-	rows, err := q.QueryContext(ctx, `SELECT en.id, `+body+`, length(en.body), COALESCE(ev.actor, '{}'), COALESCE(p.handle, ''), COALESCE(ev.redacted, 0)
+	rows, err := q.QueryContext(ctx, `SELECT en.id, `+body+`, length(en.body), COALESCE(ev.actor, '{}'), COALESCE(p.handle, ''), COALESCE(ev.redacted, 0),
+		CASE WHEN EXISTS (SELECT 1 FROM attachment_ref ar JOIN event f ON f.workspace_id = ar.workspace_id AND f.object_id = ar.attachment_id
+			WHERE ar.workspace_id = en.workspace_id AND ar.object = '`+RefObject+`' AND ar.object_id = en.id AND f.redacted = 1) THEN 1 ELSE 0 END
 		FROM entry en LEFT JOIN event ev ON ev.workspace_id = en.workspace_id AND ev.seq = en.created_seq
 		LEFT JOIN actor p ON p.id = en.closed_by
 		WHERE en.workspace_id = ? AND en.id IN (`+placeholders(len(ids))+")", args...)
@@ -195,11 +199,11 @@ func loadDetails(ctx context.Context, q store.Queryer, ws int64, ids []string, w
 	for rows.Next() {
 		var id string
 		d := &details{}
-		var gone int64
-		if err := rows.Scan(&id, &d.body, &d.bodyLength, &d.actor, &d.closedBy, &gone); err != nil {
+		var gone, fileGone int64
+		if err := rows.Scan(&id, &d.body, &d.bodyLength, &d.actor, &d.closedBy, &gone, &fileGone); err != nil {
 			return nil, err
 		}
-		d.redacted = gone != 0
+		d.redacted, d.fileGone = gone != 0, fileGone != 0
 		out[id] = d
 	}
 	return out, rows.Err()

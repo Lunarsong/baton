@@ -180,17 +180,17 @@ func scopeOf(ctx context.Context, q store.Queryer, a *core.Actor) ([]space, erro
 }
 
 // redactionsIn is how many redactions have been applied in the workspaces
-// given: a number that grows with each one, and says nothing else of it.
-func redactionsIn(ctx context.Context, q store.Queryer, spaces []space) (n int64, err error) {
+// given, a number that grows with each one, and the newest one's id.
+func redactionsIn(ctx context.Context, q store.Queryer, spaces []space) (n int64, last string, err error) {
 	if len(spaces) == 0 || guardNeedsRedactions.Off() {
-		return 0, nil
+		return 0, "", nil
 	}
 	ids := make([]any, len(spaces))
 	for i, s := range spaces {
 		ids[i] = s.id
 	}
-	err = q.QueryRowContext(ctx, `SELECT COUNT(*) FROM redaction WHERE workspace_id IN (?`+strings.Repeat(", ?", len(ids)-1)+`)`, ids...).Scan(&n)
-	return n, err
+	err = q.QueryRowContext(ctx, `SELECT COUNT(*), COALESCE(MAX(id), '') FROM redaction WHERE workspace_id IN (?`+strings.Repeat(", ?", len(ids)-1)+`)`, ids...).Scan(&n, &last)
+	return n, last, err
 }
 
 func containsID(list []int64, id int64) bool {

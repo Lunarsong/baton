@@ -511,6 +511,10 @@ type NeedsGetOut struct {
 	// Redactions tells an open page that a redaction took words out since
 	// it last read the counts; the bar of every page reads them.
 	Redactions int64 `json:"redactions,omitempty" doc:"With fields=counts: how many redactions have been applied in the caller's workspaces, absent while there is none. When it has grown, read again what you show or keep: a redaction took words out of it"`
+	// LastRedaction is the newest of them, by the id its redaction.applied
+	// names as its object, so a page whose feed brought that event already
+	// knows it. The ids only grow.
+	LastRedaction string `json:"last_redaction,omitempty" doc:"With fields=counts: the newest of those redactions, by its id, which its redaction.applied event has as object: had you that event, you know of it already. A later redaction's id sorts after an earlier one's" example:"rd_01JA6Z3E4M7Q8R2S5T6V7W8X9Y"`
 	// Start is Start here (R464, R469): the one row that stands out.
 	Start *NeedsStart `json:"start,omitempty" doc:"Start here: the one action row that stands out, picked from every action section's rows before paging; absent when none stands out, with fields=counts, on a section= or others= read, and when the server is too busy to pick it"`
 	// Arcs names each arc the rows name once (R465, R472).
