@@ -283,3 +283,25 @@ test('nothing in view moves when a reply comes in @webkit', async ({ leadPage: p
   await expect(line(page, r5).locator('b')).toHaveText(LONG)
   await expect(item(page, first)).toBeVisible()
 })
+
+test('a ticket opens at its top though its entries come late, and stays there as they are read again @webkit', async ({ leadPage: page, lead }) => {
+  const impl = await agentOn(lead.web, 'PA', 'impl-1', 'box-a', 'implementer')
+  const t = await newTicket(lead.web, 'The October export leaves out refunds')
+  const first = await note(impl.session, t, 'Run 0 of the export is under way.')
+  await appendAll(impl.session, t, Array.from({ length: 12 }, (_, i): EntryInput => ({ type: 'note', body: `Run ${i + 1} of the export is under way.` })), 1)
+  const y = () => page.evaluate(() => window.scrollY)
+  // The composer is drawn before them, in the same list.
+  await page.route(`**/v1/tickets/${t}/entries?*`, async (r) => {
+    await expect(page.getByTestId('composer-item')).toBeAttached()
+    await r.continue()
+  })
+  await page.goto(`/t/${t}`)
+  await expect(item(page, first)).toBeAttached()
+  await page.waitForTimeout(300)
+  expect(await y(), 'as it opens').toBe(0)
+
+  // Read again as the first is answered: its line comes in, and the ticket's head stays.
+  const said = await note(impl.session, t, 'That was the run of 1 October.', first)
+  await expect(line(page, said)).toBeAttached({ timeout: 15_000 })
+  expect(await y(), 'as an entry comes in').toBe(0)
+})
