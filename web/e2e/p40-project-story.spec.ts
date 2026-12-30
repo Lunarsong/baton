@@ -208,6 +208,25 @@ test('a link to an entry of a project stays on it when the moves come in above i
   await page.unrouteAll({ behavior: 'ignoreErrors' })
 })
 
+test('the history of a project whose type has another name is read once', async ({ leadPage: page, lead }) => {
+  const arc = await newArc(lead.web, 'Gift cards by mail', { summary: { goal: 'A shopper sends a gift card by mail.' } })
+  // The workspace calls its projects efforts, and says so after the ticket is read.
+  await page.route(/\/v1\/(workspaces\/PA\/config|tickets\/PA-\d+)(\?|$)/, async (route) => {
+    const r = await route.fetch()
+    if (route.request().url().includes('/config')) await new Promise((done) => setTimeout(done, 1500))
+    await route.fulfill({ response: r, body: (await r.text()).replaceAll('"arc"', '"effort"') }).catch(() => undefined)
+  })
+  const asked: string[] = []
+  page.on('request', (r) => {
+    const u = new URL(r.url())
+    if (u.pathname.endsWith('/events') && u.searchParams.get('ticket') === arc && !Number(u.searchParams.get('wait'))) asked.push(u.searchParams.get('types') ?? '')
+  })
+  await page.goto(`/t/${arc}`)
+  await expect(rows(page).first()).toContainText('added the project')
+  expect(asked).toEqual([expect.stringContaining('focus.changed')])
+  await page.unrouteAll({ behavior: 'ignoreErrors' })
+})
+
 test('pictures of a project’s Activity', async ({ browser, baton, lead }) => {
   const out = process.env.BATON_SCREENS
   test.skip(!out, 'BATON_SCREENS names no folder')

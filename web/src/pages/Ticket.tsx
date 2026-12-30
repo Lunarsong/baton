@@ -372,10 +372,10 @@ function Ticket({ ticketKey: key }: { ticketKey: string }) {
     },
     [ws, me, key],
   )
-  // A project's Activity tells its moves too (BAT-82): its steps and its place in the focus are read with its history. Until the workflow is read, its type is
-  // taken by the name it has unless a workspace gave it another, so that the history is read once.
-  const tells = t?.type === (cfg?.arc_type || 'arc')
-  const history = useHistory(ws, key, ticket.data?.as_of_seq, onEvents, () => stream.current?.reload(), tells)
+  // A project's Activity tells its moves too (BAT-82): its steps and its place in the focus are read with its history, which waits for
+  // the config, since that names the type a project has here: so it is read once.
+  const tells = !!t && (!!cfg || !!config.error) && t.type === (cfg?.arc_type || 'arc')
+  const history = useHistory(ws, key, ticket.data?.as_of_seq, onEvents, () => stream.current?.reload(), cfg || config.error ? tells : null)
   const moves = useArcMoves(tells ? ws : undefined, key, arcWf, history.turns, now)
   // An open reply, or an entry's open menu, quotes the entry: after a
   // redaction the quote is read again, or let go of. What the person typed
@@ -1232,7 +1232,7 @@ function EditForm({ t: latest, cfg, ws, onDone, onReload, onCancel }: { t: Ticke
  * on every event of the ticket from the read the page began with, which
  * keeps the history, the top screen and the stream live.
  */
-export function useHistory(ws: string | undefined, key: string, startAfter: number | undefined, onEvents: (es: FeedEvent[]) => void, onReset?: () => void, project = false) {
+export function useHistory(ws: string | undefined, key: string, startAfter: number | undefined, onEvents: (es: FeedEvent[]) => void, onReset?: () => void, project: boolean | null = false) {
   const [events, setEvents] = useState<FeedEvent[]>([])
   const [status, setStatus] = useState<FeedStatus>({ state: 'connecting' })
   const [error, setError] = useState<unknown>()
@@ -1240,7 +1240,8 @@ export function useHistory(ws: string | undefined, key: string, startAfter: numb
   onEventsRef.current = onEvents
   const onResetRef = useRef(onReset)
   onResetRef.current = onReset
-  const started = startAfter !== undefined
+  // null: whether the ticket is a project is not known yet, and nothing is read.
+  const started = startAfter !== undefined && project !== null
   const startRef = useRef(startAfter)
   if (startRef.current === undefined) startRef.current = startAfter
   // The history as read, titles and reasons in it, is read again after a redaction.
