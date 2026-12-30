@@ -319,6 +319,7 @@ describe('checkHref: every Check and FYI row the server sends opens its page, or
     reply: { row: { id: 'e3.15', at, source: 'reply', workspace: 'PA', ticket: 'PA-60', object: 'e_1', actor: 'coord-1', entry_type: 'note', title: 'A print view', what: 'Layout B fits A4.', read: 'entry.get' }, href: '/t/PA-60#entry-e_1' },
     // An entry that mentions the person opens it too (BAT-67; R254).
     mention: { row: { id: 'e3.16', at, source: 'mention', workspace: 'PA', ticket: 'PA-61', object: 'e_2', actor: 'impl-1', entry_type: 'note', title: 'Export', what: '@pat, B fits.', read: 'entry.get' }, href: '/t/PA-61#entry-e_2' },
+    replied: { row: { id: 'e3.18', at, source: 'replied', workspace: 'PA', ticket: 'PA-61', object: 'e_2', actor: 'impl-1', entry_type: 'note', title: 'Export', what: '@pat, B fits.', read: 'entry.get' }, href: '/t/PA-61#entry-e_2' },
     pickup_refused: { row: { id: 's9', at, source: 'pickup_refused', object: 'er_1', code: 'install_mismatch', count: 1, what: 'a pickup of the request from box-k was refused', read: 'enrolment.get' }, href: '/approve/er_1' },
     grant_used: { row: { id: 'e0.40', at, source: 'grant_used', workspace: 'PA', object: 'g_1', actor: 'coord-1', what: 'coord-1 used a grant', read: 'grant.get' }, href: '/w/PA/admin/grants' },
     // A refusal opens where a person can do what the agent tried: its connection, on Team.

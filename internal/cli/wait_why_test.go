@@ -18,7 +18,7 @@ import (
 // TestWaitSaysWhy (hotfix-batch-7b's review round 1): baton wait
 // --addressed-to-me says why each event woke it, as "why" in its JSON: a
 // question to the agent, an answer to the agent's question, a mention of
-// it and its assignment to a ticket, each wake resuming the last's cursor.
+// it, a reply to its entry (BAT-78) and its assignment to a ticket, each wake resuming the last's cursor.
 func TestWaitSaysWhy(t *testing.T) {
 	testenv.ForEach(t, func(t *testing.T, eng store.Engine) {
 		w := apitest.New(t, eng)
@@ -88,8 +88,10 @@ func TestWaitSaysWhy(t *testing.T) {
 		appendAs(lead, key, map[string]any{"type": "note", "body": "@impl-1, the export runs tonight."})
 		want("a mention", woke("a mention"), "entry.appended: a mention")
 		mine := appendAs(impl, key, map[string]any{"type": "note", "body": "Both files are in."})
-		appendAs(lead, key, map[string]any{"type": "note", "body": "@impl-1 thanks.", "fields": map[string]any{"target": mine}})
-		want("a reply", woke("a reply"), "entry.appended: a reply to you")
+		appendAs(lead, key, map[string]any{"type": "note", "body": "Thanks.", "fields": map[string]any{"target": mine}})
+		want("a reply that names nobody", woke("a reply that names nobody"), "entry.appended: a reply to you")
+		appendAs(lead, key, map[string]any{"type": "note", "body": "@impl-1 the refunds too?", "fields": map[string]any{"target": mine}})
+		want("a reply that mentions too", woke("a reply that mentions too"), "entry.appended: a reply to you")
 
 		create([]string{"impl-1"})
 		want("an assignment", woke("an assignment"), "ticket.created: an assignment")

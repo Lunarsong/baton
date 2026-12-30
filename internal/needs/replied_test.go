@@ -17,7 +17,7 @@ import (
 // and one that also mentions impl-1 shows once, as a reply; neither is on
 // coord-1's. impl-1's reply to pat's entry shows on pat's, a person's, not
 // counted as waiting. A reply to one's own entry shows nowhere, a withdrawn
-// one goes, and each is gone after 7 days. Guard fyi_replied.
+// one goes, and pat's is gone after 7 days. Guard fyi_replied.
 func TestReplied(t *testing.T) {
 	testenv.ForEach(t, func(t *testing.T, engine store.Engine) {
 		w := newWorld(t, engine)
@@ -60,6 +60,6 @@ func TestReplied(t *testing.T) {
 		w.lead.Call("entry.set_state", apitest.P{"key": key, "id": first}, body{"expected_version": 1, "state": "withdrawn"}).WantStatus(t, http.StatusOK)
 		want("withdrawn", w.impl, "replied PA-1 lead: @impl-1 the second one of an order?")
 		w.Advance(8 * 24 * time.Hour)
-		want("8 days later", w.impl)
+		want("8 days later", w.pat)
 	})
 }
