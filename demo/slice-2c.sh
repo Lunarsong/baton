@@ -577,27 +577,41 @@ to_review box-r PA-8
 review box-a PA-8
 move box-r PA-8 awaiting-approval
 want_rc 0 "PA-8 to awaiting-approval"
-move_web PA-8 approved
-want_status 200 "lead approves PA-8"
-call box-a item.add key=PA-8 '{"idempotency_key":"PA-8:2c:item","text":"Write the tax rule down","owner":"rev-1"}'
-want_rc 0 "an item on PA-8"
-i8=$(jq -r '.item.id' <<<"$out")
+move_web PA-8 approved '{"asks":[{"text":"Write the tax rule down"}]}'
+want_status 200 "lead approves PA-8, with one thing still to do"
+call box-r item.list key=PA-8 state=open
+want_rc 0 "PA-8's open items"
+expect "$out" "the ask as rev-1's item" '[.items[] | [.text, .owner]] == [["Write the tax rule down", "rev-1"]]'
+i8=$(jq -r '.items[0].id' <<<"$out")
+move_web PA-8 done '{"fields":{"merged_revision":"9c41e7a"}}'
+want_status 409 "PA-8 to done with it open"
+expect "$body" "409 blocked naming the item" '.code == "blocked" and (tostring | contains($i))' --arg i "$i8"
+call box-r item.update key=PA-8 "id=$i8" "$(jq -nc --argjson v "$(item_version PA-8 "$i8")" \
+  '{expected_version:$v,state:"done",fields:{confidence:"verified",evidence:[{url:"https://ci.example.org/runs/8812",url_kind:"ci_run"}]}}')"
+want_rc 0 "rev-1 does it"
 move_web PA-8 done '{"fields":{"merged_revision":"9c41e7a"}}'
 want_status 200 "PA-8 to done"
 done_seq=$(jq -r '.event_seq' <<<"$body")
 call box-a wait.get key=PA-7 "id=$blocked_wait"
 expect "$out" "PA-7's wait satisfied in PA-8's move" '.wait.state == "satisfied" and .wait.satisfied_by_seq == ($s | tonumber)' --arg s "$done_seq"
-call box-a item.get key=PA-8 "id=$i8"
-expect "$out" "PA-8's open item dropped by its close" '.item.state == "dropped"'
 claim_move box-a PA-7 in-progress
 want_rc 0 "PA-7 moves"
 move_web PA-8 ready '{"reason":"The tax rule changed again."}'
 want_status 200 "lead reopens PA-8"
 web GET "/v1/workspaces/PA/events?after=$done_seq&limit=200&types=wait.reopened"
 expect "$body" "wait.reopened" '[.events[] | select(.type == "wait.reopened")] | length == 1'
+call box-a item.add key=PA-8 '{"idempotency_key":"PA-8:2c:item","text":"Name the new rule in the receipt","owner":"rev-1"}'
+want_rc 0 "an item on PA-8"
+i8=$(jq -r '.item.id' <<<"$out")
+move_web PA-8 wont-fix '{"fields":{"wont_fix_reason":"The rule stays as it was."}}'
+want_status 200 "PA-8 to wont-fix"
+call box-a item.get key=PA-8 "id=$i8"
+expect "$out" "PA-8's open item dropped by its close" '.item.state == "dropped"'
+move_web PA-8 ready '{"reason":"It changed after all."}'
+want_status 200 "lead reopens PA-8 again"
 call box-a item.get key=PA-8 "id=$i8"
 expect "$out" "the dropped item restored" '.item.state == "open"'
-say "PA-8 approved and done satisfied PA-7's wait in its own move ($done_seq) and dropped PA-8's open item; PA-7 moved; lead reopened PA-8: wait.reopened, the item restored"
+say "lead approved PA-8 with one thing still to do, rev-1's item; done before it: 409 blocked; done after it satisfied PA-7's wait in its own move ($done_seq); PA-7 moved; lead reopened PA-8: wait.reopened; closed as wont-fix it dropped its open item, reopened it restored it"
 
 # ---------------------------------------------------------------------------
 step=8
