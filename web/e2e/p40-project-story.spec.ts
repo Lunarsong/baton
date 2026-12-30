@@ -208,6 +208,31 @@ test('a link to an entry of a project stays on it when the moves come in above i
   await page.unrouteAll({ behavior: 'ignoreErrors' })
 })
 
+test('a long project tells its last moves, says where its story begins, and reads further back when asked @webkit', async ({ leadPage: page, lead }) => {
+  test.setTimeout(180_000)
+  const arc = await newArc(lead.web, 'Gift cards by mail', { summary: { goal: 'A shopper sends a gift card by mail.' } })
+  // A year of notes: more than the history reads at once.
+  let version = want(await lead.web.call('GET', `/v1/tickets/${arc}/summary`), 200, 'summary.get').summary.version
+  for (let i = 0; i < 80; i++) version = want(await lead.web.call('PATCH', `/v1/tickets/${arc}/summary`, { expected_version: version, notes: `Week ${i}. ${'The post office takes cards. '.repeat(68)}` }), 200, 'summary.update').version
+  want(await move(lead.web, arc, 'to-shape'), 200, 'shape this')
+  const asked: number[] = []
+  page.on('request', (r) => {
+    const u = new URL(r.url())
+    if (u.pathname.endsWith('/events') && u.searchParams.get('ticket') === arc && !Number(u.searchParams.get('wait'))) asked.push(Date.now())
+  })
+  await page.goto(`/t/${arc}`)
+  await expect(rows(page).last()).toContainText('asked for a plan')
+  await expect(rows(page).first()).toContainText(/^Changes before .+ are not shown\. Show earlier changes$/)
+  await expect(rows(page)).toHaveCount(2)
+  expect(asked).toHaveLength(10)
+  await expect(page.getByTestId('history-earlier')).toHaveText('Show earlier changes')
+  await rows(page).first().getByRole('button', { name: 'Show earlier changes' }).click()
+  await expect(rows(page).first()).toContainText('added the project')
+  await expect(rows(page)).toHaveCount(2)
+  await expect(rows(page).first()).toBeFocused()
+  await expect(page.getByTestId('history-earlier')).toHaveCount(0)
+})
+
 test('the history of a project whose type has another name is read once', async ({ leadPage: page, lead }) => {
   const arc = await newArc(lead.web, 'Gift cards by mail', { summary: { goal: 'A shopper sends a gift card by mail.' } })
   // The workspace calls its projects efforts, and says so after the ticket is read.

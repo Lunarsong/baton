@@ -37,7 +37,7 @@ import { stateLabel } from '../../lib/workflow'
 import { cx } from '../../lib/cx'
 import { askedAutomatically } from '../../lib/autoAssign'
 import { ACTIVITY_CHIPS, answeredBy, answeredQuestions, authorOf, chipOf, drawnCollapsed, entryName, entryTitle, evidenceName, filterQuery, filtersOn, groupStream, NO_FILTERS, repliesTo, runText, STATE_CHOICES, TYPE_LABELS, whyText, writerOf, type EntryFilters, type StreamItem } from '../../lib/entries'
-import { weave } from '../../lib/arcStory'
+import { EARLIER, weave } from '../../lib/arcStory'
 import { ago, agoTight, dateTime, dayClock, plural, shortId } from '../../lib/format'
 import { rememberFocus, rememberPlace } from '../../lib/holdPlace'
 import { useOverflow } from '../../lib/hooks'
@@ -205,6 +205,10 @@ export function Stream(p: StreamProps) {
   useLayoutEffect(() => {
     place.current?.()
     place.current = undefined
+    // The line that read the rest of a long story goes with its button once there is no more: the reader goes on at what it brought.
+    const next = moveIds.split(',')[0]
+    if (focused === EARLIER && next && next !== EARLIER && document.activeElement === document.body) focusItem(next)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [rows, told])
   useLayoutEffect(() => {
     const box = list.current

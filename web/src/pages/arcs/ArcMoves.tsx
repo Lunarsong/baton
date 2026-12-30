@@ -4,10 +4,10 @@ import { useMemo, type ReactNode } from 'react'
 import { Link } from 'react-router'
 import type { components } from '../../api/schema'
 import type { FeedEvent } from '../../api/types'
-import { arcTurns, cutSaid, type Turn } from '../../lib/arcStory'
-import { ago, dateTime } from '../../lib/format'
+import { arcTurns, cutSaid, EARLIER, type Turn } from '../../lib/arcStory'
+import { ago, dateTime, shortDate } from '../../lib/format'
 import { Button } from '../../ui/Button'
-import { useArcChildren } from './ArcPage'
+import { useArcChildren, useArcItems } from './ArcPage'
 import s from './ArcMoves.module.css'
 
 export interface Move {
@@ -16,11 +16,46 @@ export interface Move {
   draw: (whole: boolean, onWhole: () => void) => ReactNode
 }
 
-/** The project's moves for its stream; none without a workspace, for a ticket that is no project, and until all they are told from is read. */
-export function useArcMoves(ws: string | undefined, key: string, wf: components['schemas']['Workflow'] | undefined, events: readonly FeedEvent[], now: number): Move[] | undefined {
+/** The project's history as its page read it (useHistory): earlier reads further back, and is there only when it is not read to its beginning. */
+interface Told {
+  turns: readonly FeedEvent[]
+  earlier?: () => void
+  going?: 'busy' | 'failed'
+}
+
+/**
+ * The project's moves for its stream; none without a workspace, for a ticket that is no project, and until all they are
+ * told from is read. A history that is not read to its beginning has a first line that says so and reads on.
+ */
+export function useArcMoves(ws: string | undefined, key: string, state: string | undefined, wf: components['schemas']['Workflow'] | undefined, { turns: events, earlier, going }: Told, now: number): Move[] | undefined {
   const kids = useArcChildren(ws, key).data
-  const turns = useMemo(() => (ws && wf && kids && events.length > 0 ? arcTurns(key, wf, events, kids) : undefined), [ws, wf, kids, events, key])
-  return turns?.map((turn) => ({ id: turn.id, at: turn.at, draw: (whole, onWhole) => <MoveLine turn={turn} now={now} whole={whole} onWhole={onWhole} /> }))
+  const plan = useArcItems(ws && key)
+  const items = plan.data?.items ?? (plan.data || plan.error ? NO_ITEMS : undefined)
+  const cut = !!earlier
+  const turns = useMemo(
+    () => (ws && wf && kids && items && events.length > 0 ? arcTurns(key, wf, events, kids, { state, cut, steps: new Map(items.map((i) => [i.id, i.text])) }) : undefined),
+    [ws, wf, kids, items, events, key, state, cut],
+  )
+  const moves = turns?.map((turn): Move => ({ id: turn.id, at: turn.at, draw: (whole, onWhole) => <MoveLine turn={turn} now={now} whole={whole} onWhole={onWhole} /> }))
+  const from = events[0]?.at
+  if (moves && earlier && from !== undefined) moves.unshift({ id: EARLIER, at: from, draw: () => <EarlierLine from={from} now={now} going={going} onMore={earlier} /> })
+  return moves
+}
+
+const NO_ITEMS: components['schemas']['ItemRow'][] = []
+
+/** Where a story begins that is not read whole, and the way further back. */
+function EarlierLine({ from, now, going, onMore }: { from: number; now: number; going?: 'busy' | 'failed'; onMore: () => void }) {
+  return (
+    <p className={s.move}>
+      <span className={s.words}>
+        {going === 'failed' ? 'Earlier changes could not be read.' : `Changes before ${shortDate(from, now)} are not shown.`}{' '}
+        <Button variant="link" size="sm" onClick={onMore} aria-busy={going === 'busy'}>
+          {going === 'busy' ? 'Reading earlier changes…' : going === 'failed' ? 'Try again' : 'Show earlier changes'}
+        </Button>
+      </span>
+    </p>
+  )
 }
 
 /** One turn: who did what, the reason in its writer's words, and when. A long reason is cut, and opens in place. */
@@ -35,7 +70,7 @@ function MoveLine({ turn, now, whole, onWhole }: { turn: Turn; now: number; whol
           ) : 'by' in x ? (
             <b key={i}>{x.by}</b>
           ) : (
-            <Link key={i} to={`/t/${x.ticket}`} title={x.title}>
+            <Link key={i} to={`/t/${x.ticket}`} title={x.title || undefined}>
               {x.ticket}
             </Link>
           ),
