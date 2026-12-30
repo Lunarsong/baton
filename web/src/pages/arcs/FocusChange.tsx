@@ -111,7 +111,7 @@ export function FocusChangePage() {
         </Alert>
       </Page>
     )
-  if (focus.error || arcs.error) return <Page {...head}><ErrorState error={focus.error ?? arcs.error} what="the focus" onRetry={() => void (focus.reload(), arcs.reload())} /></Page>
+  if ((focus.error && !focus.data) || (arcs.error && !arcs.data)) return <Page {...head}><ErrorState error={focus.error ?? arcs.error} what="the focus" onRetry={() => void (focus.reload(), arcs.reload())} /></Page>
   if (!focus.data || !arcs.data) return <Page {...head}><Skeleton what="the focus" kind="rows" rows={6} /></Page>
   if (pkey) {
     const f = focus.data

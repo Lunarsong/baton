@@ -87,9 +87,9 @@ type Facts struct {
 	OpenItems       int
 	UnverifiedItems int
 	// AskedItems counts, of an approved ticket not closed yet
-	// (StaysApproved), the open items added, asked for or worked on as it was
-	// approved or since: what its approver still wants. They stop its move to
-	// done whatever the edge's no_open says (BAT-187).
+	// (StaysApproved), the open items its approval asked for: what its
+	// approver still wants. They stop its move to done whatever the edge's
+	// no_open says (BAT-187).
 	AskedItems    int
 	OpenQuestions int
 	// HoldsClaim is whether the mover's session holds the ticket's live

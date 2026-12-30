@@ -44,7 +44,7 @@ import { MarkdownEditor } from '../../ui/MarkdownEditor'
 import { useMentionable } from '../../lib/useMentionable'
 import { noteUnknownMentions } from '../../lib/mentions'
 import { useIdemKey, useSubmit } from '../../lib/useSubmit'
-import { leaveThen, useDraft } from '../../lib/drafts'
+import { hasDraft, leaveThen, useDraft } from '../../lib/drafts'
 import { useToast } from '../../ui/Toast'
 import { AgentTag, Avatar } from '../../ui/Who'
 import s from './Doc.module.css'
@@ -228,7 +228,8 @@ export function DocPage() {
   }, [loaded])
 
   const head = { title: doc.data?.head.title ?? 'Document', titleClassName: s.dTitle, docTitle: `${doc.data?.head.title ?? key} · Docs · ${wsLabel}`, testid: 'doc-page', wide: true, crumbs: [{ label: wsLabel, to: `/w/${ws}/board` }, { label: 'Docs', to: `/w/${ws}/docs` }, { label: doc.data?.head.title ?? key }] }
-  if (doc.error) return <Page {...head}><ErrorState error={doc.error} what="the document" onRetry={() => void doc.reload()} /></Page>
+  // Refused as it is read again, it keeps the section being written, its save under way too, and a comment being typed.
+  if (doc.error && !(doc.data && (editing || hasDraft()))) return <Page {...head}><ErrorState error={doc.error} what="the document" onRetry={() => void doc.reload()} /></Page>
   if (!doc.data) return <Page {...head}><Skeleton what="the document" kind="rows" rows={6} /></Page>
 
   const { head: d, sections } = doc.data
