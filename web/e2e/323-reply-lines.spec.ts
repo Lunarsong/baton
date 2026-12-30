@@ -201,7 +201,8 @@ test('a line’s words end at a word at every width, and once the font lands @we
 
   for (const width of onPhone() ? [430, 390, 320] : [1440, 1280, 1000, 720, 390]) {
     await page.setViewportSize({ width, height: 800 })
-    await page.waitForTimeout(150)
+    // The page takes the new width in its own time.
+    await expect.poll(async () => Math.max(...(await cuts()).map((c) => c.over)), { message: `${width}: every line fits` }).toBeLessThanOrEqual(0)
     const cs = await cuts()
     expect(cs.length).toBe(6)
     for (const c of cs) {
@@ -227,8 +228,7 @@ test('beside “Corrected” a line holds no part of a word @webkit', async ({ l
   await openTicket(page, t)
   for (const width of [430, 390, 320]) {
     await page.setViewportSize({ width, height: 800 })
-    await page.waitForTimeout(150)
-    expect(await line(page, r).locator('[data-cut-words]').textContent(), `${width}`).toMatch(/^(Reproducibility.*)?…$/)
+    await expect.poll(() => line(page, r).locator('[data-cut-words]').textContent(), `${width}`).toMatch(/^(Reproducibility.*)?…$/)
   }
 })
 
