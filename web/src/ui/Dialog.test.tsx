@@ -90,6 +90,23 @@ describe('Dialog: focus back to its opener (ui_dialog_pressed_opener)', () => {
     expect(document.activeElement).toBe(document.getElementById('main'))
   })
 
+  it('a dirty dialog holds a draft, so a link, Back or a reload asks; a clean or a closed one holds none', () => {
+    const host = document.createElement('div')
+    document.body.append(host)
+    const root = createRoot(host)
+    cleanup.push(() => (act(() => root.unmount()), host.remove()))
+    const show = (dirty?: boolean) => act(() => root.render(dirty === undefined ? null : <Dialog title="Send back?" onClose={() => {}} dirty={dirty}>{null}</Dialog>))
+    show(false)
+    expect(hasDraft()).toBe(false)
+    show(true)
+    expect(hasDraft()).toBe(true)
+    show(false)
+    expect(hasDraft()).toBe(false)
+    show(true)
+    show()
+    expect(hasDraft()).toBe(false)
+  })
+
   it('holds the text of an editor in it: Cancel asks, the shell’s ask takes the place of its own, and its Discard lets go before it closes', () => {
     let atClose: boolean | undefined
     function Reason() {
