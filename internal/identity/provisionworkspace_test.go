@@ -175,11 +175,17 @@ func TestProvisionWorkspaceRefused(t *testing.T) {
 			t.Errorf("%d workspaces and uses, want none", n)
 		}
 
-		// One over a connection that expires sooner says that date.
+		// One over a connection that expires sooner says that date, and the
+		// form is told it before; a connection that never does says none.
 		soon := w.Clock.NowMs() + 3600*1000
 		exec(t, w, "UPDATE connection SET expires_at = ? WHERE host_label = 'box-c'", soon)
 		if o := giveWG(t, lead, wgBody(connectionOf(t, w, "coord-1", "box-c"), nil)); o.ExpiresAt != soon {
 			t.Errorf("expires at %d, its connection at %d", o.ExpiresAt, soon)
+		}
+		for _, o := range listWG(t, lead, apitest.P{"connections": "true"}).Connections {
+			if want := map[string]int64{"box-c": soon}[o.HostLabel]; o.ExpiresAt != want {
+				t.Errorf("the form is told %+v, want %d", o, want)
+			}
 		}
 	})
 }

@@ -15,6 +15,12 @@ export const DAYS = [1, 2, 3, 7, 14, 30] as const
 export const dayTime = (at: number, now: number) => `${shortDate(at, now)} ${clock(at)}`.replaceAll(' ', '\u00a0')
 const day = (at: number, now: number) => shortDate(at, now).replaceAll(' ', '\u00a0')
 
+/** When one that was allowed at from, for so many days, ends: with its connection, if that is sooner. */
+export function endOf(from: number, days: number, c?: Pick<WorkspaceGrantConnection, 'expires_at'>): { at: number; cut: boolean } {
+  const at = from + days * 86_400_000
+  return c?.expires_at && c.expires_at < at ? { at: c.expires_at, cut: true } : { at, cut: false }
+}
+
 /** After the agent and its computer: "may make 2 more of 3", or, once over, "made 1 of 3 workspaces". */
 export function mayMake(g: Pick<WorkspaceGrantRow, 'state' | 'used_count' | 'max_count'>): string {
   if (g.state !== 'live') return `made ${g.used_count} of ${plural(g.max_count, 'workspace')}`
@@ -32,7 +38,9 @@ export function whyOver(g: WorkspaceGrantRow, me: string, now: number): string {
     case 'used_up':
       return 'Over: it made all it was allowed'
     case 'expired':
-      return g.expires_at <= now ? `Over since ${dayTime(g.expires_at, now)}, its last day` : gone(`its connection on ${g.host_label} has expired`)
+      return g.connection_expires_at
+        ? `Over since ${dayTime(g.connection_expires_at, now)}: its connection on ${g.host_label} has expired`
+        : `Over since ${dayTime(g.expires_at, now)}, its last day`
     default:
       switch (g.end_reason) {
         case 'giver':
@@ -44,7 +52,7 @@ export function whyOver(g: WorkspaceGrantRow, me: string, now: number): string {
         case 'connection_replaced':
           return gone(`${g.agent} was set up again on ${g.host_label}`)
         default:
-          return `${by ?? 'Someone'} ended it${on}`
+          return `${by ?? 'Someone'} stopped it${on}`
       }
   }
 }
@@ -87,7 +95,7 @@ export function refusedFields(e: unknown): string[] {
  */
 export function changedSince(name: string, was: WorkspaceGrantConnection, now: WorkspaceGrantConnection | undefined): string | undefined {
   if (!now) return `${name} can’t be chosen any more: it was disconnected, or may no longer add agents. Choose another, or see it on Team.`
-  if (now.grant) return `${name} has been allowed to make workspaces since you opened this. End that first, or choose another.`
+  if (now.grant) return `${name} has been allowed to make workspaces since you opened this. Stop that first, or choose another.`
   const [more, less] = [canGained(was.scopes ?? [], now.scopes ?? []), canGained(now.scopes ?? [], was.scopes ?? [])]
   if (!more.length && !less.length) return undefined
   const what = [more.length ? `it can now ${list(more)}` : '', less.length ? `it can no longer ${list(less)}` : ''].filter(Boolean).join(', and ')

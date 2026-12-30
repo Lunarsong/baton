@@ -2,7 +2,7 @@
 // is over, and what changed when the form is refused.
 import { describe, expect, it } from 'vitest'
 import type { WorkspaceGrantConnection, WorkspaceGrantRow } from '../api/types'
-import { changedSince, keysProblem, mayMake, named, rolesProblem, whyOver } from './agentWorkspaces'
+import { changedSince, endOf, keysProblem, mayMake, named, rolesProblem, whyOver } from './agentWorkspaces'
 
 const NOW = new Date(2026, 11, 30, 12).getTime()
 const DAY = 86_400_000
@@ -26,15 +26,21 @@ describe('an agent that may make workspaces', () => {
     expect(whyOver(g({}), 'lead', NOW)).toBe('')
     expect(over({ state: 'used_up', ended_at: undefined })).toBe('Over: it made all it was allowed')
     expect(over({ state: 'expired', ended_at: undefined, expires_at: NOW - DAY })).toBe('Over since 29 Dec 12:00, its last day')
-    // Its connection ran out before its last day.
-    expect(over({ state: 'expired', ended_at: undefined })).toBe('Over: its connection on box-k has expired')
-    expect(over({ end_reason: 'ended', ended_by: 'lead' })).toBe('You ended it on 29 Dec')
-    expect(over({ end_reason: 'ended', ended_by: 'lead' }, 'pat')).toBe('lead ended it on 29 Dec')
+    // Its connection ran out before its last day, also once both are past.
+    for (const expires_at of [NOW + DAY, NOW - DAY / 2]) expect(over({ state: 'expired', ended_at: undefined, expires_at, connection_expires_at: NOW - DAY })).toBe('Over since 29 Dec 12:00: its connection on box-k has expired')
+    expect(over({ end_reason: 'ended', ended_by: 'lead' })).toBe('You stopped it on 29 Dec')
+    expect(over({ end_reason: 'ended', ended_by: 'lead' }, 'pat')).toBe('lead stopped it on 29 Dec')
     expect(over({ end_reason: 'giver', ended_by: 'pat' }, 'pat')).toBe('Over since 29 Dec: lead, who allowed it, no longer runs this server')
     // Nobody wrote this end: the server found it so, and gives no time.
     expect(over({ end_reason: 'agent', ended_at: undefined })).toBe('Over: coord-1 is disabled')
     expect(over({ end_reason: 'connection_revoked', ended_by: 'pat' })).toBe('Over since 29 Dec: box-k was disconnected by pat')
     expect(over({ end_reason: 'connection_replaced' })).toBe('Over since 29 Dec: coord-1 was set up again on box-k')
+  })
+
+  it('ends with its connection, if that is sooner', () => {
+    expect(endOf(NOW, 7)).toEqual({ at: NOW + 7 * DAY, cut: false })
+    expect(endOf(NOW, 7, c([], { expires_at: NOW + 8 * DAY }))).toEqual({ at: NOW + 7 * DAY, cut: false })
+    expect(endOf(NOW, 7, c([], { expires_at: NOW + 3 * DAY }))).toEqual({ at: NOW + 3 * DAY, cut: true })
   })
 
   it('tells two connections of one name apart', () => {
@@ -48,7 +54,7 @@ describe('an agent that may make workspaces', () => {
       'What coord-1 on box-k can do has changed since you opened this: it can now answer the decisions its roles cover and write. Read it below, then press Allow again.',
     )
     expect(said(c(['read', 'provision', 'arcs']))).toContain('it can now change the focus without asking and propose changes to the focus, and it can no longer claim tickets.')
-    expect(said(c(['read', 'claim', 'provision'], { grant: 'wg_2' }))).toContain('has been allowed to make workspaces since you opened this. End that first')
+    expect(said(c(['read', 'claim', 'provision'], { grant: 'wg_2' }))).toContain('has been allowed to make workspaces since you opened this. Stop that first')
     expect(said()).toContain('can’t be chosen any more')
     // Nothing the page can name: the server's own words are shown.
     expect(said(c(['provision', 'claim', 'read']))).toBeUndefined()

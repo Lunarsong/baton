@@ -15233,6 +15233,11 @@ export interface components {
             /** @example coord-1 */
             agent: string;
             /**
+             * Format: int64
+             * @description When the connection expires, and with it a grant for longer; never when absent
+             */
+            expires_at?: number;
+            /**
              * @description The live grant it has, which must end before another is given
              * @example wg_01JA6Z3E4M7Q8R2S5T6V7W8X9Y
              */

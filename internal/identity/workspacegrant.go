@@ -520,7 +520,7 @@ func grantConnections(ctx context.Context, q store.Queryer, now int64, agent str
 	if agent != "" {
 		where, args = " AND a.handle = ?", append(args, agent)
 	}
-	rows, err := q.QueryContext(ctx, `SELECT c.id, a.handle, c.host_label, c.scopes FROM connection c JOIN actor a ON a.id = c.agent_id
+	rows, err := q.QueryContext(ctx, `SELECT c.id, a.handle, c.host_label, c.scopes, COALESCE(c.expires_at, 0) FROM connection c JOIN actor a ON a.id = c.agent_id
 		WHERE a.kind = ? AND a.disabled_at IS NULL AND c.enrolled_at IS NOT NULL AND c.revoked_at IS NULL
 		AND (c.expires_at IS NULL OR c.expires_at > ?)`+where+` ORDER BY a.handle, c.host_label, c.id`, args...)
 	if err != nil {
@@ -530,7 +530,7 @@ func grantConnections(ctx context.Context, q store.Queryer, now int64, agent str
 	for rows.Next() {
 		var o api.WorkspaceGrantConnection
 		var scopes string
-		if err := rows.Scan(&o.ID, &o.Agent, &o.HostLabel, &scopes); err != nil {
+		if err := rows.Scan(&o.ID, &o.Agent, &o.HostLabel, &scopes, &o.ExpiresAt); err != nil {
 			return err
 		}
 		if err := unmarshal(scopes, &o.Scopes); err != nil {

@@ -28863,6 +28863,11 @@
             ],
             "type": "string"
           },
+          "expires_at": {
+            "description": "When the connection expires, and with it a grant for longer; never when absent",
+            "format": "int64",
+            "type": "integer"
+          },
           "grant": {
             "description": "The live grant it has, which must end before another is given",
             "examples": [

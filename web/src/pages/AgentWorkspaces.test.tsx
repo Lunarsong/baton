@@ -64,7 +64,7 @@ const draw = (el: React.ReactNode) =>
   )
 const button = (name: string) => [...document.querySelectorAll('button')].filter((b) => b.textContent?.startsWith(name)).at(-1)!
 const press = (name: string) => act(async () => button(name).click())
-const field = (label: string) => document.getElementById([...document.querySelectorAll('label')].find((l) => l.textContent === label)!.htmlFor) as HTMLInputElement
+const field = (label: string) => document.getElementById([...document.querySelectorAll('label')].find((l) => l.textContent === label)!.htmlFor) as HTMLInputElement & HTMLSelectElement
 const fill = (el: HTMLInputElement | HTMLSelectElement, v: string) =>
   act(async () => {
     Object.getOwnPropertyDescriptor(Object.getPrototypeOf(el), 'value')!.set!.call(el, v)
@@ -79,7 +79,6 @@ async function filled() {
   await press('Allow an agent')
   await fill(field('How many'), '3')
   await tick()
-  await fill(field('Its roles there'), 'implementer')
 }
 
 describe('letting an agent make workspaces', () => {
@@ -88,6 +87,29 @@ describe('letting an agent make workspaces', () => {
     expect(document.querySelector('[data-testid="let-agent-can"]')!.textContent).toBe(
       'It can add connections and agents where an admin allows it and answer the decisions its roles cover there. It can also read and write there, and is not an admin.',
     )
+  })
+
+  it('says on which day it ends, its year too, and when its connection cuts it short; the list says the same', async () => {
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date(2026, 11, 30, 14, 5) })
+    try {
+      const until = () => document.getElementById(field('Until').getAttribute('aria-describedby')!)!.textContent!.replaceAll('\u00a0', ' ')
+      conns = [conn({ expires_at: Date.now() + 10 * DAY })]
+      await filled()
+      // Seven days fit the width two selects share on a phone; the date has its own line.
+      expect(field('Until').selectedOptions[0]!.textContent).toBe('7 days')
+      expect(until()).toBe('6 Jan 2027 14:05')
+      await fill(field('Until'), '30')
+      expect(until()).toBe('9 Jan 2027 14:05, when its connection expires')
+      post.mockResolvedValueOnce(reply({ agent: 'coord-1', expires_at: Date.now() + 30 * DAY, grant: { id: 'wg_1', version: 1 }, used_count: 0, event_seq: 1 }))
+      grants = [grant({ expires_at: Date.now() + 30 * DAY, connection_expires_at: Date.now() + 10 * DAY })]
+      await press('Allow')
+      const said = document.body.textContent!.replaceAll('\u00a0', ' ')
+      expect(said).toContain('may make 3 workspaces until 9 Jan 2027 14:05.')
+      expect(said).toContain('Until 9 Jan 2027 14:05 (in 10 d), when its connection expires')
+      expect(said).not.toContain('29 Jan')
+    } finally {
+      vi.useRealTimers()
+    }
   })
 
   it('sends what the person read (ui_let_agent_as_read)', async () => {
@@ -121,9 +143,9 @@ describe('letting an agent make workspaces', () => {
     conns = [conn({ grant: 'wg_1' }), conn({ id: 'c_2', agent: 'coord-2' }), conn({ id: 'c_3', agent: 'coord-3' })]
     await draw(<AgentWorkspaces />)
     await press('Allow an agent')
-    const taken = field('Agent').querySelector<HTMLOptionElement>('[value="c_1"]')!
+    const taken = field('Agent and its computer').querySelector<HTMLOptionElement>('[value="c_1"]')!
     expect(taken.disabled).toBe(true)
-    expect(taken.textContent).toBe('coord-1 on box-k: may make some already; end that first')
+    expect(taken.textContent).toBe('coord-1 on box-k: may make some already; stop that first')
     // Of several, none is chosen for the person, and Allow says so.
     await press('Allow')
     expect(formText()).toContain('Choose an agent.')
@@ -145,7 +167,7 @@ describe('letting an agent make workspaces', () => {
     await fill(field('Find an agent'), 'coord-9')
     await act(async () => late())
     expect(get.mock.calls.at(-1)![1].params.query.agent).toBe('coord-9')
-    expect([...field('Agent').querySelectorAll('option')].map((o) => o.textContent)).toEqual(['Choose an agent and its computer', 'coord-9 on box-k'])
+    expect([...field('Agent and its computer').querySelectorAll('option')].map((o) => o.textContent)).toEqual(['Choose one', 'coord-9 on box-k'])
   })
 
   it('with no agent to choose, says what one needs', async () => {
@@ -163,16 +185,26 @@ describe('the agents that make workspaces', () => {
     await draw(<AgentWorkspaces />)
     // It makes another after the page was read: the question says so.
     grants = [grant({ used_count: 2, made: [{ workspace: 'XA', at: 1 }, { workspace: 'XB', at: 2 }] })]
-    await press('End now…')
+    await press('Stop…')
     expect(post).not.toHaveBeenCalled()
     const ask = document.querySelector('[data-testid="end-allowed"]')!.textContent
     expect(ask).toContain('1 of 3 is left now')
     expect(ask).toContain('XA and XB stay, and you are their admin.')
     post.mockResolvedValueOnce(refused('request_closed'))
-    await press('End now')
+    await press('Stop now')
     expect(post).toHaveBeenCalledTimes(1)
     expect(document.querySelector('[data-testid="end-allowed"]')).toBeNull()
     expect(document.body.textContent).toContain('That was over already')
+  })
+
+  it('asked about one that is over by now, says so and counts nothing as left', async () => {
+    grants = [grant()]
+    await draw(<AgentWorkspaces />)
+    grants = [grant({ state: 'ended', end_reason: 'ended', ended_by: 'pat' })]
+    await press('Stop…')
+    const ask = document.querySelector('[data-testid="end-allowed"]')!.textContent
+    expect(ask).toContain('coord-1 on box-k can make no more already.')
+    expect(ask).not.toContain('left now')
   })
 
   it('says who allowed another person’s, and why one can make none for now', async () => {
@@ -191,7 +223,7 @@ describe('Check’s row of a workspace an agent made', () => {
 
   it('offers Open and the end while the agent can make more', async () => {
     grants = [grant()]
-    expect(await text()).toBe('Open XAEnd the grant…')
+    expect(await text()).toBe('Open XAStop it making more… coord-1')
   })
 
   it('offers no end of what is over (ui_let_agent_end_live)', async () => {

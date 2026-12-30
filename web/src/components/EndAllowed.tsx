@@ -49,7 +49,7 @@ export function EndAllowedDialog({ g: shown, onClose, onEnded }: { g: WorkspaceG
       if (!(e instanceof ApiError && e.code === 'request_closed')) throw e
       over = true
     }
-    toast(over ? `That was over already: ${g.agent} on ${g.host_label} can make no more.` : `Ended: ${g.agent} on ${g.host_label} can make no more workspaces.`, over ? 'info' : 'success')
+    toast(over ? `That was over already: ${g.agent} on ${g.host_label} can make no more.` : `Stopped: ${g.agent} on ${g.host_label} can make no more workspaces.`, over ? 'info' : 'success')
     invalidate(keys.workspaceGrants)
     onEnded()
   })
@@ -65,7 +65,7 @@ export function EndAllowedDialog({ g: shown, onClose, onEnded }: { g: WorkspaceG
             Cancel
           </Button>
           <Button variant="danger" busy={go.busy} onClick={() => void go.run()}>
-            End now
+            Stop now
           </Button>
         </>
       }
@@ -73,7 +73,7 @@ export function EndAllowedDialog({ g: shown, onClose, onEnded }: { g: WorkspaceG
       <ProblemNotice error={go.error} />
       <ul className={f.effects}>
         <li>
-          {g.agent} on {g.host_label} can make no more: {left} of {g.max_count} {left === 1 ? 'is' : 'are'} left now.
+          {g.agent} on {g.host_label} can make no more{g.state === 'live' ? `: ${left} of ${g.max_count} ${left === 1 ? 'is' : 'are'} left now.` : ' already.'}
         </li>
         <li>{staysWords(g, me)}</li>
         <li>You can let it make some again later.</li>
@@ -96,17 +96,17 @@ export function MadeActions({ r, href, className, rest }: { r: CheckRow; href?: 
         </ButtonLink>
       )}
       <Button size="sm" aria-haspopup="dialog" onClick={() => setEnding(g)} data-testid="needs-made-end">
-        End the grant…
+        Stop it making more…<span className="sr-only"> {g.agent}</span>
       </Button>
       {ending && (
         <EndAllowedDialog
           g={ending}
           onClose={() => setEnding(undefined)}
           onEnded={() => {
-            // The button goes with what it ended: the keyboard goes on from the row.
+            // The button goes with what it ended: the keyboard goes on from the row, or from the page where the row opens nothing.
             const row = box.current?.closest('li')?.querySelector<HTMLElement>('a')
             setEnding(undefined)
-            requestAnimationFrame(() => row?.focus())
+            requestAnimationFrame(() => (row ?? document.getElementById('main'))?.focus())
           }}
         />
       )}

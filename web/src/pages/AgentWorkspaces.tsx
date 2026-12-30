@@ -15,8 +15,9 @@ import { Section } from '../components/Page'
 import { ProblemNotice } from '../components/ProblemNotice'
 import { ListShortfall } from '../components/Whole'
 import { Plus } from '../icons'
-import { changedSince, dayTime, DAYS, keysProblem, mayMake, MOST, named, NO_LEADER, refusedFields, rolesOf, rolesProblem, whyOver } from '../lib/agentWorkspaces'
+import { changedSince, dayTime, DAYS, endOf, keysProblem, mayMake, MOST, named, NO_LEADER, refusedFields, rolesOf, rolesProblem, whyOver } from '../lib/agentWorkspaces'
 import { cx } from '../lib/cx'
+import { DEFAULT_ROLE } from '../lib/configCards'
 import { plural, shortDate, until } from '../lib/format'
 import { guard } from '../lib/guard'
 import { focusFirstInvalid, useNow } from '../lib/hooks'
@@ -41,6 +42,8 @@ const asRead = guard('ui_let_agent_as_read', 'the form allows whatever the conne
 const saysWhat = guard('ui_let_agent_says_what_changed', 'a refused form shows the server’s words, not what changed since it was opened')
 const oneEach = guard('ui_let_agent_one_each', 'an agent that may make workspaces already can be chosen again')
 const powersFirst = guard('ui_let_agent_powers', 'the form leaves out what an agent that joins can do beyond reading and writing')
+
+const OLDER = 'This server may be older than this page: reload the page.'
 
 /** Those over that show at first; the rest on request. */
 const OVER_SHOWN = 5
@@ -71,7 +74,7 @@ export function AgentWorkspaces() {
         <ListShortfall shown={rows.length} page={allowed.data} />
         {!allowed.data ? (
           allowed.error ? (
-            <ErrorState inline error={allowed.error} what="The agents that may make workspaces" onRetry={() => allowed.reload()} />
+            <ErrorState inline error={allowed.error} what="The list of agents that may make workspaces" notHereText={OLDER} onRetry={() => allowed.reload()} />
           ) : (
             <Loading what="Loading the agents that may make workspaces" />
           )
@@ -119,6 +122,7 @@ export function AgentWorkspaces() {
 function Allowed({ g, me, now, onEnd }: { g: WorkspaceGrantRow; me: string; now: number; onEnd: () => void }) {
   const live = g.state === 'live'
   const made = g.made ?? []
+  const end = g.connection_expires_at ?? g.expires_at
   return (
     <li className={cx(g_.card, s.row)} tabIndex={-1} data-testid="agent-allowed" data-id={g.id} data-state={g.state}>
       <div className={cx(g_.head, s.what)}>
@@ -128,7 +132,7 @@ function Allowed({ g, me, now, onEnd }: { g: WorkspaceGrantRow; me: string; now:
             {g.agent} <span className={g_.muted}>on {g.host_label}</span> {mayMake(g)}
           </h3>
           <p className={g_.line}>
-            {live ? `Until ${dayTime(g.expires_at, now)} (${until(g.expires_at, now)})` : whyOver(g, me, now)}
+            {live ? `Until ${dayTime(end, now)} (${until(end, now)})${g.connection_expires_at ? ', when its connection expires' : ''}` : whyOver(g, me, now)}
             {g.key_prefix && ` · keys starting ${g.key_prefix}`}
             {live && !made.length && ' · made none yet'}
             {made.map((m, i) => (
@@ -151,12 +155,12 @@ function Allowed({ g, me, now, onEnd }: { g: WorkspaceGrantRow; me: string; now:
       </div>
       {live && (
         <Button size="sm" variant="danger" className={cx(g_.quietDanger, s.end)} aria-haspopup="dialog" onClick={onEnd}>
-          End now…<span className="sr-only"> {g.agent}</span>
+          Stop…<span className="sr-only"> {g.agent} making workspaces</span>
         </Button>
       )}
       {g.join_changed && (
         <Alert tone="warning" role="none" className={s.stuck} title="It can make none for now.">
-          What {g.agent} can do on {g.host_label} has changed since {g.giver === me ? 'you' : g.giver} allowed this. End it, then let the agent make workspaces again.
+          What {g.agent} can do on {g.host_label} has changed since {g.giver === me ? 'you' : g.giver} allowed this. Stop it, then allow it again.
         </Alert>
       )}
     </li>
@@ -170,7 +174,8 @@ const readChoices = async (agent?: string): Promise<Choices> => {
   return { all: out.connections ?? [], total: out.connections_total ?? 0 }
 }
 
-const START = { conn: '', count: '1', days: '7', keys: '', joins: false, roles: '' }
+// Its role starts as a new workspace's agents do on Team, in sight once it joins.
+const START = { conn: '', count: '1', days: '7', keys: '', joins: false, roles: DEFAULT_ROLE }
 
 /** The form. What a connection may do is what it was when the form was read, until a refusal reads it again and says what changed: never something else than the person has read. */
 function LetAgentDialog({ onClose, onDone }: { onClose: () => void; onDone: (id: string) => void }) {
@@ -218,15 +223,12 @@ function LetAgentDialog({ onClose, onDone }: { onClose: () => void; onDone: (id:
     if (ready) body.current?.querySelector<HTMLElement>('select')?.focus()
   }, [ready])
 
-  // Allow is at the foot, what changed at the head.
-  useEffect(() => {
-    if (changed) body.current?.querySelector('[data-testid="let-agent-changed"]')?.scrollIntoView({ block: 'center' })
-  }, [changed])
 
   const options = named(choices?.all ?? [])
   const chosen = options.find((o) => o.c.id === d.conn)
   const agent = chosen?.c.agent ?? 'The agent'
   const scopes = chosen?.c.scopes ?? []
+  const end = endOf(now, Number(d.days), chosen?.c)
   const problems = {
     conn: chosen ? '' : 'Choose an agent.',
     keys: keysProblem(d.keys),
@@ -248,7 +250,7 @@ function LetAgentDialog({ onClose, onDone }: { onClose: () => void; onDone: (id:
     }
     try {
       const out = await idem.send('', send, (b) => call(() => api.POST('/v1/workspace-grants', { body: b })))
-      toast(`${out.agent} may make ${plural(send.max_count, 'workspace')} until ${dayTime(out.expires_at, Date.now())}.`, 'success')
+      toast(`${out.agent} may make ${plural(send.max_count, 'workspace')} until ${dayTime(Math.min(out.expires_at, chosen.c.expires_at ?? Infinity), Date.now())}.`, 'success')
       invalidate(keys.workspaceGrants)
       onDone(out.grant.id)
     } catch (e) {
@@ -265,6 +267,11 @@ function LetAgentDialog({ onClose, onDone }: { onClose: () => void; onDone: (id:
       setChanged(what)
     }
   })
+
+  // Allow is at the foot, a refusal at the head.
+  useEffect(() => {
+    if (changed || submit.error) body.current?.querySelector('[role="alert"]')?.scrollIntoView({ block: 'center' })
+  }, [changed, submit.error])
 
   return (
     <Dialog
@@ -286,7 +293,7 @@ function LetAgentDialog({ onClose, onDone }: { onClose: () => void; onDone: (id:
         </>
       }
     >
-      {!choices && (unread ? <ErrorState inline error={unread} what="The agents that can be let" onRetry={() => void read()} /> : <Loading what="Loading the agents" />)}
+      {!choices && (unread ? <ErrorState inline error={unread} what="The list of agents to choose from" notHereText={OLDER} onRetry={() => void read()} /> : <Loading what="Loading the agents" />)}
       {choices && !ready && !find && (
         <EmptyState title="No agent can be chosen yet.">
           An agent needs the permission “Add agents” on its connection, and none has it. Give it on <Link to="/team">Team</Link>, then come back here.
@@ -303,7 +310,7 @@ function LetAgentDialog({ onClose, onDone }: { onClose: () => void; onDone: (id:
             void submit.run()
           }}
         >
-          <p className={s.lead}>The agent makes them by itself, without asking you each time.</p>
+          <p className={s.lead}>The agent names and makes them by itself, without asking you each time.</p>
           <ProblemNotice error={submit.error} />
           {changed && (
             <Alert tone="warning" role="alert" title="Nothing was allowed." testid="let-agent-changed">
@@ -323,13 +330,13 @@ function LetAgentDialog({ onClose, onDone }: { onClose: () => void; onDone: (id:
             />
           ) : null}
           <Select
-            label="Agent"
+            label="Agent and its computer"
             value={d.conn}
             onChange={(e) => {
               set({ conn: e.target.value })
               setChanged('')
             }}
-            options={[{ value: '', label: 'Choose an agent and its computer' }, ...options.map((o) => ({ value: o.c.id, label: o.c.grant && !oneEach.off() ? `${o.name}: may make some already; end that first` : o.name, disabled: !!o.c.grant && !oneEach.off() }))]}
+            options={[{ value: '', label: 'Choose one' }, ...options.map((o) => ({ value: o.c.id, label: o.c.grant && !oneEach.off() ? `${o.name}: may make some already; stop that first` : o.name, disabled: !!o.c.grant && !oneEach.off() }))]}
             error={err('conn')}
             hint={
               <>
@@ -339,7 +346,7 @@ function LetAgentDialog({ onClose, onDone }: { onClose: () => void; onDone: (id:
           />
           <div className={s.pair}>
             <Select label="How many" value={d.count} onChange={(e) => set({ count: e.target.value })} options={Array.from({ length: MOST }, (_, i) => ({ value: String(i + 1), label: plural(i + 1, 'workspace') }))} />
-            <Select label="Until" value={d.days} onChange={(e) => set({ days: e.target.value })} options={DAYS.map((n) => ({ value: String(n), label: `${plural(n, 'day')} (${shortDate(now + n * 86_400_000, now)})` }))} />
+            <Select label="Until" value={d.days} onChange={(e) => set({ days: e.target.value })} options={DAYS.map((n) => ({ value: String(n), label: plural(n, 'day') }))} hint={`${dayTime(end.at, now)}${end.cut ? ', when its connection expires' : ''}`} />
           </div>
           <TextField
             label="Their keys start with (optional)"
@@ -362,7 +369,7 @@ function LetAgentDialog({ onClose, onDone }: { onClose: () => void; onDone: (id:
                     set({ roles: e.target.value })
                     setBadRoles('')
                   }}
-                  hint="Such as implementer. Commas separate several."
+                  hint="What it works as: which moves and decisions are open to it there. Commas separate several."
                   error={err('roles')}
                 />
                 {chosen ? (
@@ -381,8 +388,8 @@ function LetAgentDialog({ onClose, onDone }: { onClose: () => void; onDone: (id:
             <li>
               You are the admin of each one. {agent} never is.
             </li>
-            <li>Each one shows in your Check.</li>
-            <li>You can end this at any time, here or from Check. What it made stays.</li>
+            <li>Each one shows on your Dashboard, under Check.</li>
+            <li>You can stop this at any time, here or from Check. What it made stays.</li>
           </ul>
         </form>
       )}
