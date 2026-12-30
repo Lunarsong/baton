@@ -44,9 +44,9 @@ export function openDraft(scope?: Scope): () => void {
   }
 }
 
-/** Whether any draft is open. */
-export function hasDraft(): boolean {
-  return open.size > 0
+/** Whether any draft is open, or any of one dialog's. */
+export function hasDraft(scope?: Scope): boolean {
+  return scope ? [...open].some((d) => d.scope === scope) : open.size > 0
 }
 
 /** How long a leave may take before what it let go of is held again. */

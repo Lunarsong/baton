@@ -803,6 +803,7 @@ function RemoveDialog({ ws, what, onClose, onDone }: { ws: string; what: { kind:
     <Dialog
       title={what.kind === 'rule' ? `Remove rule ${what.name}?` : 'Remove the allowed text?'}
       onClose={onClose}
+      dirty={reason.trim() !== '' && !go.busy}
       testid="lint-remove-dialog"
       footer={
         <>

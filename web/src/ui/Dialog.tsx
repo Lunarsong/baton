@@ -2,7 +2,7 @@ import { useEffect, useId, useRef, useState, type MouseEvent, type ReactNode } f
 import { flushSync } from 'react-dom'
 import { Close } from '../icons'
 import { cx } from '../lib/cx'
-import { discardDrafts, DraftScope, useDraft, useShellAsks } from '../lib/drafts'
+import { discardDrafts, DraftScope, hasDraft, useDraft, useShellAsks } from '../lib/drafts'
 import { guard } from '../lib/guard'
 import { Button } from './Button'
 import s from './Dialog.module.css'
@@ -113,15 +113,17 @@ export function Dialog({ title, kicker, onClose, children, footer, wide, fill, s
   }).current
 
   // Closing asks first while the dialog holds typed text.
+  // An editor in it that holds a draft of its own (useDraft) counts too.
+  const scope = useRef({}).current
+  const holds = useRef(() => !!dirtyRef.current || hasDraft(scope)).current
   const requestClose = useRef(() => {
-    if (dirtyRef.current) ask()
+    if (holds()) ask()
     else closeRef.current()
   }).current
 
   // Its text is a draft, so a link, Back or a reload asks as well (BAT-314):
   // one ask at a time, the shell's in place of its own; and once its own
   // Discard was pressed, closing it asks no more, also where that goes Back.
-  const scope = useRef({}).current
   useDraft(!!dirty, scope)
   useShellAsks(() => flushSync(() => setConfirming(false)))
   const discard = () => {
@@ -182,7 +184,7 @@ export function Dialog({ title, kicker, onClose, children, footer, wide, fill, s
   // A footer button marked data-dialog-cancel closes through the same ask.
   const onFooterClick = (e: MouseEvent<HTMLElement>) => {
     const cancel = (e.target as Element).closest('[data-dialog-cancel]')
-    if (!cancel || !dirtyRef.current) return
+    if (!cancel || !holds()) return
     e.stopPropagation()
     e.preventDefault()
     ask()
