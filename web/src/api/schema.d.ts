@@ -8101,6 +8101,8 @@ export interface components {
             author: string;
             /** @enum {string} */
             author_kind: "human" | "agent" | "system";
+            /** @description A correction took its place; the excerpt is what it said before */
+            corrected?: boolean;
             /**
              * Format: int64
              * @description When it was appended, in UTC milliseconds

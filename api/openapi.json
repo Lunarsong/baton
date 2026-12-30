@@ -12357,6 +12357,10 @@
             ],
             "type": "string"
           },
+          "corrected": {
+            "description": "A correction took its place; the excerpt is what it said before",
+            "type": "boolean"
+          },
           "created_at": {
             "description": "When it was appended, in UTC milliseconds",
             "format": "int64",

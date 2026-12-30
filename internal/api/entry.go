@@ -352,6 +352,7 @@ type EntryLine struct {
 	Excerpt    string `json:"excerpt,omitempty" doc:"Its first words, as an entry's row has them, cut at the end of a word; absent when it is withdrawn or redacted" example:"Reproduced with order 1048: the export keeps one refund for each order."`
 	Truncated  bool   `json:"truncated,omitempty" doc:"The excerpt is cut"`
 	Redacted   bool   `json:"redacted,omitempty" doc:"Its text is redacted"`
+	Corrected  bool   `json:"corrected,omitempty" doc:"A correction took its place; the excerpt is what it said before"`
 }
 
 // EntryReplies are an entry's replies in brief: how many there are, and the

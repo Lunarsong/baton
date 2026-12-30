@@ -102,22 +102,25 @@ func (th *thread) lines(page []*entry, ds map[string]*details) (replies []api.En
 		if n := len(th.to[e.ID]); n > 0 {
 			r := api.EntryReplies{Entry: e.ID, Total: n}
 			for _, x := range th.newest(e) {
-				r.Lines = append(r.Lines, makeLine(x, ds[x.ID]))
+				r.Lines = append(r.Lines, th.line(x, ds[x.ID]))
 			}
 			replies = append(replies, r)
 		}
 		if x := th.answered(e); x != nil && !seen[x.ID] {
 			seen[x.ID] = true
-			answering = append(answering, makeLine(x, ds[x.ID]))
+			answering = append(answering, th.line(x, ds[x.ID]))
 		}
 	}
 	return replies, answering
 }
 
-// makeLine is an entry on one line: its row's excerpt, cut at the end of a
+// line is an entry on one line: its row's excerpt, cut at the end of a
 // word, or no words when it is withdrawn or redacted.
-func makeLine(e *entry, d *details) api.EntryLine {
+func (th *thread) line(e *entry, d *details) api.EntryLine {
 	l := api.EntryLine{ID: e.ID, Type: e.Type, State: e.State, Seq: e.CreatedSeq, CreatedAt: e.CreatedAt, AuthorKind: e.AuthorKind}
+	if w := th.v.why(e); w != nil {
+		l.Corrected = w.Reason == "corrected"
+	}
 	words, more, _ := excerptOf(e, d)
 	if d != nil {
 		l.Author = handleOf(d.actor)

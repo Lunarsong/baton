@@ -36,6 +36,9 @@ func shape(l api.EntryListOut) string {
 		if x.Redacted {
 			s += "redacted"
 		}
+		if x.Corrected {
+			s += " (corrected)"
+		}
 		return s
 	}
 	var out []string
@@ -114,6 +117,14 @@ func TestReplyLines(t *testing.T) {
 		}
 		if e := w.get(w.lead, key, f.ID); fmt.Sprint(e.Replies) != fmt.Sprint([]string{one.ID, gone.ID, secret.ID, quote.ID}) || len(e.Corrections) != 1 {
 			t.Errorf("entry.get: replies %v, corrections %v", e.Replies, e.Corrections)
+		}
+		// A corrected reply still counts, and says that it is corrected; one
+		// superseded by another entry does not.
+		w.add(impl, key, body{"type": "correction", "body": "Which file, and which month?", "fields": body{"target": back.ID}})
+		old := w.replyTo(w.lead, key, secret.ID, "The first one.")
+		w.set(w.lead, key, old.ID, body{"state": "superseded", "superseded_by": w.replyTo(w.lead, key, secret.ID, "The second one.").ID}).WantStatus(t, http.StatusOK)
+		if got := shape(list("replies", "true")); !strings.Contains(got, "3 [impl-1: Which file? (corrected) | lead: The first one. | lead: The second one.]") {
+			t.Errorf("a corrected and a superseded reply:\n%s", got)
 		}
 		away := w.note(w.lead, w.ticket(w.lead, apitest.PA), "Another ticket's.")
 		if r := w.lead.CallQuery("entry.list", apitest.P{"key": key}, url.Values{"replies_to": {away.ID}}, nil); r.Status != http.StatusBadRequest {
