@@ -1,0 +1,239 @@
+package redact
+
+import (
+	"context"
+	"database/sql"
+	"errors"
+	"log/slog"
+	"strings"
+	"sync"
+	"time"
+
+	"baton/internal/deps"
+	"baton/internal/guard"
+	"baton/internal/store"
+)
+
+// JobClear is the job that has redacted text cleared from the database's
+// own files.
+const JobClear = "redaction_clear"
+
+var (
+	guardClearOwed = guard.Declare("clear_owed",
+		"a redaction counts as cleared from the database's files whatever is still in the log")
+	guardClearTogether = guard.Declare("clear_together",
+		"each redaction is cleared from the database's files at once, so ten of them in a minute stop everybody's saves ten times")
+)
+
+// When a clear begins, in the engine's milliseconds: once nobody has
+// redacted for clearQuiet, or clearLatest after the first; and after one, not
+// before clearRest times as long as it took, so that saves wait a tenth of
+// the time at most. A clear that failed is tried again after clearAgain.
+const (
+	clearQuiet  = 2_000
+	clearLatest = 10_000
+	clearRest   = 10
+	clearAgain  = 60_000
+)
+
+// clearer has the old text of redactions cleared from the SQLite database's
+// files (store.Clear), several redactions in one clear. redaction.cleared_at
+// is null for as long as that is owed, so a crash, a stop or a full disk
+// leaves it owed, and the job does it after the next start.
+type clearer struct {
+	mu   sync.Mutex
+	next int64
+	// written are the redactions whose old text is out of the file and may
+	// be in the log, which a reader kept.
+	written []string
+	// said is what the log was last told stands in the way.
+	said string
+}
+
+func logOf(d deps.Deps) *slog.Logger {
+	if d.Logger == nil {
+		return slog.Default()
+	}
+	return d.Logger
+}
+
+// jobs are none on PostgreSQL, whose files are its own server's to clear.
+func (cl *clearer) jobs(d deps.Deps) []deps.Job {
+	if d.Store.Engine != store.SQLite {
+		return nil
+	}
+	return []deps.Job{{Name: JobClear, Every: time.Second, Run: func(ctx context.Context) error { return cl.run(ctx, d) }}}
+}
+
+// run is the job, each second.
+func (cl *clearer) run(ctx context.Context, d deps.Deps) error {
+	cl.mu.Lock()
+	defer cl.mu.Unlock()
+	if len(cl.written) > 0 {
+		empty, err := d.Store.EmptyLog(ctx)
+		if err != nil || !empty {
+			return err
+		}
+		return cl.cleared(ctx, d)
+	}
+	now := d.Clock.NowMs()
+	if now < cl.next {
+		return nil
+	}
+	o, err := uncleared(ctx, d.Store.R)
+	if err != nil || o.n == 0 {
+		return err
+	}
+	if quiet := now - o.last; quiet >= 0 && quiet < clearQuiet && now-o.first < clearLatest && !guardClearTogether.Off() {
+		return nil
+	}
+	st, err := d.Store.ClearState(ctx, d.Store.R)
+	if err != nil {
+		cl.next = now + clearAgain
+		return err
+	}
+	if st.ByHand || st.Short != nil {
+		cl.next = now + clearAgain
+		cl.tell(d, st)
+		return nil
+	}
+	return cl.clear(ctx, d)
+}
+
+// tell logs once what stands in a clear's way.
+func (cl *clearer) tell(d deps.Deps, st store.ClearState) {
+	switch {
+	case st.ByHand && cl.said != "by hand":
+		cl.said = "by hand"
+		logOf(d).Warn("the old text of redactions stays in the database file: clearing it beside people would keep their saves waiting too long; stop the server and run baton redaction clear with its --data")
+	case !st.ByHand && st.Short != nil && cl.said != "space":
+		cl.said = "space"
+		logOf(d).Warn("the old text of redactions stays in the database file until there is room to clear it", "folder", st.Short.Dir, "needs_bytes", st.Short.Need, "free_bytes", st.Short.Free)
+	}
+}
+
+// clear clears all that is owed, beside people.
+func (cl *clearer) clear(ctx context.Context, d deps.Deps) error {
+	began := time.Now()
+	ids, empty, err := clearFiles(ctx, d.Store, false)
+	took := time.Since(began).Milliseconds()
+	now := d.Clock.NowMs()
+	cl.next = now + clearRest*took
+	var short *store.SpaceError
+	switch {
+	case errors.As(err, &short):
+		cl.next = now + clearAgain
+		cl.tell(d, store.ClearState{Short: short})
+		return nil
+	case errors.Is(err, store.ErrClearStopped):
+		cl.next = now + clearAgain
+		cl.tell(d, store.ClearState{ByHand: true})
+		return nil
+	case err != nil:
+		cl.next = now + max(clearAgain, clearRest*took)
+		return err
+	}
+	cl.said = ""
+	cl.written = ids
+	if !empty && !guardClearOwed.Off() {
+		logOf(d).Info("the database file is written anew without the redacted text; its log still holds it for a reader of an earlier state", "redactions", len(ids), "ms", took)
+		return nil
+	}
+	logOf(d).Info("the old text of redactions is cleared from the database file", "redactions", len(ids), "ms", took)
+	return cl.cleared(ctx, d)
+}
+
+// cleared records that the redactions in cl.written are.
+func (cl *clearer) cleared(ctx context.Context, d deps.Deps) error {
+	if err := markCleared(ctx, d.Store, d.Clock.NowMs(), cl.written); err != nil {
+		return err
+	}
+	cl.written = nil
+	return nil
+}
+
+// ErrLogKept says that a clear wrote the database file anew, and that a
+// program still reads an earlier state, which the log keeps for it: the old
+// text is in the log until that program ends.
+var ErrLogKept = errors.New("another program is reading the database, so the old text is still in its log")
+
+// ClearStopped is `baton redaction clear`: with no server running, it clears
+// the old text of every redaction that is owed it from the SQLite
+// database's files, however long that takes, and answers how many those are.
+// Any error leaves them owed.
+func ClearStopped(ctx context.Context, st *store.Store, now int64) (int, error) {
+	ids, empty, err := clearFiles(ctx, st, true)
+	if err != nil {
+		return 0, err
+	}
+	if !empty {
+		return 0, ErrLogKept
+	}
+	return len(ids), markCleared(ctx, st, now, ids)
+}
+
+// clearFiles is one clear and the redactions it reaches: those committed
+// when it took the writer. A redaction made later is not among them.
+func clearFiles(ctx context.Context, st *store.Store, alone bool) (ids []string, empty bool, err error) {
+	empty, err = st.Clear(ctx, alone, func(ctx context.Context, q store.Queryer) (err error) {
+		ids, err = unclearedIDs(ctx, q)
+		return err
+	})
+	return ids, empty, err
+}
+
+// markCleared records that the old text of these redactions is gone from the
+// database's files.
+func markCleared(ctx context.Context, st *store.Store, now int64, ids []string) error {
+	release, err := st.AcquireWriter(ctx)
+	if err != nil {
+		return err
+	}
+	defer release()
+	tx, err := st.W.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	const slice = 500
+	for ; len(ids) > 0; ids = ids[min(slice, len(ids)):] {
+		some := ids[:min(slice, len(ids))]
+		args := []any{now}
+		for _, id := range some {
+			args = append(args, id)
+		}
+		if _, err := tx.ExecContext(ctx, "UPDATE redaction SET cleared_at = ? WHERE cleared_at IS NULL AND id IN (?"+strings.Repeat(", ?", len(some)-1)+")", args...); err != nil {
+			return err
+		}
+	}
+	return tx.Commit()
+}
+
+// owed is how many redactions are not cleared, and when the first and the
+// last of them were made.
+type owed struct{ n, first, last int64 }
+
+func uncleared(ctx context.Context, q store.Queryer) (owed, error) {
+	var o owed
+	var first, last sql.NullInt64
+	err := q.QueryRowContext(ctx, "SELECT COUNT(*), MIN(created_at), MAX(created_at) FROM redaction WHERE cleared_at IS NULL").Scan(&o.n, &first, &last)
+	o.first, o.last = first.Int64, last.Int64
+	return o, err
+}
+
+func unclearedIDs(ctx context.Context, q store.Queryer) ([]string, error) {
+	rows, err := q.QueryContext(ctx, "SELECT id FROM redaction WHERE cleared_at IS NULL")
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var ids []string
+	for rows.Next() {
+		var id string
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		ids = append(ids, id)
+	}
+	return ids, rows.Err()
+}

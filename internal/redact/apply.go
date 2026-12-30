@@ -74,9 +74,11 @@ var (
 // Module returns the package's plug-in for internal/app. Its Provide
 // registers every place text is kept and the redactors that reach them;
 // its Bind binds the redaction operations and lint.scan, which reads the
-// same places.
+// same places; and its job has what was redacted cleared from the SQLite
+// database's own files.
 func Module() deps.Module {
-	return deps.Module{Name: "redact", Provide: func(*deps.Deps) {
+	cl := &clearer{}
+	return deps.Module{Name: "redact", Jobs: cl.jobs, Provide: func(*deps.Deps) {
 		for _, c := range columns {
 			if (c.Object == "item" || c.Object == "link" || c.Object == "wait") && guardCoverage.Off() {
 				continue
