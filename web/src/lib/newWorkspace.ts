@@ -24,26 +24,36 @@ export function newWorkspace(p: Of): { key: string; name: string; admin: string;
 }
 
 /** What each permission lets an agent do in a workspace, after "can", in the order they are said. */
-const CAN: Record<string, string> = {
-  read: 'read',
-  write: 'write',
-  claim: 'claim tickets',
-  attach: 'attach files',
-  decide: 'answer decisions',
-  propose: 'propose',
-  provision: 'add connections and agents under a grant',
-  arcs_propose: 'propose changes to the focus',
-  arcs: 'change the focus',
-  arcs_approve: 'change the focus and approve plans',
+const CAN: Record<string, string[]> = {
+  read: ['read'],
+  write: ['write'],
+  claim: ['claim tickets'],
+  attach: ['attach files'],
+  propose: ['propose'],
+}
+/** The same for those that a person weighs before giving them, the furthest-reaching first. */
+const POWERS: Record<string, string[]> = {
+  provision: ['add connections and agents under a grant'],
+  arcs_approve: ['change the focus without asking', 'approve plans', 'accept outcomes'],
+  arcs: ['change the focus without asking'],
+  arcs_propose: ['propose changes to the focus'],
+  decide: ['answer the decisions its roles cover'],
+}
+// write holds claim, and each level of the projects permission those before it.
+const WITHIN: Record<string, string[]> = { claim: ['write'], arcs_propose: ['arcs', 'arcs_approve'], arcs: ['arcs_approve'] }
+const said = (scopes: readonly string[], words: Record<string, string[]>) =>
+  Object.keys(words).filter((s) => scopes.includes(s) && !WITHIN[s]?.some((w) => scopes.includes(w))).flatMap((s) => words[s]!)
+
+/** What an agent that joins may do there beyond reading, writing and proposing, by its connection's permissions; '' for nothing. One with no words here is named, first. */
+export function joinPowers(scopes: readonly string[]): string {
+  const all = [...scopes.filter((s) => !CAN[s] && !POWERS[s]).map((s) => `use the permission ${s}`), ...said(scopes, POWERS)]
+  return all.length ? `It can ${list(all)} there.` : ''
 }
 
-/** Everything an agent that joins may do there, by its connection's permissions. One with no words here is named as it is. */
+/** The rest of what it may do there. */
 export function joinCan(scopes: readonly string[]): string {
-  // write holds claim, and each level of the projects permission those before it.
-  const within: Record<string, string[]> = { claim: ['write'], arcs_propose: ['arcs', 'arcs_approve'], arcs: ['arcs_approve'] }
-  const said = scopes.filter((s) => !within[s]?.some((w) => scopes.includes(w)))
-  const known = Object.keys(CAN).filter((s) => said.includes(s))
-  return `It can ${list([...known.map((s) => CAN[s]!), ...said.filter((s) => !CAN[s])])} there, and is not an admin`
+  const can = said(scopes, CAN)
+  return can.length ? `It can ${joinPowers(scopes) && 'also '}${list(can)} there, and is not an admin` : 'It is not an admin'
 }
 
 /** The workspace it was proposed in, which its approver is a member of. */

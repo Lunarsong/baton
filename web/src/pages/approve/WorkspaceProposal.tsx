@@ -7,7 +7,7 @@ import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { keys, useMembers } from '../../api/queries'
 import type { ProposalView } from '../../api/types'
 import { invalidate } from '../../api/useApi'
-import { joinCan, newWorkspace, workspaceStop } from '../../lib/newWorkspace'
+import { joinCan, joinPowers, newWorkspace, workspaceStop } from '../../lib/newWorkspace'
 import { useSession } from '../../session'
 import { Alert } from '../../ui/Alert'
 import { Button } from '../../ui/Button'
@@ -63,6 +63,8 @@ export function WorkspaceProposal({ p, open, Title }: { p: ProposalView; open: b
             <dt>Joins</dt>
             <dd className={s.factNoted}>
               <span>{whole(`${w.join.agent}, as ${w.join.roles}`, w.join.agent)}</span>
+              {/* What a person weighs, in the ink of the fact itself; the rest as a note. */}
+              {notes && joinPowers(w.join.scopes) && <span data-testid="proposal-joins-powers">{joinPowers(w.join.scopes)}</span>}
               {notes && <span className={s.factNote}>{joinCan(w.join.scopes)}</span>}
             </dd>
           </div>
