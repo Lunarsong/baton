@@ -508,3 +508,7 @@ fail sqlite workspace_grant_likes ./internal/identity TestProvisionWorkspaceLike
 fail postgres workspace_grant_likes ./internal/identity TestProvisionWorkspaceLikes
 fail sqlite workspace_grant_alike ./internal/identity TestProvisionWorkspaceLikes
 fail postgres workspace_grant_alike ./internal/identity TestProvisionWorkspaceLikes
+fail sqlite workspace_grant_check ./internal/identity TestProvisionWorkspaceChecked
+fail postgres workspace_grant_check ./internal/identity TestProvisionWorkspaceChecked
+fail sqlite workspace_grant_audit ./internal/identity TestAuditVerifyWorkspaceGrants
+fail postgres workspace_grant_audit ./internal/identity TestAuditVerifyWorkspaceGrants

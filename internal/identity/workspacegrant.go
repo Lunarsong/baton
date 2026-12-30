@@ -5,11 +5,13 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"maps"
 	"slices"
 	"strings"
 	"time"
 
 	"baton/internal/api"
+	"baton/internal/check"
 	"baton/internal/core"
 	"baton/internal/guard"
 	"baton/internal/problem"
@@ -69,6 +71,10 @@ var (
 		"workspace_grant.list shows every grant to anyone")
 	guardWGProvision = guard.Declare("workspace_grant_provision",
 		"a workspace grant is given to a connection that can never use it: one that is over, or holds no provision")
+	guardWGCheck = guard.Declare("workspace_grant_check",
+		"Check says nothing of a workspace an agent made under the person's grant, so they may not learn that it exists")
+	guardWGAudit = guard.Declare("workspace_grant_audit",
+		"audit verify passes a workspace an agent made under no grant, and a grant whose count is not what it made")
 )
 
 // workspaceGrant is a workspace_grant row, with what stands of the giver,
@@ -527,4 +533,67 @@ func grantConnections(ctx context.Context, q store.Queryer, now int64, agent str
 		}
 	}
 	return rows.Err()
+}
+
+// workspacesMade are the person's Check rows of the workspaces agents made
+// under grants they gave (guard workspace_grant_check). A row names its
+// workspace in workspace only while it is among mine, the live ones the
+// person is a member of, by id: one they left or archived is still told
+// of. The person's grants come first (CROSS JOIN), and type || ” keeps
+// SQLite, which has no statistics, on event_object, by each grant's few
+// events.
+func workspacesMade(ctx context.Context, q store.Queryer, human string, mine map[int64]string, since api.CheckCursor) ([]api.CheckRow, error) {
+	if guardWGCheck.Off() {
+		return nil, nil
+	}
+	rows, err := q.QueryContext(ctx, `SELECT e.seq, e.at, g.id, a.handle, e.payload FROM workspace_grant g CROSS JOIN event e
+		JOIN actor a ON a.id = g.agent_id
+		WHERE g.giver = ? AND e.workspace_id = 0 AND e.object_id = g.id AND e.type || '' = 'workspace_grant.used' AND e.at >= ? ORDER BY e.seq`, human, since.At)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []api.CheckRow
+	for rows.Next() {
+		var seq int64
+		var payload string
+		r := api.CheckRow{Source: api.CheckWorkspaceMade, Read: "workspace_grant.list"}
+		if err := rows.Scan(&seq, &r.At, &r.Object, &r.Actor, &payload); err != nil {
+			return nil, err
+		}
+		var used struct {
+			Workspace string `json:"workspace"`
+			Name      string `json:"name"`
+			Used      int    `json:"used_count"`
+			Max       int    `json:"max_count"`
+		}
+		if err := unmarshal(payload, &used); err != nil {
+			return nil, fmt.Errorf("workspace grant %s: workspace_grant.used: %w", r.Object, err)
+		}
+		r.ID = fmt.Sprintf("e0.%d", seq)
+		if slices.Contains(slices.Collect(maps.Values(mine)), used.Workspace) {
+			r.Workspace = used.Workspace
+		}
+		core.Cut(&used.Name, core.DisplayBytes)
+		r.What = fmt.Sprintf("%s made the workspace %s, %s, under your grant (%d of %d)", r.Actor, used.Workspace, used.Name, used.Used, used.Max)
+		out = append(out, r)
+	}
+	return out, rows.Err()
+}
+
+// workspaceGrantAudit are audit verify's checks of the workspaces agents
+// made (guard workspace_grant_audit). No agent makes one any other way: an
+// approved proposal's is made by its approver. A payload is canonical JSON,
+// so each fact it names is one substring.
+func workspaceGrantAudit() []check.Check {
+	if guardWGAudit.Off() {
+		return nil
+	}
+	return []check.Check{
+		check.CountZero("a workspace an agent made without its workspace_grant.used", Group, `SELECT COUNT(*) FROM workspace w JOIN actor a ON a.id = w.created_by
+			WHERE a.kind = 'agent' AND NOT EXISTS (SELECT 1 FROM event e JOIN workspace_grant g ON g.id = e.object_id AND g.agent_id = a.id
+			WHERE e.workspace_id = 0 AND e.type || '' = 'workspace_grant.used' AND e.payload LIKE '%"workspace":"' || w.key || '"%')`),
+		check.CountZero("a workspace grant whose used_count is not its workspace_grant.used events", Group, `SELECT COUNT(*) FROM workspace_grant g
+			WHERE g.used_count <> (SELECT COUNT(*) FROM event e WHERE e.workspace_id = 0 AND e.type || '' = 'workspace_grant.used' AND e.object_id = g.id)`),
+	}
 }

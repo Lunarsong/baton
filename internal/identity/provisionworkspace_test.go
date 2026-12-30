@@ -1,8 +1,11 @@
 package identity_test
 
 import (
+	"context"
 	"fmt"
 	"net/http"
+	"net/url"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -292,6 +295,84 @@ func TestProvisionWorkspaceWhole(t *testing.T) {
 		makeWS(coord, g, "XA", nil).WantStatus(t, http.StatusCreated)
 		if r := listWG(t, coord, nil).Grants[0]; len(r.Made) != 1 || r.Made[0].Workspace != "XA" {
 			t.Errorf("coord-1 reads %+v", r)
+		}
+	})
+}
+
+// TestProvisionWorkspaceChecked: Check tells the giver, and no one else, of
+// each workspace an agent made under their grant, also once they archived
+// it (guard workspace_grant_check).
+func TestProvisionWorkspaceChecked(t *testing.T) {
+	testenv.ForEach(t, func(t *testing.T, engine store.Engine) {
+		w, coord, g := granted(t, engine, nil)
+		lead, other := w.Lead(), secondOperator(t, w)
+		makeWS(coord, g, "XA", body{"name": "Project A2"}).WantStatus(t, http.StatusCreated)
+		makeWS(coord, g, "XC", body{"name": strings.Repeat("\U0001F6A2", 80)}).WantStatus(t, http.StatusCreated)
+		read := func(c *apitest.Client) []api.CheckRow {
+			t.Helper()
+			var n api.NeedsGetOut
+			c.CallQuery("needs.get", nil, url.Values{"section": {"check"}}, nil).WantStatus(t, http.StatusOK).JSON(t, &n)
+			var out []api.CheckRow
+			for _, sec := range n.Sections {
+				for _, r := range sec.Checks {
+					if r.Source == api.CheckWorkspaceMade {
+						out = append(out, r)
+					}
+				}
+			}
+			return out
+		}
+		rows := read(lead)
+		if len(rows) != 2 {
+			t.Fatalf("lead's Check: %+v", rows)
+		}
+		r, want := rows[0], "coord-1 made the workspace XA, Project A2, under your grant (1 of 3)"
+		if r.What != want || r.Workspace != "XA" || r.Object != g || r.Actor != "coord-1" || r.Read != "workspace_grant.list" || r.At == 0 {
+			t.Errorf("lead's Check: %+v, want %q", r, want)
+		}
+		if n := core.EncodedLen(&rows[1]); n > core.RowBudget || !strings.HasSuffix(rows[1].What, "under your grant (2 of 3)") {
+			t.Errorf("a long name's row, %d bytes: %+v", n, rows[1])
+		}
+		lead.Call("workspace.archive", apitest.P{"ws": "XA"}, body{}).WantStatus(t, http.StatusOK)
+		if rows := read(lead); len(rows) != 2 || rows[0].What != want || rows[0].Workspace != "" {
+			t.Errorf("once XA is archived, lead's Check: %+v", rows)
+		}
+		if rows := read(other); len(rows) != 0 {
+			t.Errorf("another operator's Check: %+v", rows)
+		}
+	})
+}
+
+// TestAuditVerifyWorkspaceGrants: audit verify finds a workspace an agent
+// made under no grant, and a grant whose count is not what it made (guard
+// workspace_grant_audit), and passes what uses made and what an approved
+// proposal did.
+func TestAuditVerifyWorkspaceGrants(t *testing.T) {
+	testenv.ForEach(t, func(t *testing.T, engine store.Engine) {
+		w, coord, g := granted(t, engine, nil)
+		makeWS(coord, g, "XA", nil).WantStatus(t, http.StatusCreated)
+		makeWS(coord, g, "XC", nil).WantStatus(t, http.StatusCreated)
+		w.Audit(t)
+		names := []string{"a workspace an agent made without its workspace_grant.used", "a workspace grant whose used_count is not its workspace_grant.used events"}
+		failing := func() []string {
+			var out []string
+			for _, m := range w.App.Modules {
+				for _, c := range m.Checks {
+					if m.Name == "identity" && slices.Contains(names, c.Name) && c.Run(context.Background(), w.Store().R) != nil {
+						out = append(out, c.Name)
+					}
+				}
+			}
+			return out
+		}
+		exec(t, w, "UPDATE workspace SET created_by = ? WHERE key = ?", w.ActorID("coord-1"), apitest.PA)
+		if got := failing(); !slices.Equal(got, names[:1]) {
+			t.Errorf("an agent's workspace under no grant fails %q, want %q", got, names[:1])
+		}
+		exec(t, w, "UPDATE workspace SET created_by = 'system' WHERE key = ?", apitest.PA)
+		exec(t, w, "UPDATE workspace_grant SET used_count = 3 WHERE id = ?", g)
+		if got := failing(); !slices.Equal(got, names[1:]) {
+			t.Errorf("a wrong count fails %q, want %q", got, names[1:])
 		}
 	})
 }
