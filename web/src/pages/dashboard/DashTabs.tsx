@@ -11,6 +11,7 @@ import { usePhone } from '../../lib/hooks'
 import { allPages } from '../../lib/pages'
 import { mergeYours, type ListedTicket, type WorkspaceLists } from '../../lib/yourTickets'
 import { useSession } from '../../session'
+import { leaveThen } from '../../lib/drafts'
 import { Tabs } from '../../ui/Tabs'
 import s from '../Dashboard.module.css'
 
@@ -86,7 +87,7 @@ export function DashTabs({ current, ticketsOpen, waiting }: { current: DashView;
       <Tabs
         label="Dashboard"
         value={current}
-        onChange={(v) => navigate(dashHref(v as DashView, ws))}
+        onChange={(v) => leaveThen(() => navigate(dashHref(v as DashView, ws)))}
         tabs={[
           { id: 'waiting', label: phone ? 'Waiting' : 'Waiting on you', count: total ?? '–', attention: true },
           { id: 'tickets', label: phone ? 'Tickets' : 'Your tickets', count: open ?? '–' },

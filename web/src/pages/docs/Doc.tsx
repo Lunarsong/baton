@@ -44,7 +44,7 @@ import { MarkdownEditor } from '../../ui/MarkdownEditor'
 import { useMentionable } from '../../lib/useMentionable'
 import { noteUnknownMentions } from '../../lib/mentions'
 import { useIdemKey, useSubmit } from '../../lib/useSubmit'
-import { useDraft } from '../../lib/drafts'
+import { leaveThen, useDraft } from '../../lib/drafts'
 import { useToast } from '../../ui/Toast'
 import { AgentTag, Avatar } from '../../ui/Who'
 import s from './Doc.module.css'
@@ -329,7 +329,7 @@ export function DocPage() {
   }
   // Edit the whole text leaves the page, so a section being written with changes asks first too.
   const wholeHref = `/w/${ws}/docs/${key}/edit`
-  const toWhole = () => (editing && draft?.changed ? setSwitchTo({ kind: 'whole' }) : navigate(wholeHref))
+  const toWhole = () => (editing && draft?.changed ? setSwitchTo({ kind: 'whole' }) : leaveThen(() => navigate(wholeHref)))
   const editor = {
     ws,
     doc: key,
