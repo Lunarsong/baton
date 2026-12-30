@@ -12,6 +12,7 @@ import type { DecisionView } from '../../api/types'
 import { decisionPictures, type DecisionPicture } from '../../lib/decisionPictures'
 import { pixelsText } from '../../lib/attachments'
 import { usePhone } from '../../lib/hooks'
+import { useOnRedaction } from '../../lib/redacted'
 import { ImageCompare, type CompareSet } from '../../ui/ImageCompare'
 import { ImageViewer } from '../../ui/ImageViewer'
 
@@ -29,6 +30,14 @@ export function useDecisionPictures(d: DecisionView, opts: { answering: boolean 
   const pictures = useMemo(() => decisionPictures(whole && whole.version === d.version ? whole : d), [whole, d])
   const [at, setAt] = useState<number>()
   const [cmp, setCmp] = useState<{ left: [number, number]; right: [number, number] }>()
+
+  useOnRedaction(() => {
+    if (whole)
+      getDecision(d.key).then(
+        (r) => setWhole(r.decision),
+        () => setWhole(undefined),
+      )
+  })
 
   async function open(key: string) {
     let list = pictures

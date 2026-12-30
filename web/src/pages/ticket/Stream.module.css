@@ -494,6 +494,15 @@ a.ref,
   font-weight: 600;
 }
 
+/* How many replies a folded entry has (BAT-78). */
+.replyCount {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 5px;
+  white-space: nowrap;
+}
+
 /* A question closed with its ticket, or answered (R209): its line names the
    state or what answered it, who marked it and the time, so it wraps rather
    than cut them. */

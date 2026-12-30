@@ -174,3 +174,7 @@ fail postgres audience_coord_questions ./internal/feed TestCoordinatorHearsQuest
 # A place in a history a restore cut is said to be so (BAT-285).
 fail sqlite event_place_cut ./internal/feed TestPlaceInCutHistory
 fail postgres event_place_cut ./internal/feed TestPlaceInCutHistory
+
+# BAT-78: a reply to the caller's entry says so, before a mention in it.
+fail sqlite reply_why ./internal/cli TestWaitSaysWhy
+fail postgres reply_why ./internal/cli TestWaitSaysWhy

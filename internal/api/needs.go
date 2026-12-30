@@ -298,6 +298,10 @@ const CheckReply = "reply"
 // mentions the person (BAT-67), shown for ReplyDays (R254).
 const CheckMention = "mention"
 
+// CheckReplied is an FYI row's source for a note by someone else that
+// replies to an entry the person wrote (BAT-78), shown for ReplyDays.
+const CheckReplied = "replied"
+
 // FinishedByReview and FinishedByCoordinator are a Finished row's by
 // (BAT-D54 C): a ticket an independent review approved, or an act a
 // coordinator did in the caller's place, shown to the workspace's admins
@@ -368,7 +372,7 @@ type CheckRow struct {
 	ID string `json:"id" doc:"The row's id, opaque: what read_marker.set takes to acknowledge through it, for a person on the web; an agent marks its FYI read with fyi.read and the workspace's head from heads" example:"e3.1203"`
 	At int64  `json:"at" doc:"When, in UTC milliseconds"`
 	// Source says what the row is.
-	Source    string `json:"source" enum:"default_applied,delegation_resolved,agent_answer,answered_for_you,human_only_refused,connection_mismatch,grant_used,pickup_refused,moot,superseded,overridden,stood,wait_satisfied,item_dropped,behind,claim_forced,claim_stranded,claim_stopped,stale,steps_without_tickets,tickets_closed,merged,fixed_by,not_duplicate,reply,mention,answered,delegated,ratified,withdrawn,reclassified,question_answered,wait_closed,wait_cancelled,claim_lost,claim_lapsing" doc:"What the row is. News alone gives answered, delegated, ratified, withdrawn, reclassified, question_answered, wait_closed, wait_cancelled and claim_lost, on the caller's own decision, question, wait or claim; claim_lost in an agent's Check is a ticket it held until its claim ran out or its session ended, until someone holds it, it moves on or its agent hands it off; claim_lapsing is the session's own claim in the last third of its lease, in Check on a read with since" example:"default_applied"`
+	Source    string `json:"source" enum:"default_applied,delegation_resolved,agent_answer,answered_for_you,human_only_refused,connection_mismatch,grant_used,pickup_refused,moot,superseded,overridden,stood,wait_satisfied,item_dropped,behind,claim_forced,claim_stranded,claim_stopped,stale,steps_without_tickets,tickets_closed,merged,fixed_by,not_duplicate,reply,mention,replied,answered,delegated,ratified,withdrawn,reclassified,question_answered,wait_closed,wait_cancelled,claim_lost,claim_lapsing" doc:"What the row is. News alone gives answered, delegated, ratified, withdrawn, reclassified, question_answered, wait_closed, wait_cancelled and claim_lost, on the caller's own decision, question, wait or claim; claim_lost in an agent's Check is a ticket it held until its claim ran out or its session ended, until someone holds it, it moves on or its agent hands it off; claim_lapsing is the session's own claim in the last third of its lease, in Check on a read with since" example:"default_applied"`
 	Workspace string `json:"workspace,omitempty" example:"PA"`
 	Ticket    string `json:"ticket,omitempty" example:"PA-7"`
 	Object    string `json:"object,omitempty" doc:"The decision's key, the wait's or item's id, a reply's or mention's entry, or for fixed_by the fixed-by link, which link.remove takes to say it was not fixed" example:"PA-D7"`
@@ -476,7 +480,7 @@ type OwedListOut struct {
 // fields=counts gives the counts alone, for the app bar.
 type NeedsGetIn struct {
 	Section   string `query:"section" enum:"decide,ratify,approve,answer,unblock,review,check,fyi,asked,finished,news" doc:"Page this section alone, read ahead of the rest; news needs since, and goes on by next_since, not cursor; asked is You asked: answered questions, then open ones, then decisions; finished gives Finished's rows in finished, a person's, with no sections"`
-	Fields    string `query:"fields" enum:"counts" doc:"counts: the counts alone, at most 1 KB"`
+	Fields    string `query:"fields" enum:"counts" doc:"counts: the counts alone, with redactions, at most 1 KB"`
 	Workspace string `query:"workspace" pattern:"^[A-Z][A-Z0-9]{1,9}$" doc:"Only rows of this workspace; the counts never narrow" example:"PA"`
 	Urgency   string `query:"urgency" enum:"low,normal,high,urgent" doc:"Only rows of this urgency; the counts never narrow"`
 	Cursor    string `query:"cursor" maxLength:"512" doc:"With section: the next_cursor of the previous page"`
@@ -505,6 +509,13 @@ type NeedsGetOut struct {
 	// runs out is not read. An unread section counts 0, so the one count
 	// leaves it out.
 	Unread []string `json:"unread,omitempty" enum:"decide,ratify,approve,answer,unblock,review,check,fyi,asked,finished,news" doc:"Sections not read in time because the server is busy: each counts 0 and is left out of counts.total; read one again with section="`
+	// Redactions tells an open page that a redaction took words out since
+	// it last read the counts; the bar of every page reads them.
+	Redactions int64 `json:"redactions,omitempty" doc:"With fields=counts: how many redactions have been applied in the caller's workspaces, absent while there is none. When it has grown, read again what you show or keep: a redaction took words out of it"`
+	// LastRedaction is the newest of them, by the id its redaction.applied
+	// names as its object, so a page whose feed brought that event already
+	// knows it. The ids only grow.
+	LastRedaction string `json:"last_redaction,omitempty" doc:"With fields=counts: the newest of those redactions, by its id, which its redaction.applied event has as object: had you that event, you know of it already. A later redaction's id sorts after an earlier one's" example:"rd_01JA6Z3E4M7Q8R2S5T6V7W8X9Y"`
 	// Start is Start here (R464, R469): the one row that stands out.
 	Start *NeedsStart `json:"start,omitempty" doc:"Start here: the one action row that stands out, picked from every action section's rows before paging; absent when none stands out, with fields=counts, on a section= or others= read, and when the server is too busy to pick it"`
 	// Arcs names each arc the rows name once (R465, R472).

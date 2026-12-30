@@ -138,7 +138,7 @@ test('a correction collapses its target naming it; resolve, reply and answer; fi
   const told = page.locator('[data-testid="entry"][data-type="note"]').filter({ hasText: 'which currency?' })
   await expect(told).toBeVisible()
   const fyi = want(await impl.session.call('GET', '/v1/needs'), 200, 'needs.get').sections.find((x: { section: string }) => x.section === 'fyi')
-  expect(fyi.checks.map((c: { source: string; object: string }) => [c.source, c.object])).toEqual([['mention', await told.getAttribute('data-entry')]])
+  expect(fyi.checks.map((c: { source: string; object: string }) => [c.source, c.object])).toEqual([['replied', await told.getAttribute('data-entry')]])
   await expect(box).toHaveValue('Half a thought.')
   await box.fill('')
 
@@ -186,15 +186,15 @@ test('a correction collapses its target naming it; resolve, reply and answer; fi
   await expect(page.getByTestId('glance-questions')).toContainText('None open · 1 answered')
   // The note and the finding have collapsed, each to its line; the question
   // stays whole, and its answer is an item of its own after it, to which its
-  // "1 answer" leads (R121b).
+  // line leads (R121b, BAT-78).
   await expect(page.locator(`[data-testid="collapsed-entry"][data-entry="${wrong}"]`)).toBeVisible()
   await expect(page.locator(`[data-testid="collapsed-entry"][data-entry="${finding}"]`)).toBeVisible()
   const asked = page.locator(`[data-testid="entry"][data-entry="${question}"]`)
   await expect(asked).toHaveAttribute('data-state', 'answered')
   const answered = page.locator('[data-testid="entry"][data-type="answer"]')
   await expect(answered).toContainText('The code first; list it above the card on the receipt.')
-  await expect(answered.getByTestId('entry-answer-to')).toHaveText(/^to impl-1’s question of \d\d:\d\d$/)
-  await asked.getByTestId('entry-answers').click()
+  await expect(answered.getByTestId('entry-replying-to')).toHaveText(/^Answering impl-1: “/)
+  await asked.getByTestId('reply-line').click()
   await expect(answered).toBeFocused()
 
   // Filters: the Findings chip; then only entries by agents, then by humans,

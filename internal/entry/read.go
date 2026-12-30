@@ -6,6 +6,7 @@ import (
 	"encoding/base64"
 	"encoding/hex"
 	"encoding/json"
+	"slices"
 	"sort"
 	"strings"
 
@@ -62,14 +63,17 @@ func queryPrint(key string, in *api.EntryListIn) string {
 	if in.SortSteps {
 		q["sort_steps"] = true
 	}
+	if in.RepliesTo != "" {
+		q["replies_to"] = in.RepliesTo
+	}
 	h := sha256.Sum256(canon.MustMarshal(q))
 	return hex.EncodeToString(h[:6])
 }
 
 // matches reports whether an entry passes entry.list's filters: its type,
 // its state (current, the default, for what has not collapsed; collapsed;
-// all; or one stored state), its author's kind, its confidence and its
-// evidence key.
+// all; or one stored state), its author's kind, its confidence, its
+// evidence key and the entry it replies to.
 func matches(in *api.EntryListIn, e *entry, why *api.CollapseWhy) bool {
 	if len(in.Type) > 0 && !contains(in.Type, e.Type) {
 		return false
@@ -100,11 +104,15 @@ func matches(in *api.EntryListIn, e *entry, why *api.CollapseWhy) bool {
 	if in.EvidenceKey != "" && e.EvidenceKey != in.EvidenceKey {
 		return false
 	}
+	if in.RepliesTo != "" && !(e.answersTo() && e.Target == in.RepliesTo) {
+		return false
+	}
 	return !in.SortSteps || e.Fields.SortSteps
 }
 
 // listEntries is entry.list: a ticket's entries, newest first, current ones
-// by default, filtered, in pages of up to limit rows or 8 KB.
+// by default, filtered, in pages of up to limit rows or 8 KB, with replies
+// the lines of replylines.go counted.
 func listEntries(ctx context.Context, c *core.ReadCmd, in *api.EntryListIn) (*api.EntryListOut, error) {
 	limit := in.Limit
 	if limit <= 0 {
@@ -125,129 +133,156 @@ func listEntries(ctx context.Context, c *core.ReadCmd, in *api.EntryListIn) (*ap
 		}
 	}
 	var out *api.EntryListOut
-	err := c.Read(ctx, func(ctx context.Context, q store.Queryer) error {
-		ref, err := ticket.ReadRef(ctx, q, c.WS, in.Key)
-		if err != nil {
-			return err
-		}
-		var head int64
-		if err := q.QueryRowContext(ctx, "SELECT event_seq FROM workspace WHERE id = ?", c.WS).Scan(&head); err != nil {
-			return err
-		}
-		asOf := head
-		if cu != nil {
-			asOf = cu.AsOf
-		}
-		all, err := loadTicketEntries(ctx, q, c.WS, ref.ID, asOf)
-		if err != nil {
-			return err
-		}
-		// since bounds the list below at an entry of the ticket: only what
-		// was written after it, such as what may mark a question answered.
-		var floor int64 = -1
-		if in.Since != "" {
-			for _, e := range all {
-				if e.ID == in.Since {
-					floor = e.CreatedSeq
-				}
-			}
-			if floor < 0 {
-				return problem.Validation("since", "since names "+in.Since+", which is no entry of "+ref.Key+"; name one of its entries, or send no since.")
-			}
-		}
-		v := newView(all, c.Now)
-		var hits []*entry
-		whys := map[string]*api.CollapseWhy{}
-		for _, e := range all {
-			if e.CreatedSeq <= floor {
-				continue
-			}
-			w := v.why(e)
-			if matches(in, e, w) {
-				hits = append(hits, e)
-				whys[e.ID] = w
-			}
-		}
-		out = &api.EntryListOut{Ticket: ref.Key, Entries: []api.EntryRow{}, Total: len(hits), AsOfSeq: asOf}
-		start := 0
-		if cu != nil {
-			for start < len(hits) && hits[start].CreatedSeq >= cu.Seq {
-				start++
-			}
-		}
-		page := hits[start:]
-		more := len(page) > limit
-		if more {
-			page = page[:limit]
-		}
-		ids := make([]string, 0, len(page))
-		for _, e := range page {
-			ids = append(ids, e.ID)
-		}
-		ds, err := loadDetails(ctx, q, c.WS, ids, false)
-		if err != nil {
-			return err
-		}
-		rows := make([]api.EntryRow, 0, len(page))
-		for _, e := range page {
-			rows = append(rows, makeRow(e, ds[e.ID], whys[e.ID]))
-		}
-		// The compact refs of what each row's excerpt and evidence cite
-		// (R156), listed for the rows the page keeps.
-		// An id an excerpt names bare is listed too, so the web shows it as
-		// the attachment's chip (R223.2).
-		var shown [][]string
-		var cited, bare []string
-		for i := range page {
-			got := ticket.RefIDsOf([]string{rows[i].Excerpt}, nil)
-			named := mdref.Bare(rows[i].Excerpt)
-			shown = append(shown, append(got, named...))
-			cited = append(cited, got...)
-			bare = append(bare, named...)
-		}
-		infos, err := ticket.Refs(ctx, q, c.WS, RefObject, ids, cited, core.RefsCompact)
-		if err != nil {
-			return err
-		}
-		named, err := ticket.BareRefs(ctx, q, c.WS, bare, infos, core.RefsCompact)
-		if err != nil {
-			return err
-		}
-		byID := map[string]api.AttachmentInfo{}
-		for _, info := range append(infos, named...) {
-			byID[info.ID] = info
-		}
-		fill := func(p *api.EntryListOut, k int) {
-			p.Refs = nil
-			seen := map[string]bool{}
-			for _, ids := range shown[:k] {
-				for _, id := range ids {
-					if info, ok := byID[id]; ok && !seen[id] {
-						seen[id] = true
-						p.Refs = append(p.Refs, info)
-					}
-				}
-			}
-			p.Entries, p.NextCursor = rows[:k], ""
-			if k < len(rows) || more {
-				p.NextCursor = cursor{AsOf: asOf, Seq: page[k-1].CreatedSeq, Query: print}.encode()
-			}
-		}
-		n := core.FitPage(len(rows), core.PageBudget, func(k int) int {
-			p := *out
-			fill(&p, k)
-			return core.EncodedLen(&p)
-		})
-		if n > 0 {
-			fill(out, n)
-		}
-		return nil
+	err := c.Read(ctx, func(ctx context.Context, q store.Queryer) (err error) {
+		out, err = listPage(ctx, q, c.WS, c.Now, in, limit, print, cu)
+		return err
 	})
 	return out, err
 }
 
+// listPage is entry.list's read through q: the page of up to limit rows
+// after cu, none for the first, for the query that print names.
+func listPage(ctx context.Context, q store.Queryer, ws, now int64, in *api.EntryListIn, limit int, print string, cu *cursor) (*api.EntryListOut, error) {
+	ref, err := ticket.ReadRef(ctx, q, ws, in.Key)
+	if err != nil {
+		return nil, err
+	}
+	var head int64
+	if err := q.QueryRowContext(ctx, "SELECT event_seq FROM workspace WHERE id = ?", ws).Scan(&head); err != nil {
+		return nil, err
+	}
+	asOf := head
+	if cu != nil {
+		asOf = cu.AsOf
+	}
+	all, err := loadTicketEntries(ctx, q, ws, ref.ID, asOf)
+	if err != nil {
+		return nil, err
+	}
+	// since bounds the list below at an entry of the ticket: only what
+	// was written after it, such as what may mark a question answered.
+	var floor int64 = -1
+	if in.Since != "" {
+		for _, e := range all {
+			if e.ID == in.Since {
+				floor = e.CreatedSeq
+			}
+		}
+		if floor < 0 {
+			return nil, problem.Validation("since", "since names "+in.Since+", which is no entry of "+ref.Key+"; name one of its entries, or send no since.")
+		}
+	}
+	v := newView(all, now)
+	if in.RepliesTo != "" && v.byID[in.RepliesTo] == nil {
+		return nil, problem.Validation("replies_to", "replies_to names "+in.RepliesTo+", which is no entry of "+ref.Key+"; name one of its entries, or send no replies_to.")
+	}
+	var hits []*entry
+	whys := map[string]*api.CollapseWhy{}
+	for _, e := range all {
+		if e.CreatedSeq <= floor {
+			continue
+		}
+		w := v.why(e)
+		if matches(in, e, w) {
+			hits = append(hits, e)
+			whys[e.ID] = w
+		}
+	}
+	out := &api.EntryListOut{Ticket: ref.Key, Entries: []api.EntryRow{}, Total: len(hits), AsOfSeq: asOf}
+	start := 0
+	if cu != nil {
+		for start < len(hits) && hits[start].CreatedSeq >= cu.Seq {
+			start++
+		}
+	}
+	page := hits[start:]
+	more := len(page) > limit
+	if more {
+		page = page[:limit]
+	}
+	ids := make([]string, 0, len(page))
+	for _, e := range page {
+		ids = append(ids, e.ID)
+	}
+	// The lines' words are read with the rows', in one statement.
+	words := ids
+	var th *thread
+	if in.Replies {
+		from := all
+		if guardLinesWhole.Off() {
+			from = hits
+		}
+		th = newThread(v, from)
+		words = append(slices.Clone(ids), th.more(page)...)
+	}
+	ds, err := loadDetails(ctx, q, ws, words, false)
+	if err != nil {
+		return nil, err
+	}
+	rows := make([]api.EntryRow, 0, len(page))
+	for _, e := range page {
+		rows = append(rows, makeRow(e, ds[e.ID], whys[e.ID]))
+	}
+	// The compact refs of what each row's excerpt and evidence cite
+	// (R156), listed for the rows the page keeps.
+	// An id an excerpt names bare is listed too, so the web shows it as
+	// the attachment's chip (R223.2).
+	var shown [][]string
+	var cited, bare []string
+	for i := range page {
+		got := ticket.RefIDsOf([]string{rows[i].Excerpt}, nil)
+		named := mdref.Bare(rows[i].Excerpt)
+		shown = append(shown, append(got, named...))
+		cited = append(cited, got...)
+		bare = append(bare, named...)
+	}
+	infos, err := ticket.Refs(ctx, q, ws, RefObject, ids, cited, core.RefsCompact)
+	if err != nil {
+		return nil, err
+	}
+	named, err := ticket.BareRefs(ctx, q, ws, bare, infos, core.RefsCompact)
+	if err != nil {
+		return nil, err
+	}
+	byID := map[string]api.AttachmentInfo{}
+	for _, info := range append(infos, named...) {
+		byID[info.ID] = info
+	}
+	fill := func(p *api.EntryListOut, k int) {
+		p.Refs = nil
+		seen := map[string]bool{}
+		for _, ids := range shown[:k] {
+			for _, id := range ids {
+				if info, ok := byID[id]; ok && !seen[id] {
+					seen[id] = true
+					p.Refs = append(p.Refs, info)
+				}
+			}
+		}
+		if th != nil {
+			p.Replies, p.Answering = th.lines(page[:k], ds)
+		}
+		p.Entries, p.NextCursor = rows[:k], ""
+		if k < len(rows) || more {
+			p.NextCursor = cursor{AsOf: asOf, Seq: page[k-1].CreatedSeq, Query: print}.encode()
+		}
+	}
+	n := core.FitPage(len(rows), core.PageBudget, func(k int) int {
+		p := *out
+		fill(&p, k)
+		if guardLinesFit.Off() {
+			p.Replies, p.Answering = nil, nil
+		}
+		return core.EncodedLen(&p)
+	})
+	if n > 0 {
+		fill(out, n)
+	}
+	return out, nil
+}
+
 // getEntry is entry.get: one entry whole, with why it collapsed, the
-// corrections and answers pointing at it, and who may move it.
+// corrections, answers and replies pointing at it, and who may move it.
 func getEntry(ctx context.Context, c *core.ReadCmd, in *api.EntryGetIn) (*api.EntryGetOut, error) {
 	var out *api.EntryGetOut
 	err := c.Read(ctx, func(ctx context.Context, q store.Queryer) error {
@@ -282,7 +317,7 @@ func getEntry(ctx context.Context, c *core.ReadCmd, in *api.EntryGetIn) (*api.En
 		}
 		ev := api.EntryView{ID: e.ID, Ticket: ref.Key, Type: e.Type, State: e.State, Version: e.Version, Body: d.body,
 			Confidence: e.Confidence, Evidence: e.Evidence, Fields: e.Fields, Number: e.number(), Resolution: e.Resolution,
-			Reason: e.Reason, SupersededBy: e.SupersededBy, Corrections: []string{}, Answers: []string{}, Moves: []api.EntryMove{},
+			Reason: e.Reason, SupersededBy: e.SupersededBy, Corrections: []string{}, Answers: []string{}, Replies: []string{}, Moves: []api.EntryMove{},
 			Decision: e.Decision, Verdict: e.Verdict}
 		if e.State == api.EntryClosed {
 			// A question closed with its ticket keeps the state the move
@@ -316,6 +351,8 @@ func getEntry(ctx context.Context, c *core.ReadCmd, in *api.EntryGetIn) (*api.En
 				ev.Corrections = append(ev.Corrections, x.ID)
 			case api.EntryAnswer:
 				ev.Answers = append(ev.Answers, x.ID)
+			case api.EntryNote:
+				ev.Replies = append(ev.Replies, x.ID)
 			}
 		}
 		if e.open() {

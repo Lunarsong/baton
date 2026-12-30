@@ -13,7 +13,7 @@ import { expect, test } from './support/fixtures'
 import { demoDone, goalTicket, toApproval } from './support/needs'
 import { attach, ready } from './support/pictures'
 import { countRequests, type Counts } from './support/requests'
-import { append } from './support/ticket'
+import { append, key, newTicket } from './support/ticket'
 
 const FILES = ['a-desktop.png', 'a-phone.png', 'b-desktop.png', 'b-phone.png', 'look.png', 'receipt-after.png', 'receipt-before.png', 'receipt-copy.png', 'elsewhere.png']
 
@@ -57,6 +57,17 @@ const ENTRY_LIST_FIVE_MAX = 21
 const DECISION_LIST_FIVE_MAX = 7
 const SIMILAR_FIVE_MAX = 5
 const TICKET_LIST_FIVE_MAX = 5
+
+/**
+ * What one redaction costs an open ticket of sixty long notes (BAT-78):
+ * the page's reads once each, its rows on three pages, the one entry whose
+ * words went, the feed's next poll and the bar's 15 s count (measured 17),
+ * and at most four at once. One on another ticket costs no entry's read
+ * (measured 15). The feed's poll and the bar's count, which
+ * wait for no other read, are not among those at once.
+ */
+const REDACTION_MAX = 18
+const REDACTION_AT_ONCE_MAX = 4
 
 /** A picture's load: a thumbnail's or a content's address. */
 const PICTURE = /\/attachments\/at_[^/]+\/(thumbnail|content)(\?|$)/
@@ -176,4 +187,72 @@ test('a picture-heavy ticket costs a handful of requests to view, few per live e
   expect.soft(besidesPictures(view), 'one view').toBeLessThanOrEqual(VIEW_MAX)
   expect.soft(besidesPictures(event), 'one live event').toBeLessThanOrEqual(EVENT_MAX)
   expect.soft(besidesPictures(five), 'five in a row').toBeLessThanOrEqual(FIVE_MAX)
+})
+
+test('a redaction has an open ticket read again only the entry it touched, a few reads at a time, and words are not kept while that read is refused @desktop', async ({ leadPage: page, lead }) => {
+  test.setTimeout(180_000)
+  const web = lead.web
+  const W = 'Quartzword'
+  const start = 'The export leaves out refunds that were made twice. '.repeat(16)
+  const t = await newTicket(web, 'The export of October')
+  const other = await newTicket(web, 'The export of November')
+  const ids: string[] = []
+  for (let i = 0; i < 60; i++) ids.push(await append(web, t, { type: 'note', body: `${start}The end of ${i}.`, evidence: [{ url: `https://ci.example.com/${W}${i}` }] }))
+  const elsewhere = await append(web, other, { type: 'note', body: start, evidence: [{ url: `https://ci.example.com/${W}` }] })
+  /** Redacts an entry's evidence, which only the entry read whole shows: its row's words stay as they were. */
+  const redact = async (id: string) => {
+    const targets = [{ object: 'entry', id, field: 'evidence[0].url' }]
+    const plan = want(await web.call('POST', '/v1/workspaces/PA/redactions/plan', { targets }), 200, 'plan')
+    want(await web.call('POST', '/v1/workspaces/PA/redactions', { targets, reason: 'an account', as_of_seq: plan.as_of_seq, idempotency_key: key('r') }), 201, 'apply')
+  }
+  await page.goto(`/t/${t}`)
+  await expect(page.locator(`#entry-${ids[59]}`)).toContainText('The end of 59')
+  await expect(page.locator(`#entry-${ids[59]}`)).toContainText(`${W}59`)
+  for (let more = page.getByRole('button', { name: /older/i }); await more.count(); ) {
+    const had = await page.locator('[data-entry]').count()
+    await more.first().click()
+    await expect.poll(() => page.locator('[data-entry]').count()).toBeGreaterThan(had)
+  }
+  await expect(page.locator(`#entry-${ids[0]}`)).toContainText('The end of 0')
+  const counter = await countRequests(page)
+  await counter.settle(2000)
+  const under = new Set<unknown>()
+  let most = 0
+  page.on('request', (r) => {
+    if (r.url().includes('/v1/') && !/[?&](wait=[1-9]|fields=counts)/.test(r.url())) most = Math.max(most, under.add(r).size)
+  })
+  page.on('requestfinished', (r) => void under.delete(r))
+  page.on('requestfailed', (r) => void under.delete(r))
+
+  // One of the ticket's own notes: its feed tells of it, then the counts do.
+  let mark = counter.sent.length
+  await redact(ids[59])
+  await expect(page.locator(`#entry-${ids[59]}`)).toContainText('redacted by lead')
+  await expect(page.locator(`#entry-${ids[59]}`)).not.toContainText(W)
+  await page.waitForTimeout(16_000)
+  const own = counter.since(mark)
+  line('a redaction on the open ticket', own)
+  expect.soft(own.total, 'requests after one redaction').toBeLessThanOrEqual(REDACTION_MAX)
+  expect.soft(own.by['entry.get'], 'entries read again').toBe(1)
+  expect.soft(most, 'the most at once').toBeLessThanOrEqual(REDACTION_AT_ONCE_MAX)
+
+  // Another ticket's: only the counts tell of it, and one entry here says it was redacted once.
+  mark = counter.sent.length
+  await redact(elsewhere)
+  await expect.poll(() => counter.since(mark).by['entry.list'] ?? 0, { timeout: 20_000 }).toBeGreaterThan(2)
+  await page.waitForTimeout(16_000)
+  const else_ = counter.since(mark)
+  line("a redaction on another ticket", else_)
+  expect.soft(else_.total, "requests after another ticket's redaction").toBeLessThanOrEqual(REDACTION_MAX)
+  expect.soft(else_.by['entry.get'] ?? 0, "entries read again after another ticket's").toBeLessThanOrEqual(1)
+
+  // A read that is refused leaves none of the words, and is made again until it answers.
+  const one = `**/v1/tickets/${t}/entries/${ids[58]}*`
+  await page.route(one, (r) => r.fulfill({ status: 500, contentType: 'application/problem+json', body: JSON.stringify({ type: 'about:blank', title: 'Internal Server Error', status: 500, code: 'internal', detail: 'Try again.' }) }))
+  await redact(ids[58])
+  await expect(page.locator(`#entry-${ids[58]}`)).not.toContainText(`${W}58`, { timeout: 5000 })
+  await expect(page.locator(`#entry-${ids[58]}`)).toContainText('be read')
+  await page.unroute(one)
+  await expect(page.locator(`#entry-${ids[58]}`)).toContainText('The end of 58', { timeout: 10_000 })
+  await expect(page.locator(`#entry-${ids[58]}`)).toContainText('redacted by lead')
 })

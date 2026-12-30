@@ -20,7 +20,7 @@ const left = { words: '', all: false }
 forgetOnClear(() => {
   left.words = ''
   left.all = false
-})
+}, true)
 
 export interface SearchDialogProps {
   /** The page's workspace, searched first; undefined on a page of none or of an archived one. */

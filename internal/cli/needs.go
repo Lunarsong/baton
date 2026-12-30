@@ -709,7 +709,7 @@ func checkWords(r api.CheckRow) string {
 	switch {
 	case r.Source == api.CheckClaimLapsing:
 		return oneLine(r.What + ": renew it")
-	case r.Source == api.CheckMention:
+	case r.Source == api.CheckMention, r.Source == api.CheckReplied:
 		who, in := r.Actor, strings.ReplaceAll(r.EntryType, "_", " ")
 		if who == "" {
 			who = "someone"
@@ -717,7 +717,11 @@ func checkWords(r api.CheckRow) string {
 		if in != "" {
 			in = " in a " + in
 		}
-		return oneLine(who + " mentioned you" + in + ": " + r.What)
+		did := " mentioned you"
+		if r.Source == api.CheckReplied {
+			did, in = " replied to you", ""
+		}
+		return oneLine(who + did + in + ": " + r.What)
 	case r.Move != "":
 		// The row's key stands before its words, so words that open with
 		// it (an approved ticket's) leave it out.
@@ -809,13 +813,13 @@ func asOf(out *api.NeedsGetOut, ws string) string {
 	return ""
 }
 
-// markRead is the command that marks each workspace's mentions among rows
+// markRead is the command that marks each workspace's mentions and replies among rows
 // read, up to the event the read saw.
 func markRead(rows []api.CheckRow, heads map[string]int64) []string {
 	var out []string
 	for _, r := range rows {
 		head, ok := heads[r.Workspace]
-		if r.Source != api.CheckMention || !ok {
+		if r.Source != api.CheckMention && r.Source != api.CheckReplied || !ok {
 			continue
 		}
 		body, _ := json.Marshal(map[string]int64{"seq": head})

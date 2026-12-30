@@ -268,6 +268,10 @@ type EventIn struct {
 	// narrows what a party may read, never grants a read. Only a
 	// workspace's events carry one.
 	Audience []string
+	// Unaddressed names the tickets for whoever reads their events, and
+	// tells no one: no AudienceFunc adds a party, so the event wakes neither
+	// a ticket's assignees nor its holder.
+	Unaddressed bool
 }
 
 // Reply is a command's response.

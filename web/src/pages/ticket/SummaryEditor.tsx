@@ -38,6 +38,8 @@ import { useToast } from '../../ui/Toast'
 import { noteUnknownMentions } from '../../lib/mentions'
 import s from './SummaryEditor.module.css'
 import { StickyActions } from '../../ui/StickyActions'
+import { RedactedUnder } from '../../components/RedactedUnder'
+import { redactedUnder, useOnRedaction } from '../../lib/redacted'
 
 export interface SummaryEditorProps {
   ticket: string
@@ -77,6 +79,20 @@ function Editor({ ticket, first, latest, onSaved, onCancel, onDirty }: SummaryEd
   const [draft, setDraft] = useState<SummaryDraft>(() => draftOf(first))
   const [tab, setTab] = useState<'write' | 'preview'>('write')
   const [checked, setChecked] = useState(false)
+  // Read again after a redaction, which leaves its version as it was.
+  const [read, setRead] = useState(first)
+  const [redacted, setRedacted] = useState(false)
+  useOnRedaction(() => void getSummary(ticket).then(setRead, () => undefined))
+  useEffect(() => {
+    if (read === base || read.version !== base.version) return
+    const now = draftOf(read)
+    const r = redactedUnder(baseDraft, now, draft)
+    setBase(read)
+    setBaseDraft(now)
+    setDraft(r.draft)
+    if (r.told) setRedacted(true)
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- only a read that arrives does this, never what is typed
+  }, [read])
   const [asking, setAsking] = useState(false)
   const idem = useIdemKey()
   const toast = useToast()
@@ -293,6 +309,7 @@ function Editor({ ticket, first, latest, onSaved, onCancel, onDirty }: SummaryEd
           ))}
         </dl>
       )}
+      <RedactedUnder told={redacted} />
       {asking ? (
         <div className={s.ask} role="alertdialog" aria-label="Discard your changes?" data-testid="summary-discard">
           <p>Discard your changes to {changed.map((k) => (k in SUMMARY_LABELS ? SUMMARY_LABELS[k as SummaryField] : 'the status tag or evidence').toLowerCase()).join(', ')}?</p>

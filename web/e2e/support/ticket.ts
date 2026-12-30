@@ -183,14 +183,14 @@ export async function ageEntry(baton: Baton, id: string, days = 15): Promise<voi
   await writeDb(baton, `UPDATE entry SET created_at = created_at - ${days * 86_400_000} WHERE id = '${id}'`)
 }
 
-/** Runs SQL on the server's database, by its engine's own client. */
-export async function writeDb(baton: Baton, sql: string): Promise<void> {
+/** Runs SQL on the server's database, by its engine's own client; what it prints, trimmed. */
+export async function writeDb(baton: Baton, sql: string): Promise<string> {
   const run = promisify(execFile)
   if (baton.engine === 'postgres') {
     const psql = process.env.PG_BIN ? join(process.env.PG_BIN, 'psql') : 'psql'
-    await run(psql, ['-q', baton.databaseUrl!, '-c', sql])
+    return (await run(psql, ['-qtA', baton.databaseUrl!, '-c', sql])).stdout.trim()
   } else {
-    await run('sqlite3', ['-cmd', '.timeout 5000', join(baton.dataDir, 'baton.db'), sql])
+    return (await run('sqlite3', ['-cmd', '.timeout 5000', join(baton.dataDir, 'baton.db'), sql])).stdout.trim()
   }
 }
 

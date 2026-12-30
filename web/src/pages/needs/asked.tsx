@@ -1,7 +1,7 @@
 // You asked's answered question (R241, ask-choices.html question 1 B):
 // Accept acknowledges the answer with the question marker and, on a question
 // ticket Ask made, closes the ticket as a second call (R243); Reply opens the
-// ticket's composer as a note naming who answered (R268); Reopen takes the question back to open
+// ticket's composer as a note to the answer (R268); Reopen takes the question back to open
 // when the answer did not answer. The ticket offers the same three under
 // the answer to the viewer's question, while You asked offers them (R263).
 // An open question's row offers them on its newest reply by someone else
@@ -204,12 +204,26 @@ export function askedRowOf(asked: readonly OwedRow[] | undefined, ticket: string
 }
 
 /**
- * The asker's Reply to an answer, from You asked or under the answer: a
- * note naming who answered, so their wait wakes for it (a mention); the
- * question stays answered (R268).
+ * A Reply to an entry: a note that says what it answers, whose writer is
+ * told of it (BAT-78). by is the writer's whole handle, which a row may
+ * cut. Where no entry is known, the note names them instead, so their wait
+ * wakes all the same.
  */
-export function replyStart(answerer: string): ComposerStart {
-  return answerer ? { type: 'note', body: `@${answerer} `, replyTo: answerer } : { type: 'note' }
+export function replyStart(to: ComposerStart['target'], by = to?.author): ComposerStart {
+  if (!by) return { type: 'note' }
+  return to ? { type: 'note', target: { ...to, author: by }, replyTo: by } : { type: 'note', body: `@${by} `, replyTo: by }
+}
+
+/** The asker's Reply to an answer, from You asked's row: to the answer's entry, by its own row where the stream holds it; the question stays answered (R268). */
+export function askedReply(r: OwedRow, rows: readonly EntryRow[]): ComposerStart {
+  const a = r.answer
+  const row = rows.find((x) => x.id === a?.entry)
+  return replyStart(row ?? (a?.entry ? { id: a.entry, type: 'answer', author: a.by, excerpt: a.text ?? '' } : undefined), a?.by)
+}
+
+/** An entry read whole, as a composer names what it answers. */
+export function entryTarget(e: EntryView): NonNullable<ComposerStart['target']> {
+  return { id: e.id, type: e.type, number: e.number, author: e.created?.by?.handle ?? '', excerpt: e.body.slice(0, 200), truncated: e.body.length > 200 }
 }
 
 /** The answer that settled a question, whole: the entry the question's resolution names, read with entry.get; an open question's reply, by its entry. */
@@ -317,7 +331,7 @@ export function AskedActions({ r, onChanged, onReply, onShow, primary, className
       <Button size={size} variant={primary ? 'primary' : undefined} busy={busy === 'accept'} disabled={busy === 'reopen'} icon={<Check size={14} />} onClick={() => void accept()} data-testid="needs-accept">
         Accept<span className="sr-only">: {who} on {key}</span>
       </Button>
-      {/* On the ticket, Reply opens the composer there, a note naming who answered; on the Dashboard, it opens the ticket to do so. */}
+      {/* On the ticket, Reply opens the composer there, a note to the answer; on the Dashboard, it opens the ticket to do so. */}
       {onReply ? (
         <Button size={size} icon={<Reply size={14} />} onClick={onReply} data-testid="needs-reply">
           Reply<span className="sr-only">: {key}</span>

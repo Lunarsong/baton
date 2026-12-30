@@ -189,7 +189,12 @@ fail ui_move_summary_fields src/lib/workflow.test.ts missingFields (ui_move_summ
 # The owner's report F3 and R121b: the ticket's activity is a
 # timeline, oldest first, each answer an item of its own; an answered
 # question with its answer loaded stays whole and leads to it.
-fail ui_thread_answers src/lib/entries.test.ts timeline (ui_thread_answers; R121b)
+fail ui_thread_answers src/lib/entries.test.ts drawnCollapsed (ui_thread_answers; R121b)
+fail ui_reply_target src/lib/entries.test.ts a reply (ui_reply_target)
+fail ui_reply_lines_new src/lib/replies.test.ts repliesOf (ui_reply_lines_new)
+fail ui_reply_lines_say src/lib/replies.test.ts a line (ui_reply_lines_say)
+fail ui_reply_lines_again src/lib/replies.test.ts a line whose entry is read again (ui_reply_lines_again)
+fail ui_cut_at_word src/lib/replies.test.ts a cut line (ui_cut_at_word)
 
 # R209 item 1: the composer starts as an answer only to an open question
 # that asks the writer, never to the writer's own.
@@ -671,3 +676,11 @@ fail ui_key_links_whole src/lib/keyRefs.test.ts keysIn: the keys a text writes t
 # BAT-312: a text file's name opens it in the viewer.
 fail ui_text_file_opens src/components/TextViewer.test.tsx a text file named in a text > opens in the viewer from its citation, its words and the bare id (ui_text_file_opens)
 fail ui_text_viewer_keys src/components/TextViewer.test.tsx a text file named in a text > keeps its keys and clicks from the form it was opened from (ui_text_viewer_keys)
+
+# A redaction reaches the pages that are open: at once through a page's own
+# feed, else through the number the app bar's counts say (BAT-78).
+fail ui_redaction_counted src/lib/redacted.test.ts a redaction reaches the page (ui_redaction_counted, ui_redaction_heard) > reads the page again when the counts say one more
+fail ui_redaction_heard src/lib/redacted.test.ts a redaction reaches the page (ui_redaction_counted, ui_redaction_heard) > reads the page again at once
+fail ui_redacted_editor src/lib/redacted.test.ts an editor that is open as its text is redacted (ui_redacted_editor) > lets go of what nobody typed over, keeps what was typed, and tells of it only where it began from words taken out
+fail ui_redaction_once src/lib/redacted.test.ts a redaction told of twice is read for once (ui_redaction_once) > whichever of the feed and the counts tells first
+fail ui_redaction_few src/lib/redacted.test.ts what is read again goes four at a time (ui_redaction_few)

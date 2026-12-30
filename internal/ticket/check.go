@@ -411,14 +411,17 @@ func sorted(s []string) []string {
 
 // lastNaming returns, for each ticket id, the sequence number of the last
 // event whose ticket_ids names it, other than a claim's events, pick-up's
-// events, ticket.unblocked and ticket.sent_back: a claim's take, renewals
-// and end, and pick-up's told, passed and taken, name the ticket for their
-// audience and stream, and a send-back's notice names the arc beside its
-// move, but none is a change to the ticket, so they leave its updated_seq. ticket_ids is a JSON list, parsed here, so
-// the same code reads it on both engines.
+// events, ticket.unblocked, ticket.sent_back and redaction.applied: a
+// claim's take, renewals and end, and pick-up's told, passed and taken,
+// name the ticket for their audience and stream, a send-back's notice names
+// the arc beside its move, and a redaction names the tickets that show what
+// it took out, but none is work on the ticket, so they leave its
+// updated_seq. ticket_ids is a JSON list, parsed here, so the same code
+// reads it on both engines.
 func lastNaming(ctx context.Context, q store.Queryer) (map[string]int64, error) {
 	rows, err := q.QueryContext(ctx, `SELECT seq, ticket_ids FROM event WHERE ticket_ids <> '[]'
-		AND type NOT LIKE 'claim.%' AND type NOT LIKE 'pickup.%' AND type <> 'ticket.unblocked' AND type <> 'ticket.sent_back' ORDER BY workspace_id, seq`)
+		AND type NOT LIKE 'claim.%' AND type NOT LIKE 'pickup.%' AND type <> 'ticket.unblocked' AND type <> 'ticket.sent_back'
+		AND type <> 'redaction.applied' ORDER BY workspace_id, seq`)
 	if err != nil {
 		return nil, err
 	}

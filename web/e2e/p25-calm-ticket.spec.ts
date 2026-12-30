@@ -117,7 +117,7 @@ for (const theme of ['dark', 'light'] as const) {
     const order = await stream.locator('[data-entry]').evaluateAll((es) => es.map((e) => e.getAttribute('data-entry')))
     expect(order).toEqual([expect.any(String), q, a, ev, f])
     // The question's state and whom it was to; its answer an item of its own
-    // on the rail, "Answer to" the question, which its "1 answer" leads to (R121b).
+    // on the rail, saying what it answers; the question's line leads to it (R121b, BAT-78).
     const question = stream.locator(`[data-entry="${q}"]`)
     await expect(question).toHaveAttribute('data-state', 'answered')
     await expect(question).toContainText('answered')
@@ -125,15 +125,15 @@ for (const theme of ['dark', 'light'] as const) {
     const answer = stream.locator(`[data-entry="${a}"]`)
     await expect(question.locator(`[data-entry="${a}"]`)).toHaveCount(0)
     await expect(answer.locator('xpath=ancestor::li[1]').locator('[aria-hidden="true"] svg').first()).toBeVisible()
-    await expect(answer.getByTestId('entry-answer-to')).toHaveText(/^to impl-1’s question of \d\d:\d\d$/)
-    await expect(answer.getByTestId('entry-answer-to').getByRole('link')).toHaveAttribute('title', q)
+    await expect(answer.getByTestId('entry-replying-to')).toHaveText(/^Answering impl-1: “/)
+    await expect(answer.getByTestId('entry-replying-to')).toHaveAttribute('href', `#entry-${q}`)
     const qb = (await question.boundingBox())!
     const ab = (await answer.boundingBox())!
     expect(Math.abs(ab.x - qb.x), 'the answer on the rail, level with its question').toBeLessThan(1)
-    if (onPhone()) expect((await question.getByTestId('entry-answers').boundingBox())!.height, 'a 44-pixel target on touch').toBeGreaterThanOrEqual(44)
-    await question.getByTestId('entry-answers').click()
+    if (onPhone()) expect((await question.getByTestId('reply-line').boundingBox())!.height, 'a 44-pixel target on touch').toBeGreaterThanOrEqual(44)
+    await question.getByTestId('reply-line').click()
     await expect(answer).toBeFocused()
-    await answer.getByTestId('entry-answer-to').getByRole('link').click()
+    await answer.getByTestId('entry-replying-to').click()
     await expect(question).toBeFocused()
     // The author with the agent's tag; the evidence's link row; a finding's actions inside it.
     await expect(stream.locator(`[data-entry="${f}"]`).locator('[data-handle="rev-1"]')).toContainText('Agent')

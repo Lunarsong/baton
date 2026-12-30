@@ -3,8 +3,9 @@
 // oldest first, so the newest entry sits by the composer, the timeline's
 // last item. Each item's round mark on the rail says its type; each entry
 // is a card with its author (an agent tagged), its type, its state's badge,
-// its time and its "…"; an answer is an item of its own at its time, "to"
-// its question, and the question's "1 answer" leads to it; a finding's
+// its time and its "…"; a reply, and an answer, is an item of its own at its
+// time that says what it answers, and under that entry stands a line for each
+// of its replies (BAT-78, ReplyLines); a finding's
 // place and an entry's evidence are small link rows; an open question
 // carries Reply, an open finding Resolve and Decline. Chips with counts
 // choose what shows (All, Notes, Questions, Findings, Evidence), and the
@@ -19,7 +20,7 @@
 // r replies (an open question's answer, else a note to the entry's writer,
 // as Reply beside the "…"), . opens its menu. It reads nothing from the
 // route, so the in-place ticket panel can show it.
-import { useCallback, useEffect, useImperativeHandle, useRef, useState, type ReactNode, type Ref } from 'react'
+import { useCallback, useEffect, useImperativeHandle, useLayoutEffect, useRef, useState, type ReactNode, type Ref } from 'react'
 import { api, ApiError, busyDelays, call } from '../../api/client'
 import { getEntry, useConfig } from '../../api/queries'
 import type { EntryRow, EntryView, EvidenceRef, MemberView } from '../../api/types'
@@ -35,11 +36,15 @@ import { wsOfTicket } from '../../lib/current'
 import { stateLabel } from '../../lib/workflow'
 import { cx } from '../../lib/cx'
 import { askedAutomatically } from '../../lib/autoAssign'
-import { ACTIVITY_CHIPS, answeredBy, answeredQuestions, answerShown, chipOf, drawnCollapsed, entryName, entryTitle, evidenceName, filterQuery, filtersOn, groupStream, NO_FILTERS, repliesTo, runText, STATE_CHOICES, timeline, TYPE_LABELS, whyText, writerOf, type EntryFilters, type StreamItem } from '../../lib/entries'
+import { ACTIVITY_CHIPS, answeredBy, answeredQuestions, authorOf, chipOf, drawnCollapsed, entryName, entryTitle, evidenceName, filterQuery, filtersOn, groupStream, NO_FILTERS, repliesTo, runText, STATE_CHOICES, TYPE_LABELS, whyText, writerOf, type EntryFilters, type StreamItem } from '../../lib/entries'
 import { ago, agoTight, dateTime, dayClock, plural, shortId } from '../../lib/format'
+import { rememberPlace } from '../../lib/holdPlace'
 import { useOverflow } from '../../lib/hooks'
 import { plainText } from '../../lib/markdown'
+import { allPages } from '../../lib/pages'
+import { afterRedaction, useOnRedaction, useRedactions } from '../../lib/redacted'
 import { limiter } from '../../lib/queue'
+import { answeredLine, answersTo, learn, lineOf, NO_REPLIES, relearn, renewed, repliesOf, repliesText, type KnownReplies } from '../../lib/replies'
 import { Badge, stateLook } from '../../ui/Badge'
 import { Button } from '../../ui/Button'
 import { Chips } from '../../ui/Chips'
@@ -52,9 +57,27 @@ import { Skeleton } from '../../ui/Skeleton'
 import { Who } from '../../ui/Who'
 import { EntryWhole } from './EntryWhole'
 import { HostMarksNote } from './HostMarksNote'
+import { ReplyingTo, ReplyLines } from './ReplyLines'
 import s from './Stream.module.css'
 
 const readWhole = limiter(3)
+
+/** After a redaction: how long words it may have taken out stay while their entry is read again, and how soon a read that was refused is made again. */
+const LET_GO_MS = 1000
+const AGAIN_MS = 3000
+
+/**
+ * Whether an entry read whole shows an attachment its text only names: its
+ * row says when a file it cites was redacted, never one it names.
+ */
+function namesFile(e: EntryView): boolean {
+  if (!e.refs?.length) return false
+  const own = JSON.stringify([e.body, e.evidence, e.fields, e.decision])
+  return e.refs.some((r) => !own.includes(`attachment:${r.id}`) && !own.includes(`"attachment":"${r.id}"`))
+}
+
+/** The entries read whole for their fields, or for the evidence they cite. */
+const READ_WHOLE: readonly string[] = ['handoff', 'decision', 'finding', 'evidence', 'status']
 
 /**
  * An entry read whole for its card. call() sends a busy read again quietly
@@ -69,6 +92,12 @@ async function readEntryWhole(ticket: string, id: string): Promise<EntryView> {
     await new Promise((ok) => setTimeout(ok, busyDelays(e.problem.retry_after_ms)[0]))
     return getEntry(ticket, id)
   }
+}
+
+/** "n earlier replies": every reply to an entry, read alone; it adds them to what is known. */
+async function earlierReplies(ticket: string, id: string, members?: readonly MemberView[]): Promise<(k: KnownReplies) => KnownReplies> {
+  const r = await allPages((cursor?: string) => call(() => api.GET('/v1/tickets/{key}/entries', { params: { path: { key: ticket }, query: { replies_to: id, state: 'all', limit: 200, cursor } } })), 'entries')
+  return (k) => learn(k, { as_of_seq: r.as_of_seq, replies: [{ entry: id, total: r.total, lines: (r.entries ?? []).map((x) => (k.lines.get(x.id)?.redacted ? k.lines.get(x.id)! : lineOf(x, members))) }] })
 }
 
 export interface StreamHandle {
@@ -105,8 +134,8 @@ export interface StreamProps {
   onShownNew: () => void
   /** An open question's Reply, which answers it. */
   onReply: (r: EntryRow) => void
-  /** Any other entry's Reply: a note to its writer (BAT-78). */
-  onReplyTo?: (writer: string) => void
+  /** Any other entry's Reply: a note to it, which tells its writer, by their whole handle (BAT-78). */
+  onReplyTo?: (r: EntryRow, writer: string) => void
   /** Whose view it is, and the workspace's members: whom a Reply can tell. */
   viewer?: string
   members?: readonly MemberView[]
@@ -126,13 +155,15 @@ export interface StreamProps {
   handle?: Ref<StreamHandle>
 }
 
-/** How many older pages a link loads to reach its entry in place (reach): 200 entries at 20 a page. */
-const REACH_PAGES = 10
+/** How many older entries a link loads to reach its own in place (reach); a page holds up to 20. */
+const REACH_ROWS = 200
 
 export function Stream(p: StreamProps) {
   const [filters, setFilters] = useState<EntryFilters>(NO_FILTERS)
   const [rows, setRows] = useState<EntryRow[]>([])
   // The list's refs: the attachments its pages' entries cite (slice 4).
+  // What the reads said of replies: the lines under each entry, and what each reply answers.
+  const [known, setKnown] = useState(NO_REPLIES)
   const [listRefs, setListRefs] = useState<AttachmentInfo[]>([])
   const [cursor, setCursor] = useState<string>()
   const [total, setTotal] = useState(0)
@@ -149,23 +180,82 @@ export function Stream(p: StreamProps) {
   const [filtering, setFiltering] = useState(false)
   const list = useRef<HTMLOListElement>(null)
   const gen = useRef(0)
+  const rowsRef = useRef(rows)
+  rowsRef.current = rows
+  // Where the older entries go on from, and the filters the rows were read with.
+  const older = useRef<string>(undefined)
+  const readWith = useRef<EntryFilters>(undefined)
+  // The entry being read stays where it is when lines come in above it.
+  const place = useRef<() => void>(undefined)
+  // A redaction took words out since the rows were read: none of them is kept, nor a line under one.
+  const gone = useRef(false)
+  const again = useRef<ReturnType<typeof setTimeout>>(undefined)
+  useEffect(() => () => clearTimeout(again.current), [])
+  const knownRef = useRef(known)
+  knownRef.current = known
+  const membersRef = useRef(p.members)
+  membersRef.current = p.members
+  useLayoutEffect(() => {
+    place.current?.()
+    place.current = undefined
+  }, [rows])
 
   const load = useCallback(
     async (f: EntryFilters, after?: string) => {
       const g = after ? gen.current : ++gen.current
+      clearTimeout(again.current)
       setLoading(true)
       setError(undefined)
       try {
-        const r = await call(() => api.GET('/v1/tickets/{key}/entries', { params: { path: { key: p.ticket }, query: filterQuery(f, after) } }))
+        const send = gone.current ? afterRedaction : <T,>(read: () => Promise<T>) => read()
+        const read = (cursor?: string) => send(() => call(() => api.GET('/v1/tickets/{key}/entries', { params: { path: { key: p.ticket }, query: filterQuery(f, cursor) } })))
+        let r = await read(after)
         if (g !== gen.current) return
         const got = r.entries ?? []
-        setRows((xs) => (after ? [...xs, ...got.filter((x) => !xs.some((y) => y.id === x.id))] : got))
-        setListRefs((xs) => (after ? mergeRefs(xs, r.refs) : (r.refs ?? [])))
-        setCursor(r.next_cursor || undefined)
+        const xs = rowsRef.current
+        let refs = r.refs ?? []
+        const afresh = !after && gone.current
+        if (afresh) {
+          // As many as the reader had, and the lines they had opened, before
+          // any is swapped: nothing they read goes and comes back.
+          let said = learn(NO_REPLIES, r)
+          while (readWith.current === f && got.length < xs.length && r.next_cursor) {
+            const more = await read(r.next_cursor).catch(() => undefined)
+            if (g !== gen.current) return
+            // Those read are shown, and the reader loads on from there.
+            if (!more) break
+            r = more
+            got.push(...(r.entries ?? []))
+            refs = mergeRefs(refs, r.refs)
+            said = learn(said, r)
+          }
+          for (const [id, lines] of knownRef.current.under) {
+            if (lines.size <= (said.under.get(id)?.size ?? 0) || !got.some((x) => x.id === id)) continue
+            const all = await send(() => earlierReplies(p.ticket, id, membersRef.current)).catch(() => undefined)
+            if (g !== gen.current) return
+            if (all) said = all(said)
+          }
+          gone.current = false
+          setKnown(said)
+        }
+        // The newest page read again leaves the older entries the reader has
+        // loaded, while it joins on to them and no filter chooses them.
+        const joined = after || afresh || readWith.current !== f || filtersOn(f) ? undefined : renewed(xs, got)
+        if (!after) place.current = rememberPlace(list.current?.children ?? [])
+        rowsRef.current = after ? [...xs, ...got.filter((x) => !xs.some((y) => y.id === x.id))] : (joined ?? got)
+        if (!joined) older.current = r.next_cursor || undefined
+        readWith.current = f
+        setRows(rowsRef.current)
+        if (!afresh) setKnown((k) => learn(after || joined ? k : NO_REPLIES, r))
+        setListRefs((had) => (after || joined ? mergeRefs(had, refs) : refs))
+        setCursor(older.current)
         setTotal(r.total)
-        return r
+        return { entries: got, next: older.current }
       } catch (e) {
-        if (g === gen.current) setError(e)
+        if (g !== gen.current) return
+        setError(e)
+        // Rows read before a redaction may hold its words: they are read again until the server answers.
+        if (gone.current) again.current = setTimeout(() => void load(f), AGAIN_MS)
       } finally {
         if (g === gen.current) setLoading(false)
       }
@@ -176,21 +266,28 @@ export function Stream(p: StreamProps) {
   useEffect(() => {
     void load(filters)
   }, [load, filters])
+  useOnRedaction(() => {
+    gone.current = true
+    void load(filters)
+  })
 
   const onRows = p.onRows
   useEffect(() => onRows?.(rows), [rows, onRows])
 
-  // A state change the feed reported: the row is re-read and changed in
-  // place, never moved.
+  // A state change the feed reported: the row, and the entry's line under
+  // what it answers, is re-read and changed in place, never moved.
   const lastChanged = useRef(0)
   useEffect(() => {
     const fresh = p.changed.filter((c) => c.seq > lastChanged.current)
     if (fresh.length === 0) return
     lastChanged.current = Math.max(...fresh.map((c) => c.seq))
     for (const c of fresh) {
-      if (!rows.some((r) => r.id === c.id)) continue
+      if (!rows.some((r) => r.id === c.id) && !knownRef.current.lines.has(c.id)) continue
       void getEntry(p.ticket, c.id)
-        .then((e) => setRows((xs) => xs.map((r) => (r.id === e.id ? { ...r, state: e.state, version: e.version, why: e.why } : r))))
+        .then((e) => {
+          setRows((xs) => xs.map((r) => (r.id === e.id ? { ...r, state: e.state, version: e.version, why: e.why } : r)))
+          setKnown((k) => relearn(k, e))
+        })
         .catch(() => {})
     }
   }, [p.changed, p.ticket, rows])
@@ -200,11 +297,12 @@ export function Stream(p: StreamProps) {
     const writer = writerOf(r, whole)
     return p.canWrite && repliesTo(r, writer, p.viewer, p.members) ? writer : undefined
   }
-  // The timeline: oldest first, each question with the answers it leads to (lib/entries).
-  const tl = timeline(rows)
+  // Each entry's replies, whichever page or filter leaves them out (lib/replies).
+  const replies = repliesOf(rows, known, p.members)
   // An answer that waits on the viewer is never a collapsed line (R277).
-  const drawnShut = (r: EntryRow) => drawnCollapsed(r, tl.replies, p.waiting)
-  const items = groupStream(tl.rows, drawnShut)
+  const drawnShut = (r: EntryRow) => drawnCollapsed(r, replies, p.waiting)
+  // The timeline is oldest first, so the newest entry sits by the composer (R121b).
+  const items = groupStream([...rows].reverse(), drawnShut)
   /** The focusable items in order: an entry, a collapsed line, or a run. */
   const order = items.flatMap((it) => (it.kind === 'entry' ? [it.row.id] : open.has(it.id) ? [it.id, ...it.rows.map((r) => r.id)] : [it.id]))
 
@@ -237,9 +335,12 @@ export function Stream(p: StreamProps) {
    * the entry itself too, a collapsed line or a card its height cuts, and
    * brings it to the top of the view, so it is read whole there (R270); a
    * link's entry older than the pages loaded is reached in place (reach).
+   * One that a filter leaves out opens in the dialog at once.
    */
   function goTo(id: string, whole = false) {
     const row = rows.find((r) => r.id === id)
+    const line = known.lines.get(id)
+    if (!row && line && ((filters.types.length > 0 && !(filters.types as string[]).includes(line.type)) || (filters.author_kind && filters.author_kind !== line.author_kind))) return setLinked(id)
     if (row) {
       const run = items.find((it): it is Extract<StreamItem, { kind: 'run' }> => it.kind === 'run' && it.rows.some((r) => r.id === id))
       const opens = (ids: string[]) => setOpen((xs) => new Set([...xs, ...ids]))
@@ -254,8 +355,8 @@ export function Stream(p: StreamProps) {
       // entry focused, rather than a dialog over the stream (round 2, R2-32).
       p.onShownNew()
       void load(filters).then((r) => {
-        if (r?.entries?.some((e) => e.id === id)) setReaching({ id, whole })
-        else if (r && whole) void reach(id, r.next_cursor || undefined)
+        if (r?.entries.some((e) => e.id === id)) setReaching({ id, whole })
+        else if (r && whole) void reach(id, r.next)
         else setLinked(id)
       })
     } else if (whole) void reach(id, cursor)
@@ -266,18 +367,19 @@ export function Stream(p: StreamProps) {
    * A link's entry older than the pages loaded (R270): older pages load,
    * one at a time, until one holds it, and it is gone to in place, whole
    * and marked, as a recent one. It opens in the dialog only when still out
-   * of reach: past REACH_PAGES pages, where a link would pull hundreds of
-   * entries into the page and keep the reader waiting on them; past the
+   * of reach: past REACH_ROWS entries, where a link would pull hundreds more
+   * into the page and keep the reader waiting on them; past the
    * oldest page, an id the stream does not hold; or on a filtered stream
    * that leaves it out. A load the reader's own filters overtake ends it.
    */
   async function reach(id: string, after: string | undefined) {
     const g = gen.current
-    for (let i = 0; after && i < REACH_PAGES; i++) {
+    for (let n = 0; after && n < REACH_ROWS; ) {
       const r = await load(filters, after)
       if (!r) break
-      if (r.entries?.some((e) => e.id === id)) return setReaching({ id, whole: true })
-      after = r.next_cursor || undefined
+      if (r.entries.some((e) => e.id === id)) return setReaching({ id, whole: true })
+      n += Math.max(1, r.entries.length)
+      after = r.next
     }
     if (g === gen.current) setLinked(id)
   }
@@ -302,7 +404,7 @@ export function Stream(p: StreamProps) {
       }
       const note = (whole?: EntryView) => {
         const to = r && replyTo(r, whole)
-        if (to) p.onReplyTo?.(to)
+        if (to) p.onReplyTo?.(r!, to)
         return !!to
       }
       if (!r || !p.canWrite || writerOf(r)) return note()
@@ -337,8 +439,6 @@ export function Stream(p: StreamProps) {
   const atOnce = useAtOnce(() => [list.current])
   const { fresh, arrived, mark } = useFresh()
   const before = useRef<Set<string> | null>(null)
-  const rowsRef = useRef(rows)
-  rowsRef.current = rows
   // The count the hold was last asked at and held; 0 once the news is shown.
   // A count that falls lowers it, to 0 or to what is left (a reload that
   // already holds some of the news), so the next rise is asked again.
@@ -381,6 +481,20 @@ export function Stream(p: StreamProps) {
   const chips = ACTIVITY_CHIPS.map((c) => ({ id: c.id, label: c.label, count: p.counts ? (p.counts[c.id as keyof ChipCounts] ?? '–') : undefined }))
   const selects = <QuietFilters value={filters} onChange={setFilters} />
 
+  async function readEarlier(id: string) {
+    setKnown(await earlierReplies(p.ticket, id, p.members))
+  }
+  /** An entry's two ends (BAT-78): what it answers, and the lines of its replies. Each leads to the whole entry there. */
+  const ends = (r: EntryRow) => {
+    const to = answersTo(r)
+    const under = replies.get(r.id)
+    return {
+      top: to && <ReplyingTo id={to} answer={r.type === 'answer'} to={answeredLine(r, known, (id) => byId.get(id), p.members)} viewer={p.viewer} onGo={(id) => goTo(id, true)} />,
+      foot: under && <ReplyLines replies={under} writer={authorOf(r, p.members)} now={Date.now()} onEarlier={() => readEarlier(r.id)} onGo={(id) => goTo(id, true)} />,
+      count: under && repliesText(under),
+    }
+  }
+
   const card = (r: EntryRow) => (
     <EntryCard
       key={r.id}
@@ -389,8 +503,7 @@ export function Stream(p: StreamProps) {
       requestEntry={p.requestEntry}
       after={p.afterEntry?.(r)}
       waits={p.waiting?.has(r.id)}
-      answers={tl.replies.get(r.id) ?? []}
-      question={r.type === 'answer' && r.target ? byId.get(r.target) : undefined}
+      {...ends(r)}
       answered={r.type !== 'answer' ? answeredOf.get(r.id) : undefined}
       canWrite={p.canWrite}
       focused={focused === r.id}
@@ -404,7 +517,7 @@ export function Stream(p: StreamProps) {
       onFocus={() => setFocused(r.id)}
       onReply={() => p.onReply(r)}
       replyTo={(whole) => replyTo(r, whole)}
-      onReplyTo={p.onReplyTo}
+      onReplyTo={(writer) => p.onReplyTo?.(r, writer)}
       onMenu={(start) => p.onMenu(r, start)}
       onGo={(id) => goTo(id)}
       nameOf={nameOf}
@@ -475,7 +588,7 @@ export function Stream(p: StreamProps) {
         {items.map((it) =>
           it.kind === 'entry' ? (
             drawnShut(it.row) ? (
-              <CollapsedLine key={it.row.id} ticket={p.ticket} row={it.row} open={open.has(it.row.id)} focused={focused === it.row.id} fresh={fresh.has(it.row.id)} onToggle={() => toggle(it.row.id)} onFocus={() => setFocused(it.row.id)} onGo={(id) => goTo(id)} nameOf={nameOf} rowOf={(id) => byId.get(id)} />
+              <CollapsedLine key={it.row.id} ticket={p.ticket} row={it.row} open={open.has(it.row.id)} focused={focused === it.row.id} fresh={fresh.has(it.row.id)} onToggle={() => toggle(it.row.id)} onFocus={() => setFocused(it.row.id)} onGo={(id) => goTo(id)} nameOf={nameOf} rowOf={(id) => byId.get(id)} {...ends(it.row)} />
             ) : (
               card(it.row)
             )
@@ -494,7 +607,7 @@ export function Stream(p: StreamProps) {
                 {open.has(it.id) && (
                   <ol className={s.runList}>
                     {it.rows.map((r) => (
-                      <CollapsedLine key={r.id} ticket={p.ticket} row={r} open={open.has(r.id)} focused={focused === r.id} onToggle={() => toggle(r.id)} onFocus={() => setFocused(r.id)} onGo={(id) => goTo(id)} nameOf={nameOf} rowOf={(id) => byId.get(id)} bare />
+                      <CollapsedLine key={r.id} ticket={p.ticket} row={r} open={open.has(r.id)} focused={focused === r.id} onToggle={() => toggle(r.id)} onFocus={() => setFocused(r.id)} onGo={(id) => goTo(id)} nameOf={nameOf} rowOf={(id) => byId.get(id)} {...ends(r)} bare />
                     ))}
                   </ol>
                 )}
@@ -662,10 +775,10 @@ export interface CardProps {
   requestEntry?: string
   /** It loaded at once from the live feed: marked new for a moment (R175). */
   fresh?: boolean
-  /** A question's answers in the stream, which its "1 answer" leads to. */
-  answers: EntryRow[]
-  /** An answer's question, when the stream holds it. */
-  question?: EntryRow
+  /** What a reply or an answer answers, under its head (ReplyingTo). */
+  top?: ReactNode
+  /** The lines of its replies, under its links (ReplyLines). */
+  foot?: ReactNode
   /** The question an entry other than an answer answered, when the stream holds it: "answers lead’s question of 13:20". */
   answered?: EntryRow
   canWrite: boolean
@@ -697,7 +810,22 @@ export interface CardProps {
 /** An entry in the timeline: its rail icon and its card, clamped to 8 lines with "Show all". */
 export function EntryCard(p: CardProps) {
   const r = p.row
-  const [whole, setWhole] = useState<EntryView>()
+  // A row's excerpt is one line, cut to fit the list's budget. A cut one,
+  // or one that joined the body's lines (BAT-80), is read whole, so the
+  // card keeps its paragraphs. A hand-off and a decision's entry are read
+  // for their fields; a finding, evidence and a status for the evidence
+  // they cite. An answer that waits on the viewer is read whole too, as its
+  // collapsed line would open (R277).
+  // A row that says all of its entry has no use for a whole one, as once its
+  // words are redacted: one read before is let go of. A redaction leaves the
+  // version as it was, so the row says it was redacted, and is read again
+  // after each one: that one may be of it.
+  const readIt = r.truncated || r.joined || p.waits || READ_WHOLE.includes(r.type)
+  const [read, setRead] = useState<EntryView>()
+  const whole = readIt ? read : undefined
+  const redactions = useRedactions()
+  const again = r.redacted ? redactions + 1 : 0
+  const readAt = useRef<number>(undefined)
   const body = useRef<HTMLDivElement>(null)
   const cut = useOverflow(body, [whole, p.showAll, r.excerpt])
   // A link asked for it whole: open it once cut, when the excerpt or the
@@ -706,41 +834,51 @@ export function EntryCard(p: CardProps) {
   useEffect(() => {
     if (openWhenCut && cut) onOpenWhole?.()
   }, [openWhenCut, cut, onOpenWhole])
-  // A row's excerpt is one line, cut to fit the list's budget. A cut one,
-  // or one that joined the body's lines (BAT-80), is read whole, so the
-  // card keeps its paragraphs. A hand-off and a decision's entry are read
-  // for their fields; a finding, evidence and a status for the evidence
-  // they cite. An answer that waits on the viewer is read whole too, as its
-  // collapsed line would open (R277).
-  const readIt = r.truncated || r.joined || p.waits || ['handoff', 'decision', 'finding', 'evidence', 'status'].includes(r.type)
   // A read that still fails is never hidden (BAT-175): Retry reads it again,
   // and the failure stays said until a read answers.
   const [failed, setFailed] = useState(false)
   const [retrying, setRetrying] = useState(false)
   const [tries, setTries] = useState(0)
   const line = useRef<HTMLParagraphElement>(null)
+  useOnRedaction(() => {
+    if (!read || !namesFile(read)) return
+    readAt.current = -1
+    setTries((n) => n + 1)
+  })
   useEffect(() => {
     if (!readIt) return
     let live = true
-    void readWhole(() => readEntryWhole(p.ticket, r.id)).then(
+    // Read before a redaction, it may hold the words: they are not kept while a busy server is slow to answer, nor once it refuses.
+    const due = readAt.current !== undefined && readAt.current !== again
+    const timers: ReturnType<typeof setTimeout>[] = []
+    if (due) timers.push(setTimeout(() => setRead(undefined), LET_GO_MS))
+    const get = () => readWhole(() => readEntryWhole(p.ticket, r.id))
+    void (due ? afterRedaction(get) : get()).then(
       (e) => {
         if (!live) return
         // Retry goes with its line: a keyboard's focus stays on the card (WCAG 2.4.3).
         if (line.current?.contains(document.activeElement)) line.current.closest('article')?.focus({ preventScroll: true })
-        setWhole(e)
+        timers.forEach(clearTimeout)
+        readAt.current = again
+        setRead(e)
         setFailed(false)
         setRetrying(false)
       },
       () => {
         if (!live) return
+        if (due) {
+          setRead(undefined)
+          timers.push(setTimeout(() => setTries((n) => n + 1), AGAIN_MS))
+        }
         setFailed(true)
         setRetrying(false)
       },
     )
     return () => {
       live = false
+      timers.forEach(clearTimeout)
     }
-  }, [p.ticket, r.id, readIt, r.version, tries])
+  }, [p.ticket, r.id, readIt, r.version, tries, again])
   // What a failed read leaves out: the rest of a cut body, a hand-off's or a
   // decision's fields, or the line breaks of a body its excerpt set on one
   // line (BAT-80). The excerpt stays an excerpt, its "…" and all.
@@ -753,11 +891,9 @@ export function EntryCard(p: CardProps) {
   const evidence = (whole?.evidence ?? []) as EvidenceRef[]
   // The pictures its text and evidence cite: from the read that gave the text.
   const refs = whole ? whole.refs : p.listRefs
-  // An answer names its question in its head, as ticket.html's does; a correction names its entry, and a review's finding its review, in the link row.
-  const answerTo = r.type === 'answer' ? r.target : undefined
-  const target = r.type !== 'answer' ? r.target : undefined
-  const shown = answerShown(r, p.answers)
-  const linkRow = (r.type === 'question' && r.addressee) || r.at || target || evidence.length > 0 || shown
+  // A correction names its entry, and a review's finding its review, in the link row; what a reply answers stands at its top.
+  const target = answersTo(r) ? undefined : r.target
+  const linkRow = (r.type === 'question' && r.addressee) || r.at || target || evidence.length > 0
   const actions = p.canWrite && (openQuestion || openFinding)
   // An answer that waits on the viewer has its Reply under it.
   const replyTo = p.waits ? undefined : p.replyTo?.(whole)
@@ -782,23 +918,6 @@ export function EntryCard(p: CardProps) {
           <span className={s.type} data-testid="entry-type">
             {typeName(r)}
           </span>
-          {answerTo && (
-            <span data-testid="entry-answer-to">
-              to{' '}
-              {/* The question by its asker and time, its id only in the title (round 1, R1-31). */}
-              <a
-                className={s.headLink}
-                href={`#entry-${answerTo}`}
-                title={answerTo}
-                onClick={(e) => {
-                  e.preventDefault()
-                  p.onGo(answerTo)
-                }}
-              >
-                {questionName(p.question)}
-              </a>
-            </span>
-          )}
           {p.answered && (
             <span data-testid="entry-answers">
               answers{' '}
@@ -840,6 +959,7 @@ export function EntryCard(p: CardProps) {
           )}
         </span>
       </header>
+      {p.top}
       {text && r.type !== 'decision' && (
         <div ref={body} className={cx(s.body, !p.showAll && s.clamped)} data-cut={cut && !p.showAll ? 'true' : undefined} data-testid="entry-body">
           <Markdown text={text} headingBase={4} place={`${entryTitle(r)} of ${dayClock(r.created_at, Date.now())}`} refs={refs} pictureSet={p.ticket} mentions={wsOfTicket(p.ticket)} />
@@ -888,20 +1008,6 @@ export function EntryCard(p: CardProps) {
         <div className={s.refs} data-testid="entry-refs">
           {r.type === 'question' && r.addressee && <span data-testid="entry-to">to {r.addressee === 'any_human' ? 'any human' : r.addressee}</span>}
           {r.type === 'question' && askedAutomatically(r.id, whole?.fields, p.requestEntry) && <span data-testid="entry-asked-auto">asked automatically</span>}
-          {shown && (
-            <a
-              className={s.ref}
-              href={`#entry-${shown.id}`}
-              data-testid="entry-answers"
-              onClick={(e) => {
-                e.preventDefault()
-                p.onGo(shown.id)
-              }}
-            >
-              <Reply size={12} />
-              {plural(p.answers.length, 'answer', 'answers')}
-            </a>
-          )}
           {r.at && (
             <span className={s.ref} data-testid="entry-at">
               <LinkIcon size={12} />
@@ -931,6 +1037,7 @@ export function EntryCard(p: CardProps) {
           )}
         </div>
       )}
+      {p.foot}
       {actions && (
         <div className={s.actions} data-testid="entry-actions">
           {openQuestion && (
@@ -1010,15 +1117,29 @@ function EvidenceLink({ ev, nameOf, onGo }: { ev: EvidenceRef; nameOf: (id: stri
 }
 
 /** A collapsed entry: one line on a small mark, saying why, with Expand to read it whole. */
-function CollapsedLine({ ticket, row: r, open, focused, onToggle, onFocus, onGo, nameOf, rowOf, bare, fresh }: { ticket: string; row: EntryRow; open: boolean; focused: boolean; onToggle: () => void; onFocus: () => void; onGo: (id: string) => void; nameOf: (id: string) => string | undefined; rowOf: (id: string) => EntryRow | undefined; bare?: boolean; fresh?: boolean }) {
+function CollapsedLine({ ticket, row: r, open, focused, onToggle, onFocus, onGo, nameOf, rowOf, bare, fresh, top, foot, count }: { top?: ReactNode; foot?: ReactNode; count?: string; ticket: string; row: EntryRow; open: boolean; focused: boolean; onToggle: () => void; onFocus: () => void; onGo: (id: string) => void; nameOf: (id: string) => string | undefined; rowOf: (id: string) => EntryRow | undefined; bare?: boolean; fresh?: boolean }) {
   // An answered question names what answered it and who marked it (replies-mark.html).
   const answered = answeredBy(r, r.why?.by ? rowOf(r.why.by) : undefined)
   const [whole, setWhole] = useState<EntryView>()
   const [error, setError] = useState<unknown>()
+  // Shut, it lets go of what it read before a redaction; open, it reads it again.
+  const redactions = useRedactions()
+  const readAt = useRef(redactions)
   useEffect(() => {
-    if (!open || whole) return
-    getEntry(ticket, r.id).then(setWhole, setError)
-  }, [open, whole, ticket, r.id])
+    if (whole && readAt.current === redactions) return
+    if (!open) return setWhole(undefined)
+    let live = true
+    readAt.current = redactions
+    ;(whole ? afterRedaction(() => getEntry(ticket, r.id)) : getEntry(ticket, r.id)).then(
+      (e) => live && setWhole(e),
+      (e: unknown) => live && (setWhole(undefined), setError(e)),
+    )
+    return () => {
+      live = false
+    }
+    // Its own answer is no reason to read again.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, ticket, r.id, redactions])
   const line = (
     <>
       <div
@@ -1039,6 +1160,12 @@ function CollapsedLine({ ticket, row: r, open, focused, onToggle, onFocus, onGo,
           <span className={s.type}>{typeName(r)}</span> {plainText(r.excerpt, { cut: r.truncated })}
           {r.truncated ? '…' : ''}
         </span>
+        {count && (
+          <span className={s.replyCount} data-testid="collapsed-replies">
+            <Reply size={12} />
+            {count}
+          </span>
+        )}
         <span className={s.why} data-testid="collapsed-why" data-reason={r.why?.reason}>
           <WhyWords ticket={ticket} row={r} />{' '}
           {r.why?.by && (
@@ -1059,7 +1186,13 @@ function CollapsedLine({ ticket, row: r, open, focused, onToggle, onFocus, onGo,
           {open ? 'Hide' : 'Expand'}
         </Button>
       </div>
-      {open && <div className={s.expanded}>{whole ? <EntryWhole entry={whole} /> : error ? <ProblemNotice error={error} /> : <Spinner size={14} label="Loading the entry" />}</div>}
+      {open && (
+        <div className={s.expanded}>
+          {top}
+          {whole ? <EntryWhole entry={whole} /> : error ? <ProblemNotice error={error} /> : <Spinner size={14} label="Loading the entry" />}
+          {foot}
+        </div>
+      )}
     </>
   )
   if (bare) return <li>{line}</li>
@@ -1081,9 +1214,17 @@ function WhyWords({ ticket, row }: { ticket: string; row: Pick<EntryRow, 'why'> 
 function LinkedEntry({ ticket, id, onClose }: { ticket: string; id: string; onClose: () => void }) {
   const [e, setE] = useState<EntryView>()
   const [error, setError] = useState<unknown>()
+  const redactions = useRedactions()
   useEffect(() => {
-    getEntry(ticket, id).then(setE, setError)
-  }, [ticket, id])
+    let live = true
+    getEntry(ticket, id).then(
+      (x) => live && setE(x),
+      (x: unknown) => live && (setE(undefined), setError(x)),
+    )
+    return () => {
+      live = false
+    }
+  }, [ticket, id, redactions])
   return (
     <Dialog title={e ? `${entryTitle({ type: e.type, number: e.number, severity: e.fields?.severity, addressee: e.fields?.addressee, evidence_key: e.fields?.evidence_key })}` : `Entry ${shortId(id)}`} onClose={onClose} wide>
       {e ? (

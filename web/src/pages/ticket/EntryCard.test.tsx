@@ -52,7 +52,7 @@ function render(over: Partial<CardProps> = {}) {
   const host = document.createElement('div')
   document.body.append(host)
   const root = createRoot(host)
-  const props: CardProps = { ticket: 'PA-7', row, answers: [], canWrite: false, focused: false, showAll: false, onShowAll: () => {}, onFocus: () => {}, onReply: () => {}, onMenu: () => {}, onGo: () => {}, nameOf: () => undefined, evidenceOf: () => undefined, listRefs: [], ...over }
+  const props: CardProps = { ticket: 'PA-7', row, canWrite: false, focused: false, showAll: false, onShowAll: () => {}, onFocus: () => {}, onReply: () => {}, onMenu: () => {}, onGo: () => {}, nameOf: () => undefined, evidenceOf: () => undefined, listRefs: [], ...over }
   act(() =>
     root.render(
       <MemoryRouter>

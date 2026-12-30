@@ -528,8 +528,9 @@ func TestAnswerOnAnotherTicket(t *testing.T) {
 // TestQuestionRowNamesTheNewestSince: the one asked's needs.get row for a
 // question carries the newest entry they wrote on its ticket since it, not
 // one before it or withdrawn, nor another's (replies-needs.html B: "Your
-// status, 14:20: Done."); the asker's You asked row carries none. The
-// entry it names marks the question answered.
+// status, 14:20: Done."), nor their note that replies to another entry
+// (guard latest_aimed); the asker's You asked row carries none. The entry it
+// names marks the question answered.
 func TestQuestionRowNamesTheNewestSince(t *testing.T) {
 	testenv.ForEach(t, func(t *testing.T, engine store.Engine) {
 		w := newWorld(t, engine)
@@ -557,12 +558,18 @@ func TestQuestionRowNamesTheNewestSince(t *testing.T) {
 		status := w.add(w.lead, key, body{"type": "status", "body": "Done."})
 		gone := w.note(w.lead, key, "Wrong ticket.")
 		w.set(w.lead, key, gone.ID, body{"state": "withdrawn"}).WantStatus(t, http.StatusOK)
+		// A reply to another entry is newer, and passed over (BAT-78).
+		w.add(w.lead, key, body{"type": "note", "body": "Agreed.", "fields": body{"target": status.ID}})
 		r := row(w.lead, "by")
 		if r.Latest == nil || r.Latest.Entry != status.ID || r.Latest.Type != "status" || r.Latest.Text != "Done." || r.Latest.At == 0 {
 			t.Fatalf("lead's row after the status: latest %+v; want %s, status, Done.", r.Latest, status.ID)
 		}
 		if r := row(impl, "to"); r.Latest != nil {
 			t.Errorf("impl-1's You asked row: latest %+v", r.Latest)
+		}
+		aimed := w.add(w.lead, key, body{"type": "note", "body": "It is done.", "fields": body{"target": q.ID}})
+		if r := row(w.lead, "by"); r.Latest == nil || r.Latest.Entry != aimed.ID {
+			t.Errorf("after a note that replies to the question: latest %+v; want %s", r.Latest, aimed.ID)
 		}
 		w.set(w.lead, key, q.ID, body{"state": "answered", "answer": r.Latest.Entry}).WantStatus(t, http.StatusOK)
 		w.Check(t)

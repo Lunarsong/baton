@@ -55,6 +55,8 @@ var (
 		"a party's items are a row each, counted each, not one row per ticket counted once")
 	guardRequestsExpire = guard.Declare("owed_requests_expire",
 		"an enrolment request or a proposal whose time is up still waits on a person, and is counted")
+	guardNeedsRedactions = guard.Declare("needs_redactions",
+		"the counts read says nothing of the redactions applied, so an open page with no feed goes on showing the words until it is loaded again")
 )
 
 // Module returns the package's plug-in for internal/app. Its Provide
@@ -175,6 +177,20 @@ func scopeOf(ctx context.Context, q store.Queryer, a *core.Actor) ([]space, erro
 		}
 	}
 	return out, rows.Err()
+}
+
+// redactionsIn is how many redactions have been applied in the workspaces
+// given, a number that grows with each one, and the newest one's id.
+func redactionsIn(ctx context.Context, q store.Queryer, spaces []space) (n int64, last string, err error) {
+	if len(spaces) == 0 || guardNeedsRedactions.Off() {
+		return 0, "", nil
+	}
+	ids := make([]any, len(spaces))
+	for i, s := range spaces {
+		ids[i] = s.id
+	}
+	err = q.QueryRowContext(ctx, `SELECT COUNT(*), COALESCE(MAX(id), '') FROM redaction WHERE workspace_id IN (?`+strings.Repeat(", ?", len(ids)-1)+`)`, ids...).Scan(&n, &last)
+	return n, last, err
 }
 
 func containsID(list []int64, id int64) bool {

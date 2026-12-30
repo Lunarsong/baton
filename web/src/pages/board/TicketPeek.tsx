@@ -65,6 +65,7 @@ import { WaitsBlock } from '../ticket/WaitsBlock'
 import s from './TicketPeek.module.css'
 import { pageTitle, setTitle } from '../../lib/title'
 import { eitherStateLabel, stateLabel } from '../../lib/workflow'
+import { useOnRedaction, useRedactions } from '../../lib/redacted'
 
 /** How many of the newest entries the panel shows. */
 const LATEST = 3
@@ -415,6 +416,8 @@ export function PeekText({ ticket, row: r, refs }: { ticket: string; row: EntryR
   // The entry as read, while it is the version the row names.
   const whole = read && read.version === r.version ? read : undefined
   const cut = useOverflow(box, [open, whole, r.excerpt])
+  // A redaction leaves the version as it was: what was read before it goes.
+  useOnRedaction(() => setRead(undefined))
   useEffect(() => {
     if (!open || !r.truncated || whole) return
     let live = true
@@ -465,6 +468,7 @@ function Latest({ ticket, seq, posted, total, now, ticketPage, composer }: { tic
   const [rows, setRows] = useState<EntryRow[]>()
   const [refs, setRefs] = useState<AttachmentInfo[]>()
   const [error, setError] = useState<unknown>()
+  const redactions = useRedactions()
   useEffect(() => {
     if (seq === undefined) return
     let live = true
@@ -480,7 +484,7 @@ function Latest({ ticket, seq, posted, total, now, ticketPage, composer }: { tic
     return () => {
       live = false
     }
-  }, [ticket, seq, posted])
+  }, [ticket, seq, posted, redactions])
   const shown = rows ? [...rows].reverse() : []
   return (
     <Panel title="Latest activity" icon={<Clock size={14} />} testid="peek-latest" level={3} id={id}>

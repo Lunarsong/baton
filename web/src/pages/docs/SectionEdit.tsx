@@ -11,13 +11,16 @@
 import { useEffect, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
 import { api, call } from '../../api/client'
+import { invalidate } from '../../api/useApi'
 import { ProblemNotice } from '../../components/ProblemNotice'
+import { RedactedUnder } from '../../components/RedactedUnder'
 import { Pencil, Plus, Warning } from '../../icons'
 import type { AttachmentInfo } from '../../lib/attachments'
 import { cx } from '../../lib/cx'
-import { bothChanged, carryOver, composeSection, headingLevel, saveChange, sentenceWords, wordMarks, type Base, type Change, type Part } from '../../lib/docEdit'
+import { bothChanged, carryOver, composeSection, headingLevel, partOf, saveChange, sentenceWords, wordMarks, type Base, type Change, type Part } from '../../lib/docEdit'
 import { readWhole, sectionBody, type DocSection } from '../../lib/docs'
 import { useDraft, useShellAsks } from '../../lib/drafts'
+import { redactedUnder } from '../../lib/redacted'
 import { useUploads } from '../../lib/uploads'
 import { Button } from '../../ui/Button'
 import { MarkdownEditor } from '../../ui/MarkdownEditor'
@@ -80,15 +83,28 @@ export function NewSection(p: Props & { className?: string; after: number }) {
 }
 
 function baseOf(version: number, by: string | undefined, sections: readonly DocSection[]): Base {
-  return { version, by, parts: sections.map((x) => ({ id: x.outline.id, text: x.text })) }
+  return { version, by, parts: sections.map((x) => partOf(x.outline, x.text)) }
+}
+
+/**
+ * Whether a redaction took out the text of the version an edit began from,
+ * while it is still the document's newest: its first section then reads
+ * otherwise. Asked before each save, which sends every section as it was
+ * read: the page may not have heard of the redaction yet.
+ */
+export async function redactedSince(ws: string, doc: string, version: number, first: Part | undefined): Promise<boolean> {
+  const read = (query: { section?: string; version?: number }) => call(() => api.GET('/v1/workspaces/{ws}/docs/{doc}', { params: { path: { ws, doc }, query } }))
+  if (!first || (await read({})).version !== version) return false
+  return ((await read({ section: first.id, version })).text ?? '') !== first.text
 }
 
 export function SectionEditor({ ws, doc, version, sections, target, refs, onClose, onDraft, switching }: Props) {
   const x = target.kind === 'edit' ? sections.find((y) => y.outline.id === target.id) : undefined
   const anchor = target.kind === 'add' ? sections.find((y) => y.outline.id === target.after) : undefined
   const n = x?.n ?? (anchor ? anchor.n + 1 : sections.length + 1)
-  const level = headingLevel(x?.text ?? anchor?.text ?? '##')
-  const was = { heading: x?.outline.heading ?? '', body: x?.body.trimEnd() ?? '' }
+  const [level] = useState(() => headingLevel(x?.text ?? anchor?.text ?? '##'))
+  const read = { heading: x?.outline.heading ?? '', body: x?.body.trimEnd() ?? '' }
+  const [was, setWas] = useState(read)
   const [base, setBase] = useState<Base>(() => baseOf(version, undefined, sections))
   // A section removed meanwhile and carried over comes back after this section (null: first).
   const [carried, setCarried] = useState<string | null>()
@@ -100,6 +116,20 @@ export function SectionEditor({ ws, doc, version, sections, target, refs, onClos
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState<unknown>()
   const [refused, setRefused] = useState<{ next: Base; theirs?: Part }>()
+  const [redacted, setRedacted] = useState(false)
+  // The version read again with another text was redacted: a save puts the
+  // section into that text, never into the words it had.
+  useEffect(() => {
+    const next = baseOf(version, base.by, sections)
+    if (version !== base.version || next.parts.every((p, i) => p.text === base.parts[i]?.text)) return
+    const r = redactedUnder(was, read, { heading, body: body.trimEnd() === was.body ? was.body : body })
+    setBase(next)
+    setWas(read)
+    setHeading(r.draft.heading)
+    setBody(r.draft.body)
+    if (r.told) setRedacted(true)
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- only a read that arrives does this, never what is typed
+  }, [version, sections])
   const keep = useRef<HTMLDivElement>(null)
   const changed = heading !== was.heading || body.trimEnd() !== was.body || note.trim() !== ''
   const id = target.kind === 'edit' ? target.id : `new-${target.after}`
@@ -158,6 +188,10 @@ export function SectionEditor({ ws, doc, version, sections, target, refs, onClos
     setBusy(true)
     setErr(undefined)
     try {
+      if (await redactedSince(ws, doc, base.version, base.parts[0])) {
+        setRedacted(true)
+        return invalidate(`doc.read:${ws}:${doc}`)
+      }
       const r = await saveChange(
         {
           save: (t, expected) => call(() => api.PUT('/v1/workspaces/{ws}/docs/{doc}', { params: { path: { ws, doc } }, body: { text: t, expected_version: expected, ...(sent ? { note: sent } : {}) } })),
@@ -290,6 +324,7 @@ export function SectionEditor({ ws, doc, version, sections, target, refs, onClos
         uploader={pics}
         testId="doc-edit-text"
       />
+      <RedactedUnder told={redacted} />
       <div className={de.save}>
         <TextField id={`${id}-note`} label="What changed" className={de.note} value={note} maxLength={500} placeholder={target.kind === 'add' && heading.trim() ? `Added: ${heading.trim()}` : undefined} onChange={(e) => setNote(e.target.value)} />
         {askOpen ? (

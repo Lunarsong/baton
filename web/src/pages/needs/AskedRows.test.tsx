@@ -290,6 +290,15 @@ describe('FYI, a reply on a ticket you filed', () => {
   })
 })
 
+describe('FYI, a reply to an entry of the viewer (BAT-78)', () => {
+  it('says who replied and when, not that the viewer filed the ticket', () => {
+    const replied = { id: 'e1.60', at, source: 'replied', workspace: 'PA', ticket: 'PA-61', object: 'e_r', title: 'Receipts by email', entry_type: 'note', actor: 'lead', read: 'entry.get', what: 'Which refunds?' } as CheckRow
+    const host = mount(<CheckRowView r={replied} now={at} testid="needs-fyi-row" />)
+    expect(host.querySelector('[data-testid="needs-row-meta"]')?.textContent).toBe(`replied to you at ${clock(at)}`)
+    expect(host.querySelector('[data-testid="needs-reply-words"]')?.textContent).toContain('Which refunds?')
+  })
+})
+
 describe('FYI, a mention in a summary (R376)', () => {
   const mention = { id: 'e1.58', at, source: 'mention', workspace: 'PA', ticket: 'PA-61', title: 'Receipts by email', entry_type: 'summary', section: 'notes', actor: 'lead', read: 'summary.get', what: '@pat, the wording is yours.' } as CheckRow
 

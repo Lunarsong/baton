@@ -107,6 +107,7 @@ func makeRow(e *entry, d *details, why *api.CollapseWhy) api.EntryRow {
 	}
 	if d != nil {
 		r.Author = handleOf(d.actor)
+		r.Redacted = (d.redacted || d.fileGone) && !guardRowRedacted.Off()
 	}
 	if why != nil {
 		w := *why

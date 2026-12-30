@@ -1,7 +1,8 @@
 import { AUTOMATIC } from '../ui/picker/types'
 import { describe, expect, it } from 'vitest'
 import type { EntryRow } from '../api/types'
-import { ACTIVITY_CHIPS, answeredBy, answeredQuestions, answerShown, appendBody, checkEntry, chipOf, drawnCollapsed, emptyDraft, filterQuery, groupStream, mayMake, moveCandidates, moveWhoText, NO_FILTERS, questionsAnswered, questionsToMe, runText, timeline, whyText } from './entries'
+import { ACTIVITY_CHIPS, answeredBy, answeredQuestions, appendBody, checkEntry, chipOf, drawnCollapsed, emptyDraft, filterQuery, groupStream, mayMake, moveCandidates, moveWhoText, NO_FILTERS, questionsAnswered, questionsToMe, runText, whyText } from './entries'
+import { lineOf } from './replies'
 import { clock } from './format'
 import { verifiedFix } from './summary'
 
@@ -98,30 +99,33 @@ describe('words', () => {
     expect(whyText({ why: { reason: 'reclassified', actor: 'lead', at: 1 } })).toBe('reclassified by lead: its answer is out of force')
   })
   it('reads all entries by default, 20 a page', () => {
-    expect(filterQuery(NO_FILTERS)).toEqual({ type: undefined, state: 'all', author_kind: undefined, confidence: undefined, cursor: undefined, limit: 20 })
+    expect(filterQuery(NO_FILTERS)).toEqual({ type: undefined, state: 'all', author_kind: undefined, confidence: undefined, cursor: undefined, limit: 20, replies: true })
     expect(filterQuery({ types: ['finding'], state: 'open', author_kind: 'agent', confidence: 'verified' }, 'c1')).toMatchObject({ type: ['finding'], state: 'open', author_kind: 'agent', confidence: 'verified', cursor: 'c1' })
   })
 })
 
-describe('timeline (ui_thread_answers; R121b)', () => {
-  it('is oldest first, each answer an item of its own at its time, which its question leads to', () => {
-    const q = row({ type: 'question', state: 'answered' })
-    const note = row()
-    const a1 = row({ type: 'answer', target: q.id, author: 'lead', author_kind: 'human', why: { reason: 'reply', by: 'x', at: 5 } })
-    const a2 = row({ type: 'answer', target: q.id })
-    q.why = { reason: 'answered', by: a2.id, at: 4 }
-    const orphan = row({ type: 'answer', target: 'e_not_loaded' })
-    // entry.list's order: newest first.
-    const t = timeline([orphan, a2, note, a1, q])
-    expect(t.rows.map((r) => r.id)).toEqual([q.id, a1.id, note.id, a2.id, orphan.id])
-    expect(t.replies.get(q.id)?.map((r) => r.id)).toEqual([a1.id, a2.id])
-    expect(t.replies.has('e_not_loaded')).toBe(false)
-    // "2 answers" leads to the one that closed the question, else the first.
-    expect(answerShown(q, t.replies.get(q.id)!)?.id).toBe(a2.id)
-    expect(answerShown(row({ type: 'question' }), t.replies.get(q.id)!)?.id).toBe(a1.id)
-    // The answered question with an answer in the timeline is drawn whole, not as a line.
-    expect(drawnCollapsed(q, t.replies)).toBe(false)
-    expect(drawnCollapsed(gone(), t.replies)).toBe(true)
+describe('a reply (ui_reply_target)', () => {
+  const reply = { ...emptyDraft('note', '', 'e_f1'), body: 'Reproduced.' }
+  it('sends what it answers, as a note alone, and keeps it for a note again', () => {
+    expect(appendBody(reply)).toEqual({ type: 'note', body: 'Reproduced.', fields: { target: 'e_f1' } })
+    const status = { ...reply, type: 'status' as const }
+    expect(appendBody(status)).toEqual({ type: 'status', body: 'Reproduced.' })
+    expect(appendBody({ ...status, type: 'note' })).toEqual(appendBody(reply))
+  })
+  it('is no note that was an answer: a question’s target stays the answer’s', () => {
+    expect(appendBody({ ...emptyDraft('answer', 'e_q1'), body: 'Yes.', type: 'note' })).toEqual({ type: 'note', body: 'Yes.' })
+    expect(appendBody({ ...reply, type: 'answer', target: 'e_q1' }).fields).toEqual({ target: 'e_q1' })
+  })
+})
+
+describe('drawnCollapsed (ui_thread_answers; R121b)', () => {
+  it('draws an answered question whole while its answer stands under it, and any other collapsed entry as a line', () => {
+    const q = row({ type: 'question', state: 'answered', why: { reason: 'answered', at: 4 } })
+    const under = (type: string) => new Map([[q.id, { total: 1, lines: [lineOf(row({ type, target: q.id }))] }]])
+    expect(drawnCollapsed(q, under('answer'))).toBe(false)
+    expect(drawnCollapsed(q, under('note'))).toBe(true)
+    expect(drawnCollapsed(q, new Map())).toBe(true)
+    expect(drawnCollapsed(gone(), new Map())).toBe(true)
   })
 })
 
@@ -226,5 +230,12 @@ describe('questionsAnswered', () => {
     const of = (viewer: Parameters<typeof questionsAnswered>[2]) => questionsAnswered(note, [unnamed, toOther], viewer).map((q) => q.id)
     expect(of({ handle: 'lead', access: 'member', roles: [] })).toEqual([unnamed.id])
     expect(of({ handle: 'sam', access: 'viewer', roles: [] })).toEqual([])
+  })
+
+  it('offers the viewer’s own note that replies to an entry only the question it replies to (BAT-78)', () => {
+    const [asked, other] = [row({ type: 'question', state: 'open', author: 'impl-2' }), row({ type: 'question', state: 'open', author: 'impl-2' })]
+    const of = (viewer: string) => questionsAnswered(row({ author: 'lead', target: asked.id }), [asked, other], { handle: viewer, access: 'member', roles: [] }).map((q) => q.id)
+    expect(of('lead')).toEqual([asked.id])
+    expect(of('sam')).toEqual([asked.id, other.id])
   })
 })

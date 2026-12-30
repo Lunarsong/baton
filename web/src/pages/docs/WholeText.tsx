@@ -16,6 +16,7 @@ import { api, call } from '../../api/client'
 import { invalidate, useApi } from '../../api/useApi'
 import { Page, useWorkspaceLabel } from '../../components/Page'
 import { ProblemNotice } from '../../components/ProblemNotice'
+import { RedactedUnder } from '../../components/RedactedUnder'
 import { Clock, Comment, Copy, Warning } from '../../icons'
 import type { AttachmentInfo } from '../../lib/attachments'
 import { cx } from '../../lib/cx'
@@ -23,13 +24,14 @@ import { hasMarks, headingStarts, isVersionConflict, mergeWhole, pictureAt, type
 import { changedWords, readWhole, type DocRead, type DocSection } from '../../lib/docs'
 import { useNow } from '../../lib/hooks'
 import { useDraft, useShellAsks } from '../../lib/drafts'
+import { redactedUnder } from '../../lib/redacted'
 import { useUploads } from '../../lib/uploads'
 import { Button } from '../../ui/Button'
 import { ErrorState } from '../../ui/ErrorState'
 import { MarkdownEditor } from '../../ui/MarkdownEditor'
 import { Skeleton } from '../../ui/Skeleton'
 import { TextArea, TextField } from '../../ui/TextField'
-import { Marks } from './SectionEdit'
+import { Marks, redactedSince } from './SectionEdit'
 import de from './SectionEdit.module.css'
 import w from './WholeText.module.css'
 
@@ -101,11 +103,24 @@ function WholeText({ ws, doc, read }: { ws: string; doc?: string; read?: Read })
   const [titleErr, setTitleErr] = useState<string>()
   const [text, setText] = useState(start)
   const [note, setNote] = useState('')
+  // A refused save: the version saved meanwhile, and the text not saved.
+  const [refused, setRefused] = useState<Read>()
+  const [redacted, setRedacted] = useState(false)
+  // A redaction changed the version's own text: an edit not yet begun starts
+  // from it. What the person has changed stays as they wrote it.
+  useEffect(() => {
+    if (refused && read?.head.version === refused.head.version) setRefused(read)
+    if (!read || !base || read.head.version !== base.head.version || textOf(read) === start) return
+    const r = redactedUnder({ text: start }, { text: textOf(read) }, { text })
+    setBase(read)
+    setText(r.draft.text)
+    if (r.told) setRedacted(true)
+    // Only a read that arrives does this, never what is typed.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [read])
   const [asking, setAsking] = useState(false)
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState<unknown>()
-  // A refused save: the version saved meanwhile, and the text not saved.
-  const [refused, setRefused] = useState<Read>()
   const [mine, setMine] = useState<string>()
   const [copied, setCopied] = useState(false)
   const [unchosen, setUnchosen] = useState(false)
@@ -166,6 +181,10 @@ function WholeText({ ws, doc, read }: { ws: string; doc?: string; read?: Read })
         const r = await call(() => api.POST('/v1/workspaces/{ws}/docs', { params: { path: { ws } }, body: { title: title.trim(), text } }))
         invalidate((k) => k.startsWith('doc.'))
         return navigate(`/w/${ws}/docs/${r.doc}`)
+      }
+      if (await redactedSince(ws, doc, base!.head.version, baseOf(base!).parts[0])) {
+        setRedacted(true)
+        return invalidate(`doc.whole:${ws}:${doc}`)
       }
       await call(() => api.PUT('/v1/workspaces/{ws}/docs/{doc}', { params: { path: { ws, doc } }, body: { text, expected_version: base!.head.version, ...(note.trim() ? { note: note.trim() } : {}) } }))
       // Saved: the pictures it cites stay; any it no longer cites are withdrawn.
@@ -332,6 +351,7 @@ function WholeText({ ws, doc, read }: { ws: string; doc?: string; read?: Read })
           autoFocus={!!base}
           testId="doc-whole-text"
         />
+        <RedactedUnder told={redacted} />
         <div className={de.save}>
           {base ? (
             <TextField id="whole-note" label="What changed" className={de.note} value={note} maxLength={500} onChange={(e) => setNote(e.target.value)} />
