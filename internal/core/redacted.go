@@ -94,9 +94,6 @@ type Rewrites struct {
 	// marker.
 	Record func() (bool, error)
 	Texts  []Rewrite
-	// Fix is what to do about it, for a request that takes no
-	// over_redacted; "" asks for the member.
-	Fix string
 }
 
 // CheckRedacted refuses 409 text_redacted a save that writes over a text a
@@ -170,9 +167,6 @@ func (c *Cmd) textRedacted(r Rewrites, fields []string, marker string) *problem.
 		whose = p.Key + "'s text, written by " + p.Proposer + ","
 		fix = fmt.Sprintf("Read %s: if it holds none of the redacted words, approve it again with %s; if it does, deny it and ask %s to propose it anew.",
 			p.Key, member, p.Proposer)
-	}
-	if r.Fix != "" {
-		fix = r.Fix
 	}
 	p := problem.New(problem.CodeTextRedacted, fmt.Sprintf("%s: %s%s %s redacted, and now %s %q. Nothing was saved: %s may still hold the words that were taken out.",
 		r.What, strings.Join(named, ", "), more, was, now, marker, whose), fix)

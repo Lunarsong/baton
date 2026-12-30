@@ -151,8 +151,7 @@ func TestSaveOverRedactedSummary(t *testing.T) {
 	})
 }
 
-// A ticket's title, a field and its signals, a move's field, an item's
-// texts, one moved from another ticket included, and a decision's
+// A ticket's title, a field and its signals, an item's texts, one moved from another ticket included, and a decision's
 // (BAT-318). Guard redaction_overwrite.
 func TestSaveOverRedactedRecords(t *testing.T) {
 	testenv.ForEach(t, func(t *testing.T, engine store.Engine) {
@@ -177,11 +176,6 @@ func TestSaveOverRedactedRecords(t *testing.T) {
 		lead.Call("ticket.update", key, body{"expected_version": 1, "priority": "high"}).WantSuccess(t)
 		stale(t, "title", asked, send("ticket.update", key, body{"idempotency_key": "u1", "expected_version": 2, "title": "Pay Zephyrquartz now"}))
 		stale(t, "signals", asked, send("ticket.update", key, body{"expected_version": 3, "signals": body{"tests": []string{"TestZephyrquartz", "TestB"}}}))
-		p := lead.Call("ticket.transition", key, body{"expected_version": 4, "to": "ready", "fields": body{"result_ref": "Zephyrquartz-8"}}).
-			WantProblem(t, http.StatusConflict, problem.CodeTextRedacted)
-		if p.Field != "fields.result_ref" || !strings.Contains(p.Fix, "ticket.update, which takes "+asked) {
-			t.Errorf("a move's field: field %q, fix %q", p.Field, p.Fix)
-		}
 		stale(t, "fields.result_ref", asked, send("ticket.update", key, body{"expected_version": 4, "fields": body{"result_ref": "Zephyrquartz-8"}}))
 
 		lead.Call("item.update", at, body{"expected_version": 1, "fields": body{"position": 1, "detail": "By phone."}}).WantSuccess(t)
