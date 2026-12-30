@@ -349,6 +349,9 @@ describe('approvalRequest (ui_proposal_body_verbatim)', () => {
       path: '/v1/workspaces/PA/docs/PA-DOC3',
       body: { expected_version: 6, text: '## A\n', proposal: 'PA-P7', idempotency_key: 'k6' },
     })
+    // Approved again by one who was told of a redaction of what it changes; before that it says nothing.
+    const over = (on: boolean) => approvalRequest(proposal({ operation: 'item.update', params: { key: 'PA-7', id: 'i1' }, body: { expected_version: 1 } }), 'k7', undefined, [], on).body
+    expect(over(false)).toEqual({ expected_version: 1, proposal: 'PA-P7', idempotency_key: 'k7' })
     expect(PROPOSAL_ROUTES['item.update']).toMatchObject({ method: 'PATCH', path: '/v1/tickets/{key}/items/{id}' })
     expect(PROPOSAL_ROUTES['ticket.transition']).toMatchObject({ method: 'POST', path: '/v1/tickets/{key}/transition' })
     expect(PROPOSAL_ROUTES['arcs.move']).toMatchObject({ method: 'POST', path: '/v1/workspaces/{ws}/arcs/moves' })
@@ -680,5 +683,12 @@ describe('batchOutcomeText', () => {
   it('never says one was refused when its reply was lost', () => {
     expect(batchOutcomeText([{ name: 'PA-P1', done: true }, { name: 'PA-P2', unknown: true }])).toBe('1 of 2 went. Baton didn’t confirm PA-P2; check it.')
     expect(batchOutcomeText([{ name: 'PA-P1', unknown: true }, { name: 'PA-P2', unknown: true }, { name: 'PA-P3' }])).toBe('0 of 3 went. Not approved or denied: PA-P3. Baton didn’t confirm PA-P1, PA-P2; check them.')
+  })
+})
+
+describe('an approval refused because of a redaction (ui_approve_over_redacted)', () => {
+  it('says so when its approver, told, approves it again', () => {
+    const r = approvalRequest(proposal({ operation: 'item.update', params: { key: 'PA-7', id: 'i1' }, body: { expected_version: 1, fields: { text: 'Call twice' } } }), 'k1', undefined, [], true)
+    expect(r.body).toEqual({ expected_version: 1, fields: { text: 'Call twice' }, proposal: 'PA-P7', idempotency_key: 'k1', over_redacted: true })
   })
 })

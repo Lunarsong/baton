@@ -685,3 +685,4 @@ fail ui_redacted_editor src/lib/redacted.test.ts an editor that is open as its t
 fail ui_over_redacted src/lib/redacted.test.ts a save over a text shown as redacted (ui_over_redacted) > says so once its editor holds the marker, and nothing while it holds the words
 fail ui_redaction_once src/lib/redacted.test.ts a redaction told of twice is read for once (ui_redaction_once) > whichever of the feed and the counts tells first
 fail ui_redaction_few src/lib/redacted.test.ts what is read again goes four at a time (ui_redaction_few)
+fail ui_approve_over_redacted src/lib/approvals.test.ts an approval refused because of a redaction (ui_approve_over_redacted) > says so when its approver, told, approves it again

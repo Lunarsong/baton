@@ -57,6 +57,7 @@ import { MarkdownEditor } from '../../ui/MarkdownEditor'
 import { cx } from '../../lib/cx'
 import { diffCount, docDiff, hasWideTable, type Block } from '../../lib/docDiff'
 import { ApprovalWhy } from '../approve/ApprovalWhy'
+import { saidRedacted, useOnRedaction } from '../../lib/redacted'
 import { DocDiff, type DiffSide } from './DocDiff'
 import s from './DocProposal.module.css'
 import { KeyText } from '../../components/KeyText'
@@ -117,6 +118,8 @@ export function DocProposalPage() {
     // Once per document and proposal.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ws, key, pkey])
+  // A redaction takes words out of the version compared with: read again under what is open.
+  useOnRedaction(() => void load.run())
 
   const title = whole?.head.title ?? key
   const head = {
@@ -124,7 +127,7 @@ export function DocProposalPage() {
     testid: 'doc-proposal-page',
     crumbs: [{ label: wsLabel, to: `/w/${ws}/board` }, { label: 'Docs', to: `/w/${ws}/docs` }, { label: title, to: docHref(ws, key) }, { label: pkey }],
   }
-  if (load.error)
+  if (load.error && !(p && whole && since))
     return (
       <Page {...head} title={p?.what ?? pkey}>
         {p ? <ErrorState error={load.error} what={key} title="The document could not be read, so its changes cannot be shown beside it." onRetry={() => load.run()} /> : <ErrorState error={load.error} what={pkey} title="The proposed edit could not be read." onRetry={() => load.run()} />}
@@ -137,7 +140,7 @@ export function DocProposalPage() {
         <Skeleton what="the proposed edit" kind="rows" rows={6} />
       </Page>
     )
-  return <Review ws={ws} docKey={key} p={p} setP={setP} whole={whole} since={since} draft={draft} setDraft={setDraft} head={head} />
+  return <Review ws={ws} docKey={key} p={p} setP={setP} whole={whole} since={since} draft={draft} setDraft={setDraft} head={head} again={load} />
 }
 
 type DocApproval = components['schemas']['DocApprovalOut']
@@ -180,10 +183,12 @@ interface ReviewProps {
   since: Since
   draft: ProposalDraft
   setDraft: (d: ProposalDraft) => void
+  /** Reads the document and what approving saves again. */
+  again: { run: () => Promise<unknown>; busy: boolean }
   head: { docTitle: string; testid: string; crumbs: { label: string; to?: string }[] }
 }
 
-function Review({ ws, docKey, p, setP, whole, since, draft, setDraft, head }: ReviewProps) {
+function Review({ ws, docKey, p, setP, whole, since, draft, setDraft, head, again }: ReviewProps) {
   const now = useNow(5_000)
   const phone = usePhone()
   const [chosen, setChosen] = useState<EditView | undefined>(() => storedEditView())
@@ -236,6 +241,12 @@ function Review({ ws, docKey, p, setP, whole, since, draft, setDraft, head }: Re
     document.getElementById(reasonId)?.focus()
   }, [deny, reasonId])
   const refused = refusal(send.error, p.key, proposer, editing)
+  // Refused for a redaction: the change is compared with what the document reads now before Approve goes again.
+  const readAgain = again.run
+  useEffect(() => {
+    if (saidRedacted(send.error)) void readAgain()
+  }, [send.error, readAgain])
+  const waits = saidRedacted(send.error) && again.busy
   // Leaving the page with edits asks first (R361); those of a Send that counts go with it.
   useDraft(editing && edit.text !== edit.start && !send.undo.waiting && !send.busy)
   const keepEditing = () => {
@@ -438,7 +449,7 @@ function Review({ ws, docKey, p, setP, whole, since, draft, setDraft, head }: Re
           )}
         </Alert>
       ) : (
-        <ProposalOutcome p={p} now={now} error={send.error} />
+        <ProposalOutcome p={p} now={now} error={send.error} edited={editing} />
       )}
       {acted && !pending && (
         <p className={s.after} data-testid="doc-proposal-after">
@@ -533,12 +544,12 @@ function Review({ ws, docKey, p, setP, whole, since, draft, setDraft, head }: Re
           }
           canSend={
             editing
-              ? !send.problem && !send.busy && !marks && !refused?.stops && edit.text.trim() !== ''
-              : !send.problem && !send.busy && !(draft.choice === 'approve' && (refused?.stops || stops !== undefined || since.closed !== undefined))
+              ? !send.problem && !send.busy && !waits && !marks && !refused?.stops && edit.text.trim() !== ''
+              : !send.problem && !send.busy && !waits && !(draft.choice === 'approve' && (refused?.stops || stops !== undefined || since.closed !== undefined))
           }
           waiting={send.undo.waiting}
           msLeft={send.undo.msLeft}
-          busy={send.busy}
+          busy={send.busy || waits}
           label={deny ? 'Deny' : 'Approve'}
           // Deny is the primary too, as doc-proposal.html draws it.
           tone="primary"
