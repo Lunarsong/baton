@@ -67,6 +67,8 @@ test('a weigh-in’s saved leaning shows with Change, Send waits while the card 
   // Her next visit: B is saved and shown, with Change; Send waits.
   await page.reload()
   await expect(bar).toHaveAttribute('data-saved', 'shown')
+  // The words it starts with are saved: leaving it loses nothing, so nothing asks (BAT-314).
+  await expect.poll(() => page.evaluate(() => window.dispatchEvent(new Event('beforeunload', { cancelable: true })))).toBe(true)
   await expect(bar).toContainText('You lean B. lead sees it with your name; change it until it is answered.')
   await expect(bar.getByTestId('lean-change')).toBeVisible()
   await expect(send).toBeDisabled()

@@ -148,9 +148,10 @@ test('a row opens its item in place: a decision’s card, a question’s summary
   await expect(reply).toBeVisible()
   await expect(reply).toHaveValue(words)
 
-  // The full page is one click away.
+  // The full page is one click away; the reply still typed in the other row is asked for first.
   await start.getByTestId('needs-start-go').click()
   await start.getByTestId('needs-open-item').getByTestId('needs-open-page').click()
+  await page.getByTestId('leave-discard').getByRole('button', { name: 'Discard' }).click()
   await expect(page).toHaveURL(new RegExp(`/d/${w.D}$`))
 })
 
