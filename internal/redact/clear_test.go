@@ -253,6 +253,25 @@ func TestClearAfterAStartWaits(t *testing.T) {
 	})
 }
 
+// A clock set back past the start does not hold up what an earlier run left,
+// for as long as it was set back.
+func TestClearAfterAStartWithTheClockSetBack(t *testing.T) {
+	t.Run(string(store.SQLite), func(t *testing.T) {
+		w := apitest.New(t, store.SQLite)
+		redacts(t, w, "x1", busyTicket(t, w, "Receipts")[0])
+		w.Clock.Advance(5 * time.Second)
+		again := redact.Module()
+		again.Provide(&w.App.Deps)
+		w.Clock.Advance(-time.Hour)
+		if err := again.Jobs(w.App.Deps)[0].Run(context.Background()); err != nil {
+			t.Fatal(err)
+		}
+		if n := one[int](t, w.Store().R, stillOwed); n != 0 {
+			t.Errorf("with the clock set back an hour after the start %d are not cleared, want none", n)
+		}
+	})
+}
+
 // A redaction made while a reader keeps the log of the clear before it is not
 // among those that clear reached: it counts as not cleared, with its text in
 // the files, until the next.
