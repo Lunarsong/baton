@@ -135,7 +135,7 @@ func TestStartWaitsWhileBusy(t *testing.T) {
 			}
 			tries.Add(1)
 			if left.Add(-1) >= 0 {
-				return time.Nanosecond
+				return -1 // over before it starts, however fast the write
 			}
 			return 0
 		}}))
@@ -185,7 +185,7 @@ func TestStopWaitsWhileBusy(t *testing.T) {
 				if n == 999 {
 					cancel()
 				}
-				return time.Nanosecond
+				return -1 // over before it starts, however fast the write
 			}
 			return 0
 		}}))
