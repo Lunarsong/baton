@@ -140,3 +140,28 @@ type WorkspaceGrantConnection struct {
 	Scopes    []string `json:"scopes" doc:"What the agent may do in each workspace it joins over it" example:"[\"read\",\"write\",\"provision\"]"`
 	Grant     string   `json:"grant,omitempty" doc:"The live grant it has, which must end before another is given" example:"wg_01JA6Z3E4M7Q8R2S5T6V7W8X9Y"`
 }
+
+// provision.workspace_create
+
+// ProvisionWorkspaceCreateIn makes a workspace under a grant, as the
+// session of the grant's connection.
+type ProvisionWorkspaceCreateIn struct {
+	Body ProvisionWorkspaceCreateBody
+}
+
+// ProvisionWorkspaceCreateBody names the grant and the workspace. Its admin
+// and what the agent joins it as are the grant's to say.
+type ProvisionWorkspaceCreateBody struct {
+	IdempotencyKey string `json:"idempotency_key" lint:"identifier" maxLength:"128" pattern:"^[A-Za-z0-9._:-]{1,128}$" doc:"Required: only an agent's session calls it" example:"PA:workspace:XA"`
+	Grant          string `json:"grant" lint:"identifier" pattern:"^wg_[0-9A-HJKMNP-TV-Z]{26}$" doc:"The grant used" example:"wg_01JA6Z3E4M7Q8R2S5T6V7W8X9Y"`
+	Key            string `json:"key" lint:"identifier" minLength:"2" maxLength:"10" pattern:"^[A-Z][A-Z0-9]{1,9}$" doc:"2 to 10 capital letters or digits, starting with a letter, and with the grant's prefix if it has one; one that is used, or that could be taken for another workspace's, is refused" example:"XA"`
+	Name           string `json:"name" lint:"text" minLength:"1" maxLength:"80" doc:"As workspace.create's; no other workspace's" example:"Project A2"`
+}
+
+// ProvisionWorkspaceCreateOut acknowledges the workspace.
+type ProvisionWorkspaceCreateOut struct {
+	Workspace WorkspaceRef `json:"workspace"`
+	Left      int          `json:"left" doc:"How many more workspaces the grant makes"`
+	Joined    bool         `json:"joined,omitempty" doc:"The agent joined it: a session started from now on may name it"`
+	EventSeq  int64        `json:"event_seq" doc:"The sequence number of workspace.created on the instance stream"`
+}

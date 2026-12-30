@@ -185,6 +185,7 @@ var mounts = []mount{
 	typed[api.WorkspaceGrantCreateIn, api.WorkspaceGrantCreateOut]{},
 	typed[api.WorkspaceGrantListIn, api.WorkspaceGrantListOut]{},
 	typed[api.WorkspaceGrantEndIn, api.WorkspaceGrantEndOut]{},
+	typed[api.ProvisionWorkspaceCreateIn, api.ProvisionWorkspaceCreateOut]{},
 	typed[api.ProvisionConnectionAddIn, api.ProvisionConnectionAddOut]{},
 	typed[api.ProvisionMemberAddIn, api.ProvisionMemberAddOut]{},
 	// Slice 2c: waits, items, links, the owed lists, needs.get, read

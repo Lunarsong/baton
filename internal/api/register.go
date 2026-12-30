@@ -771,6 +771,12 @@ func specs() []registry.Spec {
 			In: WorkspaceGrantEndIn{}, Out: WorkspaceGrantEndOut{},
 			Events: []string{"workspace_grant.ended"},
 			Errors: []string{problem.CodeNotFound, problem.CodeRequestClosed}},
+		{Name: "provision.workspace_create", Method: post, Path: "/v1/provision/workspaces",
+			Summary: "Make a workspace under a workspace grant, over the connection it names, with the grant's giver as its admin",
+			Creds:   registry.AgentSession, Access: registry.Writer, Scope: registry.Provision, Stream: instance, Key: registry.KeyRequiredForAgents, Status: 201,
+			In: ProvisionWorkspaceCreateIn{}, Out: ProvisionWorkspaceCreateOut{},
+			Events: []string{"workspace.created", "config.changed", "member.added", "connection.updated", "workspace_grant.used"},
+			Errors: []string{problem.CodeGrantExceeded, problem.CodeInvalidReference, problem.CodeRequestClosed}},
 
 		// Waits, items and links (slice 2c plan, section 2; workspace
 		// stream). Each is named under its ticket's key, as an entry is,
