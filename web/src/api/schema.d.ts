@@ -3537,6 +3537,11 @@ export interface components {
             keys: string[] | null;
             /**
              * Format: int64
+             * @description When the person last marked the arc seen, in UTC milliseconds
+             */
+            since_at: number;
+            /**
+             * Format: int64
              * @description The marker: the sequence number the person last marked the arc seen at
              */
             since_seq: number;

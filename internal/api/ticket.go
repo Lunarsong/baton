@@ -166,6 +166,7 @@ type ArcSinceSeen struct {
 	Count    int      `json:"count" doc:"The arc and its direct children whose last change is past the marker: a move, an entry, an edit, a summary update, a parent change, an assignment (a first claim's among them), a question or a wait, never a claim's renewal. A ticket whose last change is the person's own is not counted"`
 	Keys     []string `json:"keys" maxItems:"20" doc:"Their keys, the newest change first: at most 20" example:"[\"PA-8\",\"PA-6\"]"`
 	SinceSeq int64    `json:"since_seq" doc:"The marker: the sequence number the person last marked the arc seen at"`
+	SinceAt  int64    `json:"since_at" doc:"When the person last marked the arc seen, in UTC milliseconds"`
 }
 
 // TicketView is one ticket.

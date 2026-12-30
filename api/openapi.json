@@ -1310,6 +1310,11 @@
               "null"
             ]
           },
+          "since_at": {
+            "description": "When the person last marked the arc seen, in UTC milliseconds",
+            "format": "int64",
+            "type": "integer"
+          },
           "since_seq": {
             "description": "The marker: the sequence number the person last marked the arc seen at",
             "format": "int64",
@@ -1319,7 +1324,8 @@
         "required": [
           "count",
           "keys",
-          "since_seq"
+          "since_seq",
+          "since_at"
         ],
         "type": "object"
       },
