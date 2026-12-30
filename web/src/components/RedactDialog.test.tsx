@@ -66,7 +66,7 @@ afterEach(() => {
   cleanup = []
   ack = undefined
   person.operator = false
-  plan.old_text = { state: 'soon', not_cleared: 0 }
+  Object.assign(plan, { old_text: { state: 'soon', not_cleared: 0 }, earlier: [], earlier_count: 0, occurrences: [], occurrences_count: 0, observers: [] })
 })
 
 function type(el: HTMLInputElement, v: string) {
@@ -257,6 +257,16 @@ describe('RedactDialog, only the earlier values', () => {
     const sent = bodies[bodies.length - 1] as { targets: { id: string; earlier_only?: boolean }[]; events?: number[] }
     expect(sent.targets).toEqual([{ object: 'ticket', id: 'PA-1', field: 'title', earlier_only: true }])
     expect(sent.events).toEqual([4])
+  })
+})
+
+describe('RedactDialog, search and similar tickets', () => {
+  it('names them, and not how the server calls them', async () => {
+    plan.observers = ["search: called in the redaction's command", "similar: called in the redaction's command"] as never
+    const root = createRoot(document.body.appendChild(document.createElement('div')))
+    await act(async () => root.render(<RedactDialog ws="PA" targets={[{ object: 'entry', id: 'e_1', field: 'body' }]} subject="PA-9’s note" onClose={() => {}} />))
+    cleanup.push(() => act(() => root.unmount()))
+    expect(document.querySelector('[data-testid="redact-observers"]')?.textContent).toBe('It leaves search and similar tickets at the same time.')
   })
 })
 

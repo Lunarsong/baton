@@ -52,7 +52,6 @@
 }
 .observers {
   margin: 0 0 12px;
-  padding-left: 20px;
   color: var(--text-muted);
   font-size: var(--text-sm);
 }

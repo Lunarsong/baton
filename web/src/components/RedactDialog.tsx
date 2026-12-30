@@ -294,11 +294,9 @@ export function RedactDialog({ ws, targets: first, subject, about, onClose, onDo
             ))}
           </ul>
           {(plan.observers ?? []).length > 0 && (
-            <ul className={s.observers}>
-              {(plan.observers ?? []).map((o, i) => (
-                <li key={i}>{o}</li>
-              ))}
-            </ul>
+            <p className={s.observers} data-testid="redact-observers">
+              It leaves {(plan.observers ?? []).map((o) => o.split(':')[0].replace(/^similar$/, 'similar tickets')).join(' and ')} at the same time.
+            </p>
           )}
           {(plan.earlier ?? []).length > 0 && (
             <>
