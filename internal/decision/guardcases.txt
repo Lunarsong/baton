@@ -433,3 +433,5 @@ fail sqlite record_own_viewer ./internal/decision TestRecordOwnMayChange
 fail postgres record_own_viewer ./internal/decision TestRecordOwnMayChange
 fail sqlite record_own_entry ./internal/decision TestRecordOwnSaysWhatItIs
 fail postgres record_own_entry ./internal/decision TestRecordOwnSaysWhatItIs
+fail sqlite record_own_viewer ./internal/decision TestRatifyListsNoViewer
+fail postgres record_own_viewer ./internal/decision TestRatifyListsNoViewer

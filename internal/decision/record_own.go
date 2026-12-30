@@ -42,7 +42,7 @@ var (
 	guardOwnMayChange = guard.Declare("record_own_may_change",
 		"a person who may confirm an agent's record, and not change it, is told that they may change it")
 	guardOwnViewer = guard.Declare("record_own_viewer",
-		"a viewer who holds the role that confirms agents' records is shown them to confirm, and is refused")
+		"a viewer who holds the role that ratifies is shown answers and agents' records to ratify, and is refused")
 	guardOwnBrief = guard.Declare("record_own_brief",
 		"a ticket's decisions say that an agent's record is answered, and not that nobody has confirmed it")
 	guardOwnEntry = guard.Declare("record_own_entry",

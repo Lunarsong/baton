@@ -449,3 +449,44 @@ func TestRecordOwnMayChange(t *testing.T) {
 		w.Check(t)
 	})
 }
+
+// TestRatifyListsNoViewer (BAT-185): an answer that waits for its
+// ratification is under the Ratify of those the server lets ratify it, and
+// in their count: a viewer who holds the role is not one. Guard
+// record_own_viewer.
+func TestRatifyListsNoViewer(t *testing.T) {
+	testenv.ForEach(t, func(t *testing.T, engine store.Engine) {
+		w := newWorld(t, engine)
+		dee := w.HumanWithRoles("dee", apitest.Member, []string{"designer"}, "PA")
+		vic := w.HumanWithRoles("vic", apitest.Viewer, []string{"designer"}, "PA")
+		w.setKinds(func(k *workflow.DecisionKind) {
+			if k.Name == "technical" {
+				k.RatifiedBy = "role:designer"
+			}
+		})
+		key := w.raise(w.impl, w.request("technical", "rev-1", nil, body{"requires_ratification": true})).Decision.Key
+		w.answered(w.rev, key, body{"kind": "option", "option": "A"})
+		counts := func(c *apitest.Client) int {
+			var n api.NeedsGetOut
+			c.Call("needs.get", nil, nil).WantStatus(t, http.StatusOK).JSON(t, &n)
+			return n.Counts.Ratify
+		}
+		listed := func(c *apitest.Client) (keys []string) {
+			for _, r := range w.list(c, url.Values{"waiting_on": {"me"}}).Decisions {
+				if r.WaitingFor == "ratify" {
+					keys = append(keys, r.Key)
+				}
+			}
+			return keys
+		}
+		if got := listed(vic); len(got) != 0 || counts(vic) != 0 {
+			t.Errorf("a viewer's Ratify: %v, counted %d", got, counts(vic))
+		}
+		w.answer(vic, key, body{"kind": "ratify"}).WantProblem(t, http.StatusForbidden, problem.CodeAccessRequired)
+		if got := listed(dee); !slices.Equal(got, []string{key}) || counts(dee) != 1 {
+			t.Errorf("a designer's Ratify: %v, counted %d, want %s", got, counts(dee), key)
+		}
+		w.answered(dee, key, body{"kind": "ratify"})
+		w.Check(t)
+	})
+}

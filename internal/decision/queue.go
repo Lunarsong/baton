@@ -67,8 +67,8 @@ func waitingFor(cfg *workflow.Config, d *row, p *party, mems []*member) string {
 	// Ratifications a human gives.
 	if d.Ratification == api.RatificationPending && d.ReclassifiedToID == "" && d.SupersededByID == "" &&
 		(p.role != "" || p.kind == core.KindHuman) && names(d.ratifier(mems)) &&
-		// Of the agents' own records, only those the person can confirm.
-		(!d.own() || p.role != "" || me != nil && me.writes() || guardOwnViewer.Off()) {
+		// Only to a person who can: a viewer who holds the role confirms none.
+		(p.role != "" || me != nil && me.writes() || guardOwnViewer.Off()) {
 		return "ratify"
 	}
 	switch d.State {
