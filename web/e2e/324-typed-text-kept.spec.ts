@@ -4,8 +4,10 @@
 // reload. Nothing is asked of a text sent or as it was at the start, and
 // one ask is up at a time.
 import type { Locator, Page } from '@playwright/test'
+import { want } from './support/api'
+import { commentBox, raise } from './support/decision'
 import { boardReady, card, expect, test } from './support/fixtures'
-import { newTicket } from './support/ticket'
+import { append, key, newTicket } from './support/ticket'
 
 const FROM = '/workspaces'
 
@@ -209,5 +211,224 @@ test('signing out asks first; a session that ends takes the ask away with the pa
   await expect(ask).toBeHidden()
   expect(await prompts(page)).toBe(false)
   await page.locator('input[name="password"], input[type="password"]').first().fill('x')
+  expect(await prompts(page)).toBe(false)
+})
+
+test('words the page put there itself ask nothing: a superseded decision’s, a template’s, two templates’ in a note', async ({ leadPage: page, lead }) => {
+  const t = await newTicket(lead.web, 'Gift card wording')
+  const template = (name: string, heading: string) =>
+    lead.web.call('POST', `/v1/workspaces/PA/templates/${name}`, { target_kind: 'entry', target: 'note', fields: [], sections: [{ heading }], activate: true, idempotency_key: key('tpl') }).then((r) => want(r, 200, 'template.create'))
+  await template('kept-first', 'What was seen')
+  await template('kept-second', 'What to do')
+  const d = await raise(lead.web)
+
+  await test.step('a decision that supersedes another starts with its question and options', async () => {
+    await open(page, `/w/PA/decide/new?supersedes=${d.key}`)
+    const question = page.getByLabel('Question', { exact: true })
+    await expect(question).not.toHaveValue('')
+    expect(await prompts(page), 'as it opened').toBe(false)
+    await question.press('End')
+    await question.pressSequentially(' Asked again.')
+    expect(await prompts(page), 'its question changed').toBe(true)
+    await home(page).click()
+    await shellAsk(page).getByRole('button', { name: 'Discard' }).click()
+    await expect.poll(() => path(page)).toBe('/')
+  })
+
+  await test.step('a ticket template’s headings, also once the template is taken away', async () => {
+    await open(page, '/w/PA/new?template=bug-report')
+    const notes = page.locator('textarea[name="notes"]')
+    await expect(notes).toHaveValue(/## Steps to reproduce/)
+    expect(await prompts(page), 'the headings').toBe(false)
+    await page.locator('select[name="template"]').selectOption('')
+    await expect(notes).toHaveValue(/## Steps to reproduce/)
+    expect(await prompts(page), 'the headings, without the template').toBe(false)
+    await notes.press('End')
+    await notes.pressSequentially(' Open the till.')
+    expect(await prompts(page)).toBe(true)
+  })
+
+  await test.step('two templates in one note', async () => {
+    await page.goto('about:blank')
+    await open(page, `/t/${t}`)
+    await note(page).focus()
+    for (const heading of ['What was seen', 'What to do']) {
+      await page.getByTestId('composer-template').click()
+      await page.getByTestId('composer-template-item').filter({ hasText: heading === 'What was seen' ? /first/i : /second/i }).click()
+      await expect(note(page)).toHaveValue(new RegExp(`## ${heading}`))
+      expect(await prompts(page), heading).toBe(false)
+    }
+    await note(page).press('End')
+    await note(page).pressSequentially('The card was empty.')
+    expect(await prompts(page)).toBe(true)
+  })
+})
+
+test('nothing is asked while a slow server has the text: a note, a document’s section, a new document', async ({ leadPage: page, lead }) => {
+  const t = await newTicket(lead.web, 'Gift card limits')
+  const doc = want(await lead.web.call('POST', '/v1/workspaces/PA/docs', { title: 'Gift cards: the limits', text: '## Limits\n\nTen a day.\n' }), 201, 'doc.create') as { doc: string }
+  let release: () => void = () => {}
+  const slow = async (url: RegExp) => {
+    const held = new Promise<void>((r) => (release = r))
+    await page.route(url, async (route) => {
+      if (route.request().method() === 'GET') return route.continue()
+      await held
+      await route.continue()
+    })
+  }
+  await slow(/\/v1\/tickets\/[^/]+\/entries/)
+  await open(page, `/t/${t}`)
+  await note(page).fill('Ten a day.')
+  await page.getByTestId('composer-inline').getByTestId('composer-add').click()
+  expect(await prompts(page), 'a note being sent').toBe(false)
+  release()
+  await expect(note(page)).toHaveValue('')
+
+  await slow(/\/v1\/workspaces\/PA\/docs/)
+  await open(page, `/w/PA/docs/${doc.doc}`)
+  await page.getByTestId('doc-section-edit').first().click()
+  const text = page.getByRole('textbox', { name: 'Section 1’s text' })
+  await text.fill('Twelve a day.')
+  expect(await prompts(page), 'a section typed').toBe(true)
+  await page.getByTestId('doc-edit-save').click()
+  await expect.poll(() => prompts(page), { message: 'a section being saved' }).toBe(false)
+  release()
+  await expect(text).toHaveCount(0)
+
+  await page.unrouteAll({ behavior: 'wait' })
+  await slow(/\/v1\/workspaces\/PA\/docs$/)
+  await open(page, '/w/PA/docs/new')
+  await page.getByLabel('Title', { exact: true }).fill('Gift cards: the wording')
+  await page.locator('textarea').first().fill('Plain words.')
+  await page.getByLabel('First section', { exact: true }).fill('Words')
+  expect(await prompts(page), 'a document typed').toBe(true)
+  await page.getByTestId('doc-new-create').click()
+  await expect.poll(() => prompts(page), { message: 'a document being made' }).toBe(false)
+  release()
+  await expect.poll(() => path(page)).toMatch(/^\/w\/PA\/docs\/PA-/)
+})
+
+test('an editor’s own ask gives way to the shell’s: one at a time, the text and its focus kept', async ({ leadPage: page, lead }) => {
+  const doc = want(await lead.web.call('POST', '/v1/workspaces/PA/docs', { title: 'Gift cards: one ask', text: '## Limits\n\nTen a day.\n' }), 201, 'doc.create') as { doc: string }
+  const own = page.getByTestId('doc-edit-discard')
+  const cancel = (within: Locator | Page) => within.getByRole('button', { name: 'Cancel', exact: true }).click()
+  const once = async (text: Locator, typed: string) => {
+    await expect(own).toBeVisible()
+    await back(page)
+    await expect(shellAsk(page)).toBeVisible()
+    await expect(own).toHaveCount(0)
+    await shellAsk(page).getByRole('button', { name: 'Keep editing' }).click()
+    await expect(own).toHaveCount(0)
+    await expect(text).toHaveValue(typed)
+    await expect(text).toBeFocused()
+  }
+  await test.step('a section', async () => {
+    await open(page, `/w/PA/docs/${doc.doc}`)
+    await page.getByTestId('doc-section-edit').first().click()
+    const text = page.getByRole('textbox', { name: 'Section 1’s text' })
+    await text.fill('Twelve a day.')
+    await cancel(page.locator('[data-section][data-editing="true"]'))
+    await once(text, 'Twelve a day.')
+  })
+  await test.step('the whole text', async () => {
+    await page.goto('about:blank')
+    await open(page, `/w/PA/docs/${doc.doc}/edit`)
+    const text = page.locator('#whole-text')
+    await text.fill('## Limits\n\nTwelve a day.')
+    await cancel(page)
+    await once(text, '## Limits\n\nTwelve a day.')
+  })
+  await test.step('a new document', async () => {
+    await page.goto('about:blank')
+    await open(page, '/w/PA/docs/new')
+    const title = page.getByLabel('Title', { exact: true })
+    await title.fill('Gift cards: the wording')
+    await cancel(page)
+    await once(title, 'Gift cards: the wording')
+  })
+  await test.step('a card of the settings', async () => {
+    await page.goto('about:blank')
+    await open(page, '/w/PA/admin/config')
+    await page.getByTestId('cfg-edit-labels').click()
+    const labels = page.getByTestId('cfg-card-labels')
+    const box = labels.getByLabel('A new label')
+    await box.fill('kept-first')
+    await labels.getByRole('button', { name: 'Add label' }).click()
+    await box.fill('kept-label')
+    await box.press('Escape')
+    await expect(page.getByTestId('cfg-discard')).toBeVisible()
+    await back(page)
+    await expect(shellAsk(page)).toBeVisible()
+    await expect(page.getByTestId('cfg-discard')).toHaveCount(0)
+    await page.keyboard.press('Escape')
+    await expect(shellAsk(page)).toBeHidden()
+    await expect(box).toHaveValue('kept-label')
+    await expect(box).toBeFocused()
+  })
+})
+
+test('a page changed by a control, not a link, asks too: the Dashboard’s tabs, a document’s Edit the whole text', async ({ leadPage: page, lead }) => {
+  const doc = want(await lead.web.call('POST', '/v1/workspaces/PA/docs', { title: 'Gift cards: by a control', text: '## Limits\n\nTen a day.\n' }), 201, 'doc.create') as { doc: string }
+  const keepThenGo = async (go: () => Promise<void>, to: RegExp, still: Locator, typed: string) => {
+    const at = page.url()
+    await go()
+    await expect(shellAsk(page)).toBeVisible()
+    await shellAsk(page).getByRole('button', { name: 'Keep editing' }).click()
+    expect(page.url()).toBe(at)
+    await expect(still).toHaveValue(typed)
+    await go()
+    await shellAsk(page).getByRole('button', { name: 'Discard' }).click()
+    await expect(page).toHaveURL(to)
+    await expect(shellAsk(page)).toBeHidden()
+    expect(await prompts(page)).toBe(false)
+  }
+  await test.step('a comment half written, then Edit the whole text', async () => {
+    await open(page, `/w/PA/docs/${doc.doc}`)
+    await page.locator('[data-section]').first().getByRole('button', { name: 'Comment' }).click()
+    const box = page.getByTestId('doc-new-comment').getByRole('textbox', { name: 'Comment' })
+    await box.fill('Why ten?')
+    await keepThenGo(
+      async () => {
+        await page.getByTestId('doc-more').click()
+        await page.getByTestId('doc-edit-whole').click()
+      },
+      /\/edit$/,
+      box,
+      'Why ten?',
+    )
+  })
+  await test.step('an answer half written on the Dashboard, then another of its tabs', async () => {
+    await raise(lead.web)
+    await open(page, '/')
+    await page.getByTestId('needs-row-link').first().click()
+    const box = await commentBox(page.getByTestId('needs-open-item').getByTestId('decision-card'))
+    await box.fill('Because it is on the terms page.')
+    await keepThenGo(() => page.getByTestId('dash-tabs').getByRole('tab', { name: /tickets/i }).click(), /\/tickets|view=tickets|\/dashboard/, box, 'Because it is on the terms page.')
+  })
+})
+
+test('the note of one ticket is not held on the next, and a slow sign-out goes on', async ({ leadPage: page, lead }) => {
+  const a = await newTicket(lead.web, 'Gift card colours')
+  const b = await newTicket(lead.web, 'Gift card envelope')
+  await append(lead.web, a, { type: 'note', body: `The envelope is ${b}.` })
+  await open(page, `/t/${a}`)
+  await note(page).fill('Half a note')
+  await page.locator(`main a[href="/t/${b}"]`).first().click()
+  await shellAsk(page).getByRole('button', { name: 'Discard' }).click()
+  await expect.poll(() => path(page)).toBe(`/t/${b}`)
+  await expect(note(page)).toHaveValue('')
+  expect(await prompts(page), 'the next ticket').toBe(false)
+  // Longer than a leave is given (lib/drafts).
+  await page.route(/\/v1\/auth\/logout/, async (route) => {
+    await new Promise((r) => setTimeout(r, 4500))
+    await route.continue()
+  })
+  await note(page).fill('Another half')
+  const wide = (page.viewportSize()?.width ?? 1280) >= 700
+  await page.locator(`[aria-controls="${wide ? 'appbar-account' : 'appbar-nav'}"]`).click()
+  await page.getByRole('button', { name: 'Sign out' }).click()
+  await shellAsk(page).getByRole('button', { name: 'Discard' }).click()
+  await expect.poll(() => path(page), { timeout: 15_000 }).toBe('/login')
+  await expect(shellAsk(page)).toBeHidden()
   expect(await prompts(page)).toBe(false)
 })
