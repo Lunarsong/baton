@@ -8,6 +8,7 @@ import { cx } from '../lib/cx'
 import { guard } from '../lib/guard'
 import { Dialog } from '../ui/Dialog'
 import { useReviewParts, type ReviewDone, type ReviewOpen, type ReviewOutcome } from './ReviewStep'
+import type { AsksDraft } from './StillToDo'
 import s from './ReviewStep.module.css'
 
 export interface ReviewSheetProps {
@@ -18,7 +19,7 @@ export interface ReviewSheetProps {
   inPeek?: boolean
   /** Back to the list closes the sheet: the list is the page under it (the board). */
   backCloses?: boolean
-  onSend: (t: TicketView, target: Target, outcome: ReviewOutcome, reason: string | undefined, told: string[]) => void
+  onSend: (t: TicketView, target: Target, outcome: ReviewOutcome, reason: string | undefined, told: string[], asks?: AsksDraft) => void
   onClose: () => void
 }
 

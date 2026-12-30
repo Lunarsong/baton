@@ -45,6 +45,7 @@ import { WorkspaceTile } from '../ui/WorkspaceTile'
 import { Markdown } from './Markdown'
 import { OutsideLink } from './OutsideLink'
 import { ProblemNotice } from './ProblemNotice'
+import { asksOf, StillToDo, type AsksDraft } from './StillToDo'
 import s from './ReviewStep.module.css'
 
 /** A review step opened on a ticket: which edge it starts on, and the list it came from. */
@@ -55,6 +56,8 @@ export interface ReviewOpen {
   from: ReviewFrom
   /** The list's workspace filter (Decide's, or the board's workspace). */
   ws?: string
+  /** What was ticked and written as still to do, when the step opens again after a dialog over it. */
+  asks?: AsksDraft
 }
 
 /** After the move: what the edge taken did, its label, and whom it is addressed to besides the viewer. */
@@ -63,6 +66,8 @@ export interface ReviewDone {
   to: string
   label?: string
   told?: string[]
+  /** How many things the approval left to do. */
+  toDo?: number
 }
 
 /** What a move sent from the review step is, by its edge: Approve's, or another approving edge's. */
@@ -75,8 +80,8 @@ export interface ReviewContentProps {
   problem?: unknown
   /** Back to the list closes the step, as × does: the list is the page under it (the board). */
   backCloses?: boolean
-  /** Sends the move onto target, with the reason a secondary edge asks for, and whom it is addressed to. */
-  onSend: (t: TicketView, target: Target, outcome: ReviewOutcome, reason: string | undefined, told: string[]) => void
+  /** Sends the move onto target, with the reason a secondary edge asks for, whom it is addressed to, and what the approver still wants. */
+  onSend: (t: TicketView, target: Target, outcome: ReviewOutcome, reason: string | undefined, told: string[], asks?: AsksDraft) => void
   onClose: () => void
 }
 
@@ -104,6 +109,7 @@ export function useReviewParts({ open, busy, done, problem, backCloses, onSend, 
   const reject = open.rejectTo ? moves?.others.find((o) => o.to === open.rejectTo) : undefined
   const [rejecting, setRejecting] = useState<Target | undefined>(undefined)
   const [reason, setReason] = useState('')
+  const [draft, setDraft] = useState<AsksDraft>(open.asks ?? NO_ASKS)
   const order = useOpenOrder(open)
   // Next shows the following ticket in the same step: it starts afresh,
   // with no reason asked (review round 3, B1).
@@ -112,6 +118,7 @@ export function useReviewParts({ open, busy, done, problem, backCloses, onSend, 
     setShown(open.key)
     setRejecting(undefined)
     setReason('')
+    setDraft(NO_ASKS)
   }
   useEffect(() => {
     if (reject) setRejecting(reject)
@@ -175,6 +182,9 @@ export function useReviewParts({ open, busy, done, problem, backCloses, onSend, 
   // The edge a send takes is what it did: Approve's, or another's (S1).
   const outcomeOf = (target: Target): ReviewOutcome => (reviewOutcome(moves, target.to) === 'approved' ? 'approved' : 'rejected')
   const firstHeld = held.waits[0]
+  // Only where the approval leaves the ticket to be closed later does the server say whose the rest is.
+  const toDoOwner = primary && !rejecting ? ticket.data?.to_do_owner : undefined
+  const asks = toDoOwner ? asksOf(draft) : undefined
   const othersWords = others.map((o) => moveWord(o).toLowerCase()).join(' or ')
   const body = (
     <div className={s.body} data-testid="review-step" data-state={t.state}>
@@ -246,6 +256,7 @@ export function useReviewParts({ open, busy, done, problem, backCloses, onSend, 
           <span className={s.hint}>Required: {moveWord(rejecting)} waits for it. It goes with the move, so whoever works on it reads why.</span>
         </label>
       )}
+      {toDoOwner && <StillToDo key={t.key} ticket={t.key} owner={toDoOwner} draft={draft} onChange={setDraft} now={now} />}
       <div className={s.row}>
         <div className={s.sendText}>
           <b>
@@ -276,8 +287,9 @@ export function useReviewParts({ open, busy, done, problem, backCloses, onSend, 
               </Button>
             ))}
             {primary && (
-              <Button variant="primary" busy={busy} aria-haspopup={firstHeld ? 'dialog' : undefined} onClick={() => onSend(t, primary, outcomeOf(primary), undefined, told)} data-testid="review-approve" data-to={primary.to}>
+              <Button variant="primary" busy={busy} aria-haspopup={firstHeld ? 'dialog' : undefined} onClick={() => onSend(t, primary, outcomeOf(primary), undefined, told, asks && draft)} data-testid="review-approve" data-to={primary.to}>
                 {moveWord(primary)}
+                {asks && `, ${asks.length} to do`}
               </Button>
             )}
           </>
@@ -285,8 +297,10 @@ export function useReviewParts({ open, busy, done, problem, backCloses, onSend, 
       </div>
     </div>
   )
-  return { kicker, title, body, footer, dirty: !!rejecting && reason.trim() !== '' }
+  return { kicker, title, body, footer, dirty: rejecting ? reason.trim() !== '' : !busy && !!toDoOwner && draft.text.trim() !== '' }
 }
+
+const NO_ASKS: AsksDraft = { ticked: [], text: '' }
 
 const KIND_WORDS: Record<string, string> = {
   decision: 'Decision',
@@ -580,7 +594,7 @@ function ReviewDoneBody({ open, order, done, stateName, t, onBack }: { open: Rev
 export function doneWords(key: string, done: ReviewDone, stateName: (key: string) => string = (k) => k): string {
   const word = done.label ? wordOf({ label: done.label, to: done.to }) : ''
   const to = stateName(done.to)
-  if (done.outcome === 'approved') return `${!word || /^approve$/i.test(done.label ?? '') ? 'Approved' : word} · ${key} moved to ${to}.`
+  if (done.outcome === 'approved') return `${!word || /^approve$/i.test(done.label ?? '') ? 'Approved' : word} · ${key} moved to ${to}${done.toDo ? `, with ${done.toDo} to do` : ''}.`
   if (done.outcome === 'rejected') {
     if (/^reject$/i.test(done.label ?? '')) return `Rejected · ${key} moved back to ${to}, with your reason.`
     return `${word || `Moved to ${to}`} · ${key} moved to ${to}, with your reason.`
