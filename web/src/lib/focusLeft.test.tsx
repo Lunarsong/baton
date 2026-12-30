@@ -83,8 +83,7 @@ describe.each(kinds)('%s and focus that leaves it', (_, menu) => {
   })
 })
 
-// A picker holds the focus in its search box as it opens.
-describe.each(kinds.slice(0, 2))('%s and Escape', (_, menu) => {
+describe.each(kinds)('%s and Escape', (_, menu) => {
   it('closes on Escape once a press in it put focus on a box around it, or nowhere, and gives its button the focus', () => {
     for (const nowhere of [false, true]) {
       const m = mount(menu)
