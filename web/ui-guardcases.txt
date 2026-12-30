@@ -193,6 +193,7 @@ fail ui_thread_answers src/lib/entries.test.ts drawnCollapsed (ui_thread_answers
 fail ui_reply_target src/lib/entries.test.ts a reply (ui_reply_target)
 fail ui_reply_lines_new src/lib/replies.test.ts repliesOf (ui_reply_lines_new)
 fail ui_reply_lines_say src/lib/replies.test.ts a line (ui_reply_lines_say)
+fail ui_reply_lines_again src/lib/replies.test.ts a line whose entry is read again (ui_reply_lines_again)
 fail ui_cut_at_word src/lib/replies.test.ts a cut line (ui_cut_at_word)
 
 # R209 item 1: the composer starts as an answer only to an open question

@@ -419,7 +419,7 @@ export function Stream(p: StreamProps) {
   /** "n earlier replies": every reply to an entry, read alone. */
   async function readEarlier(id: string) {
     const r = await allPages((after?: string) => call(() => api.GET('/v1/tickets/{key}/entries', { params: { path: { key: p.ticket }, query: { replies_to: id, state: 'all', limit: 200, cursor: after } } })), 'entries')
-    setKnown((k) => learn(k, { as_of_seq: r.as_of_seq, replies: [{ entry: id, total: r.total, lines: (r.entries ?? []).map((x) => k.lines.get(x.id) ?? lineOf(x, p.members)) }] }))
+    setKnown((k) => learn(k, { as_of_seq: r.as_of_seq, replies: [{ entry: id, total: r.total, lines: (r.entries ?? []).map((x) => (k.lines.get(x.id)?.redacted ? k.lines.get(x.id)! : lineOf(x, p.members))) }] }))
   }
   /** An entry's two ends (BAT-78): what it answers, and the lines of its replies. Each leads to the whole entry there. */
   const ends = (r: EntryRow) => {

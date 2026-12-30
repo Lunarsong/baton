@@ -52,6 +52,16 @@ describe('a line (ui_reply_lines_say)', () => {
   })
 })
 
+describe('a line whose entry is read again (ui_reply_lines_again)', () => {
+  const read = learn(NO_REPLIES, { as_of_seq: 9, replies: [{ entry: 'f', total: 2, lines: [line('a', 5, { author: 'impl-1-whole' }), line('b', 6, { redacted: true, excerpt: undefined })] }] })
+  it('says what the entry says now, and stays redacted when it was', () => {
+    const marker = 'redacted by lead, 3 Dec: a token'
+    const again = learn(read, { as_of_seq: 12, entries: [row('a', 5, { target: 'f', excerpt: marker }), row('b', 6, { target: 'f', excerpt: marker })] })
+    expect(repliesOf([], again).get('f')!.lines).toMatchObject([{ id: 'a', author: 'impl-1-whole', excerpt: marker }, { id: 'b', redacted: true, excerpt: undefined }])
+    expect(repliesOf([], again).get('f')!.total).toBe(2)
+  })
+})
+
 describe('renewed', () => {
   it('keeps the older rows that the newest page still joins on to, and none past a gap', () => {
     const old = [row('c', 3), row('b', 2), row('a', 1)]

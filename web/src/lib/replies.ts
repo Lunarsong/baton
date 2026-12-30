@@ -11,6 +11,7 @@ import { guard } from './guard'
 import { plainText } from './markdown'
 
 const countsNew = guard('ui_reply_lines_new', 'a reply loaded since its entry was read is neither counted nor shown under it')
+const readsAgain = guard('ui_reply_lines_again', "a reply's line keeps the words it had before its entry was read again, redacted since")
 const saysGone = guard('ui_reply_lines_say', "a withdrawn, redacted, corrected or superseded reply's line looks like any other")
 
 /** How many replies stand under an entry before "n earlier replies". */
@@ -32,11 +33,14 @@ export interface KnownReplies {
 export const NO_REPLIES: KnownReplies = { of: new Map(), under: new Map(), lines: new Map() }
 
 /** What a read adds: a page of the list, or an entry's replies read alone. */
-export function learn(k: KnownReplies, page: Pick<EntryList, 'as_of_seq' | 'answering'> & { replies?: EntryReplies[] | null }): KnownReplies {
-  if (!page.replies?.length && !page.answering?.length) return k
+export function learn(k: KnownReplies, page: Pick<EntryList, 'as_of_seq' | 'answering'> & { replies?: EntryReplies[] | null; entries?: readonly EntryRow[] | null }): KnownReplies {
+  // An entry read again says what its line does: a redacted one keeps none of its words there.
+  const again = readsAgain.off() ? [] : (page.entries ?? []).filter((r) => k.lines.has(r.id) && !k.lines.get(r.id)!.redacted)
+  if (!page.replies?.length && !page.answering?.length && !again.length) return k
   const of = new Map(k.of)
   const under = new Map(k.under)
   const lines = new Map(k.lines)
+  for (const r of again) lines.set(r.id, { ...lineOf(r), author: lines.get(r.id)!.author })
   for (const r of page.replies ?? []) {
     if ((of.get(r.entry)?.at ?? -1) <= page.as_of_seq) of.set(r.entry, { total: r.total, at: page.as_of_seq })
     under.set(r.entry, new Set([...(under.get(r.entry) ?? []), ...(r.lines ?? []).map((l) => l.id)]))
