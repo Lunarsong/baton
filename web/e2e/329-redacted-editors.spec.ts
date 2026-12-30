@@ -137,3 +137,71 @@ test('a redaction elsewhere disturbs nobody who is typing, and an entry unfolded
   await page.waitForTimeout(1_000)
   expect(await Promise.all(open.map(at))).toEqual(was)
 })
+
+const REFUSED = { status: 500, contentType: 'application/problem+json', body: '{"type":"urn:baton:problem:internal","title":"Internal","status":500,"code":"internal","detail":"No.","fix":"","retryable":true}' }
+
+test('a document’s read again after a redaction is refused: what is typed in a section and in the whole text stays, and is saved', async ({ leadPage: page, lead }) => {
+  test.setTimeout(60_000)
+  const doc = want(await lead.web.call('POST', '/v1/workspaces/PA/docs', { title: 'Refunds: the limits', text: '# Refunds\n\nOnce.\n\n### Limits\n\nTen a day.\n' }), 201, 'doc').doc as string
+  const e = await append(lead.web, await newTicket(lead.web, 'The October export leaves out refunds'), { type: 'note', body: 'Marblewren.' })
+  await page.goto(`/w/PA/docs/${doc}`)
+  await page.getByTestId('doc-section-edit').nth(1).click()
+  const section = page.locator('textarea').first()
+  await section.fill('Twenty a day.')
+  const whole = await page.context().newPage()
+  await whole.goto(`/w/PA/docs/${doc}/edit`)
+  const box = whole.locator('#whole-text')
+  await box.press('ControlOrMeta+End')
+  await whole.keyboard.type('And ten a night.')
+  const of = `**/v1/workspaces/PA/docs/${doc}*`
+  for (const p of [page, whole]) await p.route(of, (r) => (r.request().method() === 'GET' ? r.fulfill(REFUSED) : r.continue()))
+  const refused = Promise.all([page, whole].map((p) => p.waitForResponse((r) => r.status() === 500, { timeout: 25_000 })))
+  await redact(lead.web, [{ object: 'entry', id: e, field: 'body' }])
+  await refused
+  await page.waitForTimeout(500)
+  await expect(section).toHaveValue('Twenty a day.')
+  await expect(box).toHaveValue(/And ten a night\./)
+  for (const p of [page, whole]) await p.unroute(of)
+  await page.getByTestId('doc-edit-save').click()
+  await expect(page.getByTestId('doc-edit-save')).toHaveCount(0)
+  expect(want(await lead.web.call('GET', `/v1/workspaces/PA/docs/${doc}`), 200, 'doc').version).toBe(2)
+})
+
+test('a section of a redacted document keeps its heading’s level as it is saved, and untouched makes no version', async ({ leadPage: page, lead, baton }) => {
+  const doc = want(await lead.web.call('POST', '/v1/workspaces/PA/docs', { title: 'Refunds: the rules', text: '# Refunds\n\nTealwren is the account.\n\n### Limits\n\nTen a day.\n' }), 201, 'doc').doc as string
+  await redact(lead.web, [{ object: 'document_version', id: await writeDb(baton, "SELECT id FROM document_version WHERE text LIKE '%Tealwren%'"), field: 'text' }])
+  const head = async () => want(await lead.web.call('GET', `/v1/workspaces/PA/docs/${doc}`), 200, 'doc') as { version: number; outline: { heading: string; level: number }[] }
+  const edit = page.getByTestId('doc-section-edit').nth(1)
+  const save = page.getByTestId('doc-edit-save')
+  await page.goto(`/w/PA/docs/${doc}`)
+  await edit.click()
+  await save.click()
+  await expect(save).toHaveCount(0)
+  expect((await head()).version, 'untouched').toBe(1)
+  await edit.click()
+  await page.locator('textarea').first().fill('Twenty a day.')
+  await save.click()
+  await expect(save).toHaveCount(0)
+  const now = await head()
+  expect([now.version, ...now.outline.map((o) => `${o.level} ${o.heading}`)]).toEqual([2, '1 Refunds', '3 Limits'])
+})
+
+test('a ticket’s entries, refused as they are read again after a redaction, are read again though older ones were asked for meanwhile', async ({ leadPage: page, lead }) => {
+  test.setTimeout(60_000)
+  const t = await newTicket(lead.web, 'The October export leaves out refunds')
+  let last = ''
+  for (let i = 0; i < 60; i++) last = await append(lead.web, t, { type: 'note', body: i === 59 ? 'Marblewren pays.' : `Refund ${i}.` })
+  await openTicket(page, t)
+  const words = page.getByText('Marblewren pays.')
+  await expect(words.first()).toBeVisible()
+  let refuse = true
+  await page.route(`**/v1/tickets/${t}/entries?*`, (r) => (refuse && !r.request().url().includes('cursor=') && r.request().method() === 'GET' ? r.fulfill(REFUSED) : r.continue()))
+  const no = page.waitForResponse((r) => r.status() === 500 && r.url().includes('/entries?'))
+  await redact(lead.web, [{ object: 'entry', id: last, field: 'body' }])
+  await no
+  const older = page.waitForResponse((r) => r.url().includes('cursor=') && r.status() === 200)
+  await page.getByTestId('load-older').click()
+  await older
+  refuse = false
+  await expect(words).toHaveCount(0, { timeout: 8_000 })
+})
