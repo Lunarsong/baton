@@ -15103,6 +15103,8 @@ export interface components {
             admin: string;
             /** @description Makes a retry take effect once */
             idempotency_key?: string;
+            /** @description Only in an agent's proposal: approving it also lets that agent into the workspace, as an agent member with these roles, over the connection it proposes from */
+            join?: components["schemas"]["WorkspaceJoin"];
             /**
              * @description 2 to 10 capital letters or digits, starting with a letter; unique, and the prefix of its ticket keys
              * @example PA
@@ -15128,6 +15130,8 @@ export interface components {
             workspace: components["schemas"]["WorkspaceRef"];
         };
         WorkspaceFacts: {
+            /** @description The connection its proposer would join over holds other scopes than join.scopes by now, was revoked or has expired, so approving fails: deny it */
+            join_changed?: boolean;
             /** @description A workspace has this key, so approving fails: deny it, naming another key */
             key_in_use: boolean;
             /** @description A workspace it could be taken for; absent when there is none, or when its key is used */
@@ -15135,6 +15139,24 @@ export interface components {
         };
         WorkspaceGetOut: {
             workspace: components["schemas"]["WorkspaceView"];
+        };
+        WorkspaceJoin: {
+            /**
+             * @description The agent's role labels there; not admin, nor one the new workspace gives more to: owner or coordinator
+             * @example [
+             *       "implementer"
+             *     ]
+             */
+            roles: string[] | null;
+            /**
+             * @description What the agent may do there: what that connection holds. Leave it out of a proposal, and proposal.create fills it in; once the connection holds anything else, the proposal can't be approved
+             * @example [
+             *       "read",
+             *       "write",
+             *       "propose"
+             *     ]
+             */
+            scopes?: ("read" | "write" | "claim" | "decide" | "propose" | "provision" | "attach" | "arcs_propose" | "arcs" | "arcs_approve")[] | null;
         };
         WorkspaceLike: {
             /** @example P8 */

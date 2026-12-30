@@ -212,6 +212,11 @@ func (hook) Consume(c *core.Cmd, spec *registry.Spec, key string, bodyHash []byt
 	} else if p != nil {
 		return nil, c.Refuse(p)
 	}
+	if p, err := notAsShown(c, r); err != nil {
+		return nil, err
+	} else if p != nil {
+		return nil, p
+	}
 	// The path names the target (an item, a connection), so an approval
 	// sent to another one is refused naming each parameter that differs.
 	if names := differing(r.Params, c.ApprovalParams()); len(names) > 0 && !guardProposalMismatch.Off() {
@@ -291,7 +296,7 @@ func (hook) Consume(c *core.Cmd, spec *registry.Spec, key string, bodyHash []byt
 	if err := oneRow(res, err, key); err != nil {
 		return nil, err
 	}
-	return &core.ProposalRef{Key: key, Proposer: proposer, ProposedBy: r.ProposedBy, WS: ws, Edited: edited}, nil
+	return &core.ProposalRef{Key: key, Proposer: proposer, ProposedBy: r.ProposedBy, Connection: r.ProposedConnection, WS: ws, Edited: edited}, nil
 }
 
 // editedSave reports whether bodyHash is a doc.save approval of r sent

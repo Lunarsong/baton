@@ -2,7 +2,9 @@ package workspace
 
 import (
 	"baton/internal/lint"
+	"errors"
 	"fmt"
+	"slices"
 	"strings"
 
 	"baton/internal/api"
@@ -68,6 +70,13 @@ func createHandler() core.Write[api.WorkspaceCreateIn, createTarget, api.Workspa
 				p.Field = "admin"
 				v.Add(p)
 			}
+			if b.Join != nil && c.Proposal() == nil && !guardJoinProposed.Off() {
+				p := problem.Validation("join", "Only approving an agent's proposal lets that agent in as the workspace is made.")
+				p.Fix = "Leave join out, and add the agent once the workspace is made, with connection.add_workspace."
+				v.Add(p)
+			} else if p := joinRoles(b); p != nil {
+				v.Add(p)
+			}
 		},
 		Apply: func(c *core.Cmd, in *api.WorkspaceCreateIn, t *createTarget) (*api.WorkspaceCreateOut, error) {
 			var admin *core.Actor
@@ -77,6 +86,17 @@ func createHandler() core.Write[api.WorkspaceCreateIn, createTarget, api.Workspa
 			seq, err := Maker{}.Make(c, c.Actor, in.Body.Key, in.Body.Name, admin)
 			if err != nil {
 				return nil, err
+			}
+			// After the workspace is made, so that workspace.created stays the
+			// approval's own event and Make has locked the workspace.
+			if p := c.Proposal(); in.Body.Join != nil && p != nil {
+				j := core.Joiner()
+				if j == nil {
+					return nil, errors.New("workspace.create: no workspace joiner is registered")
+				}
+				if err := j.Join(c, in.Body.Key, p.ProposedBy, p.Connection, in.Body.Join.Roles); err != nil {
+					return nil, err
+				}
 			}
 			return &api.WorkspaceCreateOut{Workspace: api.WorkspaceRef{Key: in.Body.Key, Version: 1}, EventSeq: seq}, nil
 		},
@@ -152,7 +172,37 @@ func checkProposed(c *core.Cmd, in any) ([]*problem.Problem, error) {
 		p.Field = "admin"
 		out = append(out, p)
 	}
+	if p := joinRoles(b); p != nil {
+		out = append(out, p)
+	}
 	return out, nil
+}
+
+var (
+	guardJoinProposed = guard.Declare("workspace_join_proposed",
+		"workspace.create takes join from a person who approves no proposal, and makes the workspace with no one let in")
+	guardJoinRoles = guard.Declare("workspace_join_roles",
+		"an agent joins the workspace it proposed as its owner or a coordinator")
+)
+
+// joinRoles refuses a join under a role that is more than a label in the
+// workspace being made, which starts on Basic: owner and those
+// workflow.PowerRoles names, and admin, which would read as the access the
+// agent does not get. Letter case is no way round it, since the approver
+// reads the word.
+func joinRoles(b *api.WorkspaceCreateBody) *problem.Problem {
+	if b.Join == nil || guardJoinRoles.Off() {
+		return nil
+	}
+	kept := append(workflow.Basic().PowerRoles(), OwnerRole, AccessAdmin)
+	for _, r := range b.Join.Roles {
+		if slices.ContainsFunc(kept, func(k string) bool { return strings.EqualFold(k, r) }) {
+			p := problem.Validation("join.roles", fmt.Sprintf("An agent doesn't join the workspace it proposes as %s: only a person gives it that role, once the workspace is made.", r))
+			p.Fix = "Name an ordinary role, such as implementer."
+			return p
+		}
+	}
+	return nil
 }
 
 // Make makes a workspace with the Basic config in c, recorded as by, and

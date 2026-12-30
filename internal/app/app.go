@@ -313,10 +313,12 @@ func workflowHooks() deps.Module {
 // workspaceMaker is the module whose Provide registers workspace's maker
 // with core: setup.complete makes the first workspace with it, in setup's
 // own command (R364), and identity may not import workspace, so app wires
-// it.
+// it. The other way, workspace.create lets the agent that proposed the
+// workspace in through identity's joiner (BAT-4).
 func workspaceMaker() deps.Module {
 	return deps.Module{Name: "workspace-maker", Provide: func(*deps.Deps) {
 		core.UseWorkspaceMaker(workspace.Maker{})
+		core.UseWorkspaceJoiner(identity.Joiner{})
 	}}
 }
 
@@ -435,6 +437,10 @@ func New(ctx context.Context, cfg config.Config, opts Options) (*App, error) {
 	if core.Workspaces() == nil && !guardWorkspaceMaker.Off() {
 		return fail(errors.New("no workspace maker is registered (the workspace-maker module's Provide registers it), so setup.complete " +
 			"could not make the first workspace; the server will not start without it"))
+	}
+	if core.Joiner() == nil && !guardWorkspaceJoiner.Off() {
+		return fail(errors.New("no workspace joiner is registered (the workspace-maker module's Provide registers it), so approving a " +
+			"proposed workspace could not let its proposer in as its card says; the server will not start without it"))
 	}
 	if missing := claimHooksMissing(); len(missing) > 0 && !guardClaimHooks.Off() {
 		return fail(fmt.Errorf("no claim hooks are registered for %s (the claim-hooks module's Provide registers them), so a write "+
@@ -667,6 +673,11 @@ var guardWorkflowHooks = guard.Declare("workflow_hooks",
 // and the server never starts without one.
 var guardWorkspaceMaker = guard.Declare("workspace_maker",
 	"app.New starts with no workspace maker registered, so setup.complete cannot make the first workspace")
+
+// guardWorkspaceJoiner is the same for a proposed workspace whose proposer
+// joins it (BAT-4).
+var guardWorkspaceJoiner = guard.Declare("workspace_joiner",
+	"app.New starts with no workspace joiner registered, so an approval that lets a workspace's proposer in cannot")
 
 // guardClaimHooks is the same fail-closed start for slice 3 (slice 3 plan,
 // section 4): the claim package's lease, claim ender, holder audience,

@@ -51,7 +51,8 @@ type Unproposable interface {
 }
 
 // ProposalRef is the proposal an approval consumed: its key, its
-// proposer's handle and actor id, and the workspace it lives in. Every
+// proposer's handle and actor id, the connection it was proposed over, and
+// the workspace it lives in. Every
 // event the approval records names the key and the actor id, as
 // proposal and proposed_by (Cmd.Emit; ruling R82g). Edited is a person's
 // approval with their own edits, which the hook let past the body check
@@ -62,6 +63,7 @@ type Unproposable interface {
 type ProposalRef struct {
 	Key, Proposer string
 	ProposedBy    string
+	Connection    string
 	WS            int64
 	Edited        bool
 	Outcome       any

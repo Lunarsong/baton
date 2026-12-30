@@ -316,3 +316,13 @@ pass sqlite workspace_proposals_lock ./internal/proposal TestWorkspaceProposalsA
 fail postgres workspace_proposals_lock ./internal/proposal TestWorkspaceProposalsAtOnce
 fail sqlite workspace_facts ./internal/proposal TestWorkspaceProposalRefused
 fail postgres workspace_facts ./internal/proposal TestWorkspaceProposalRefused
+
+# BAT-4, BAT-D133: a proposed workspace lets its proposer in with what its
+# card said, or not at all; never as its owner or a coordinator; and only
+# through a proposal.
+fail sqlite workspace_join_pinned ./internal/proposal TestWorkspaceJoinChanged
+fail postgres workspace_join_pinned ./internal/proposal TestWorkspaceJoinChanged
+fail sqlite workspace_join_roles ./internal/proposal TestWorkspaceJoinRoles
+fail postgres workspace_join_roles ./internal/proposal TestWorkspaceJoinRoles
+fail sqlite workspace_join_proposed ./internal/proposal TestWorkspaceJoinDirect
+fail postgres workspace_join_proposed ./internal/proposal TestWorkspaceJoinDirect
