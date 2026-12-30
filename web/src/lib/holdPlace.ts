@@ -63,3 +63,21 @@ export function rememberPlace(items: Iterable<Element>): () => void {
     if (moved) read!.scroller.scrollBy({ top: moved, behavior: 'instant' })
   }
 }
+
+/**
+ * Where the element of box that has the focus stands, when it is in view:
+ * the function given back scrolls it there again, once box has gained
+ * lines above it. Somebody writes there, or is about to.
+ */
+export function rememberFocus(box: Element | null): () => void {
+  const e = document.activeElement
+  if (!e || !box?.contains(e)) return () => {}
+  const scroller = scrollerOf(e)
+  const top = scroller === document.scrollingElement ? 0 : scroller.getBoundingClientRect().top
+  const was = e.getBoundingClientRect()
+  if (was.bottom <= top || was.top >= top + scroller.clientHeight) return () => {}
+  return () => {
+    const moved = e.isConnected ? e.getBoundingClientRect().top - was.top : 0
+    if (moved) scroller.scrollBy({ top: moved, behavior: 'instant' })
+  }
+}

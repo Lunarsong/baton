@@ -10,6 +10,7 @@
 import { useEffect, useId, useRef, useState, type FocusEvent, type KeyboardEvent } from 'react'
 import { Check, ChevronDown } from '../../icons'
 import { cx } from '../../lib/cx'
+import { escapes, focusLeft } from '../../lib/focusLeft'
 import { SearchField } from '../SearchField'
 import { describedBy, Notes } from '../TextField'
 import { filterGroups, matches } from './search'
@@ -92,14 +93,25 @@ export function GroupedPicker({ label, groups, multi, value, onChange, automatic
     // Only when the active row moves: a pick's re-render leaves the list where it was scrolled.
   }, [open, activeValue])
 
-  // A press outside the field and its panel closes it, leaving focus where the press put it.
+  // A press outside the field and its panel closes it, leaving focus where the press put it. A press on the panel's
+  // own blank part or its list's bar puts focus on a box around it: Escape is the picker's from there too.
   useEffect(() => {
     if (!open) return
     const down = (e: PointerEvent) => {
       if (!root.current?.contains(e.target as Node)) close(false)
     }
+    const key = (e: globalThis.KeyboardEvent) => {
+      if (e.key !== 'Escape' || root.current?.contains(document.activeElement) || !escapes(root.current)) return
+      e.preventDefault()
+      e.stopPropagation()
+      close()
+    }
     document.addEventListener('pointerdown', down, true)
-    return () => document.removeEventListener('pointerdown', down, true)
+    document.addEventListener('keydown', key, true)
+    return () => {
+      document.removeEventListener('pointerdown', down, true)
+      document.removeEventListener('keydown', key, true)
+    }
   })
 
   function pick(v: PickerValue) {
@@ -149,7 +161,7 @@ export function GroupedPicker({ label, groups, multi, value, onChange, automatic
 
   // Focus leaving the field and its panel closes the panel, so it never covers where focus went.
   function onBlur(e: FocusEvent<HTMLDivElement>) {
-    if (open && e.relatedTarget && !root.current?.contains(e.relatedTarget as Node)) close(false)
+    if (open && focusLeft(root.current, e.relatedTarget)) close(false)
   }
 
   const row = (o: PickerOption, kind?: 'auto' | 'extra') => {

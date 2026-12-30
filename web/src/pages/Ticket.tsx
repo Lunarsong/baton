@@ -152,12 +152,15 @@ function Ticket({ ticketKey: key }: { ticketKey: string }) {
   // press of the same link goes to it again. It waits for the
   // read of the answers that wait on the viewer, which the stream draws
   // whole rather than as a line (R277), so it lands on what stays drawn.
+  // Entries that come while somebody writes take neither the page's place
+  // nor their keys: the link is then left.
   const { hash, key: navKey, state: navState } = useLocation()
   const wentTo = useRef('')
   useEffect(() => {
     const m = /^#entry-(.+)$/.exec(hash)
     if (!m || rows.length === 0 || !askedSettled || wentTo.current === navKey) return
     wentTo.current = navKey
+    if (document.activeElement instanceof HTMLTextAreaElement) return
     document.getElementById('entries')?.scrollIntoView({ block: 'start' })
     stream.current?.goTo(decodeURIComponent(m[1]), true)
   }, [hash, navKey, rows, askedSettled])

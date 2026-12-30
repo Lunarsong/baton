@@ -93,6 +93,47 @@ export function redactedUnder<T extends object>(was: T, now: T, draft: T): { dra
   return { draft: out, told }
 }
 
+/** Gives f each text of a value with the member it is in, a list's texts with the list's. */
+function eachText(v: unknown, f: (text: string, at: string) => void, at = ''): void {
+  if (typeof v === 'string') f(v, at)
+  else if (typeof v === 'object' && v !== null) for (const [k, x] of Object.entries(v)) eachText(x, f, Array.isArray(v) ? at : k)
+}
+
+/**
+ * redactedUnder for a draft of lists, whose rows the person moves, adds and
+ * takes out: each text they left as it was read takes the text as redacted,
+ * wherever its row is by now. told says that a redacted text is no longer
+ * there as it was, while the draft holds one of their own.
+ */
+export function redactedWithin<T>(was: T, now: T, draft: T): { draft: T; told: boolean } {
+  const read: [text: string, at: string][] = []
+  const mark = new Map<string, string>()
+  const name = (text: string, at: string) => `${at} ${text}`
+  eachText(was, (text, at) => void read.push([text, at]))
+  let i = 0
+  eachText(now, (text) => {
+    const [old, at] = read[i++] ?? [text, '']
+    if (old !== text) mark.set(name(old, at), text)
+  })
+  if (mark.size === 0 || under.off()) return { draft, told: false }
+  const known = new Set(read.map(([text, at]) => name(text, at)))
+  const left = new Set(mark.keys())
+  let typed = false
+  const swap = (v: unknown, at = ''): unknown => {
+    if (typeof v === 'string') {
+      const n = name(v, at)
+      left.delete(n)
+      typed ||= v.trim() !== '' && !known.has(n)
+      return mark.get(n) ?? v
+    }
+    if (typeof v !== 'object' || v === null) return v
+    if (Array.isArray(v)) return v.map((x) => swap(x, at))
+    return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, swap(x, k)]))
+  }
+  const out = swap(draft) as T
+  return { draft: out, told: typed && left.size > 0 }
+}
+
 /** Whether a value is a redaction's marker, or has a text that is one, as the server tests it (core.IsRedactionMarker). */
 export function marked(v: unknown): boolean {
   if (typeof v === 'string') return v.startsWith('redacted by ') && new TextEncoder().encode(v).length <= 120

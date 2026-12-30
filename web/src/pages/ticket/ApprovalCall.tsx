@@ -17,6 +17,7 @@ import { useMembers } from '../../api/queries'
 import type { CurrentApproval, MemberView, WaitBrief } from '../../api/types'
 import type { PickerGroup } from '../../ui/picker/types'
 import { ProblemNotice } from '../../components/ProblemNotice'
+import { RedactedUnder } from '../../components/RedactedUnder'
 import { leanBarText, leaningSummary, leanSame, namesViewer, partyWord, shareChoices, weighInCount, weighInShare } from '../../lib/share'
 import { SharePanel } from '../decide/SharePanel'
 import { TextArea } from '../../ui/TextField'
@@ -27,6 +28,7 @@ import { heldDraft, keeps, sendHeld, tookDraft, type Hold } from '../../lib/held
 import { sendingText } from '../../lib/decisions'
 import { UndoHeld, useUndoSend } from '../decide/SendBar'
 import { backTo } from '../decide/useCard'
+import { marked, redactedUnder } from '../../lib/redacted'
 import { moveWord, waitedLine } from '../../lib/review'
 import { useIdemKey } from '../../lib/useSubmit'
 import type { Target } from '../../api/types'
@@ -244,8 +246,22 @@ function ApprovalLean({ ticketKey, by, mine, onDone, hold }: { ticketKey: string
       if (h !== pressed.current) onDone()
     }, refused: (h) => setError(h.error) }, !hold)
   const mineKey = mine ? `${mine.lean} ${mine.line ?? ''}` : ''
+  const read = useRef(mine)
+  const [redacted, setRedacted] = useState(false)
   useEffect(() => {
-    if (!mine || changing) return
+    const was = sent ?? read.current
+    read.current = mine
+    if (!mine) return
+    if (changing) {
+      // Its line was redacted while it is being changed: what nobody typed over lets go of the words.
+      if (!was || !marked(mine.line) || mine.line === was.line) return
+      const r = redactedUnder({ line: was.line ?? '' }, { line: mine.line ?? '' }, { line })
+      setSent(undefined)
+      setLine(r.draft.line)
+      if (r.told) setRedacted(true)
+      return
+    }
+    setRedacted(false)
     setSent(undefined)
     setLean(mine.lean)
     setLine(mine.line ?? '')
@@ -316,6 +332,7 @@ function ApprovalLean({ ticketKey, by, mine, onDone, hold }: { ticketKey: string
           ))}
         </div>
         <TextArea label={`Why, in a line (${by} sees it with your name)`} value={line} onChange={(e) => setLine(e.target.value)} rows={2} maxLength={200} disabled={locked || busy || held} data-testid="approval-lean-line" />
+        <RedactedUnder told={redacted && changing} />
         {error !== undefined && <ProblemNotice error={error} />}
         <div className={s.leanSend}>
           <strong data-testid="approval-lean-state" aria-hidden={undo.waiting || undefined}>

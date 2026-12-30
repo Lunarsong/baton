@@ -448,6 +448,18 @@ func otherSession(q *entry, session string) bool {
 		!guardOtherSession.Off()
 }
 
+// ToldSession is, in SQL, whether a session of the agent that asked
+// question q, which names no one, is told that another of its sessions
+// answered it: the one that asked, and once that one has ended or run out
+// every other but the one whose entry is the answer. Its arguments are the
+// session, the time and the session again.
+func ToldSession(q string) string {
+	return strings.ReplaceAll(`q.addressee IS NULL AND q.author_session_id <> '' AND (q.author_session_id = ?
+		OR NOT EXISTS (SELECT 1 FROM session l WHERE l.id = q.author_session_id AND l.ended_at IS NULL AND l.expires_at > ?)
+		AND NOT EXISTS (SELECT 1 FROM entry n WHERE n.workspace_id = q.workspace_id
+			AND n.id = REPLACE(REPLACE(q.resolution, '{"entry":"', ''), '"}', '') AND n.author_session_id = ?))`, "q.", q+".")
+}
+
 // coordinators are the handles of the coordinators x, which names no one,
 // goes to: its event's goes_to.
 func (x *openQuestion) coordinators() []string {

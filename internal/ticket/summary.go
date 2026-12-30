@@ -497,7 +497,7 @@ func checkSummaryVersion(c *core.Cmd, e *api.SummaryEdit, in string, tk *row, ke
 // texts, and its ticket's ticket.created those it was created with.
 func checkSummaryRedacted(c *core.Cmd, over bool, in string, tk *row, key string, s *summary, ch summaryChange) error {
 	n := &ch.next
-	return c.CheckRedacted(core.Rewrites{What: key + "'s summary", In: in, Over: over, Record: c.RedactedEvent(SummaryObjectID(tk.ID), tk.ID),
+	return c.CheckRedacted(core.Rewrites{What: key + "'s summary", In: in, Over: over, Event: EventSummaryUpdated, Record: c.RedactedEvent(SummaryObjectID(tk.ID), tk.ID),
 		Texts: []core.Rewrite{{Field: "goal", Old: s.Goal, New: n.Goal}, {Field: "status", Old: s.Status, New: n.Status},
 			{Field: "status_evidence", Old: evidenceList(s.StatusEvidence), New: evidenceList(n.StatusEvidence)},
 			{Field: "next_step", Old: s.NextStep, New: n.NextStep}, {Field: "notes", Old: s.Notes, New: n.Notes}}})

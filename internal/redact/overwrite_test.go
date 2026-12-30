@@ -284,5 +284,13 @@ func TestApproveOverRedactedItem(t *testing.T) {
 		stale(t, "fields.text", "Read "+prop.Proposal.Key+": if it holds none", func(over bool) *apitest.Response {
 			return lead.Call("item.update", apitest.P{"key": tk.Ticket.Key, "id": it.Item.ID}, with(change, over))
 		})
+		var payload string
+		if err := w.Store().R.QueryRowContext(t.Context(), "SELECT payload FROM event WHERE type = 'item.updated'").Scan(&payload); err != nil {
+			t.Fatal(err)
+		}
+		if !strings.Contains(payload, `"over_redacted":true`) || !strings.Contains(payload, `"proposal":"`+prop.Proposal.Key+`"`) {
+			t.Errorf("the event of the approved change: %s; want it to say over_redacted and to name its proposal", payload)
+		}
+		w.Check(t)
 	})
 }

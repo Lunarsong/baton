@@ -416,5 +416,5 @@ func checkTicketRedacted(c *core.Cmd, over bool, t *target) error {
 	if to, ok := t.set["signals"]; ok {
 		rs = append(rs, core.Rewrite{Field: "signals", Old: t.was["signals"], New: to})
 	}
-	return c.CheckRedacted(core.Rewrites{What: r.key(c.WSKey), Over: over, Record: c.RedactedEvent(r.ID), Texts: rs})
+	return c.CheckRedacted(core.Rewrites{What: r.key(c.WSKey), Over: over, Event: EventUpdated, Record: c.RedactedEvent(r.ID), Texts: rs})
 }

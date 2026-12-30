@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { clearCache, forgetOnClear, useApi } from '../api/useApi'
 import type { FeedEvent } from '../api/types'
 import { tellHearers } from './feed'
-import { overRedacted, redactedUnder, redactionsCounted, useOnRedaction, useRedactions } from './redacted'
+import { overRedacted, redactedUnder, redactedWithin, redactionsCounted, useOnRedaction, useRedactions } from './redacted'
 
 const event = (type: string, seq = 1, object = 'x') => ({ seq, type, workspace: 'PA', at: 1, object }) as unknown as FeedEvent
 
@@ -161,6 +161,21 @@ describe('an editor that is open as its text is redacted (ui_redacted_editor)', 
     expect(redactedUnder(was, now, was)).toEqual({ draft: now, told: false })
     expect(redactedUnder(was, now, { ...was, status: 'Done.' })).toEqual({ draft: { ...now, status: 'Done.' }, told: false })
     expect(redactedUnder(was, now, { ...was, goal: 'The key is Marblewren, once.' })).toEqual({ draft: { ...now, goal: 'The key is Marblewren, once.' }, told: true })
+  })
+})
+
+describe('a draft of lists that is open as its text is redacted (ui_redacted_editor)', () => {
+  const gone = 'redacted by lead, 1 Dec: a token'
+  const was = { rows: [{ name: 'pay', hint: 'Marblewren pays.' }, { name: 'Marblewren pays.', hint: 'Once.' }] }
+  const now = { rows: [{ name: 'pay', hint: gone }, { name: 'Marblewren pays.', hint: 'Once.' }] }
+  it('takes the text as redacted where its row is by now, and in no other member', () => {
+    const draft = { rows: [{ name: 'new', hint: 'Mine.' }, was.rows[1]!, { name: 'pay', hint: 'Marblewren pays.' }] }
+    expect(redactedWithin(was, now, draft)).toEqual({ draft: { rows: [{ name: 'new', hint: 'Mine.' }, was.rows[1], { name: 'pay', hint: gone }] }, told: false })
+  })
+  it('keeps what was typed over it, and says so; a row taken out says nothing', () => {
+    const typed = { rows: [{ name: 'pay', hint: 'Marblewren pays by post.' }, was.rows[1]!] }
+    expect(redactedWithin(was, now, typed)).toEqual({ draft: typed, told: true })
+    expect(redactedWithin(was, now, { rows: [was.rows[1]!] })).toEqual({ draft: { rows: [was.rows[1]] }, told: false })
   })
 })
 
