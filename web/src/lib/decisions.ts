@@ -183,7 +183,10 @@ export function draftProblem(dr: CardDraft, options: { key: string }[], purpose:
       if (parseRefs(dr.evidence).length === 0) return 'Give at least one piece of evidence: a web address or an entry id.'
       break
     case 'override':
-      if (!known(dr.option)) return 'Choose the option that stands instead.'
+      // One recorded without options is answered in words (BAT-185).
+      if (options.length === 0) {
+        if (!visible(dr.text)) return 'Write what you decide instead.'
+      } else if (!known(dr.option)) return 'Choose the option that stands instead.'
       break
     case 'ratify':
       break
@@ -229,7 +232,7 @@ export function answerBody(dr: CardDraft, expectedVersion: number): Omit<Decisio
       b.evidence = parseRefs(dr.evidence)
       break
     case 'override':
-      b.option = dr.option
+      if (dr.option) b.option = dr.option
       if (dr.text !== '') b.text = words(dr.text)
       break
   }
@@ -279,7 +282,7 @@ export function doneText(
       what = `Sent · ${label(dr.option)}, with your changes`
       break
     case 'override':
-      what = `Overridden · now ${label(dr.option)}`
+      what = dr.option ? `Overridden · now ${label(dr.option)}` : 'Changed · your words stand instead'
       break
     case 'final':
       what = `Decided · ${label(dr.option)}`
@@ -342,7 +345,7 @@ export function draftSummary(dr: CardDraft, options: DecisionOption[]): string {
     case 'ratify':
       return 'Ratify the answer.'
     case 'override':
-      return `Override with ${label(dr.option)}.`
+      return dr.option || options.length ? `Override with ${label(dr.option)}.` : 'Change it, in your words.'
   }
 }
 
@@ -538,7 +541,7 @@ export function sendingWhat(dr: CardDraft, options: readonly DecisionOption[]): 
       what = 'Ratify the answer'
       break
     case 'override':
-      what = `Override with ${name(dr.option)}`
+      what = dr.option || options.length ? `Override with ${name(dr.option)}` : 'Your change'
       break
     default:
       what = ''
@@ -721,7 +724,9 @@ const DECIDE_LEAN_WHY = {
  * A tab's line (TAB_WHY), true for what it holds: the Decide tab's says an answer, a lean, or both, as its
  * rows ask; one the viewer asked of someone else (You asked) asks them neither.
  */
-export function tabWhy(tab: DecideTab | 'decided', rows: readonly Pick<DecisionRow, 'waiting_for' | 'asked'>[]): string {
+export function tabWhy(tab: DecideTab | 'decided', rows: readonly Pick<DecisionRow, 'waiting_for' | 'asked'>[], own?: { records: number; ratify: number }): string {
+  // What agents decided without asking needs no sign-off (BAT-185).
+  if (tab === 'ratify' && own?.records) return own.ratify ? `${TAB_WHY.ratify} Under them, what agents decided without asking.` : 'Decisions agents made without asking you. Each stands by itself: confirm it, or change it.'
   if (tab !== 'decide') return TAB_WHY[tab]
   const theirs = rows.filter((r) => !r.asked)
   if (!theirs.some((r) => !asksAnswer(r))) return TAB_WHY.decide

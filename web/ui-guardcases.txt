@@ -684,3 +684,7 @@ fail ui_redaction_heard src/lib/redacted.test.ts a redaction reaches the page (u
 fail ui_redacted_editor src/lib/redacted.test.ts an editor that is open as its text is redacted (ui_redacted_editor) > lets go of what nobody typed over, keeps what was typed, and tells of it only where it began from words taken out
 fail ui_redaction_once src/lib/redacted.test.ts a redaction told of twice is read for once (ui_redaction_once) > whichever of the feed and the counts tells first
 fail ui_redaction_few src/lib/redacted.test.ts what is read again goes four at a time (ui_redaction_few)
+
+# BAT-185: an agent's record whose kind agents may no longer decide waits
+# for a person, and its card says so.
+fail ui_own_waits src/lib/ownRecords.test.ts what agents decided without the viewer (BAT-185) > says what waits for the viewer, its kind closed to agents since, and lists it first (ui_own_waits)
