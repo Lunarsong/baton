@@ -350,12 +350,16 @@ type askedQuestion struct {
 	state, resolution, closedBy string
 	closedAt                    int64
 	labelled                    bool
+	// bySession says another session of the agent that asked answered it.
+	bySession bool
 }
 
 // Asked lists the questions actor p asked here (You asked, D66 B; R241):
 // each open one, and each answered by someone else since since, with its
 // answer, unless the asker wrote on its ticket after the answer, which
-// acts on it as a reply. A row's State is open or answered. An open
+// acts on it as a reply. To the session of an agent that asked (p.Session)
+// another session of the agent is someone else when the question names no
+// one (otherSession), and to no other of its sessions. A row's State is open or answered. An open
 // row's answer is its newest reply by someone else (replyOf, R306),
 // which its asker may mark as the answer. Whether the asker accepted an
 // answer, or set a reply aside, is its question read marker, which
@@ -364,12 +368,12 @@ func Asked(ctx context.Context, q store.Queryer, p api.Party, since int64) ([]ap
 	if p.Kind != "actor" {
 		return nil, nil
 	}
-	list, err := askedIn(ctx, q, p.Workspaces, p.Actor, since)
+	list, err := askedIn(ctx, q, p.Workspaces, p.Actor, p.Session, since)
 	if err != nil {
 		return nil, err
 	}
 	if !guardAskedReply.Off() {
-		if list, err = unreplied(ctx, q, list); err != nil {
+		if list, err = unreplied(ctx, q, list, p.Session); err != nil {
 			return nil, err
 		}
 	}
@@ -397,12 +401,15 @@ func Asked(ctx context.Context, q store.Queryer, p api.Party, since int64) ([]ap
 
 // askedIn reads actor's questions in the workspaces, in openIn's order and
 // in one statement as it does: the open ones, and those someone else
-// answered since since.
-func askedIn(ctx context.Context, q store.Queryer, spaces []int64, actor string, since int64) ([]askedQuestion, error) {
+// answered since since, for session, one of actor's, another session of
+// actor too when session asked. closed_by is the same for both, so its own
+// answer is told by the event of its marking, the only way a session
+// answers what it asked.
+func askedIn(ctx context.Context, q store.Queryer, spaces []int64, actor, session string, since int64) ([]askedQuestion, error) {
 	if len(spaces) == 0 {
 		return nil, nil
 	}
-	args := []any{api.LabelQuestion, actor, api.EntryOpen, api.EntryAnswered, since}
+	args := []any{api.LabelQuestion, actor, api.EntryOpen, api.EntryAnswered, since, session}
 	for _, ws := range spaces {
 		args = append(args, ws)
 	}
@@ -413,12 +420,15 @@ func askedIn(ctx context.Context, q store.Queryer, spaces []int64, actor string,
 		e.created_at, e.created_seq, e.state, COALESCE(e.resolution, ''), COALESCE(e.closed_at, 0),
 		COALESCE((SELECT h.handle FROM actor h WHERE h.id = e.closed_by), ''),
 		CASE WHEN EXISTS (SELECT 1 FROM ticket_label l WHERE l.workspace_id = e.workspace_id AND l.ticket_id = e.ticket_id AND l.label = ?)
-		THEN 1 ELSE 0 END
+		THEN 1 ELSE 0 END,
+		CASE WHEN e.closed_by = e.author_id THEN 1 ELSE 0 END
 		FROM entry e JOIN ticket t ON t.workspace_id = e.workspace_id AND t.id = e.ticket_id
 		JOIN workspace w ON w.id = e.workspace_id
 		LEFT JOIN actor a ON a.id = e.author_id
 		WHERE e.type = '`+api.EntryQuestion+`' AND e.author_id = ?
-		AND (e.state = ? OR e.state = ? AND e.closed_at >= ? AND e.closed_by <> e.author_id)
+		AND (e.state = ? OR e.state = ? AND e.closed_at >= ? AND (e.closed_by <> e.author_id
+			OR e.addressee IS NULL AND e.author_session_id = NULLIF(?, '') AND NOT EXISTS (SELECT 1 FROM event v WHERE v.workspace_id = e.workspace_id AND v.object_id = e.id
+				AND v.type || '' = '`+EventStateSet+`' AND v.at = e.closed_at AND v.actor_session_id = e.author_session_id)))
 		AND +e.workspace_id IN `+store.Marks(len(spaces))+` ORDER BY e.created_seq`, args...)
 	if err != nil {
 		return nil, err
@@ -430,7 +440,7 @@ func askedIn(ctx context.Context, q store.Queryer, spaces []int64, actor string,
 		var key string
 		var n int64
 		if err := rows.Scan(&x.ws, &x.id, &x.ticketID, &key, &n, &x.body, &x.addressee, &x.authorHandle, &x.createdAt, &x.createdSeq,
-			&x.state, &x.resolution, &x.closedAt, &x.closedBy, &x.labelled); err != nil {
+			&x.state, &x.resolution, &x.closedAt, &x.closedBy, &x.labelled, &x.bySession); err != nil {
 			return nil, err
 		}
 		x.author, x.ticketKey = actor, fmt.Sprintf("%s-%d", key, n)
@@ -440,30 +450,46 @@ func askedIn(ctx context.Context, q store.Queryer, spaces []int64, actor string,
 }
 
 // unreplied leaves out of list the answered questions whose asker wrote on
-// their ticket after the answer (R241's Reply). It reads each ticket once,
-// for when its asker last wrote there, by entry_ticket_author, never the
-// ticket's every entry.
-func unreplied(ctx context.Context, q store.Queryer, list []askedQuestion) ([]askedQuestion, error) {
+// their ticket after the answer (R241's Reply): session, when another
+// session of its agent answered. It reads each ticket once, for when its
+// asker last wrote there, by entry_ticket_author, never the ticket's every
+// entry.
+func unreplied(ctx context.Context, q store.Queryer, list []askedQuestion, session string) ([]askedQuestion, error) {
 	var tickets []string
-	asker, wrote := "", map[string]int64{}
+	asker, wrote := "", map[string][2]int64{}
+	siblings := false
 	for _, x := range list {
-		if _, ok := wrote[x.ticketID]; x.state == api.EntryAnswered && !ok {
-			asker, wrote[x.ticketID] = x.author, 0
+		if x.state != api.EntryAnswered {
+			continue
+		}
+		siblings = siblings || x.bySession
+		if _, ok := wrote[x.ticketID]; !ok {
+			asker, wrote[x.ticketID] = x.author, [2]int64{}
 			tickets = append(tickets, x.ticketID)
 		}
 	}
-	err := store.EachIn(ctx, q, `SELECT t.id, COALESCE((SELECT e.created_at FROM entry e
-		WHERE e.workspace_id = t.workspace_id AND e.ticket_id = t.id AND e.author_id = ? AND e.state <> ?
-		ORDER BY e.created_at DESC LIMIT 1), 0) FROM ticket t WHERE t.id IN (?...)`, []any{asker, api.EntryWithdrawn}, tickets, func(rows *sql.Rows) error {
+	// The asker's last, and with an answer by another session its session's
+	// last.
+	const last = `COALESCE((SELECT e.created_at FROM entry e
+		WHERE e.workspace_id = t.workspace_id AND e.ticket_id = t.id AND e.author_id = ? AND e.state <> ?`
+	const newest = ` ORDER BY e.created_at DESC LIMIT 1), 0)`
+	own, args := "0", []any{asker, api.EntryWithdrawn}
+	if siblings {
+		own, args = last+" AND e.author_session_id = ?"+newest, append(args, asker, api.EntryWithdrawn, session)
+	}
+	err := store.EachIn(ctx, q, "SELECT t.id, "+last+newest+", "+own+" FROM ticket t WHERE t.id IN (?...)", args, tickets, func(rows *sql.Rows) error {
 		var id string
-		var at int64
-		if err := rows.Scan(&id, &at); err != nil {
+		var at [2]int64
+		if err := rows.Scan(&id, &at[0], &at[1]); err != nil {
 			return err
 		}
 		wrote[id] = at
 		return nil
 	})
-	return slices.DeleteFunc(list, func(x askedQuestion) bool { return x.state == api.EntryAnswered && wrote[x.ticketID] > x.closedAt }), err
+	return slices.DeleteFunc(list, func(x askedQuestion) bool {
+		at := wrote[x.ticketID]
+		return x.state == api.EntryAnswered && (x.bySession && at[1] > x.closedAt || !x.bySession && at[0] > x.closedAt)
+	}), err
 }
 
 // answersTo gives each answered question of list its row's answer, the one

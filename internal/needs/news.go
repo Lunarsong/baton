@@ -275,21 +275,24 @@ func (n *newsRead) mark(rows []api.OwedRow, checks ...[]api.CheckRow) {
 // ownAudience keeps, of the events addressed to the caller, those on its
 // own things: the audience names too whoever holds or is assigned the
 // ticket. A question's change of state is news when it is the one that
-// left it answered, with an entry already written.
+// left it answered, with an entry already written. An answer by another
+// session of the caller's agent to a question that names no one is news to
+// the session that asked alone.
 const ownAudience = ` AND (e.type IN ('decision.answered', 'decision.defaulted', 'decision.superseded', 'decision.moot', 'decision.withdrawn', 'decision.reclassified', 'ratification.stood')
 		AND EXISTS (SELECT 1 FROM decision d WHERE d.workspace_id = e.workspace_id AND d.id = e.object_id AND d.raised_by = ?)
 	OR e.type IN ('wait.satisfied', 'wait.closed', 'wait.cancelled')
 		AND EXISTS (SELECT 1 FROM wait w WHERE w.workspace_id = e.workspace_id AND w.id = e.object_id AND w.owed_to = ?)
 	OR e.type = 'entry.appended'
 		AND EXISTS (SELECT 1 FROM entry x JOIN entry y ON y.workspace_id = x.workspace_id AND y.id = x.target_entry_id
-			WHERE x.workspace_id = e.workspace_id AND x.id = e.object_id AND x.type = 'answer' AND y.type = 'question' AND y.author_id = ?)
+			WHERE x.workspace_id = e.workspace_id AND x.id = e.object_id AND x.type = 'answer' AND y.type = 'question' AND y.author_id = ?
+				AND (e.actor_id <> y.author_id OR y.author_session_id = ? AND y.addressee IS NULL))
 	OR e.type = 'entry.state_set'
 		AND EXISTS (SELECT 1 FROM entry x WHERE x.workspace_id = e.workspace_id AND x.id = e.object_id AND x.type = 'question' AND x.author_id = ?
-			AND x.state = 'answered' AND x.closed_at = e.at))`
+			AND x.state = 'answered' AND x.closed_at = e.at AND (e.actor_id <> x.author_id OR x.author_session_id = ? AND x.addressee IS NULL)))`
 
 // anyAudience is ownAudience with needs_news_own off.
 const anyAudience = ` AND e.type IN ('decision.answered', 'decision.defaulted', 'decision.superseded', 'decision.moot', 'decision.withdrawn', 'decision.reclassified', 'ratification.stood',
-	'wait.satisfied', 'wait.closed', 'wait.cancelled') AND ? <> '' AND ? <> '' AND ? <> '' AND ? <> ''`
+	'wait.satisfied', 'wait.closed', 'wait.cancelled') AND ? <> '' AND ? <> '' AND ? <> '' AND ? IS NOT NULL AND ? <> '' AND ? IS NOT NULL`
 
 // newsQuery reads a workspace's news: the time and the hash of the event at
 // the cursor;
@@ -299,7 +302,8 @@ const anyAudience = ` AND e.type IN ('decision.answered', 'decision.defaulted', 
 // has no statistics, from walking the workspace's every event after the
 // cursor instead. The losses of its claims, which address no one, are found
 // by event_type; a loss is the claim's own, or for a takeover the one it
-// replaced. The caller's own acts are left out, its releases among them, so
+// replaced. The caller's own acts are left out, but another session's of its
+// agent on an entry (ownAudience), its releases among them, so
 // a release here is a move or a close by someone else that ended the claim;
 // but a lapse and a session's end are news, whichever command found them.
 // A lapse whose ticket has gone back to ready since is told by that: the
@@ -313,7 +317,8 @@ func newsQuery(audience string) string {
 	COALESCE(w.kind, ''), COALESCE(w.target, ''), COALESCE(w.condition, ''), COALESCE(wt.number, 0), COALESCE(wd.number, 0), COALESCE(wa.handle, '')
 	FROM (SELECT 1 AS one) o LEFT JOIN (SELECT m.workspace_id, m.seq, COUNT(*) OVER () AS total FROM (
 		SELECT a.workspace_id, a.seq FROM event_audience a CROSS JOIN event e
-			WHERE e.workspace_id = a.workspace_id AND e.seq = a.seq AND a.workspace_id = ? AND a.party = ? AND a.seq > ? AND a.seq <= ? AND e.actor_id <> ?` + audience + `
+			WHERE e.workspace_id = a.workspace_id AND e.seq = a.seq AND a.workspace_id = ? AND a.party = ? AND a.seq > ? AND a.seq <= ?
+				AND (e.actor_id <> ? OR e.type IN ('entry.appended', 'entry.state_set') AND e.actor_session_id <> COALESCE(NULLIF(?, ''), e.actor_session_id))` + audience + `
 		UNION ALL
 		SELECT e.workspace_id, e.seq FROM event e JOIN claim c ON c.workspace_id = e.workspace_id AND c.id = e.object_id
 			LEFT JOIN claim p ON p.workspace_id = c.workspace_id AND p.id = c.replaces
@@ -342,8 +347,9 @@ func (s *newsSpace) read(ctx context.Context, q store.Queryer, a *core.Actor, li
 	if guardNewsOwn.Off() {
 		audience = anyAudience
 	}
+	session := agentSession(a)
 	rows, err := q.QueryContext(ctx, newsQuery(audience), s.id, s.from.Seq, s.id, s.from.Seq,
-		s.id, core.AudienceActor+a.ID, s.from.Seq, s.head, a.ID, a.ID, a.ID, a.ID, a.ID,
+		s.id, core.AudienceActor+a.ID, s.from.Seq, s.head, a.ID, session, a.ID, a.ID, a.ID, session, a.ID, session,
 		s.id, s.from.Seq, s.head, a.ID, a.ID, s.head, limit)
 	if err != nil {
 		return false, fmt.Errorf("news of %s: %w", s.key, err)

@@ -121,6 +121,10 @@ type Party struct {
 	// agent holds does not wait on it there. Nil when no session is read,
 	// where every role it holds counts.
 	Acting map[int64]string `json:"-"`
+	// Session is, for an agent read as its session, that session: a
+	// question it asked, answered by another session of its agent, is told
+	// to it alone. Empty for a person, and when no session is read.
+	Session string `json:"-"`
 }
 
 // Why a question that names no one goes to whom it does (OwedRow.Why).

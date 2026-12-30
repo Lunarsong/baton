@@ -202,9 +202,18 @@ func containsID(list []int64, id int64) bool {
 	return false
 }
 
+// agentSession is the session agent a is read as, and "" for a person, who
+// is one asker however often they are signed in.
+func agentSession(a *core.Actor) string {
+	if a.Kind != core.KindAgent {
+		return ""
+	}
+	return a.SessionID
+}
+
 // partyOf is the caller as an owed party, over the workspaces given.
 func partyOf(a *core.Actor, spaces []space) api.Party {
-	p := api.Party{Kind: "actor", Actor: a.ID, Handle: a.Handle, Human: a.Kind == core.KindHuman, Acting: entry.ActingRoles(a)}
+	p := api.Party{Kind: "actor", Actor: a.ID, Handle: a.Handle, Human: a.Kind == core.KindHuman, Acting: entry.ActingRoles(a), Session: agentSession(a)}
 	for _, s := range spaces {
 		p.Workspaces = append(p.Workspaces, s.id)
 	}
