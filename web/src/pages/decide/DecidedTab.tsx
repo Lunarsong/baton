@@ -11,6 +11,7 @@ import { getDecision, useDecisionList, type DecisionListQuery } from '../../api/
 import type { DecisionRow, DecisionView } from '../../api/types'
 import { cutText } from '../../lib/decisions'
 import { actorLine, actorShort, ago, dateTime } from '../../lib/format'
+import { useOnRedaction, useRedactions } from '../../lib/redacted'
 import { EmptyState } from '../../ui/EmptyState'
 import { ErrorState } from '../../ui/ErrorState'
 import { Key } from '../../ui/Key'
@@ -119,6 +120,9 @@ function useCards(rows: DecisionRow[]): Record<string, DecisionView | null> {
   )
   // A row read again at a newer version is read again (an override, a ratification).
   const sig = rows.map((r) => `${r.key}@${r.version}`).join(',')
+  // So is every row after a redaction, which leaves its version as it was.
+  const redactions = useRedactions()
+  useOnRedaction(() => asked.current.clear())
   useEffect(() => {
     const todo = rows.filter((r) => asked.current.get(r.key) !== r.version)
     for (const r of todo) asked.current.set(r.key, r.version)
@@ -136,6 +140,6 @@ function useCards(rows: DecisionRow[]): Record<string, DecisionView | null> {
     void Promise.all(Array.from({ length: 4 }, one))
     // sig stands for the rows' keys and versions.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [sig])
+  }, [sig, redactions])
   return got
 }

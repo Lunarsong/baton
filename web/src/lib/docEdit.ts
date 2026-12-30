@@ -12,6 +12,8 @@ import { lineChanges } from './diff'
 export interface Part {
   id: string
   text: string
+  /** A redacted version's section has no heading line: its text under the heading its outline keeps, as a save sends it. */
+  headed?: string
 }
 
 /** A version read whole: its number, who saved it, and its sections in order. */
@@ -101,6 +103,11 @@ export function composeSection(level: number, heading: string, body: string): st
   return text ? `${line}\n${text}\n` : line
 }
 
+/** A section as read, and as a save sends it. */
+export function partOf(o: { id: string; level: number; heading: string }, text: string): Part {
+  return HEADING.test(text) ? { id: o.id, text } : { id: o.id, text, headed: composeSection(o.level, o.heading, text) }
+}
+
 /** A section's text ending in a blank line, so the next heading starts its own block. */
 function spaced(text: string): string {
   const t = text.endsWith('\n') ? text : `${text}\n`
@@ -109,7 +116,7 @@ function spaced(text: string): string {
 
 /** The whole text with the change made: every other section exactly as read. */
 export function applyChange(parts: readonly Part[], c: Change): string {
-  const texts = parts.map((p) => p.text)
+  const texts = parts.map((p) => p.headed ?? p.text)
   if (c.kind === 'edit') {
     const i = parts.findIndex((p) => p.id === c.id)
     if (i < 0) throw new Error(`section ${c.id} is not in the text`)

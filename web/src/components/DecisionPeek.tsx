@@ -8,6 +8,7 @@ import { Link } from 'react-router'
 import { getDecision } from '../api/queries'
 import type { DecisionGet } from '../api/types'
 import { STATE_WORDS } from '../lib/decisions'
+import { useRedactions } from '../lib/redacted'
 import { AnswerQuote } from '../pages/decide/Answer'
 import { Spinner } from '../ui/Spinner'
 import { KeyText } from './KeyText'
@@ -27,6 +28,7 @@ export function DecisionPeek({ peek, onClose }: { peek: Peek; onClose: () => voi
   const [got, setGot] = useState<DecisionGet>()
   const [error, setError] = useState<unknown>()
   const ref = useRef<HTMLDivElement>(null)
+  const redactions = useRedactions()
 
   useEffect(() => {
     let live = true
@@ -37,7 +39,7 @@ export function DecisionPeek({ peek, onClose }: { peek: Peek; onClose: () => voi
     return () => {
       live = false
     }
-  }, [peek.key])
+  }, [peek.key, redactions])
 
   useEffect(() => {
     ref.current?.focus()

@@ -11,6 +11,7 @@ import { guard } from './guard'
 
 const heard = guard('ui_redaction_heard', "a redaction the page's feed brings leaves its words on the page until it is loaded again")
 const counted = guard('ui_redaction_counted', 'a page no feed tells of a redaction goes on showing the words until it is loaded again')
+const under = guard('ui_redacted_editor', 'an editor open as its text is redacted keeps the words where nothing was typed, and does not say that what was typed may hold them')
 
 export const REDACTED = 'redaction.applied'
 
@@ -41,6 +42,23 @@ export function redactionsCounted(n = 0): void {
   const was = known
   known = n
   if (was !== undefined && n > was && !counted.off()) readAgain()
+}
+
+/**
+ * What an open editor makes of a redaction of its text: was, as it was
+ * read, and now, the same version read again. A field the person left alone
+ * takes the text as redacted; theirs stays, and told says that one of
+ * theirs began from words taken out, which they hear before a save.
+ */
+export function redactedUnder<T extends object>(was: T, now: T, draft: T): { draft: T; told: boolean } {
+  const out = { ...draft }
+  let told = false
+  for (const k of Object.keys(now) as (keyof T)[]) {
+    if (now[k] === was[k] || under.off()) continue
+    if (draft[k] === was[k]) out[k] = now[k]
+    else told = true
+  }
+  return { draft: out, told }
 }
 
 /**

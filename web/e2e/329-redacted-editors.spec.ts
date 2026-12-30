@@ -1,0 +1,83 @@
+// An editor that is open while its words are redacted (BAT-78): what the
+// person typed stays, they are told before any of it is saved, and nothing
+// they did not write is saved again.
+import { want, type WebClient } from './support/api'
+import { raise } from './support/decision'
+import { expect, test } from './support/fixtures'
+import { editSummary, key, newTicket, openTicket, writeDb } from './support/ticket'
+
+type Target = { object: string; id: string; field: string }
+
+async function redact(web: WebClient, targets: Target[]): Promise<void> {
+  const plan = want(await web.call('POST', '/v1/workspaces/PA/redactions/plan', { targets }), 200, 'plan')
+  want(await web.call('POST', '/v1/workspaces/PA/redactions', { targets, reason: 'a token', as_of_seq: plan.as_of_seq, idempotency_key: key('r') }), 201, 'apply')
+}
+
+const TOLD = /redacted while you wrote.*may still hold them/
+
+test('a document’s section and its whole text, open as its words are redacted: told before a save, and no other section’s old words are saved', async ({ leadPage: page, lead, baton }) => {
+  const doc = want(await lead.web.call('POST', '/v1/workspaces/PA/docs', { title: 'Refunds: the design', text: '# Refunds\n\nMarblewren is the account.\n\n### Limits\n\nTen a day.\n' }), 201, 'doc').doc as string
+  const now = async () => {
+    const head = want(await lead.web.call('GET', `/v1/workspaces/PA/docs/${doc}`), 200, 'doc')
+    const texts = await Promise.all(head.outline.map((o: { id: string }) => lead.web.call('GET', `/v1/workspaces/PA/docs/${doc}?section=${o.id}`).then((r) => want(r, 200, 'section').text as string)))
+    return { version: head.version as number, text: texts.join('') }
+  }
+  await page.goto(`/w/PA/docs/${doc}`)
+  await page.getByTestId('doc-section-edit').nth(1).click()
+  await page.locator('textarea').first().fill('Twenty a day.')
+  const whole = await page.context().newPage()
+  await whole.goto(`/w/PA/docs/${doc}/edit`)
+  const box = whole.locator('#whole-text')
+  await box.press('ControlOrMeta+End')
+  await whole.keyboard.type('And ten a night.')
+  const typed = await box.inputValue()
+  await redact(lead.web, [{ object: 'document_version', id: await writeDb(baton, "SELECT id FROM document_version WHERE text LIKE '%Marblewren%'"), field: 'text' }])
+
+  // Saved at once, before the page has heard of it.
+  await whole.getByTestId('doc-whole-save').click()
+  await expect(whole.getByTestId('redacted-under')).toContainText(TOLD)
+  await expect(box).toHaveValue(typed)
+  expect((await now()).version, 'nothing was saved').toBe(1)
+
+  await page.getByTestId('doc-edit-save').click()
+  await expect(page.getByTestId('redacted-under')).toContainText(TOLD)
+  await expect(page.locator('textarea').first()).toHaveValue('Twenty a day.')
+  await page.getByTestId('doc-edit-save').click()
+  await expect(page.getByTestId('doc-edit-save')).toHaveCount(0)
+  const saved = await now()
+  expect(saved.version).toBe(2)
+  expect(saved.text).toMatch(/^# Refunds\n\nredacted by lead[^\n]*\n\n### Limits\n\nTwenty a day\.\n$/)
+})
+
+test('a summary and a decision being amended, open as their words are redacted: what is untouched is let go of and never sent back', async ({ leadPage: page, lead }) => {
+  test.setTimeout(60_000)
+  const t = await newTicket(lead.web, 'The October export leaves out refunds')
+  await editSummary(lead.web, t, { goal: 'Marblewren pays once.', next_step: 'Ask Marblewren.' })
+  const d = await raise(lead.web, { question: 'Does Marblewren keep the account?', addressee: 'any_human' })
+  await openTicket(page, t)
+  await page.getByTestId('edit-summary').click()
+  const goal = page.getByTestId('summary-editor').locator('textarea').first()
+  await goal.press('ControlOrMeta+End')
+  await page.keyboard.type(' And never twice.')
+  const amend = await page.context().newPage()
+  await amend.goto(`/d/${d.key}`)
+  await amend.getByTestId('action-amend').click()
+  const dialog = amend.getByRole('dialog')
+  await expect(dialog.getByLabel('Question')).toHaveValue(/Marblewren/)
+  await dialog.getByLabel('Urgency').selectOption('high')
+  await redact(lead.web, [
+    { object: 'summary', id: t, field: 'goal' },
+    { object: 'summary', id: t, field: 'next_step' },
+    { object: 'decision', id: d.key, field: 'question' },
+  ])
+  await expect(page.getByTestId('redacted-under')).toContainText(TOLD)
+  await expect(goal).toHaveValue('Marblewren pays once. And never twice.')
+  await expect(goal).toBeFocused()
+  await expect(page.getByTestId('summary-editor')).not.toContainText('Ask Marblewren')
+
+  await expect(dialog.getByLabel('Question')).toHaveValue(/^redacted by/, { timeout: 18_000 })
+  await amend.getByTestId('amend-send').click()
+  await expect(dialog).toHaveCount(0)
+  const after = want(await lead.web.call('GET', `/v1/decisions/${d.key}`), 200, 'decision').decision
+  expect([after.question.slice(0, 11), after.urgency]).toEqual(['redacted by', 'high'])
+})

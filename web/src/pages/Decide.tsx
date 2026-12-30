@@ -99,6 +99,7 @@ import s from './decide/Decide.module.css'
 import { NextStep } from '../ui/NextStep'
 import { setTitle } from '../lib/title'
 import { decisionsHref } from '../lib/dashboard'
+import { useOnRedaction, useRedactions } from '../lib/redacted'
 import { DashTabs } from './dashboard/DashTabs'
 
 type Tab = 'decide' | 'ratify' | 'approve' | 'decided'
@@ -1047,6 +1048,11 @@ function useWholeQuestions(rows: DecisionRow[]): Record<string, string> {
     .filter((r) => r.truncated)
     .map((r) => r.key)
     .join(',')
+  const redactions = useRedactions()
+  useOnRedaction(() => {
+    asked.current.clear()
+    setGot({})
+  })
   useEffect(() => {
     const keys = sig.split(',').filter((k) => k && !asked.current.has(k))
     for (const k of keys) asked.current.add(k)
@@ -1062,6 +1068,6 @@ function useWholeQuestions(rows: DecisionRow[]): Record<string, string> {
       }
     }
     void Promise.all(Array.from({ length: 3 }, one))
-  }, [sig])
+  }, [sig, redactions])
   return got
 }

@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { clearCache, forgetOnClear, useApi } from '../api/useApi'
 import type { FeedEvent } from '../api/types'
 import { tellHearers } from './feed'
-import { redactionsCounted, useOnRedaction, useRedactions } from './redacted'
+import { redactedUnder, redactionsCounted, useOnRedaction, useRedactions } from './redacted'
 
 const event = (type: string, seq = 1) => ({ seq, type, workspace: 'PA', at: 1, object: 'x' }) as unknown as FeedEvent
 
@@ -81,5 +81,16 @@ describe('a redaction reaches the page (ui_redaction_counted, ui_redaction_heard
     expect([kept.mock.calls.length, typed.mock.calls.length]).toEqual([1, 0])
     clearCache()
     expect([kept.mock.calls.length, typed.mock.calls.length]).toEqual([2, 1])
+  })
+})
+
+describe('an editor that is open as its text is redacted (ui_redacted_editor)', () => {
+  const was = { goal: 'The key is Marblewren.', notes: 'See Marblewren.', status: 'Open.' }
+  const now = { goal: 'redacted by lead', notes: 'redacted by lead', status: 'Open.' }
+
+  it('lets go of what nobody typed over, keeps what was typed, and tells of it only where it began from words taken out', () => {
+    expect(redactedUnder(was, now, was)).toEqual({ draft: now, told: false })
+    expect(redactedUnder(was, now, { ...was, status: 'Done.' })).toEqual({ draft: { ...now, status: 'Done.' }, told: false })
+    expect(redactedUnder(was, now, { ...was, goal: 'The key is Marblewren, once.' })).toEqual({ draft: { ...now, goal: 'The key is Marblewren, once.' }, told: true })
   })
 })

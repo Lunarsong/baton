@@ -54,6 +54,7 @@ import { fixedReason, mergedWay, notDuplicateWords } from '../../lib/findRows'
 import { answeredAsk, AskedActions, readAnswer, replyAsk } from './asked'
 import s from './Needs.module.css'
 import { openKind } from '../../lib/needsOpen'
+import { useOnRedaction } from '../../lib/redacted'
 import { RowOpen, useHoldList, useInPlace } from './inPlace'
 import { OpenDecision } from './OpenDecision'
 import { OpenTicket } from './OpenTicket'
@@ -569,6 +570,7 @@ function AnswerLine({ r }: { r: OwedRow }) {
   const [error, setError] = useState<unknown>()
   const line = useRef<HTMLSpanElement>(null)
   const cut = useOverflow(line, [open, a.text])
+  useOnRedaction(() => setWhole(undefined))
   useEffect(() => {
     if (!open || whole || !r.ticket || !r.object) return
     let live = true
