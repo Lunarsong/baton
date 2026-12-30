@@ -10,8 +10,8 @@ export function wordEnds(text: string): number[] {
   return out
 }
 
-/** The longest start of text that fits, ending at a word and without the comma or stop after it; of a first word that alone does not fit, as many of its letters as do. */
-export function cutToFit(text: string, fits: (end: number) => boolean): string {
+/** The longest start of text that fits, ending at a word and without the comma or stop after it; of a first word that alone does not fit, as many of its letters as do, or none with wordsOnly. */
+export function cutToFit(text: string, fits: (end: number) => boolean, wordsOnly = false): string {
   const most = (ends: readonly number[]) => {
     let lo = 0
     let hi = ends.length
@@ -24,6 +24,6 @@ export function cutToFit(text: string, fits: (end: number) => boolean): string {
   }
   let at = 0
   const letters = () => most([...text].map((c) => (at += c.length)))
-  const end = atWord.off() ? letters() : most(wordEnds(text)) || letters()
+  const end = atWord.off() ? letters() : most(wordEnds(text)) || (wordsOnly ? 0 : letters())
   return text.slice(0, end).replace(/[\s,;:.]+$/, '')
 }

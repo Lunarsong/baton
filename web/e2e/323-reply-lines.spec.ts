@@ -149,6 +149,7 @@ test('five replies: the newest three, the earlier ones in place, and what became
   await expect(line(page, r[3]!)).toContainText('Withdrawn')
   await expect(line(page, r[4]!)).toContainText('Redacted')
   await expect(line(page, r[4]!)).not.toContainText('Reply 5')
+  await expect(line(page, r[2]!).locator('[data-cut-words]'), 'beside “Corrected”, no part of a word').toHaveText(/^(Reply 3.*|Reply)?…$/)
   await line(page, r[2]!).click()
   await expect(item(page, r[2]!)).toBeFocused()
   await expect(item(page, r[2]!).getByTestId('expand')).toHaveAttribute('aria-expanded', 'true')

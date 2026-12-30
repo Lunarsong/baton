@@ -49,7 +49,7 @@ test('the composer starts as an answer to impl-2’s question, and the posted en
   const id = await post(page)
   const posted = entry(page, id)
   await expect(posted.getByTestId('entry-type')).toHaveText('Answer')
-  await expect(posted.getByTestId('entry-answer-to')).toHaveText(/^to impl-2’s question of \d\d:\d\d$/)
+  await expect(posted.getByTestId('entry-replying-to')).toHaveText(/^Answering impl-2: “/)
   // lead's own question to impl-2 is not lead's to answer: the composer is a note again.
   await expect(typeSelect(page)).toHaveValue('note')
   await expect(page.getByTestId('composer-add')).toHaveText('Post')

@@ -72,6 +72,7 @@ describe('a cut line (ui_cut_at_word)', () => {
   })
   it('cuts in a word only where not even the first one fits, and between letters that write no spaces', () => {
     expect(cutToFit(text, (end) => end <= 4)).toBe('Repr')
+    expect(cutToFit(text, (end) => end <= 4, true), 'words only').toBe('')
     expect(cutToFit('𝕏𝕏𝕏𝕏', (end) => end <= 5)).toBe('𝕏𝕏')
     expect(wordEnds('返金の日')).toEqual([1, 2, 3])
   })

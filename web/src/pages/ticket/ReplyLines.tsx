@@ -33,7 +33,7 @@ export function ReplyingTo({ id, answer, to, viewer, onGo }: { id: string; answe
         {to && ': '}
       </span>
       {says && <span className={s.says}>{says}</span>}
-      {words && <CutWords className={s.cut} text={words} cut={to?.truncated} before="“" after="”" />}
+      {words && <CutWords className={s.cut} text={words} cut={to?.truncated} wordsOnly={!!says} before="“" after="”" />}
     </a>
   )
 }
@@ -88,7 +88,7 @@ export function ReplyLines({ replies, writer, now, onEarlier, onGo }: { replies:
                 </span>
                 <span className={s.words}>
                   {says && <span className={s.says}>{says}</span>}
-                  <CutWords className={s.cut} text={lineWords(l, writer)} cut={l.truncated} />
+                  <CutWords className={s.cut} text={lineWords(l, writer)} cut={l.truncated} wordsOnly={!!says} />
                 </span>
                 <time dateTime={new Date(l.created_at).toISOString()}>
                   <span className={s.long}>{dayClock(l.created_at, now)}</span>
