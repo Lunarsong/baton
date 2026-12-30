@@ -26,14 +26,15 @@ describe('an agent that may make workspaces', () => {
     expect(whyOver(g({}), 'lead', NOW)).toBe('')
     expect(over({ state: 'used_up', ended_at: undefined })).toBe('Over: it made all it was allowed')
     expect(over({ state: 'expired', ended_at: undefined, expires_at: NOW - DAY })).toBe('Over since 29 Dec 12:00, its last day')
-    // Its connection ran out before its last day, also once both are past.
-    for (const expires_at of [NOW + DAY, NOW - DAY / 2]) expect(over({ state: 'expired', ended_at: undefined, expires_at, connection_expires_at: NOW - DAY })).toBe('Over since 29 Dec 12:00: its connection on box-k has expired')
     expect(over({ end_reason: 'ended', ended_by: 'lead' })).toBe('You stopped it on 29 Dec')
     expect(over({ end_reason: 'ended', ended_by: 'lead' }, 'pat')).toBe('lead stopped it on 29 Dec')
     expect(over({ end_reason: 'giver', ended_by: 'pat' }, 'pat')).toBe('Over since 29 Dec: lead, who allowed it, no longer runs this server')
     // Nobody wrote this end: the server found it so, and gives no time.
     expect(over({ end_reason: 'agent', ended_at: undefined })).toBe('Over: coord-1 is disabled')
-    expect(over({ end_reason: 'connection_revoked', ended_by: 'pat' })).toBe('Over since 29 Dec: box-k was disconnected by pat')
+    // Its connection revoked whole, or by one workspace's admin for theirs alone: the words are true of both.
+    expect(over({ end_reason: 'connection_revoked', ended_by: 'pat' })).toBe('Over since 29 Dec: pat took away access it had on box-k')
+    expect(over({ end_reason: 'connection_revoked', ended_by: 'lead' })).toBe('Over since 29 Dec: you took away access it had on box-k')
+    expect(over({ end_reason: 'connection_revoked', ended_at: undefined })).toBe('Over: access it had on box-k was taken away')
     expect(over({ end_reason: 'connection_replaced' })).toBe('Over since 29 Dec: coord-1 was set up again on box-k')
   })
 

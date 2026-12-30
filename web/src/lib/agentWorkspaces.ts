@@ -38,9 +38,7 @@ export function whyOver(g: WorkspaceGrantRow, me: string, now: number): string {
     case 'used_up':
       return 'Over: it made all it was allowed'
     case 'expired':
-      return g.connection_expires_at
-        ? `Over since ${dayTime(g.connection_expires_at, now)}: its connection on ${g.host_label} has expired`
-        : `Over since ${dayTime(g.expires_at, now)}, its last day`
+      return `Over since ${dayTime(g.expires_at, now)}, its last day`
     default:
       switch (g.end_reason) {
         case 'giver':
@@ -48,7 +46,8 @@ export function whyOver(g: WorkspaceGrantRow, me: string, now: number): string {
         case 'agent':
           return gone(`${g.agent} is disabled`)
         case 'connection_revoked':
-          return gone(`${g.host_label} was disconnected${by ? ` by ${by === 'You' ? 'you' : by}` : ''}`)
+          // The whole connection, or one workspace's admin took theirs from it.
+          return gone(by ? `${by === 'You' ? 'you' : by} took away access it had on ${g.host_label}` : `access it had on ${g.host_label} was taken away`)
         case 'connection_replaced':
           return gone(`${g.agent} was set up again on ${g.host_label}`)
         default:

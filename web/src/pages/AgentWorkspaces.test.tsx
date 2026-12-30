@@ -89,7 +89,7 @@ describe('letting an agent make workspaces', () => {
     )
   })
 
-  it('says on which day it ends, its year too, and when its connection cuts it short; the list says the same', async () => {
+  it('says on which day it ends, its year too, and when its connection cuts it short, before it is allowed', async () => {
     vi.useFakeTimers({ toFake: ['Date'], now: new Date(2026, 11, 30, 14, 5) })
     try {
       const until = () => document.getElementById(field('Until').getAttribute('aria-describedby')!)!.textContent!.replaceAll('\u00a0', ' ')
@@ -100,13 +100,10 @@ describe('letting an agent make workspaces', () => {
       expect(until()).toBe('6 Jan 2027 14:05')
       await fill(field('Until'), '30')
       expect(until()).toBe('9 Jan 2027 14:05, when its connection expires')
-      post.mockResolvedValueOnce(reply({ agent: 'coord-1', expires_at: Date.now() + 30 * DAY, grant: { id: 'wg_1', version: 1 }, used_count: 0, event_seq: 1 }))
-      grants = [grant({ expires_at: Date.now() + 30 * DAY, connection_expires_at: Date.now() + 10 * DAY })]
+      // Allowed, the server's own date is said, whatever this computer's clock says.
+      post.mockResolvedValueOnce(reply({ agent: 'coord-1', expires_at: Date.now() + 9 * DAY, grant: { id: 'wg_1', version: 1 }, used_count: 0, event_seq: 1 }))
       await press('Allow')
-      const said = document.body.textContent!.replaceAll('\u00a0', ' ')
-      expect(said).toContain('may make 3 workspaces until 9 Jan 2027 14:05.')
-      expect(said).toContain('Until 9 Jan 2027 14:05 (in 10 d), when its connection expires')
-      expect(said).not.toContain('29 Jan')
+      expect(document.body.textContent!.replaceAll('\u00a0', ' ')).toContain('may make 3 workspaces until 8 Jan 2027 14:05.')
     } finally {
       vi.useRealTimers()
     }

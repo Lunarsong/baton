@@ -122,7 +122,6 @@ export function AgentWorkspaces() {
 function Allowed({ g, me, now, onEnd }: { g: WorkspaceGrantRow; me: string; now: number; onEnd: () => void }) {
   const live = g.state === 'live'
   const made = g.made ?? []
-  const end = g.connection_expires_at ?? g.expires_at
   return (
     <li className={cx(g_.card, s.row)} tabIndex={-1} data-testid="agent-allowed" data-id={g.id} data-state={g.state}>
       <div className={cx(g_.head, s.what)}>
@@ -132,7 +131,7 @@ function Allowed({ g, me, now, onEnd }: { g: WorkspaceGrantRow; me: string; now:
             {g.agent} <span className={g_.muted}>on {g.host_label}</span> {mayMake(g)}
           </h3>
           <p className={g_.line}>
-            {live ? `Until ${dayTime(end, now)} (${until(end, now)})${g.connection_expires_at ? ', when its connection expires' : ''}` : whyOver(g, me, now)}
+            {live ? `Until ${dayTime(g.expires_at, now)} (${until(g.expires_at, now)})` : whyOver(g, me, now)}
             {g.key_prefix && ` · keys starting ${g.key_prefix}`}
             {live && !made.length && ' · made none yet'}
             {made.map((m, i) => (
@@ -250,7 +249,7 @@ function LetAgentDialog({ onClose, onDone }: { onClose: () => void; onDone: (id:
     }
     try {
       const out = await idem.send('', send, (b) => call(() => api.POST('/v1/workspace-grants', { body: b })))
-      toast(`${out.agent} may make ${plural(send.max_count, 'workspace')} until ${dayTime(Math.min(out.expires_at, chosen.c.expires_at ?? Infinity), Date.now())}.`, 'success')
+      toast(`${out.agent} may make ${plural(send.max_count, 'workspace')} until ${dayTime(out.expires_at, Date.now())}.`, 'success')
       invalidate(keys.workspaceGrants)
       onDone(out.grant.id)
     } catch (e) {
