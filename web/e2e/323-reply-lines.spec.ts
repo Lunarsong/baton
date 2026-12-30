@@ -190,7 +190,7 @@ test('a line’s words end at a word at every width, and once the font lands @we
   await expect(page.getByTestId('reply-line')).toHaveCount(3)
   const before = await cuts()
   land()
-  await expect.poll(() => page.evaluate(() => document.fonts.status === 'loaded' && [...document.fonts].some((f) => f.status === 'loaded'))).toBe(true)
+  await expect.poll(() => page.evaluate(() => document.fonts.status === 'loaded' && Array.from(document.fonts as unknown as Iterable<FontFace>).some((f) => f.status === 'loaded'))).toBe(true)
   await page.waitForTimeout(200)
   const after = await cuts()
   await page.unrouteAll({ behavior: 'wait' })

@@ -65,6 +65,8 @@ var (
 		"the redaction registers no place of a template version, so a version's docs, checklist items, headings and hints are kept where no redaction reaches")
 	guardRedactTickets = guard.Declare("redact_names_tickets",
 		"redaction.applied names no ticket, so a ticket page that is open goes on showing the words until it is loaded again")
+	guardRedactTicketsFew = guard.Declare("redact_names_few_tickets",
+		"redaction.applied names every ticket whose history held the words, however many, so one event carries them to every page and agent that follows the workspace")
 	guardRedactHeld = guard.Declare("redact_held_values",
 		"the redaction registers no place of a retired template's reason or a removed lint rule's or allow entry's rule, pattern and reason, which no operation changes, so their text is kept where no redaction reaches")
 )
@@ -627,10 +629,16 @@ func redactBlob(c *core.Cmd, w *work, sha string) error {
 	return nil
 }
 
-// ticketsNamed are the ids of the tickets redaction.applied names, sorted:
-// those the events of what it redacted name (an entry's ticket, a
-// decision's tickets, an item's present and former one), and those the
-// ticked events name, whose history shows them.
+// ticketsNamedMax is how many tickets redaction.applied names at most. A
+// page of another ticket learns of the redaction from the counts it reads
+// (needs.get's redactions).
+var ticketsNamedMax = 200
+
+// ticketsNamed are the ids of the tickets redaction.applied names: those
+// the events of what it redacted name (an entry's ticket, a decision's
+// tickets, an item's present and former one), then those the ticked events
+// name, whose history shows them; ticketsNamedMax of them at most, each
+// part sorted.
 func ticketsNamed(c *core.Cmd, w *work) ([]string, error) {
 	if guardRedactTickets.Off() {
 		return nil, nil
@@ -669,10 +677,20 @@ func ticketsNamed(c *core.Cmd, w *work) ([]string, error) {
 	for _, e := range w.events {
 		seqs = append(seqs, e.Seq)
 	}
-	if err := errors.Join(read("object_id", objects), read("seq", seqs)); err != nil {
+	if err := read("object_id", objects); err != nil {
 		return nil, err
 	}
-	return sortedKeys(ids), nil
+	named := sortedKeys(ids)
+	if err := read("seq", seqs); err != nil {
+		return nil, err
+	}
+	for _, id := range named {
+		delete(ids, id)
+	}
+	if named = append(named, sortedKeys(ids)...); len(named) > ticketsNamedMax && !guardRedactTicketsFew.Off() {
+		named = named[:ticketsNamedMax]
+	}
+	return named, nil
 }
 
 // appliedPayload is redaction.applied's payload: the events it redacted,

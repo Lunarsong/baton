@@ -2,12 +2,21 @@ package redact
 
 import (
 	"context"
+	"testing"
 
 	"baton/internal/store"
 )
 
 // Holding is the condition every search for a text puts in its query.
 var Holding = holding
+
+// NameTickets has redaction.applied name n tickets at most, until the test
+// ends.
+func NameTickets(t *testing.T, n int) {
+	was := ticketsNamedMax
+	ticketsNamedMax = n
+	t.Cleanup(func() { ticketsNamedMax = was })
+}
 
 // PlanSearches runs redaction.plan's searches for the targets' words
 // elsewhere, in rows and in event payloads, through q, and returns how

@@ -97,5 +97,7 @@ fail postgres redact_held_values ./internal/redact TestRedactHeldValue
 # ticket's updated_seq, which the audit rebuilds without it.
 fail sqlite redact_names_tickets ./internal/redact TestRedactionNamesItsTickets
 fail postgres redact_names_tickets ./internal/redact TestRedactionNamesItsTickets
+fail sqlite redact_names_few_tickets ./internal/redact TestRedactionNamesFewTickets
+fail postgres redact_names_few_tickets ./internal/redact TestRedactionNamesFewTickets
 fail sqlite event_unaddressed ./internal/redact TestRedactionTellsNoOne
 fail postgres event_unaddressed ./internal/redact TestRedactionTellsNoOne

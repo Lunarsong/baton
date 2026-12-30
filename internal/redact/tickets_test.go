@@ -198,3 +198,87 @@ func TestRedactionTellsNoOne(t *testing.T) {
 		w.Check(t)
 	})
 }
+
+// TestRedactionNamesOtherKinds: a document, a file and a duplicate's note
+// name their own tickets, as an entry does: the document's, the one the file
+// is on, and the duplicate, whose page is where the note shows.
+func TestRedactionNamesOtherKinds(t *testing.T) {
+	testenv.ForEach(t, func(t *testing.T, engine store.Engine) {
+		w := apitest.New(t, engine)
+		lead, pa := w.Lead(), apitest.P{"ws": apitest.PA}
+		create := func(title string) string {
+			var tk api.TicketCreateOut
+			lead.Call("ticket.create", pa, body{"idempotency_key": "k:" + title, "title": title}).WantStatus(t, http.StatusCreated).JSON(t, &tk)
+			return tk.Ticket.Key
+		}
+		filed, duplicate, of := create("Receipts"), create("Twice"), create("Once")
+		var doc api.DocAck
+		lead.Call("doc.create", pa, body{"idempotency_key": "doc", "title": "Refunds", "text": "# Refunds\n\nZephyrquartz is the account.\n"}).WantSuccess(t).JSON(t, &doc)
+		var up api.AttachmentUploadOut
+		lead.Upload(filed, "run.log", []byte("Zephyrquartz\n"), apitest.UploadForm{IdempotencyKey: "u:1", FileType: "text/plain"}).WantStatus(t, http.StatusCreated).JSON(t, &up)
+		var e api.EntryAppendOut
+		lead.Call("entry.append", apitest.P{"key": duplicate}, body{"idempotency_key": "e:1", "type": "note", "body": "Zephyrquartz here."}).WantStatus(t, http.StatusCreated).JSON(t, &e)
+		var tk api.TicketGetOut
+		lead.Call("ticket.get", apitest.P{"key": duplicate}, nil).WantStatus(t, http.StatusOK).JSON(t, &tk)
+		lead.Call("ticket.mark_duplicate", apitest.P{"key": duplicate}, body{"idempotency_key": "m:1", "of": of, "expected_version": tk.Ticket.Version}).WantSuccess(t)
+		var version string
+		if err := w.Store().R.QueryRowContext(context.Background(), "SELECT id FROM document_version WHERE workspace_id = ?", w.WS(apitest.PA)).Scan(&version); err != nil {
+			t.Fatal(err)
+		}
+		for i, x := range []struct {
+			key    string
+			target body
+		}{
+			{doc.Doc, body{"object": "document_version", "id": version, "field": "text"}},
+			{filed, body{"object": "attachment", "id": up.Attachment.ID, "field": "content"}},
+			{duplicate, body{"object": "entry", "id": e.Entry.ID, "field": "body"}},
+		} {
+			at := lastSeq(t, w, apitest.PA)
+			redacts(t, w, fmt.Sprintf("x:%d", i), x.target)
+			for _, k := range []string{doc.Doc, filed, duplicate, of} {
+				if got := ticketEvents(t, lead, k, at); (len(got) > 0) != (k == x.key) {
+					t.Errorf("%v, on %s: %s's events hold %+v", x.target["object"], x.key, k, got)
+				}
+			}
+		}
+		w.Check(t)
+	})
+}
+
+// TestRedactionNamesFewTickets: a redaction names no more tickets than
+// ticketsNamedMax, and those that hold what it redacted before those whose
+// history alone did. Guard redact_names_few_tickets.
+func TestRedactionNamesFewTickets(t *testing.T) {
+	redact.NameTickets(t, 2)
+	testenv.ForEach(t, func(t *testing.T, engine store.Engine) {
+		w := apitest.New(t, engine)
+		lead, pa := w.Lead(), apitest.P{"ws": apitest.PA}
+		var keys []string
+		var targets []any
+		for i := range 4 {
+			var tk api.TicketCreateOut
+			lead.Call("ticket.create", pa, body{"idempotency_key": fmt.Sprintf("t:%d", i), "title": fmt.Sprintf("Mistvale %d", i)}).WantStatus(t, http.StatusCreated).JSON(t, &tk)
+			keys = append(keys, tk.Ticket.Key)
+			if i < 3 {
+				lead.Call("ticket.update", apitest.P{"key": tk.Ticket.Key}, body{"idempotency_key": fmt.Sprintf("r:%d", i), "expected_version": 1, "title": fmt.Sprintf("Export %d", i)}).WantStatus(t, http.StatusOK)
+				targets = append(targets, body{"object": "ticket", "id": tk.Ticket.Key, "field": "title", "earlier_only": true})
+			}
+		}
+		var e api.EntryAppendOut
+		lead.Call("entry.append", apitest.P{"key": keys[3]}, body{"idempotency_key": "e:1", "type": "note", "body": "Mistvale here."}).WantStatus(t, http.StatusCreated).JSON(t, &e)
+		targets = append(targets, body{"object": "entry", "id": e.Entry.ID, "field": "body"})
+		at := lastSeq(t, w, apitest.PA)
+		var plan api.RedactionPlanOut
+		lead.Call("redaction.plan", pa, body{"targets": targets}).WantStatus(t, http.StatusOK).JSON(t, &plan)
+		var seqs []int64
+		for _, x := range plan.Earlier {
+			seqs = append(seqs, x.Seq)
+		}
+		lead.Call("redaction.apply", pa, body{"targets": targets, "events": seqs, "reason": "a name", "as_of_seq": plan.AsOfSeq, "idempotency_key": "x:1"}).WantStatus(t, http.StatusCreated)
+		got := ticketEvents(t, lead, keys[3], at)
+		if len(got) != 1 || len(got[0].Tickets) != 2 {
+			t.Errorf("the note's ticket, %s, of four that held the word: its events hold %+v; want the redaction, naming it and one more", keys[3], got)
+		}
+		w.Check(t)
+	})
+}
