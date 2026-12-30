@@ -35,8 +35,9 @@ import (
 // An agent reads it while a session of its there is live. One with none
 // has the time pick-up gives a question to an agent (pickup.question_s) to
 // come back, when it started a session no more than ticket.RecentSessionMs
-// ago; after that it reads only one it was there for since it was asked. So
-// none waits on an agent that is away, and one that comes back has it again.
+// ago; after that it reads only one it was there for since it was asked,
+// until it has been gone for awayMs. So none waits on an agent that is away,
+// and one that comes back has it again.
 //
 // Never to its asker. unnamed works it out for every reader: the owed
 // lists, needs.get, the board, the digest, the question's event and
@@ -52,6 +53,8 @@ var (
 		"a question that names no one waits on an agent with no session in seven days, so nobody reads it")
 	guardUnnamedUnread = guard.Declare("unnamed_unread",
 		"a question that names no one waits for days on an agent that has not been there since it was asked, so nobody reads it")
+	guardUnnamedAway = guard.Declare("unnamed_away",
+		"a question that names no one waits for a week on an agent that was there once since it was asked and is gone")
 	guardUnnamedOtherRole = guard.Declare("unnamed_other_role",
 		"a question that waits on a coordinator is on no list of its while its session acts in another role")
 	guardUnnamedPerson = guard.Declare("unnamed_person",
@@ -61,6 +64,11 @@ var (
 	guardUnnamedAudience = guard.Declare("unnamed_audience",
 		"a question that names no one wakes no coordinator it waits on")
 )
+
+// awayMs is how long after its last session an agent that was there since a
+// question was asked still has it: a day, so that one asked in the evening
+// is there for a coordinator that comes back in the morning.
+const awayMs = 24 * 60 * 60 * 1000
 
 // recipient is a member a question that names no one goes to.
 type recipient struct {
@@ -185,11 +193,15 @@ type presence struct {
 }
 
 // reads reports whether agent id reads question x: a session of its there
-// is live, or was there since x was asked, or x is not older than the time
-// the agent has to come back.
+// is live, or was there since x was asked and in the last awayMs, or x is
+// not older than the time the agent has to come back.
 func (d *desk) reads(id string, x *openQuestion) bool {
 	p := d.there[id][x.ws]
-	return p != nil && (p.live || p.seen >= x.createdAt || d.now-x.createdAt < d.back[x.ws] || guardUnnamedUnread.Off())
+	if p == nil {
+		return false
+	}
+	was := p.seen >= x.createdAt && (d.now-p.seen < awayMs || guardUnnamedAway.Off())
+	return p.live || was || d.now-x.createdAt < d.back[x.ws] || guardUnnamedUnread.Off()
 }
 
 // readDesk reads the workspaces of list, which agents asked: its

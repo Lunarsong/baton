@@ -45,10 +45,11 @@ func (w *world) sql(q string, args ...any) {
 // TestUnnamedQuestionMovesOn (BAT-310): a question that names no one stays
 // with no agent that does not come back to read it. For pick-up's question
 // time it waits for the agent it mentions, then goes to the coordinators,
-// and from those to a person, unless they were there since it was asked;
-// each that comes back has it again. One that mentions an agent with no
-// session in 7 days does not wait for it at all. Guards: unnamed_reach,
-// unnamed_unread.
+// and from those to a person, unless they were there since it was asked,
+// which keeps it with them until they have been gone for a day; each that
+// comes back has it again. One that mentions an agent with no session in 7
+// days does not wait for it at all. Guards: unnamed_reach, unnamed_unread,
+// unnamed_away.
 func TestUnnamedQuestionMovesOn(t *testing.T) {
 	testenv.ForEach(t, func(t *testing.T, engine store.Engine) {
 		w := newWorld(t, engine)
@@ -93,6 +94,10 @@ func TestUnnamedQuestionMovesOn(t *testing.T) {
 		w.Clock.Advance(30 * time.Minute)
 		want("the one it was there for", q, toCoord)
 		want("the one it was not there for, 30 minutes on", late, toPat)
+		w.Clock.Advance(24*time.Hour - 32*time.Minute)
+		want("the one it was there for, a minute short of a day after", q, toCoord)
+		w.Clock.Advance(time.Minute)
+		want("the same a day after", q, toPat)
 		again := rev.SecondSession(t, "reviewer")
 		back := coord.SecondSession(t, "coordinator")
 		want("the first, with rev-1 back", q, toRev)

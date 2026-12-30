@@ -298,6 +298,8 @@ fail sqlite unnamed_reach ./internal/entry TestUnnamedQuestionMovesOn
 fail postgres unnamed_reach ./internal/entry TestUnnamedQuestionMovesOn
 fail sqlite unnamed_unread ./internal/entry TestUnnamedQuestionMovesOn
 fail postgres unnamed_unread ./internal/entry TestUnnamedQuestionMovesOn
+fail sqlite unnamed_away ./internal/entry TestUnnamedQuestionMovesOn
+fail postgres unnamed_away ./internal/entry TestUnnamedQuestionMovesOn
 fail sqlite unnamed_other_role ./internal/entry TestUnnamedQuestionOtherRole
 fail postgres unnamed_other_role ./internal/entry TestUnnamedQuestionOtherRole
 fail sqlite unnamed_person ./internal/entry TestUnnamedQuestionPersonGone
