@@ -97,6 +97,8 @@ fail sqlite run_again ./internal/claim TestRunAgain
 fail postgres run_again ./internal/claim TestRunAgain
 fail sqlite run_twice ./internal/claim TestRunAgain
 fail postgres run_twice ./internal/claim TestRunAgain
+fail sqlite run_twice ./internal/claim TestRunAgainEdges
+fail postgres run_twice ./internal/claim TestRunAgainEdges
 fail sqlite idle_progress ./internal/claim TestIdleRules
 fail postgres idle_progress ./internal/claim TestIdleRules
 fail sqlite idle_no_change ./internal/claim TestIdleRules
