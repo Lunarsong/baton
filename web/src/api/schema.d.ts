@@ -1451,7 +1451,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** List a ticket's entries, newest first: current ones by default, filtered by type, state, author kind, confidence or evidence key, and paged */
+        /** List a ticket's entries, newest first: current ones by default, filtered by type, state, author kind, confidence, evidence key or the entry they reply to, and paged; with replies, also each entry's newest replies in brief and what a reply answers */
         get: operations["entry.list"];
         put?: never;
         /** Append a typed entry to a ticket; a newer status, hand-off or same-key evidence supersedes the older, and types decision and review are reserved; an addressee's answer satisfies its question's waits, and satisfies closes the waits the entry is the result of */
@@ -1469,7 +1469,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Read one entry whole, with why it collapsed, the corrections and answers pointing at it, and who may move it */
+        /** Read one entry whole, with why it collapsed, the corrections, answers and replies pointing at it, and who may move it */
         get: operations["entry.get"];
         put?: never;
         post?: never;
@@ -8093,7 +8093,43 @@ export interface components {
             as_of_seq: number;
             entry: components["schemas"]["EntryView"];
         };
+        EntryLine: {
+            /**
+             * @description Its author's handle
+             * @example impl-1
+             */
+            author: string;
+            /** @enum {string} */
+            author_kind: "human" | "agent" | "system";
+            /**
+             * Format: int64
+             * @description When it was appended, in UTC milliseconds
+             */
+            created_at: number;
+            /**
+             * @description Its first words, as an entry's row has them, cut at the end of a word; absent when it is withdrawn or redacted
+             * @example Reproduced with order 1048: the export keeps one refund for each order.
+             */
+            excerpt?: string;
+            /** @example e_01JA6Z3E4M7Q8R2S5T6V7W8X9Y */
+            id: string;
+            /** @description Its text is redacted */
+            redacted?: boolean;
+            /**
+             * Format: int64
+             * @description The event that appended it
+             */
+            seq: number;
+            /** @example current */
+            state: string;
+            /** @description The excerpt is cut */
+            truncated?: boolean;
+            /** @example note */
+            type: string;
+        };
         EntryListOut: {
+            /** @description With replies=true: each entry that a reply on the page answers */
+            answering?: components["schemas"]["EntryLine"][] | null;
             /**
              * Format: int64
              * @description The workspace's sequence number the read saw
@@ -8104,6 +8140,8 @@ export interface components {
             next_cursor?: string;
             /** @description The attachments the page's entries cite, or name by a bare id */
             refs?: components["schemas"]["AttachmentInfo"][] | null;
+            /** @description With replies=true: each of the page's entries that has replies, with the newest of them */
+            replies?: components["schemas"]["EntryReplies"][] | null;
             /** @example PA-7 */
             ticket: string;
             /**
@@ -8151,6 +8189,20 @@ export interface components {
              * @example 1
              */
             version: number;
+        };
+        EntryReplies: {
+            /**
+             * @description The entry they reply to
+             * @example e_01JA6Z3E4M7Q8R2S5T6V7W8X9Y
+             */
+            entry: string;
+            /** @description The newest of them, at most 3, oldest first; replies_to lists them all */
+            lines: components["schemas"]["EntryLine"][] | null;
+            /**
+             * Format: int64
+             * @description How many replies it has, withdrawn ones too
+             */
+            total: number;
         };
         EntryRow: {
             /**
@@ -8290,6 +8342,8 @@ export interface components {
             reason?: string;
             /** @description The attachments its body and evidence cite, then those whose ids the body writes bare */
             refs?: components["schemas"]["AttachmentInfo"][] | null;
+            /** @description Notes that reply to this entry, oldest first */
+            replies: string[] | null;
             resolution?: components["schemas"]["Resolution"];
             /** @example open */
             state: string;
@@ -25578,6 +25632,10 @@ export interface operations {
                 since?: string;
                 /** @description Only questions marked fields.sort_steps */
                 sort_steps?: boolean;
+                /** @description Only replies to this entry of the ticket: its answers, and the notes whose fields.target names it */
+                replies_to?: string;
+                /** @description Also give, for the page's entries, their newest replies on a line each (replies), and the entries that the page's own replies answer (answering); a page then holds fewer rows in its 8 KB */
+                replies?: boolean;
                 /** @description The next_cursor of the previous page */
                 cursor?: string;
                 /** @description At most this many rows; a page also stops at 8 KB, keeping at least one row, and then carries next_cursor */

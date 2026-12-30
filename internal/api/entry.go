@@ -223,9 +223,10 @@ type EntryView struct {
 	// author's identity as at write time (I4).
 	Created Changed  `json:"created"`
 	Closed  *Changed `json:"closed,omitempty" doc:"When and by whom it left its current or open state"`
-	// Corrections and Answers are the entries pointing at it.
+	// Corrections, Answers and Replies are the entries pointing at it.
 	Corrections []string `json:"corrections" doc:"Corrections of this entry, oldest first"`
 	Answers     []string `json:"answers" doc:"Answers to this question, oldest first"`
+	Replies     []string `json:"replies" doc:"Notes that reply to this entry, oldest first"`
 	// Moves are the moves its state allows, and who may make each.
 	Moves []EntryMove `json:"moves"`
 	// Refs are the attachments its body and evidence cite, as
@@ -328,8 +329,37 @@ type EntryListIn struct {
 	EvidenceKey string `query:"evidence_key" maxLength:"128" pattern:"^[A-Za-z0-9._:-]{1,128}$" doc:"Only evidence of this key"`
 	Since       string `query:"since" pattern:"^e_[0-9A-HJKMNP-TV-Z]{26}$" doc:"Only entries written after this entry of the ticket, such as those that may mark a question answered" example:"e_01JA6Z3E4M7Q8R2S5T6V7W8X9Y"`
 	SortSteps   bool   `query:"sort_steps" doc:"Only questions marked fields.sort_steps"`
+	RepliesTo   string `query:"replies_to" pattern:"^e_[0-9A-HJKMNP-TV-Z]{26}$" doc:"Only replies to this entry of the ticket: its answers, and the notes whose fields.target names it" example:"e_01JA6Z3E4M7Q8R2S5T6V7W8X9Y"`
+	Replies     bool   `query:"replies" doc:"Also give, for the page's entries, their newest replies on a line each (replies), and the entries that the page's own replies answer (answering); a page then holds fewer rows in its 8 KB"`
 	Cursor      string `query:"cursor" maxLength:"512" doc:"The next_cursor of the previous page"`
 	Limit       int    `query:"limit" minimum:"1" maximum:"200" default:"20" doc:"At most this many rows; a page also stops at 8 KB, keeping at least one row, and then carries next_cursor"`
+}
+
+// ReplyLinesMax is how many of an entry's replies entry.list gives a line,
+// the newest.
+const ReplyLinesMax = 3
+
+// EntryLine is a reply, or the entry a reply answers, on one line: who
+// wrote it, its first words and when.
+type EntryLine struct {
+	ID         string `json:"id" example:"e_01JA6Z3E4M7Q8R2S5T6V7W8X9Y"`
+	Type       string `json:"type" example:"note"`
+	State      string `json:"state" example:"current"`
+	Seq        int64  `json:"seq" doc:"The event that appended it"`
+	CreatedAt  int64  `json:"created_at" doc:"When it was appended, in UTC milliseconds"`
+	Author     string `json:"author" doc:"Its author's handle" example:"impl-1"`
+	AuthorKind string `json:"author_kind" enum:"human,agent,system"`
+	Excerpt    string `json:"excerpt,omitempty" doc:"Its first words, as an entry's row has them, cut at the end of a word; absent when it is withdrawn or redacted" example:"Reproduced with order 1048: the export keeps one refund for each order."`
+	Truncated  bool   `json:"truncated,omitempty" doc:"The excerpt is cut"`
+	Redacted   bool   `json:"redacted,omitempty" doc:"Its text is redacted"`
+}
+
+// EntryReplies are an entry's replies in brief: how many there are, and the
+// newest of them.
+type EntryReplies struct {
+	Entry string      `json:"entry" doc:"The entry they reply to" example:"e_01JA6Z3E4M7Q8R2S5T6V7W8X9Y"`
+	Total int         `json:"total" doc:"How many replies it has, withdrawn ones too"`
+	Lines []EntryLine `json:"lines" doc:"The newest of them, at most 3, oldest first; replies_to lists them all"`
 }
 
 // EntryListOut is one page: up to limit rows or 8 KB, whichever comes
@@ -343,6 +373,11 @@ type EntryListOut struct {
 	// Refs are the attachments the page's excerpts and evidence cite, and
 	// those whose ids the excerpts write bare (R223.2).
 	Refs []AttachmentInfo `json:"refs,omitempty" doc:"The attachments the page's entries cite, or name by a bare id"`
+	// Replies and Answering come with replies=true: the replies to the
+	// page's entries, and what its own replies answer, whichever page
+	// those are on and whatever the filters leave out.
+	Replies   []EntryReplies `json:"replies,omitempty" doc:"With replies=true: each of the page's entries that has replies, with the newest of them"`
+	Answering []EntryLine    `json:"answering,omitempty" doc:"With replies=true: each entry that a reply on the page answers"`
 }
 
 // entry.get
@@ -353,8 +388,8 @@ type EntryGetIn struct {
 	ID  string `path:"id" pattern:"^e_[0-9A-HJKMNP-TV-Z]{26}$" doc:"The entry's id" example:"e_01JA6Z3E4M7Q8R2S5T6V7W8X9Y"`
 }
 
-// EntryGetOut is the entry, whole: with why it collapsed, the corrections
-// and answers pointing at it, and who may move it.
+// EntryGetOut is the entry, whole: with why it collapsed, the corrections,
+// answers and replies pointing at it, and who may move it.
 type EntryGetOut struct {
 	Entry   EntryView `json:"entry"`
 	AsOfSeq int64     `json:"as_of_seq" doc:"The workspace's sequence number the read saw"`

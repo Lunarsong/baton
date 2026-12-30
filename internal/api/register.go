@@ -527,11 +527,11 @@ func specs() []registry.Spec {
 				// The lease guards a hand-off entry, as handoff.write's (R211).
 				problem.CodeClaimRequired, problem.CodeNotHolder, problem.CodeClaimLost, problem.CodeClaimExpired}},
 		{Name: "entry.list", Method: get, Path: "/v1/tickets/{key}/entries",
-			Summary: "List a ticket's entries, newest first: current ones by default, filtered by type, state, author kind, confidence or evidence key, and paged",
+			Summary: "List a ticket's entries, newest first: current ones by default, filtered by type, state, author kind, confidence, evidence key or the entry they reply to, and paged; with replies, also each entry's newest replies in brief and what a reply answers",
 			Creds:   readCreds, Access: registry.Viewer, Scope: registry.Read, Stream: inTicket,
 			In: EntryListIn{}, Out: EntryListOut{}},
 		{Name: "entry.get", Method: get, Path: "/v1/tickets/{key}/entries/{id}",
-			Summary: "Read one entry whole, with why it collapsed, the corrections and answers pointing at it, and who may move it",
+			Summary: "Read one entry whole, with why it collapsed, the corrections, answers and replies pointing at it, and who may move it",
 			Creds:   readCreds, Access: registry.Viewer, Scope: registry.Read, Stream: inTicket,
 			In: EntryGetIn{}, Out: EntryGetOut{}},
 		{Name: "entry.set_state", Method: post, Path: "/v1/tickets/{key}/entries/{id}/state",

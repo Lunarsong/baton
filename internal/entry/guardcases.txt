@@ -320,3 +320,14 @@ fail sqlite asked_reply_aimed ./internal/needs TestYouAskedReply
 fail postgres asked_reply_aimed ./internal/needs TestYouAskedReply
 fail sqlite latest_aimed ./internal/entry TestQuestionRowNamesTheNewestSince
 fail postgres latest_aimed ./internal/entry TestQuestionRowNamesTheNewestSince
+
+# BAT-78: entry.list with replies gives each entry its newest replies, in
+# their first words, and what a reply answers.
+fail sqlite reply_lines_withheld ./internal/entry TestReplyLines
+fail postgres reply_lines_withheld ./internal/entry TestReplyLines
+fail sqlite reply_lines_answers ./internal/entry TestReplyLines
+fail postgres reply_lines_answers ./internal/entry TestReplyLines
+fail sqlite reply_lines_whole ./internal/entry TestReplyLines
+fail postgres reply_lines_whole ./internal/entry TestReplyLines
+fail sqlite reply_lines_fit ./internal/entry TestReplyLinesFitThePage
+fail postgres reply_lines_fit ./internal/entry TestReplyLinesFitThePage

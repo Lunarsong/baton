@@ -12339,9 +12339,92 @@
         ],
         "type": "object"
       },
+      "EntryLine": {
+        "additionalProperties": false,
+        "properties": {
+          "author": {
+            "description": "Its author's handle",
+            "examples": [
+              "impl-1"
+            ],
+            "type": "string"
+          },
+          "author_kind": {
+            "enum": [
+              "human",
+              "agent",
+              "system"
+            ],
+            "type": "string"
+          },
+          "created_at": {
+            "description": "When it was appended, in UTC milliseconds",
+            "format": "int64",
+            "type": "integer"
+          },
+          "excerpt": {
+            "description": "Its first words, as an entry's row has them, cut at the end of a word; absent when it is withdrawn or redacted",
+            "examples": [
+              "Reproduced with order 1048: the export keeps one refund for each order."
+            ],
+            "type": "string"
+          },
+          "id": {
+            "examples": [
+              "e_01JA6Z3E4M7Q8R2S5T6V7W8X9Y"
+            ],
+            "type": "string"
+          },
+          "redacted": {
+            "description": "Its text is redacted",
+            "type": "boolean"
+          },
+          "seq": {
+            "description": "The event that appended it",
+            "format": "int64",
+            "type": "integer"
+          },
+          "state": {
+            "examples": [
+              "current"
+            ],
+            "type": "string"
+          },
+          "truncated": {
+            "description": "The excerpt is cut",
+            "type": "boolean"
+          },
+          "type": {
+            "examples": [
+              "note"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "type",
+          "state",
+          "seq",
+          "created_at",
+          "author",
+          "author_kind"
+        ],
+        "type": "object"
+      },
       "EntryListOut": {
         "additionalProperties": false,
         "properties": {
+          "answering": {
+            "description": "With replies=true: each entry that a reply on the page answers",
+            "items": {
+              "$ref": "#/components/schemas/EntryLine"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
           "as_of_seq": {
             "description": "The workspace's sequence number the read saw",
             "format": "int64",
@@ -12364,6 +12447,16 @@
             "description": "The attachments the page's entries cite, or name by a bare id",
             "items": {
               "$ref": "#/components/schemas/AttachmentInfo"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "replies": {
+            "description": "With replies=true: each of the page's entries that has replies, with the newest of them",
+            "items": {
+              "$ref": "#/components/schemas/EntryReplies"
             },
             "type": [
               "array",
@@ -12489,6 +12582,39 @@
           "type",
           "state",
           "version"
+        ],
+        "type": "object"
+      },
+      "EntryReplies": {
+        "additionalProperties": false,
+        "properties": {
+          "entry": {
+            "description": "The entry they reply to",
+            "examples": [
+              "e_01JA6Z3E4M7Q8R2S5T6V7W8X9Y"
+            ],
+            "type": "string"
+          },
+          "lines": {
+            "description": "The newest of them, at most 3, oldest first; replies_to lists them all",
+            "items": {
+              "$ref": "#/components/schemas/EntryLine"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "total": {
+            "description": "How many replies it has, withdrawn ones too",
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "entry",
+          "total",
+          "lines"
         ],
         "type": "object"
       },
@@ -12812,6 +12938,16 @@
               "null"
             ]
           },
+          "replies": {
+            "description": "Notes that reply to this entry, oldest first",
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
           "resolution": {
             "$ref": "#/components/schemas/Resolution"
           },
@@ -12864,6 +13000,7 @@
           "created",
           "corrections",
           "answers",
+          "replies",
           "moves"
         ],
         "type": "object"
@@ -46182,6 +46319,30 @@
             }
           },
           {
+            "description": "Only replies to this entry of the ticket: its answers, and the notes whose fields.target names it",
+            "explode": false,
+            "in": "query",
+            "name": "replies_to",
+            "schema": {
+              "description": "Only replies to this entry of the ticket: its answers, and the notes whose fields.target names it",
+              "examples": [
+                "e_01JA6Z3E4M7Q8R2S5T6V7W8X9Y"
+              ],
+              "pattern": "^e_[0-9A-HJKMNP-TV-Z]{26}$",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Also give, for the page's entries, their newest replies on a line each (replies), and the entries that the page's own replies answer (answering); a page then holds fewer rows in its 8 KB",
+            "explode": false,
+            "in": "query",
+            "name": "replies",
+            "schema": {
+              "description": "Also give, for the page's entries, their newest replies on a line each (replies), and the entries that the page's own replies answer (answering); a page then holds fewer rows in its 8 KB",
+              "type": "boolean"
+            }
+          },
+          {
             "description": "The next_cursor of the previous page",
             "explode": false,
             "in": "query",
@@ -46307,7 +46468,7 @@
             "bearer": []
           }
         ],
-        "summary": "List a ticket's entries, newest first: current ones by default, filtered by type, state, author kind, confidence or evidence key, and paged",
+        "summary": "List a ticket's entries, newest first: current ones by default, filtered by type, state, author kind, confidence, evidence key or the entry they reply to, and paged; with replies, also each entry's newest replies in brief and what a reply answers",
         "tags": [
           "entry"
         ],
@@ -46690,7 +46851,7 @@
             "bearer": []
           }
         ],
-        "summary": "Read one entry whole, with why it collapsed, the corrections and answers pointing at it, and who may move it",
+        "summary": "Read one entry whole, with why it collapsed, the corrections, answers and replies pointing at it, and who may move it",
         "tags": [
           "entry"
         ],

@@ -150,12 +150,13 @@ func loadOne(ctx context.Context, q store.Queryer, ws int64, ticketID, id string
 
 // details are what a response shows of an entry beyond its row: the start
 // of its body (or all of it), its author as its event recorded them (I4),
-// and the handle of whoever closed it.
+// the handle of whoever closed it, and whether its event was redacted.
 type details struct {
 	body       string
 	actor      string
 	closedBy   string
 	bodyLength int
+	redacted   bool
 }
 
 // excerptChars is how much of a body a list row reads: more than a row can
@@ -183,7 +184,7 @@ func loadDetails(ctx context.Context, q store.Queryer, ws int64, ids []string, w
 	for _, id := range ids {
 		args = append(args, id)
 	}
-	rows, err := q.QueryContext(ctx, `SELECT en.id, `+body+`, length(en.body), COALESCE(ev.actor, '{}'), COALESCE(p.handle, '')
+	rows, err := q.QueryContext(ctx, `SELECT en.id, `+body+`, length(en.body), COALESCE(ev.actor, '{}'), COALESCE(p.handle, ''), COALESCE(ev.redacted, 0)
 		FROM entry en LEFT JOIN event ev ON ev.workspace_id = en.workspace_id AND ev.seq = en.created_seq
 		LEFT JOIN actor p ON p.id = en.closed_by
 		WHERE en.workspace_id = ? AND en.id IN (`+placeholders(len(ids))+")", args...)
@@ -194,9 +195,11 @@ func loadDetails(ctx context.Context, q store.Queryer, ws int64, ids []string, w
 	for rows.Next() {
 		var id string
 		d := &details{}
-		if err := rows.Scan(&id, &d.body, &d.bodyLength, &d.actor, &d.closedBy); err != nil {
+		var gone int64
+		if err := rows.Scan(&id, &d.body, &d.bodyLength, &d.actor, &d.closedBy, &gone); err != nil {
 			return nil, err
 		}
+		d.redacted = gone != 0
 		out[id] = d
 	}
 	return out, rows.Err()
