@@ -38,6 +38,8 @@ var (
 		"the words somebody searches for are logged")
 	guardSearchFit = guard.Declare("search_fit",
 		"a row of search.query is sent whole, whatever its size")
+	guardSearchGoal = guard.Declare("search_goal",
+		"a ticket found by its title or its key is a title alone, with nothing of what it is for")
 )
 
 // atOnce is how many searches run at once on a server: one reads a
@@ -553,6 +555,15 @@ func (s *query) row(h *hit) (*api.SearchRow, bool, error) {
 		if r.Title != title && r.In == api.SearchInTitle {
 			r.Text = sentence(title, s.words, api.SearchTextMax)
 			fitRow(r)
+		}
+	}
+	if r.Text == "" && !guardSearchGoal.Off() {
+		texts, err := Source(s.ctx, s.q, h.sp.id, ticket.TextTicket, h.id, "")
+		if err != nil {
+			return nil, false, err
+		}
+		for _, goal := range texts[At{Place: PlaceGoal}] {
+			r.Goal = opening(goal, min(api.SearchTextMax, api.SearchRowBudget-core.EncodedLen(r)-len(`,"goal":""`)))
 		}
 	}
 	return r, true, nil

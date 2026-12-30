@@ -12247,6 +12247,11 @@ export interface components {
              */
             entry_state?: string;
             /**
+             * @description What the ticket is for, when text is absent: the first sentence of its goal, as much as the row has room for, at most 240 bytes
+             * @example Order totals follow the decided rule.
+             */
+            goal?: string;
+            /**
              * @description The entry's or the step's id; absent for a place the ticket's page has no line for, such as a dropped step or a field: link to the ticket alone
              * @example e_01JA6Z3E4M7Q8R2S5T6V7W8X9Y
              */

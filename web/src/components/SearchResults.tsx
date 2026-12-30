@@ -268,11 +268,18 @@ function Row({ k, row: r, typed, me, active, onPoint, onGo }: { k: string; row: 
         <span className={s.title}>{r && <Marks text={r.title} typed={typed} />}</span>
         {r && <Badge tone={r.closed_as === 'done' ? 'success' : 'neutral'}>{label === r.state ? plainLabel(r.state) : label}</Badge>}
       </span>
-      {r?.text && (
+      {r?.text ? (
         <span className={s.text}>
           {place && <span className={s.place}>{place}: </span>}
           <Marks text={r.text} typed={typed} />
         </span>
+      ) : (
+        r?.goal && (
+          <span className={s.text}>
+            <span className={s.place}>Goal: </span>
+            <Marks text={r.goal} typed={typed} />
+          </span>
+        )
       )}
     </Link>
   )

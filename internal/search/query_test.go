@@ -88,6 +88,12 @@ func TestQuery(t *testing.T) {
 		if r := x.keys(x.lead, body{"words": "quiet kettle boil"}, fig+":title"); len(r) == 1 && r[0].Text != "" {
 			t.Errorf("a row shows its title twice: %+v", r[0])
 		}
+		// A row with no sentence of its own says what the ticket is for.
+		for words, want := range map[string]string{"quiet": "Boil it.", plum: "It sets.", "twelve": "See " + plum + "9, not the other.", "pear": "The table is laid.", "tart": "", "kernels": ""} {
+			if r := x.search(x.lead, body{"words": words}).Rows; len(r) == 0 || r[0].Goal != want || (r[0].Goal == "") == (r[0].Text == "") {
+				t.Errorf("%s: the goal is %q in %+v", words, want, r)
+			}
+		}
 		x.lead.Call("search.query", nil, body{"words": " ´ "}).WantStatus(t, http.StatusBadRequest)
 
 		r := x.keys(x.lead, body{"words": "tart"}, pear+":goal")[0]
@@ -469,7 +475,7 @@ func TestGoldenSizesSearch(t *testing.T) {
 		for name, s := range map[string]string{"latin": "word and more ", "three bytes": "漢字仮名交文", "escaped": "\"a\\b\"\t"} {
 			title := []rune("needle" + name[:3] + " " + strings.Repeat(s, 200))[:200]
 			for range 20 {
-				k := x.call("ticket.create", "", body{"type": "bug", "title": strings.TrimSpace(strings.ReplaceAll(string(title), "\t", " ")), "summary": body{"goal": "G"}})
+				k := x.call("ticket.create", "", body{"type": "bug", "title": strings.TrimSpace(strings.ReplaceAll(string(title), "\t", " ")), "summary": body{"goal": strings.TrimSpace(strings.Repeat(s, 280)[:270])}})
 				x.call("entry.append", k, body{"type": "note", "body": strings.Repeat(s, 40) + "thimble" + name[:3] + strings.Repeat(s, 40)})
 			}
 			for _, w := range []string{"needle", "thimble"} {
@@ -482,8 +488,8 @@ func TestGoldenSizesSearch(t *testing.T) {
 						t.Errorf("%s, %s: a page is %d bytes", name, w, len(r.Body))
 					}
 					for _, row := range out.Rows {
-						if size, text := core.EncodedLen(row), core.EncodedLen(row.Text)-2; size > api.SearchRowBudget || text > api.SearchTextMax ||
-							!utf8.ValidString(row.Title+row.Text) || strings.ContainsRune(row.Title+row.Text, utf8.RuneError) || !strings.Contains(row.Title+row.Text, w) {
+						if size, text := core.EncodedLen(row), core.EncodedLen(row.Text+row.Goal)-2; size > api.SearchRowBudget || text > api.SearchTextMax ||
+							!utf8.ValidString(row.Title+row.Text+row.Goal) || strings.ContainsRune(row.Title+row.Text, utf8.RuneError) || !strings.Contains(row.Title+row.Text, w) {
 							t.Fatalf("%s, %s: a row of %d bytes, its text %d: %+v", name, w, size, text, row)
 						}
 					}

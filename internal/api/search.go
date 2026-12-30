@@ -49,6 +49,7 @@ type SearchRow struct {
 	By         string `json:"by,omitempty" doc:"Who wrote the entry; absent, as at is, when the sentence is why it was declined or withdrawn" example:"impl-1"`
 	At         int64  `json:"at,omitempty" doc:"When the entry was written (UTC milliseconds)"`
 	Text       string `json:"text,omitempty" doc:"The sentence around the word, as the ticket has it now, at most 240 bytes; absent when the title, shown whole, or the key is what has the words" example:"The total is wrong when the gift card is applied before the discount."`
+	Goal       string `json:"goal,omitempty" doc:"What the ticket is for, when text is absent: the first sentence of its goal, as much as the row has room for, at most 240 bytes" example:"Order totals follow the decided rule."`
 }
 
 // SearchQueryOut is a page of tickets.
