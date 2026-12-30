@@ -333,6 +333,36 @@ test('a link to an entry of a project stays on it when the moves and what is new
   await page.unrouteAll({ behavior: 'ignoreErrors' })
 })
 
+test('a reader further down a project’s page stays where they are when what is new comes in above @webkit', async ({ page, baton, lead }) => {
+  test.setTimeout(120_000)
+  const { arc, rae } = await story(lead.web)
+  await page.context().addCookies([rae.browserCookie(baton.url)])
+  // Whom the entries are by is read last: the line waits for it, and comes in by itself.
+  let go = () => {}
+  const held = new Promise<void>((ok) => (go = ok))
+  await page.route('**/v1/workspaces/PA/members**', async (route) => {
+    await held
+    await route.continue().catch(() => undefined)
+  })
+  await page.goto(`/t/${arc}`)
+  const entry = (words: string) => page.getByTestId('stream').locator('[data-item]').filter({ hasText: words })
+  const answer = entry('Wait for them.').last()
+  await expect(answer).toBeVisible()
+  await expect(rows(page)).toHaveCount(TOLD.length)
+  // Browsers without scroll anchoring move what is read; these have it.
+  await page.evaluate(() => [document.documentElement, document.body].forEach((e) => e.style.setProperty('overflow-anchor', 'none')))
+  // The question's top is just out of view, so what is read is the answer below it.
+  await entry('Do we wait').first().evaluate((e) => window.scrollBy(0, e.getBoundingClientRect().top + 5))
+  await page.waitForTimeout(500)
+  await expect(page.getByTestId('arc-news')).toHaveCount(0)
+  const before = (await answer.boundingBox())!.y
+  go()
+  await expect(page.getByTestId('arc-news')).toHaveCount(1)
+  await page.waitForTimeout(500)
+  expect(Math.abs((await answer.boundingBox())!.y - before)).toBeLessThan(8)
+  await page.unrouteAll({ behavior: 'ignoreErrors' })
+})
+
 test('a long project tells its last moves, says where its story begins, and reads further back when asked @webkit', async ({ leadPage: page, lead }) => {
   test.setTimeout(180_000)
   const arc = await newArc(lead.web, 'Gift cards by mail', { summary: { goal: 'A shopper sends a gift card by mail.' } })
