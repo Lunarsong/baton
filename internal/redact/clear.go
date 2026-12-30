@@ -30,12 +30,16 @@ var (
 // before clearRest times as long as it took, so that saves wait a tenth of
 // the time at most. A clear that failed is tried again after clearAgain, and
 // after twice as long at each failure that follows, up to clearFails times.
+// What an earlier run of the server left owed waits for clearStart after the
+// start, when the whole database file is read and each connection is new: a
+// clear beside that is slow, and one that meets its hold is not tried again.
 const (
 	clearQuiet  = 2_000
 	clearLatest = 10_000
 	clearRest   = 10
 	clearAgain  = 60_000
 	clearFails  = 6
+	clearStart  = 60_000
 )
 
 // clearer has the old text of redactions cleared from the SQLite database's
@@ -45,6 +49,8 @@ const (
 type clearer struct {
 	mu   sync.Mutex
 	next int64
+	// start is when the server started.
+	start int64
 	// written are the redactions whose old text is out of the file and may
 	// be in the log, which a reader kept.
 	written []string
@@ -87,6 +93,9 @@ func (cl *clearer) run(ctx context.Context, d deps.Deps) error {
 	o, err := uncleared(ctx, d.Store.R)
 	if err != nil || o.n == 0 {
 		return err
+	}
+	if o.first < cl.start && now >= cl.start && now-cl.start < clearStart {
+		return nil
 	}
 	if quiet := now - o.last; quiet >= 0 && quiet < clearQuiet && now-o.first < clearLatest && !guardClearTogether.Off() {
 		return nil

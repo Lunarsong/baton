@@ -216,6 +216,43 @@ func TestRedactionsClearedTogether(t *testing.T) {
 	})
 }
 
+// What an earlier run of the server left owed is cleared a minute after the
+// next start, not beside it; what is redacted after a start waits for no
+// minute.
+func TestClearAfterAStartWaits(t *testing.T) {
+	t.Run(string(store.SQLite), func(t *testing.T) {
+		w := apitest.New(t, store.SQLite)
+		targets := busyTicket(t, w, "Receipts")
+		redacts(t, w, "x1", targets[0])
+		w.Clock.Advance(5 * time.Second)
+		again := redact.Module()
+		again.Provide(&w.App.Deps)
+		after := func(d time.Duration) int {
+			t.Helper()
+			w.Clock.Advance(d)
+			if err := again.Jobs(w.App.Deps)[0].Run(context.Background()); err != nil {
+				t.Fatal(err)
+			}
+			return one[int](t, w.Store().R, stillOwed)
+		}
+		if n := after(time.Second); n != 1 {
+			t.Errorf("a second after the start %d are not cleared, want 1", n)
+		}
+		if n := after(58 * time.Second); n != 1 {
+			t.Errorf("59 seconds after the start %d are not cleared, want 1", n)
+		}
+		if n := after(time.Second); n != 0 {
+			t.Errorf("a minute after the start %d are not cleared, want none", n)
+		}
+		again = redact.Module()
+		again.Provide(&w.App.Deps)
+		redacts(t, w, "x2", targets[1])
+		if n := after(3 * time.Second); n != 0 {
+			t.Errorf("three seconds after a redaction made since the start %d are not cleared, want none", n)
+		}
+	})
+}
+
 // A redaction made while a reader keeps the log of the clear before it is not
 // among those that clear reached: it counts as not cleared, with its text in
 // the files, until the next.

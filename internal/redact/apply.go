@@ -78,7 +78,8 @@ var (
 // database's own files.
 func Module() deps.Module {
 	cl := &clearer{}
-	return deps.Module{Name: "redact", Jobs: cl.jobs, Provide: func(*deps.Deps) {
+	return deps.Module{Name: "redact", Jobs: cl.jobs, Provide: func(d *deps.Deps) {
+		cl.start = d.Clock.NowMs()
 		for _, c := range columns {
 			if (c.Object == "item" || c.Object == "link" || c.Object == "wait") && guardCoverage.Off() {
 				continue
