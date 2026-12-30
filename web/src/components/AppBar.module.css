@@ -127,6 +127,46 @@
   flex: 1;
 }
 
+/* Search (BAT-296): 216 by 36, as a field at rest, its keys at its end. It
+   shrinks to its magnifier, a quiet icon button, where the bar needs the
+   room, always before the nav folds (AppBar.tsx's useFit). */
+.search {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 8px;
+  width: 216px;
+  height: 36px;
+  padding: 0 6px 0 12px;
+  border: 1px solid var(--border-strong);
+  border-radius: 10px;
+  background: var(--surface);
+  color: var(--placeholder);
+  font: inherit;
+  font-size: 14px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.search:hover {
+  border-color: var(--text-faint);
+}
+
+.searchWord {
+  flex: 1;
+}
+
+.searchMark {
+  flex: none;
+  color: var(--text-muted);
+}
+
+@media (hover: none) and (pointer: coarse) {
+  .searchKeys {
+    display: none;
+  }
+}
+
 /* Keyboard shortcuts: a quiet icon button, as the kit's ghost button. */
 .help {
   display: inline-flex;
@@ -438,6 +478,28 @@
     padding: 0 var(--space-2);
   }
 
+  .bar[data-search='icon'] .search {
+    justify-content: center;
+    width: var(--control-h);
+    height: var(--control-h);
+    padding: 0;
+    border-color: transparent;
+    background: transparent;
+  }
+
+  .bar[data-search='icon'] .search:hover {
+    background: var(--surface-2);
+  }
+
+  .bar[data-search='icon'] .searchMark {
+    width: 18px;
+    height: 18px;
+  }
+
+  .bar[data-search='icon'] :is(.searchWord, .searchKeys) {
+    display: none;
+  }
+
   .bar[data-fit='fold'] {
     gap: var(--space-1);
     padding: 0 var(--space-3);
@@ -478,8 +540,31 @@
   .divider,
   .nav,
   .help,
-  .account {
+  .account,
+  .searchWord,
+  .searchKeys {
     display: none;
+  }
+
+  .search {
+    justify-content: center;
+    width: 44px;
+    height: 44px;
+    padding: 0;
+    border-color: transparent;
+    border-radius: var(--radius-sm);
+    background: transparent;
+  }
+
+  .search:hover {
+    border-color: transparent;
+    background: var(--surface-2);
+  }
+
+  .searchMark {
+    width: 20px;
+    height: 20px;
+    color: var(--text);
   }
 
   .brand {
@@ -498,6 +583,13 @@
 
 .bar[data-fit='short'] .needsWord {
   display: none;
+}
+
+/* On a phone the Dashboard is its mark and count, its name still said. */
+@media (max-width: 699px) {
+  .needsWord {
+    display: none;
+  }
 }
 
 /* A phone: the bar's own gutters, and Menu's list spans the screen under
@@ -528,9 +620,6 @@
     padding: 0;
   }
 
-  /* The Dashboard keeps its word beside a workspace's five-letter key at
-     390; where the word leaves the switcher's tile no room, it gives way
-     (AppBar.tsx's useFit). */
   .needsShort {
     gap: 6px;
     padding: 0 6px;

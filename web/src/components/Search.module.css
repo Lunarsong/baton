@@ -1,0 +1,287 @@
+/*
+ * Search (BAT-296, D136 A): 720 pixels under the app bar over the page, its
+ * rows scrolling in itself; on a phone it fills the screen. The place holds
+ * still while the rows change: the field and the line under it keep their
+ * height.
+ */
+.dialog {
+  position: fixed;
+  top: calc(var(--appbar-h) + 8px);
+  width: min(720px, calc(100vw - 32px));
+  max-width: none;
+  max-height: calc(100dvh - var(--appbar-h) - 24px);
+  margin: 0 auto;
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: var(--elev-2);
+}
+
+.dialog::backdrop {
+  background: var(--backdrop);
+}
+
+.inner {
+  display: flex;
+  flex-direction: column;
+  max-height: inherit;
+}
+
+.top {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 10px;
+  padding: 14px 16px 10px;
+}
+
+.field {
+  flex: 1;
+}
+
+.field input {
+  min-height: 40px;
+}
+
+.close {
+  display: none;
+  min-height: 44px;
+  padding: 0 4px;
+  border: 0;
+  border-radius: var(--radius-xs);
+  background: transparent;
+  color: var(--accent);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+/* Where to look, and how many there are. */
+.bar {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  min-height: 34px;
+  padding: 0 16px 12px;
+  border-bottom: 1px solid var(--border);
+}
+
+.scopes {
+  display: inline-flex;
+  gap: 2px;
+  min-width: 0;
+  max-width: 100%;
+  padding: 2px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface-2);
+}
+
+.scopes button {
+  min-width: 0;
+  min-height: 32px;
+  padding: 0 10px;
+  overflow: hidden;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--text-muted);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.scopes button:last-child {
+  flex: none;
+}
+
+.scopes button:hover {
+  color: var(--text);
+}
+
+.scopes button[aria-pressed='true'] {
+  background: var(--surface);
+  box-shadow: 0 0 0 1px var(--border);
+  color: var(--text);
+}
+
+.count {
+  color: var(--text-muted);
+  font-size: 13px;
+  line-height: 20px;
+}
+
+.rows {
+  flex: 0 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.row {
+  display: grid;
+  gap: 4px;
+  padding: 12px 16px;
+  color: var(--text);
+  font-size: 14px;
+  line-height: 20px;
+  text-decoration: none;
+}
+
+.row + .row {
+  border-top: 1px solid var(--border);
+}
+
+.row:hover {
+  color: var(--text);
+}
+
+.row[aria-selected='true'] {
+  background: var(--row-hover);
+}
+
+.head {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.key {
+  flex: none;
+  color: var(--accent);
+  font-weight: 700;
+  text-decoration: underline;
+  text-decoration-color: var(--accent-edge);
+  text-decoration-thickness: 1px;
+  text-underline-offset: 4px;
+}
+
+.title {
+  flex: 1;
+  min-width: 0;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.text {
+  overflow-wrap: anywhere;
+}
+
+.place {
+  color: var(--text-muted);
+}
+
+.row mark {
+  padding: 0 1px;
+  border-radius: 3px;
+  background: var(--accent-bg);
+  color: var(--text);
+  font-weight: 750;
+}
+
+.said {
+  flex: none;
+}
+
+.words {
+  padding: 20px 16px;
+  color: var(--text-muted);
+  font-size: 14px;
+  line-height: 21px;
+}
+
+.words b {
+  display: block;
+  margin-bottom: 4px;
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+
+.foot {
+  padding: 12px 16px;
+  border-top: 1px solid var(--border);
+}
+
+.first {
+  border-top: 1px solid var(--border);
+}
+
+.all {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--accent);
+  font: inherit;
+  font-weight: 700;
+  text-decoration: underline;
+  text-decoration-color: var(--accent-edge);
+  text-underline-offset: 4px;
+  cursor: pointer;
+}
+
+/* Forced colours drop the fills: the row Enter opens and the place chosen keep an edge. */
+@media (forced-colors: active) {
+  .row[aria-selected='true'],
+  .scopes button[aria-pressed='true'] {
+    outline: 2px solid Highlight;
+    outline-offset: -2px;
+  }
+}
+
+@media (max-width: 699px) {
+  .dialog {
+    inset: 0;
+    width: 100vw;
+    height: 100dvh;
+    max-height: none;
+    border: 0;
+    border-radius: 0;
+    box-shadow: none;
+  }
+
+  .inner {
+    height: 100%;
+  }
+
+  .top {
+    padding: 8px 12px 10px;
+  }
+
+  .field input {
+    min-height: 44px;
+  }
+
+  .close {
+    display: block;
+  }
+
+  .bar {
+    flex-direction: column;
+    align-items: flex-start;
+    padding: 0 12px 12px;
+  }
+
+  .scopes button {
+    min-height: 40px;
+  }
+
+  /* Its line is there before its words, so the rows stay where they are. */
+  .count {
+    min-height: 20px;
+  }
+}
+
+@media (max-width: 699px), (pointer: coarse) {
+  .all {
+    min-height: 44px;
+  }
+}

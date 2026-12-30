@@ -89,6 +89,19 @@ describe('MarkdownEditor (ui_editor_reuse)', () => {
 })
 
 describe('MarkdownEditor', () => {
+  it('keeps Mod+K for a link; pressed again at once it takes the link back and lets Search have the key (BAT-296)', () => {
+    const { area } = mount('see here')
+    const kept: boolean[] = []
+    const hear = (e: Event) => kept.push(e.defaultPrevented)
+    window.addEventListener('keydown', hear)
+    select(area(), 4, 8)
+    key(area(), 'k', ctrl)
+    expect(area().value).toBe('see [here](url)')
+    key(area(), 'k', ctrl)
+    window.removeEventListener('keydown', hear)
+    expect([area().value, kept]).toEqual(['see here', [true, false]])
+  })
+
   it('hands back what is typed, byte for byte', () => {
     // A textarea holds a line break as LF (the HTML standard), so the text has none as CRLF.
     const typed = 'Keep e\u0301 and \u00e9,\n\u200b\u{1f44d}\u{1f3fd} \u201cquoted\u201d <b>tags</b> **as typed**  \t'

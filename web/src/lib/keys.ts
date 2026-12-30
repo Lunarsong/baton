@@ -1,6 +1,6 @@
 // The key map (appendix C5, plan section 6): ? help, g n the Dashboard, g b board, j and k
 // between cards, h and l between columns, Enter opens, m moves, c creates,
-// Esc closes. On a ticket (slice 2a plan, section 6): e edits the summary,
+// / opens Search, as Cmd or Ctrl+K does (searchChord), Esc closes. On a ticket (slice 2a plan, section 6): e edits the summary,
 // a adds an entry, j and k move between entries, x expands one, r replies
 // to one, . opens an entry's menu. On a decision card (slice 2b
 // plan, section 6; appendix C5): 1 to 6 choose an option, c Change…, o
@@ -15,6 +15,7 @@ const enterNative = guard('ui_enter_native', 'Enter on a focused link or button 
 
 export type Action =
   | 'help'
+  | 'search'
   | 'needs'
   | 'board'
   | 'decide'
@@ -50,6 +51,8 @@ export function pickIndex(a: Action): number {
 /** The keys the help dialog lists, in order, by where they work. */
 export const keyMap: { keys: string[]; action: string; where: 'Anywhere' | 'On the board' | 'On a ticket' | 'On a decision card' }[] = [
   { keys: ['?'], action: 'Show this help', where: 'Anywhere' },
+  { keys: ['/'], action: 'Search: find a ticket by a word in it', where: 'Anywhere' },
+  { keys: ['Mod+K'], action: 'Search, from a text field too; where it makes a link, press it twice', where: 'Anywhere' },
   { keys: ['g', 'n'], action: 'Go to the Dashboard: everything waiting on you', where: 'Anywhere' },
   { keys: ['g', 'b'], action: 'Go to the board', where: 'Anywhere' },
   { keys: ['g', 'd'], action: 'Go to the Dashboard’s Decisions: every decision waiting on you, and those decided', where: 'Anywhere' },
@@ -146,6 +149,8 @@ export class KeyReader {
     switch (e.key) {
       case '?':
         return 'help'
+      case '/':
+        return 'search'
       case 'g':
         this.prefix = 'g'
         this.at = now
@@ -229,6 +234,16 @@ export function step(grid: unknown[][], pos: Pos | null, a: 'down' | 'up' | 'lef
       return { col: pos.col, row }
     }
   }
+}
+
+/**
+ * Whether a key press is Search's own: Cmd+K on a Mac, where Ctrl+K cuts a
+ * text field's line, and Ctrl+K elsewhere. It is no single key, so it works
+ * in a text field and while the account has single keys off.
+ */
+export function searchChord(e: Omit<KeyLike, 'target'> & { shiftKey?: boolean }): boolean {
+  const mac = saveModifier() === '⌘'
+  return e.key.toLowerCase() === 'k' && !e.altKey && !e.shiftKey && !!e.metaKey === mac && !!e.ctrlKey === !mac
 }
 
 /** The key held with Enter to save: Cmd on a Mac, else Ctrl. */

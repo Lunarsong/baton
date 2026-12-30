@@ -1,5 +1,5 @@
-import { describe, expect, it } from 'vitest'
-import { isTypingTarget, KeyReader, pickIndex, step } from './keys'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { isTypingTarget, KeyReader, pickIndex, searchChord, step } from './keys'
 
 describe('KeyReader (ui_shortcuts_suspended)', () => {
   it('maps the key map', () => {
@@ -87,5 +87,23 @@ describe('step', () => {
   })
   it('finds nothing on an empty board', () => {
     expect(step([[], []], null, 'down')).toBeNull()
+  })
+})
+
+describe('Search’s keys (BAT-296)', () => {
+  afterEach(() => vi.unstubAllGlobals())
+  const on = (platform: string) => vi.stubGlobal('navigator', { platform, userAgent: '' })
+
+  it('/ opens it, but not from a text field', () => {
+    expect(new KeyReader().read({ key: '/' }, 0)).toBe('search')
+    expect(new KeyReader().read({ key: '/', target: { tagName: 'TEXTAREA' } }, 0)).toBeNull()
+  })
+
+  it('is Cmd+K on a Mac, where Ctrl+K stays the text field’s, and Ctrl+K elsewhere', () => {
+    const presses = [{ metaKey: true }, { ctrlKey: true }, { metaKey: true, ctrlKey: true }, { ctrlKey: true, shiftKey: true }, {}].map((m) => ({ key: 'k', ...m }))
+    on('MacIntel')
+    expect(presses.map(searchChord)).toEqual([true, false, false, false, false])
+    on('Win32')
+    expect(presses.map(searchChord)).toEqual([false, true, false, false, false])
   })
 })

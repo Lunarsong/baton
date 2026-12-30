@@ -130,6 +130,6 @@ export function rowHref(r: Pick<SearchRow, 'key' | 'in' | 'id'>): string {
 /** The line over the rows. The server does not count further tickets, only says that there are some. */
 export function countWords(n: number, more: boolean): string {
   if (!n) return ''
-  if (more) return `The first ${n} tickets. One more word finds fewer`
+  if (more) return `The first ${n === 1 ? 'ticket' : `${n} tickets`}. One more word finds fewer`
   return n === 1 ? '1 ticket' : `${n} tickets, a match in the title first, then the newest`
 }
