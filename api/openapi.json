@@ -7532,7 +7532,7 @@
             "type": "string"
           },
           "stands_at": {
-            "description": "When it stands if nobody confirms or changes it, UTC milliseconds; past when agents may no longer answer its kind, so it waits for a person",
+            "description": "When it stands if nobody confirms or changes it, UTC milliseconds; absent when agents may no longer answer its kind, so it waits for a person",
             "examples": [
               1791806400000
             ],
@@ -32124,6 +32124,16 @@
             "name": "others",
             "schema": {
               "description": "With waiting_on: instead, what they may still answer that is asked of someone else, never counted (the Dashboard's quiet line; R406)",
+              "type": "boolean"
+            }
+          },
+          {
+            "description": "With waiting_on: instead, the decisions agents made without asking and recorded, which they may confirm or change; each stands by itself, so waiting_on alone leaves them out",
+            "explode": false,
+            "in": "query",
+            "name": "own_records",
+            "schema": {
+              "description": "With waiting_on: instead, the decisions agents made without asking and recorded, which they may confirm or change; each stands by itself, so waiting_on alone leaves them out",
               "type": "boolean"
             }
           },

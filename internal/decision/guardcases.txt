@@ -419,3 +419,5 @@ fail sqlite override_words ./internal/decision TestRecordOwn
 fail postgres override_words ./internal/decision TestRecordOwn
 fail sqlite own_record_quiet ./internal/decision TestRecordOwn
 fail postgres own_record_quiet ./internal/decision TestRecordOwn
+fail sqlite record_own_listed ./internal/decision TestRecordOwnListedApart
+fail postgres record_own_listed ./internal/decision TestRecordOwnListedApart

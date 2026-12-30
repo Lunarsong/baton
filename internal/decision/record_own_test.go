@@ -58,7 +58,7 @@ func (w *world) setKinds(change func(k *workflow.DecisionKind)) {
 func (w *world) ratifies(c *apitest.Client) []string {
 	w.t.Helper()
 	var keys []string
-	for _, r := range w.list(c, url.Values{"waiting_on": {"me"}}).Decisions {
+	for _, r := range w.list(c, url.Values{"waiting_on": {"me"}, "own_records": {"true"}}).Decisions {
 		if r.WaitingFor == "ratify" {
 			keys = append(keys, r.Key)
 		}
@@ -96,7 +96,7 @@ func TestRecordOwn(t *testing.T) {
 		if n := w.count("SELECT COUNT(*) FROM entry WHERE type = 'decision'"); n != 1 {
 			t.Errorf("%d decision entries on its ticket, want 1", n)
 		}
-		rows := w.list(w.lead, url.Values{"waiting_on": {"me"}}).Decisions
+		rows := w.list(w.lead, url.Values{"waiting_on": {"me"}, "own_records": {"true"}}).Decisions
 		if len(rows) != 1 || rows[0].WaitingFor != "ratify" || rows[0].OwnRecord == nil || rows[0].OwnRecord.Source != "pull request 47" || rows[0].OwnRecord.StandsAt != stands {
 			t.Fatalf("lead's Ratify: %+v", rows)
 		}
@@ -232,6 +232,9 @@ func TestRecordOwnKindShut(t *testing.T) {
 		if got := w.ratifies(w.lead); !slices.Equal(got, []string{key}) {
 			t.Fatalf("under Ratify, its kind closed to agents: %v, want %s", got, key)
 		}
+		if r := w.list(w.lead, url.Values{"waiting_on": {"me"}, "own_records": {"true"}}).Decisions[0].OwnRecord; r == nil || r.StandsAt != 0 {
+			t.Errorf("its kind closed, its row still says when it stands: %+v", r)
+		}
 		w.setKinds(func(k *workflow.DecisionKind) {
 			if k.Name == "technical" {
 				k.AnswerableBy = []string{workflow.AnswerableAny}
@@ -265,7 +268,49 @@ func TestRecordOwnRatifierGone(t *testing.T) {
 		if got := w.ratifies(w.lead); !slices.Equal(got, []string{out.Decision.Key}) {
 			t.Fatalf("under lead's Ratify once pat left: %v", got)
 		}
+		if v := w.get(w.lead, out.Decision.Key); v.RatifiedBy != "role:owner" {
+			t.Errorf("the decision says that %q confirms it, once pat left", v.RatifiedBy)
+		}
 		w.answered(w.lead, out.Decision.Key, body{"kind": "ratify"})
+		w.Check(t)
+	})
+}
+
+// TestRecordOwnListedApart (BAT-185): what agents recorded as their own is
+// listed when it is asked for by name, and never among what waits on a
+// person, whose page it would fill. Guard record_own_listed.
+func TestRecordOwnListedApart(t *testing.T) {
+	testenv.ForEach(t, func(t *testing.T, engine store.Engine) {
+		w := newWorld(t, engine)
+		tk := w.ticket()
+		var want []string
+		for range 25 {
+			want = append(want, w.recordedOwn(w.impl, w.own("technical", []string{tk}, body{"unrelated_to_all": true})).Decision.Key)
+		}
+		asked := w.raise(w.rev, w.request("scope", "lead", nil, nil)).Decision.Key
+		got := w.list(w.lead, url.Values{"waiting_on": {"me"}, "limit": {"50"}})
+		if len(got.Decisions) != 1 || got.Total != 1 || got.Decisions[0].Key != asked {
+			t.Errorf("what waits on lead: %d of %d, first %s; want %s alone", len(got.Decisions), got.Total, got.Decisions[0].Key, asked)
+		}
+		// Every page of them, each with how many there are.
+		var keys []string
+		q := url.Values{"waiting_on": {"me"}, "own_records": {"true"}, "limit": {"50"}}
+		for {
+			page := w.list(w.lead, q)
+			if page.Total != len(want) {
+				t.Fatalf("%d records in all, want %d", page.Total, len(want))
+			}
+			for _, r := range page.Decisions {
+				keys = append(keys, r.Key)
+			}
+			if page.NextCursor == "" {
+				break
+			}
+			q.Set("cursor", page.NextCursor)
+		}
+		if !slices.Equal(keys, want) {
+			t.Errorf("the records: %v, want %v", keys, want)
+		}
 		w.Check(t)
 	})
 }

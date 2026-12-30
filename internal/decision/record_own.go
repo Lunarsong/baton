@@ -35,6 +35,8 @@ var (
 		"an agent's record waits under Ratify for a person who has left, so nobody sees it before it stands")
 	guardOverrideWords = guard.Declare("override_words",
 		"a decision recorded without options can't be overridden: an override names an option, and it has none")
+	guardOwnListed = guard.Declare("record_own_listed",
+		"agents' records fill the page of what waits on a person, and a question asked of them is not on it")
 	guardOwnQuiet = guard.Declare("record_own_quiet",
 		"each decision an agent recorded is a row of its own in what waits on a person, counted, and another once it stands")
 )

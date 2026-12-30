@@ -666,7 +666,7 @@ type DecisionRecordOut struct {
 // decision.
 type DecisionOwnRecord struct {
 	Source   string `json:"source" doc:"Where it can be seen; cut at 100 characters" example:"pull request 47"`
-	StandsAt int64  `json:"stands_at,omitempty" doc:"When it stands if nobody confirms or changes it, UTC milliseconds; past when agents may no longer answer its kind, so it waits for a person" example:"1791806400000"`
+	StandsAt int64  `json:"stands_at,omitempty" doc:"When it stands if nobody confirms or changes it, UTC milliseconds; absent when agents may no longer answer its kind, so it waits for a person" example:"1791806400000"`
 }
 
 // DecisionRecordOwnIn records a decision the calling agent made without
@@ -962,11 +962,14 @@ type DecisionAnswerView struct {
 type DecisionListIn struct {
 	WaitingOn string `query:"waiting_on" maxLength:"50" pattern:"^(me|actor:[a-z0-9][a-z0-9._-]{0,39}|role:[A-Za-z0-9][A-Za-z0-9._-]{0,39})$" doc:"me, actor:<handle> or role:<label>: what is asked of them to answer, finalise or ratify" example:"me"`
 	Others    bool   `query:"others" doc:"With waiting_on: instead, what they may still answer that is asked of someone else, never counted (the Dashboard's quiet line; R406)"`
-	Workspace string `query:"workspace" pattern:"^[A-Z][A-Z0-9]{1,9}$" doc:"Only this workspace (project)" example:"PA"`
-	Urgency   string `query:"urgency" enum:"low,normal,high,urgent" doc:"Only this urgency"`
-	Kind      string `query:"kind" maxLength:"40" pattern:"^[A-Za-z0-9][A-Za-z0-9._-]{0,39}$" doc:"Only this kind" example:"technical"`
-	State     string `query:"state" enum:"open,delegated,answered,defaulted,withdrawn,moot" doc:"Only this state"`
-	Ticket    string `query:"ticket" maxLength:"30" pattern:"^[A-Z][A-Z0-9]{1,9}-[1-9][0-9]{0,17}$" doc:"Only the decisions that wait on this ticket: an open decision wait on it, about it, or with a decision entry on it" example:"PA-42"`
+	// OwnRecords lists apart what agents recorded as their own: each stands
+	// by itself, so none is among what waits on a person (BAT-185).
+	OwnRecords bool   `query:"own_records" doc:"With waiting_on: instead, the decisions agents made without asking and recorded, which they may confirm or change; each stands by itself, so waiting_on alone leaves them out"`
+	Workspace  string `query:"workspace" pattern:"^[A-Z][A-Z0-9]{1,9}$" doc:"Only this workspace (project)" example:"PA"`
+	Urgency    string `query:"urgency" enum:"low,normal,high,urgent" doc:"Only this urgency"`
+	Kind       string `query:"kind" maxLength:"40" pattern:"^[A-Za-z0-9][A-Za-z0-9._-]{0,39}$" doc:"Only this kind" example:"technical"`
+	State      string `query:"state" enum:"open,delegated,answered,defaulted,withdrawn,moot" doc:"Only this state"`
+	Ticket     string `query:"ticket" maxLength:"30" pattern:"^[A-Z][A-Z0-9]{1,9}-[1-9][0-9]{0,17}$" doc:"Only the decisions that wait on this ticket: an open decision wait on it, about it, or with a decision entry on it" example:"PA-42"`
 	// Q searches what was decided and why: each term a substring of the
 	// question, options, answers, comments and reasons, case-folded
 	// (slice 2b plan, ruling 10).

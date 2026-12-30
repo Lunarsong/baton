@@ -78,6 +78,7 @@ func viewOf(ctx context.Context, c *core.ReadCmd, q store.Queryer, sp *space, d 
 	if err != nil {
 		return v, err
 	}
+	v.RatifiedBy = d.ratifier(mems) // who confirms it now
 	auth := effective(&sp.Config, d.Kind, d.to(), mems)
 	// Only humans may answer it where its authority says so, or where no
 	// agent could answer it as addressed (A6).
@@ -594,6 +595,9 @@ func listPrint(a *core.Actor, in *api.DecisionListIn) string {
 	if in.Ticket != "" {
 		m["ticket"] = in.Ticket
 	}
+	if in.OwnRecords {
+		m["own_records"] = true
+	}
 	h := sha256.Sum256(canon.MustMarshal(m))
 	return hex.EncodeToString(h[:6])
 }
@@ -710,6 +714,11 @@ func listDecisions(ctx context.Context, c *core.ReadCmd, in *api.DecisionListIn)
 					if h.wait == "" {
 						h.wait = "answer"
 					}
+					// An agent's own record stands by itself (BAT-185): asked
+					// for by name, it takes no place among what waits on them.
+					if (d.own() && h.wait == "ratify") != in.OwnRecords && !guardOwnListed.Off() {
+						continue
+					}
 				}
 				hits = append(hits, h)
 			}
@@ -783,6 +792,9 @@ func listDecisions(ctx context.Context, c *core.ReadCmd, in *api.DecisionListIn)
 			}
 			about.name(&r, h.d)
 			r.WaitingFor, r.SharedBy = h.wait, h.sharedBy
+			if r.OwnRecord != nil && !openToAgents(&h.sp.Config, h.d.Kind) {
+				r.OwnRecord.StandsAt = 0 // it stands no longer by itself
+			}
 			r.Asked = asked(h.d, me)
 			if who == nil && len(h.d.to()) > 1 {
 				// With no waiting_on the row's fit keeps the caller's part (R406).
