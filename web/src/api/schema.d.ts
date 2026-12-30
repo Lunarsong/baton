@@ -3537,6 +3537,11 @@ export interface components {
             keys: string[] | null;
             /**
              * Format: int64
+             * @description When the person last marked the arc seen, in UTC milliseconds
+             */
+            since_at: number;
+            /**
+             * Format: int64
              * @description The marker: the sequence number the person last marked the arc seen at
              */
             since_seq: number;
@@ -8598,7 +8603,7 @@ export interface components {
             /** @description Names the server's data: made with it, and the same after a restore from a backup of it. An answer with restarted gives one made for it alone, so a reader that compares epochs starts again too */
             epoch: string;
             events: components["schemas"]["Event"][] | null;
-            /** @description More events follow: the page reached its limit or its 16 KB */
+            /** @description More events follow, or with order=newest come before: the page reached its limit or its 16 KB */
             has_more: boolean;
             /**
              * Format: int64
@@ -8610,6 +8615,11 @@ export interface components {
              * @description Send it as after for the next page: the last event's sequence number when has_more, otherwise the head read
              */
             next_after: number;
+            /**
+             * Format: int64
+             * @description With order=newest, when has_more: send it as before for the page further back. next_after is then the head read, from which newer events follow
+             */
+            next_before?: number;
             /**
              * @description Send it as mark beside next_after: which event that number is, by the first digits of its hash; absent before a workspace's first event
              * @example 1a2b3c4d
@@ -14402,10 +14412,10 @@ export interface components {
             state: string;
             /**
              * Format: int64
-             * @description A done or dropped arc's row only: when it entered its state
+             * @description On a done or dropped arc's row, and with with=child on every done or closed ticket's: when it entered its state
              */
             state_entered_at?: number;
-            /** @description A done or dropped arc's row only: who moved it into its state, by handle and kind */
+            /** @description Beside state_entered_at: who moved it into its state, by handle and kind */
             state_entered_by?: components["schemas"]["Actor"];
             /**
              * Format: int64
@@ -33818,10 +33828,14 @@ export interface operations {
                 limit?: number;
                 /** @description Only these event types or prefixes (ticket.*), comma-separated */
                 types?: string[] | null;
-                /** @description Only events on this ticket */
+                /** @description Only events on this ticket; for a project also focus.changed, whenever the focus moves it (paused, brought back, put in Now or Next, or its place there), though that event's tickets stays empty */
                 ticket?: string;
                 /** @description Each event's payload, as data */
                 full?: boolean;
+                /** @description newest: the last events first, each page further back from the head. Not with after, mark or wait */
+                order?: "oldest" | "newest";
+                /** @description With order=newest: only events before this sequence number, the previous page's next_before */
+                before?: number;
                 /** @description me: only events addressed to the caller */
                 addressed_to?: "me";
                 /** @description Only events on this decision */

@@ -79,6 +79,10 @@ import { ApprovedByReview } from './ticket/ApprovedByReview'
 import { planPlaceOf } from './ticket/FromPlan'
 import { moveIsPrimary, TicketHeader } from './ticket/TicketHeader'
 import { ArcCall, ArcDecisionCall, ArcDropDialog, ArcOutsideNow, useBuiltMove } from './arcs/ArcActions'
+import { STORY_TYPES } from '../lib/arcStory'
+import { useArcMoves } from './arcs/ArcMoves'
+import { ArcNews, useArcNews } from './arcs/ArcNews'
+import { rememberPlace } from '../lib/holdPlace'
 import { ArcBrief, ArcDecisionsNone, ArcGoing, ArcMore, ArcPlan, ArcReadAgain, ArcStrip, ArcSummary, useArcSteps } from './arcs/ArcPage'
 import { ArcDroppedBand } from './arcs/ArcRestore'
 import { landOnStep, useFlowLanding } from './arcs/landing'
@@ -134,6 +138,8 @@ function Ticket({ ticketKey: key }: { ticketKey: string }) {
   const [newIds, setNewIds] = useState<string[]>([])
   const [changed, setChanged] = useState<{ id: string; seq: number }[]>([])
   const [rows, setRows] = useState<EntryRow[]>([])
+  // The entries as the page first read them: what is new on a project since its reader looked is told from them.
+  const [newest, setNewest] = useState<{ rows: EntryRow[]; more: boolean }>()
   // The answers that wait on the viewer, who asked: while the viewer's You
   // asked row offers Accept, Reply and Reopen, the page offers them under
   // the answer as the Dashboard does (R263), marks the answer and never collapses
@@ -370,7 +376,16 @@ function Ticket({ ticketKey: key }: { ticketKey: string }) {
     },
     [ws, me, key],
   )
-  const history = useHistory(ws, key, ticket.data?.as_of_seq, onEvents, () => stream.current?.reload())
+  // A project's Activity tells its moves too (BAT-82): its steps and its place in the focus are read with its history, which waits for
+  // the config, since that names the type a project has here: so it is read once.
+  const tells = !!t && (!!cfg || !!config.error) && t.type === (cfg?.arc_type || 'arc')
+  const history = useHistory(ws, key, ticket.data?.as_of_seq, onEvents, () => stream.current?.reload(), cfg || config.error ? tells : null)
+  const { moves, turns } = useArcMoves(tells ? ws : undefined, key, t?.state, arcWf, history, now, seen)
+  // What is new since the reader's last look (BAT-82): the line comes in above a reader who is further down, who stays where they are.
+  const layout = useRef<HTMLDivElement>(null)
+  const place = useRef<() => void>(undefined)
+  const begins = history.earlier && history.turns[0]?.seq
+  const news = useArcNews({ ws: tells ? ws : undefined, key, visit: shownSince, since: seen, turns, begins, entries: newest, me: viewer.handle, members: members.data || members.error ? memberList : undefined }, () => (place.current = rememberPlace(layout.current?.children ?? [])))
   // An open reply, or an entry's open menu, quotes the entry: after a
   // redaction the quote is read again, or let go of. What the person typed
   // is theirs.
@@ -555,6 +570,9 @@ function Ticket({ ticketKey: key }: { ticketKey: string }) {
   const activity = (
     <div className={s.slot}>
       <Stream
+        moves={moves}
+        newSince={news && seen?.since_seq}
+        onNewest={(rows, more) => setNewest((x) => x ?? { rows, more })}
         ticket={t.key}
         requestEntry={t.assign_request?.entry}
         canWrite={canWrite}
@@ -656,7 +674,7 @@ function Ticket({ ticketKey: key }: { ticketKey: string }) {
   const historyFold = (
     <div className={s.slot}>
       <Disclosure summary={history.events.length ? `History · ${plural(history.events.length, 'change')}` : 'History'} className={s.history} testid="history">
-        <History events={history.events} error={history.error} now={now} stateName={stateName} />
+        <History events={history.events} error={history.error} now={now} stateName={stateName} earlier={history.earlier} going={history.going} />
       </Disclosure>
     </div>
   )
@@ -828,8 +846,9 @@ function Ticket({ ticketKey: key }: { ticketKey: string }) {
         // A project's page is one column at every width (R464, d15c): how it
         // is going, the plan full width, its side panels folded into one row
         // under it, then its pictures, pages, activity and history.
-        <div className={s.arcLayout} data-testid="top-screen">
+        <div ref={layout} className={s.arcLayout} data-testid="top-screen">
           <ArcReadAgain t={arcProps.t} ws={arcProps.ws} />
+          {news && seen && <ArcNews parts={news} since={seen.since_at} now={now} onShow={() => stream.current?.toNew()} onDrawn={() => place.current?.()} />}
           <ArcGoing {...arcProps} />
           <ArcPlan {...arcProps} approved={approved} />
           {arcMore}
@@ -1219,21 +1238,32 @@ function EditForm({ t: latest, cfg, ws, onDone, onReload, onCancel }: { t: Ticke
   )
 }
 
+/** How many pages of the history one read goes back at most. */
+const BACK = 10
+
 /**
  * The ticket's history: its own events and the summary's (ticket.* and
- * summary.*), oldest first; entries are in the stream. Then one long-poll
- * on every event of the ticket from the read the page began with, which
- * keeps the history, the top screen and the stream live.
+ * summary.*), oldest first; entries are in the stream. It is read from its
+ * end, so that a long one that is not read whole has its last events;
+ * earlier then reads further back, and going says that it is under way or
+ * failed. Then one long-poll on every event of the ticket from the read the
+ * page began with, which keeps the history, the top screen and the stream
+ * live. project says that the ticket is one, whose steps and place in the
+ * focus are read too; null, that it is not known yet, and nothing is read.
  */
-export function useHistory(ws: string | undefined, key: string, startAfter: number | undefined, onEvents: (es: FeedEvent[]) => void, onReset?: () => void) {
+export function useHistory(ws: string | undefined, key: string, startAfter: number | undefined, onEvents: (es: FeedEvent[]) => void, onReset?: () => void, project: boolean | null = false) {
   const [events, setEvents] = useState<FeedEvent[]>([])
+  /** Before which event the history goes on; undefined once it is read to its beginning. */
+  const [before, setBefore] = useState<number>()
+  const [going, setGoing] = useState<'busy' | 'failed'>()
+  const further = useRef<() => void>(undefined)
   const [status, setStatus] = useState<FeedStatus>({ state: 'connecting' })
   const [error, setError] = useState<unknown>()
   const onEventsRef = useRef(onEvents)
   onEventsRef.current = onEvents
   const onResetRef = useRef(onReset)
   onResetRef.current = onReset
-  const started = startAfter !== undefined
+  const started = startAfter !== undefined && project !== null
   const startRef = useRef(startAfter)
   if (startRef.current === undefined) startRef.current = startAfter
   // The history as read, titles and reasons in it, is read again after a redaction.
@@ -1242,16 +1272,16 @@ export function useHistory(ws: string | undefined, key: string, startAfter: numb
 
   const read = useCallback(
     // The history's reads are retried quietly when busy; the feed's keep the feed's own back-off.
-    (after: number, wait: number, own: boolean, signal?: AbortSignal, feed = false, mark?: string) =>
+    (place: { after?: number; mark?: string; order?: 'newest'; before?: number }, wait: number, own: boolean, signal?: AbortSignal, feed = false) =>
       call(
         () =>
           api.GET('/v1/workspaces/{ws}/events', {
-            params: { path: { ws: ws! }, query: { after, mark, wait, limit: 200, ticket: key, full: true, types: own ? ['ticket.*,summary.*'] : undefined } },
+            params: { path: { ws: ws! }, query: { ...place, wait, limit: 200, ticket: key, full: true, types: own ? [project ? ['ticket.*,summary.*', ...STORY_TYPES].join() : 'ticket.*,summary.*'] : undefined } },
             signal,
           }),
         { feed },
       ),
-    [ws, key],
+    [ws, key, project],
   )
 
   useEffect(() => {
@@ -1260,29 +1290,65 @@ export function useHistory(ws: string | undefined, key: string, startAfter: numb
     let unlisten = () => {}
     let live = true
     setEvents([])
+    setBefore(undefined)
+    setGoing(undefined)
     setError(undefined)
-    const own = (e: FeedEvent) => e.type.startsWith('ticket.') || e.type.startsWith('summary.')
+    const own = (e: FeedEvent) => ownEvent(e) || (project && STORY_TYPES.includes(e.type))
     /** The ticket's own events the feed brings while the history is read. */
     let heard: FeedEvent[] | undefined
     let turn = 0
-    /** Reads and shows the history whole, in place of the one shown; its last sequence and that one's mark. */
+    /** How many pages are shown: as many are read again after a redaction. */
+    let shown = BACK
+    /** Reads the history back from before, or from its end, pages at most: its events oldest first, where it goes on, and the place newer ones follow. */
+    const back = async (pages: number, before?: number) => {
+      const all: FeedEvent[] = []
+      let end: { after: number; mark?: string } | undefined
+      for (let i = 0; i < pages; i++) {
+        const page = await read({ order: 'newest', before }, 0, true)
+        end ??= { after: page.next_after, mark: page.next_mark }
+        all.push(...(page.events ?? []))
+        before = page.has_more ? page.next_before : undefined
+        if (before === undefined) break
+      }
+      return { all: all.reverse(), before, ...end! }
+    }
+    /** Reads and shows the history, in place of the one shown; its last sequence and that one's mark. */
     const history = async () => {
       const mine = ++turn
       heard = []
-      let after = 0
-      let mark: string | undefined
-      const all: FeedEvent[] = []
-      for (let i = 0; i < 10; i++) {
-        const page = await read(after, 0, true)
-        all.push(...(page.events ?? []))
-        ;[after, mark] = [page.next_after, page.next_mark]
-        if (!page.has_more) break
-      }
+      const { all, before, after, mark } = await back(shown)
       if (live && mine === turn) {
         setEvents([...all, ...(heard ?? []).filter((e) => e.seq > after)])
+        setBefore(before)
+        setGoing(undefined)
         heard = undefined
+        goOn(before)
       }
       return { after, mark }
+    }
+    /** Lets earlier read on from before, once at a time, and not while the history itself is read again. */
+    const goOn = (before?: number) => {
+      let busy = false
+      further.current = () => {
+        if (busy || heard) return
+        const mine = turn
+        busy = true
+        setGoing('busy')
+        back(BACK, before).then(
+          (more) => {
+            if (!live || mine !== turn) return
+            shown += BACK
+            setEvents((xs) => [...more.all, ...xs])
+            setBefore(more.before)
+            setGoing(undefined)
+            goOn(more.before)
+          },
+          () => {
+            busy = false
+            if (live && mine === turn) setGoing('failed')
+          },
+        )
+      }
     }
     historyAgain.current = () => void afterRedaction(history).catch((e) => live && setError(e))
     ;(async () => {
@@ -1295,7 +1361,7 @@ export function useHistory(ws: string | undefined, key: string, startAfter: numb
         answered: Date.now(),
         after: start,
         mark: start === last.after ? last.mark : undefined,
-        read: (a, signal, wait, mark) => read(a, wait ? 25 : 0, false, signal, true, mark),
+        read: (after, signal, wait, mark) => read({ after, mark }, wait ? 25 : 0, false, signal, true),
         onEvents: (es) => {
           heard?.push(...es.filter(own))
           setEvents((xs) => [...xs, ...es.filter((e) => own(e) && !xs.some((x) => x.seq === e.seq))])
@@ -1323,10 +1389,13 @@ export function useHistory(ws: string | undefined, key: string, startAfter: numb
     }
   }, [ws, key, read, started])
 
-  return { events, status, error }
+  // The history lists the ticket's own; a project's steps and its place in the focus are its Activity's to tell.
+  return { events: useMemo(() => events.filter(ownEvent), [events]), turns: events, status, error, earlier: before === undefined ? undefined : further.current, going }
 }
 
-function History({ events, error, now, stateName }: { events: FeedEvent[]; error: unknown; now: number; stateName: (key: string) => string }) {
+const ownEvent = (e: FeedEvent) => e.type.startsWith('ticket.') || e.type.startsWith('summary.')
+
+function History({ events, error, now, stateName, earlier, going }: { events: FeedEvent[]; error: unknown; now: number; stateName: (key: string) => string; earlier?: () => void; going?: 'busy' | 'failed' }) {
   // One verb for a failed read on every page (round 3, R3-53).
   if (error) return <ProblemNotice error={error} title="The history could not be read." />
   return (
@@ -1385,6 +1454,11 @@ function History({ events, error, now, stateName }: { events: FeedEvent[]; error
             )
           })}
         </ol>
+      )}
+      {earlier && (
+        <Button variant="link" size="sm" onClick={earlier} aria-busy={going === 'busy'} data-testid="history-earlier">
+          {going === 'busy' ? 'Reading earlier changes…' : going === 'failed' ? 'Earlier changes could not be read. Try again' : 'Show earlier changes'}
+        </Button>
       )}
     </>
   )

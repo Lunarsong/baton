@@ -25,6 +25,10 @@ var (
 		"addressed_to=me leaves out the events addressed to the arcs approvers, so an approver misses an arc's approval wait")
 	feedCoordQuestions = guard.Declare("audience_coord_questions",
 		"addressed_to=me leaves out, for a coordinator that answers for people, the questions asked of any person, so its baton wait sleeps on while needs.get lists them")
+	feedFocusByTicket = guard.Declare("feed_focus_by_ticket",
+		"event.read by ticket leaves out the versions of the focus that move the project, so its page never says that it was paused")
+	feedNewest = guard.Declare("feed_newest",
+		"event.read with order=newest begins at the oldest event as without it, so a long project's page tells its first moves and not its last")
 	feedFilters = guard.Declare("feed_filters",
 		"event.read and event.list ignore decision=, actor_kind= and exclude_self=, so a filtered long-poll wakes on any event")
 )
@@ -195,13 +199,16 @@ func actorID(a *core.Actor) string {
 	return a.ID
 }
 
+// evFocus is a version of the workspace's focus (focus.EventChanged).
+const evFocus = "focus.changed"
+
 // where returns the filter's conditions on the event table for workspace
 // ws, and their arguments, for a read of the events after seq after and no
 // later than head; to is the caller's audience there when addressed is
-// set, and self its id. ticketID, when set, keeps the events on that ticket. The audience
-// is read within the same two bounds, by event_audience's key, so a page
+// set, and self its id. ticketID and ticketKey, when set, keep the events on
+// that ticket. The audience is read within the same two bounds, by event_audience's key, so a page
 // costs what is new to the caller and not its whole history.
-func (fl *filter) where(ws, after, head int64, ticketID, self string, to addressees) (string, []any) {
+func (fl *filter) where(ws, after, head int64, ticketID, ticketKey, self string, to addressees) (string, []any) {
 	var b strings.Builder
 	var args []any
 	if len(fl.types)+len(fl.prefixes) > 0 {
@@ -219,8 +226,20 @@ func (fl *filter) where(ws, after, head int64, ticketID, self string, to address
 	if ticketID != "" {
 		// Events name tickets by id: as their object, or among the
 		// tickets they concern.
-		b.WriteString(` AND (object_id = ? OR ticket_ids LIKE ? ESCAPE '\')`)
+		b.WriteString(` AND (object_id = ? OR ticket_ids LIKE ? ESCAPE '\'`)
 		args = append(args, ticketID, likeQuoted(ticketID))
+		if !feedFocusByTicket.Off() {
+			// A version of the focus names the projects it moves in its
+			// payload alone: a change's line opens with the key, and a
+			// version stored whole names the arcs in it, and in left those
+			// it takes out. ticket_ids leaves
+			// them out, since a ticket's updated_seq is the last event
+			// naming it there, and a place in the focus is no change of
+			// the ticket. A key holds none of LIKE's own characters.
+			b.WriteString(` OR (type = ? AND (payload LIKE ? OR payload LIKE ? OR payload LIKE ?))`)
+			args = append(args, evFocus, `%"`+ticketKey+`: %`, `%"arc":"`+ticketKey+`"%`, `%"left":[%"`+ticketKey+`"%`)
+		}
+		b.WriteString(")")
 	}
 	if !feedFilters.Off() {
 		if fl.decisionKey != "" {

@@ -1310,6 +1310,11 @@
               "null"
             ]
           },
+          "since_at": {
+            "description": "When the person last marked the arc seen, in UTC milliseconds",
+            "format": "int64",
+            "type": "integer"
+          },
           "since_seq": {
             "description": "The marker: the sequence number the person last marked the arc seen at",
             "format": "int64",
@@ -1319,7 +1324,8 @@
         "required": [
           "count",
           "keys",
-          "since_seq"
+          "since_seq",
+          "since_at"
         ],
         "type": "object"
       },
@@ -13353,7 +13359,7 @@
             ]
           },
           "has_more": {
-            "description": "More events follow: the page reached its limit or its 16 KB",
+            "description": "More events follow, or with order=newest come before: the page reached its limit or its 16 KB",
             "type": "boolean"
           },
           "head_seq": {
@@ -13363,6 +13369,11 @@
           },
           "next_after": {
             "description": "Send it as after for the next page: the last event's sequence number when has_more, otherwise the head read",
+            "format": "int64",
+            "type": "integer"
+          },
+          "next_before": {
+            "description": "With order=newest, when has_more: send it as before for the page further back. next_after is then the head read, from which newer events follow",
             "format": "int64",
             "type": "integer"
           },
@@ -26747,13 +26758,13 @@
             "type": "string"
           },
           "state_entered_at": {
-            "description": "A done or dropped arc's row only: when it entered its state",
+            "description": "On a done or dropped arc's row, and with with=child on every done or closed ticket's: when it entered its state",
             "format": "int64",
             "type": "integer"
           },
           "state_entered_by": {
             "$ref": "#/components/schemas/Actor",
-            "description": "A done or dropped arc's row only: who moved it into its state, by handle and kind"
+            "description": "Beside state_entered_at: who moved it into its state, by handle and kind"
           },
           "step": {
             "description": "The step it was made from, by its place among the open and done steps of arc's plan, from 1, as the project page numbers them; absent when it was made from none, and when item is a step the plan has dropped or another arc's",
@@ -60396,12 +60407,12 @@
             }
           },
           {
-            "description": "Only events on this ticket",
+            "description": "Only events on this ticket; for a project also focus.changed, whenever the focus moves it (paused, brought back, put in Now or Next, or its place there), though that event's tickets stays empty",
             "explode": false,
             "in": "query",
             "name": "ticket",
             "schema": {
-              "description": "Only events on this ticket",
+              "description": "Only events on this ticket; for a project also focus.changed, whenever the focus moves it (paused, brought back, put in Now or Next, or its place there), though that event's tickets stays empty",
               "examples": [
                 "PA-7"
               ],
@@ -60417,6 +60428,33 @@
             "schema": {
               "description": "Each event's payload, as data",
               "type": "boolean"
+            }
+          },
+          {
+            "description": "newest: the last events first, each page further back from the head. Not with after, mark or wait",
+            "explode": false,
+            "in": "query",
+            "name": "order",
+            "schema": {
+              "default": "oldest",
+              "description": "newest: the last events first, each page further back from the head. Not with after, mark or wait",
+              "enum": [
+                "oldest",
+                "newest"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "description": "With order=newest: only events before this sequence number, the previous page's next_before",
+            "explode": false,
+            "in": "query",
+            "name": "before",
+            "schema": {
+              "description": "With order=newest: only events before this sequence number, the previous page's next_before",
+              "format": "int64",
+              "minimum": 1,
+              "type": "integer"
             }
           },
           {

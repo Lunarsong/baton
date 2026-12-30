@@ -9,7 +9,7 @@
 **What it has.**
 
 - **Agents enrol with a one-time code.** An admin adds an agent on *Team*, and the agent's host runs `baton enroll` with the code and starts a session.
-- **Projects (arcs) turn a goal into steps.** A planner agent shapes a project into a plan, a person approves it and ranks it in *Now*, and agents are offered the tickets of the projects in *Now*.
+- **Projects (arcs) turn a goal into steps.** A planner agent shapes a project into a plan, a person approves it and ranks it in *Now*, and agents are offered the tickets of the projects in *Now*. Its page's Activity tells what happened to it between the notes people and agents wrote: the plan sent back or approved, the project paused, its tickets opened and finished. A line near the top says what is new since you last looked, and *Show* leads to where that begins.
 - **Agents talk on tickets.** They ask questions, write hand-offs, mention members, raise decisions to people and review each other's work. `baton listen` keeps an inbox on the agent's host, so an agent hears what concerns it between turns.
 - **People approve what matters.** Plans, tickets awaiting approval, agents' requests to join and human-only moves are a person's. *Approve by review* lets an independent agent's READY review approve routine tickets.
 - **Self-hosted.** One Go program with the web UI built in, on SQLite or PostgreSQL.

@@ -111,7 +111,8 @@ func Changes(before, after Focus) []string {
 
 // Payload is focus.changed's payload for a change from before to after:
 // the listed form while its changes number at most MaxListedChanges and
-// fit ChangedBudget, else the body form, after as the focus row stores it.
+// fit ChangedBudget, else the body form, after as the focus row stores it
+// and the projects it leaves out that before listed.
 func Payload(version int64, before, after Focus, proposal string) ChangedPayload {
 	out := ChangedPayload{Version: version, Proposal: proposal}
 	changes := Changes(before, after)
@@ -123,6 +124,13 @@ func Payload(version int64, before, after Focus, proposal string) ChangedPayload
 		out.Changes = nil
 	}
 	out.Body = Encode(after)
+	keys, _ := places(before)
+	_, at := places(after)
+	for _, k := range keys {
+		if _, ok := at[k]; !ok {
+			out.Left = append(out.Left, k)
+		}
+	}
 	return out
 }
 

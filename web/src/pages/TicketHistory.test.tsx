@@ -37,7 +37,7 @@ it("passes feed on the live feed's reads, and not on the history's own", async (
 
   const query = (i: number) => (vi.mocked(api.GET).mock.calls[i] as unknown as [string, { params: { query: Record<string, unknown> } }])[1].params.query
   const [history, feed] = vi.mocked(call).mock.calls
-  expect(query(0)).toMatchObject({ after: 0, wait: 0 })
+  expect(query(0)).toMatchObject({ order: 'newest', wait: 0 })
   expect(history[1]).toEqual({ feed: false })
   // The feed reads from where the page started, a long-poll at once, the
   // history's read having just answered (BAT-160): a busy answer is the
@@ -56,7 +56,7 @@ it('after a restore to before its cursor, reads the history again and tells its 
   vi.mocked(call).mockImplementation(((fn: () => unknown, opts: { feed: boolean }) => {
     fn()
     const { after, wait } = (vi.mocked(api.GET).mock.lastCall as unknown as [string, { params: { query: { after: number; wait: number } } }])[1].params.query
-    if (!opts.feed) return Promise.resolve({ epoch: 'e1', events: restored ? [at(1)] : [at(1), at(9)], next_after: restored ? 3 : 9, has_more: false })
+    if (!opts.feed) return Promise.resolve({ epoch: 'e1', events: restored ? [at(1)] : [at(9), at(1)], next_after: restored ? 3 : 9, has_more: false })
     if (after > 3) {
       restored = true
       return Promise.reject(pastItsHead())
@@ -97,7 +97,7 @@ it.each([
   vi.mocked(call).mockImplementation(((fn: () => unknown, opts: { feed: boolean }) => {
     fn()
     const { after, mark } = (vi.mocked(api.GET).mock.lastCall as unknown as [string, { params: { query: { after: number; mark?: string } } }])[1].params.query
-    if (!opts.feed) return histories++ === 0 ? Promise.resolve({ epoch: 'e1', events: [at(1), at(9)], next_after: 9, next_mark: 'aaaaaaaa', has_more: false }) : new Promise((r) => (answer = r))
+    if (!opts.feed) return histories++ === 0 ? Promise.resolve({ epoch: 'e1', events: [at(9), at(1)], next_after: 9, next_mark: 'aaaaaaaa', has_more: false }) : new Promise((r) => (answer = r))
     sent.push(`${after}-${mark}`)
     if (after === 9) return Promise.resolve({ epoch: 'restarted-1', events: [], next_after: 12, next_mark: 'bbbbbbbb', head_seq: 12, has_more: false, restarted: true })
     return after === 12 ? Promise.resolve({ epoch: 'e1', events: [at(113)], next_after: 13, next_mark: 'cccccccc', head_seq: 13, has_more: false }) : new Promise(() => {})
@@ -111,10 +111,65 @@ it.each([
   const root = createRoot(host)
   await act(async () => root.render(<Shown />))
   await vi.waitFor(() => expect(sent).toEqual(['9-aaaaaaaa', '12-bbbbbbbb', '13-cccccccc']))
-  await act(async () => answer({ epoch: 'e1', events: answered.map(at), next_after: head, next_mark: 'dddddddd', has_more: false }))
+  await act(async () => answer({ epoch: 'e1', events: [...answered].reverse().map(at), next_after: head, next_mark: 'dddddddd', has_more: false }))
   expect(host.querySelector('p')!.textContent).toBe('1,109,111,113')
   expect(histories).toBe(2)
   expect(told).toHaveBeenCalledTimes(1)
   act(() => root.unmount())
   host.remove()
+})
+
+/** A server with n events of one ticket, two to a page, and what the history asked of it. */
+function longHistory(n: number) {
+  const asked: { order?: string; before?: number; types?: string[] }[] = []
+  vi.mocked(api.GET).mockClear()
+  vi.mocked(call).mockImplementation(((fn: () => unknown, opts: { feed: boolean }) => {
+    fn()
+    if (opts.feed) return new Promise(() => {})
+    const { order, before, types } = (vi.mocked(api.GET).mock.lastCall as unknown as [string, { params: { query: (typeof asked)[number] } }])[1].params.query
+    asked.push({ order, before, types })
+    const last = Math.min(n, (before ?? n + 1) - 1)
+    const events = [last, last - 1].filter((x) => x > 0).map((seq) => ({ seq, at: seq, type: 'ticket.updated', object_type: 'ticket', object: 'PA-1' }))
+    const more = last > 2
+    return Promise.resolve({ epoch: 'e1', events, next_after: n, next_mark: 'aaaaaaaa', head_seq: n, has_more: more, next_before: more ? last - 1 : undefined })
+  }) as never)
+  return asked
+}
+
+it('reads a long history from its end, says that it goes further back, and reads on from there when asked (BAT-82)', async () => {
+  const asked = longHistory(26)
+  let h: ReturnType<typeof useHistory>
+  function Shown() {
+    h = useHistory('PA', 'PA-1', 26, () => {})
+    return null
+  }
+  const host = document.createElement('div')
+  const root = createRoot(host)
+  await act(async () => root.render(<Shown />))
+  await vi.waitFor(() => expect(h.events.map((e) => e.seq)).toEqual(Array.from({ length: 20 }, (_, i) => i + 7)))
+  expect(asked.map((a) => a.before)).toEqual([undefined, 25, 23, 21, 19, 17, 15, 13, 11, 9])
+  expect(h!.earlier).toBeDefined()
+  await act(async () => {
+    h.earlier!()
+    h.earlier!() // a second press while it reads asks for nothing more
+  })
+  await vi.waitFor(() => expect(h.events.map((e) => e.seq)).toEqual(Array.from({ length: 26 }, (_, i) => i + 1)))
+  expect(asked.slice(10).map((a) => a.before)).toEqual([7, 5, 3])
+  expect(h!.earlier).toBeUndefined()
+  act(() => root.unmount())
+})
+
+it('waits until it is known whether the ticket is a project, and then reads the history once (BAT-82)', async () => {
+  const asked = longHistory(2)
+  function Shown({ project }: { project: boolean | null }) {
+    useHistory('PA', 'PA-1', 2, () => {}, undefined, project)
+    return null
+  }
+  const root = createRoot(document.createElement('div'))
+  await act(async () => root.render(<Shown project={null} />))
+  expect(asked).toEqual([])
+  await act(async () => root.render(<Shown project />))
+  await vi.waitFor(() => expect(asked).toHaveLength(1))
+  expect(asked[0]!.types![0]).toContain('focus.changed')
+  act(() => root.unmount())
 })

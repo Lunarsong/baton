@@ -3,6 +3,7 @@ package feed_test
 import (
 	"context"
 	"net/http"
+	"net/url"
 	"testing"
 
 	"baton/internal/api"
@@ -50,6 +51,10 @@ func TestSeenSeqOnlyWidens(t *testing.T) {
 		}
 		if n := since(impl.SessionID); n != start {
 			t.Fatalf("after a page filtered by ticket, to %d, the window starts at %d; want %d", page.Events[len(page.Events)-1].Seq, n, start)
+		}
+		impl.CallQuery("event.read", apitest.P{"ws": apitest.PA}, url.Values{"order": {"newest"}, "limit": {"1"}}, nil).WantStatus(t, http.StatusOK)
+		if n := since(impl.SessionID); n != start {
+			t.Fatalf("after a page back from the head, which leaves out what is before it, the window starts at %d; want %d", n, start)
 		}
 		impl.Call("event.read", apitest.P{"ws": apitest.PA}, nil).WantStatus(t, http.StatusOK).JSON(t, &page)
 		last := page.Events[len(page.Events)-1].Seq

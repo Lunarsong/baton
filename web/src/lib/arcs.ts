@@ -22,7 +22,7 @@ export function hasBuilt(category: string | undefined, rollup: Pick<Rollup, 'sta
   return category === 'done' || !rollup || !!rollup.states?.done
 }
 
-/** What changed on an arc and its direct children since the person's marker on it: the count, the keys (newest first, at most 20) and the marker's sequence. */
+/** What changed on an arc and its direct children since the person's marker on it: the count, the keys (newest first, at most 20), the marker's sequence and when it was last set. */
 export type SinceSeen = S['ArcSinceSeen']
 /** ticket.get's fields for a person on an arc: since_seen (none for an agent or before a first look) and read_seq, which read_marker.set takes. */
 export type ArcLook = Pick<S['TicketGetOut'], 'since_seen' | 'read_seq'>

@@ -116,3 +116,39 @@ func TestArcMarkerIsOwn(t *testing.T) {
 		}
 	})
 }
+
+// TestArcSinceAt (BAT-82): since_seen says when the person last looked. A
+// look with nothing new in the workspace is one too; one that an older read
+// asks for is not, and what others write moves nothing.
+func TestArcSinceAt(t *testing.T) {
+	testenv.ForEach(t, func(t *testing.T, engine store.Engine) {
+		w := newWorld(t, engine)
+		dev := w.Human("dev-1", apitest.Member, apitest.PA)
+		arc := w.arcIn("building", "Checkout")
+		look := func(seq int64) int64 {
+			t.Helper()
+			w.Advance(time.Hour)
+			w.lead.Call("read_marker.set", nil, body{"scope": "ticket", "workspace": apitest.PA, "ticket": arc, "seq": seq}).WantSuccess(t)
+			return w.Clock.NowMs()
+		}
+		want := func(what string, at, seq int64) {
+			t.Helper()
+			if s := w.get(w.lead, arc, nil).SinceSeen; s == nil || s.SinceAt != at || s.SinceSeq != seq {
+				t.Errorf("%s: since_seen %+v; want since_at %d, since_seq %d", what, s, at, seq)
+			}
+		}
+		first := w.get(w.lead, arc, nil).ReadSeq
+		at := look(first)
+		want("a first look", at, first)
+		w.Advance(time.Hour)
+		w.appendEntry(dev, arc, body{"type": "note", "body": "Plan holds."})
+		want("dev-1's entry since", at, first)
+		next := w.get(w.lead, arc, nil).ReadSeq
+		at = look(next)
+		want("a second look", at, next)
+		at = look(next)
+		want("a third, with nothing new in the workspace", at, next)
+		look(first)
+		want("one that an older read asks for", at, next)
+	})
+}
