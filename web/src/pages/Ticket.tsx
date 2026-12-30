@@ -52,7 +52,7 @@ import { useToast } from '../ui/Toast'
 import { memberGroups } from '../ui/picker/groups'
 import { GroupedPicker } from '../ui/picker/Picker'
 import f from './Forms.module.css'
-import { AskedActions, readAnswer, replyStart, useAskedHere } from './needs/asked'
+import { AskedActions, askedReply, entryTarget, readAnswer, replyStart, useAskedHere } from './needs/asked'
 import { AskedBars } from './ticket/AskedBar'
 import { ApprovalCall } from './ticket/ApprovalCall'
 import { changesQuestions, Composer, InlineComposer, useQuestionsToMe, type ComposerStart, type InlineComposerHandle } from './ticket/Composer'
@@ -194,7 +194,7 @@ function Ticket({ ticketKey: key }: { ticketKey: string }) {
   // ?reply=<entry> opens the reply composer on that question (the Dashboard's
   // Reply), once the page can write: an answer to a question asked of the
   // viewer; on the viewer's own question, answered (You asked), a note
-  // naming who answered (R268).
+  // to its answer (R268).
   const replyParam = params.get('reply')
   const meHandle = me?.person.handle ?? ''
   useEffect(() => {
@@ -205,10 +205,10 @@ function Ticket({ ticketKey: key }: { ticketKey: string }) {
       .then(async (e) => {
         if (e.type === 'question' && e.state === 'answered' && e.created?.by?.handle === meHandle) {
           const a = await readAnswer(key, e.id)
-          setComposer(replyStart(a?.created?.by?.handle ?? ''))
+          setComposer(replyStart(a && entryTarget(a)))
           return
         }
-        setComposer({ type: 'answer', target: { id: e.id, type: e.type, number: e.number, author: e.created?.by?.handle ?? '', excerpt: e.body.slice(0, 200) } })
+        setComposer({ type: 'answer', target: entryTarget(e) })
       })
       .catch(() => {
         // The question is gone or answered: the page shows the ticket as it is.
@@ -545,7 +545,7 @@ function Ticket({ ticketKey: key }: { ticketKey: string }) {
         onReply={(r) => setComposer({ type: 'answer', target: r })}
         viewer={viewer.handle}
         members={memberList}
-        onReplyTo={(writer) => setComposer(replyStart(writer))}
+        onReplyTo={(r, writer) => setComposer(replyStart(r, writer))}
         onCorrect={(r) => setComposer({ type: 'correction', target: r })}
         onMenu={(r, start) => setMenuFor({ row: r, start })}
         onRows={setRows}
@@ -561,9 +561,9 @@ function Ticket({ ticketKey: key }: { ticketKey: string }) {
                 <AskedActions
                   r={asked}
                   onChanged={() => undefined}
-                  // A note naming who answered (R268): by the asked row, since
-                  // the entry's own may cut a long handle.
-                  onReply={() => setComposer(replyStart(asked.answer?.by ?? r.author))}
+                  // A note to the answer (R268), its writer named by the asked
+                  // row, since the entry's own may cut a long handle.
+                  onReply={() => setComposer(replyStart(r, asked.answer?.by))}
                 />
               </div>
             </>
@@ -781,8 +781,8 @@ function Ticket({ ticketKey: key }: { ticketKey: string }) {
       )}
       {/* One who may make no approving edge sees the call only when asked to weigh in (R406 part 4); a project's ArcCall draws that card itself. */}
       {t && !arcProps && (approval || (canWrite && approvalWait(cur))) && <ApprovalCall moves={approval} wait={approvalWait(cur)} approval={cur?.approval} now={now} ticketKey={t.key} viewer={asker} onReview={(rejectTo) => move.review({ key: t.key, from: 'needs', rejectTo })} onChanged={blockChanged} />}
-      {/* The answers that wait on the viewer (R277): Reply opens a note naming
-          who answered (R268); Show answer goes to the answer as a link to it
+      {/* The answers that wait on the viewer (R277): Reply opens a note to
+          the answer (R268); Show answer goes to the answer as a link to it
           does, reached, opened whole and marked (R270). While the approval
           call shows, its Review is the page's one primary and every bar's
           Accept is a plain button. */}
@@ -791,7 +791,7 @@ function Ticket({ ticketKey: key }: { ticketKey: string }) {
         primary={!approval}
         now={now}
         entryOf={answerOf}
-        onReply={(r) => setComposer(replyStart(r.answer?.by ?? ''))}
+        onReply={(r) => setComposer(askedReply(r, rows))}
         onShow={(r) => {
           document.getElementById('entries')?.scrollIntoView({ block: 'start' })
           stream.current?.goTo(answerOf(r), true)

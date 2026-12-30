@@ -103,6 +103,20 @@ describe('words', () => {
   })
 })
 
+describe('a reply (ui_reply_target)', () => {
+  const reply = { ...emptyDraft('note', '', 'e_f1'), body: 'Reproduced.' }
+  it('sends what it answers, as a note alone, and keeps it for a note again', () => {
+    expect(appendBody(reply)).toEqual({ type: 'note', body: 'Reproduced.', fields: { target: 'e_f1' } })
+    const status = { ...reply, type: 'status' as const }
+    expect(appendBody(status)).toEqual({ type: 'status', body: 'Reproduced.' })
+    expect(appendBody({ ...status, type: 'note' })).toEqual(appendBody(reply))
+  })
+  it('is no note that was an answer: a question’s target stays the answer’s', () => {
+    expect(appendBody({ ...emptyDraft('answer', 'e_q1'), body: 'Yes.', type: 'note' })).toEqual({ type: 'note', body: 'Yes.' })
+    expect(appendBody({ ...reply, type: 'answer', target: 'e_q1' }).fields).toEqual({ target: 'e_q1' })
+  })
+})
+
 describe('timeline (ui_thread_answers; R121b)', () => {
   it('is oldest first, each answer an item of its own at its time, which its question leads to', () => {
     const q = row({ type: 'question', state: 'answered' })

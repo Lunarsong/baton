@@ -190,6 +190,7 @@ fail ui_move_summary_fields src/lib/workflow.test.ts missingFields (ui_move_summ
 # timeline, oldest first, each answer an item of its own; an answered
 # question with its answer loaded stays whole and leads to it.
 fail ui_thread_answers src/lib/entries.test.ts timeline (ui_thread_answers; R121b)
+fail ui_reply_target src/lib/entries.test.ts a reply (ui_reply_target)
 
 # R209 item 1: the composer starts as an answer only to an open question
 # that asks the writer, never to the writer's own.

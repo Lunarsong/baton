@@ -105,8 +105,8 @@ export interface StreamProps {
   onShownNew: () => void
   /** An open question's Reply, which answers it. */
   onReply: (r: EntryRow) => void
-  /** Any other entry's Reply: a note to its writer (BAT-78). */
-  onReplyTo?: (writer: string) => void
+  /** Any other entry's Reply: a note to it, which tells its writer, by their whole handle (BAT-78). */
+  onReplyTo?: (r: EntryRow, writer: string) => void
   /** Whose view it is, and the workspace's members: whom a Reply can tell. */
   viewer?: string
   members?: readonly MemberView[]
@@ -302,7 +302,7 @@ export function Stream(p: StreamProps) {
       }
       const note = (whole?: EntryView) => {
         const to = r && replyTo(r, whole)
-        if (to) p.onReplyTo?.(to)
+        if (to) p.onReplyTo?.(r!, to)
         return !!to
       }
       if (!r || !p.canWrite || writerOf(r)) return note()
@@ -404,7 +404,7 @@ export function Stream(p: StreamProps) {
       onFocus={() => setFocused(r.id)}
       onReply={() => p.onReply(r)}
       replyTo={(whole) => replyTo(r, whole)}
-      onReplyTo={p.onReplyTo}
+      onReplyTo={(writer) => p.onReplyTo?.(r, writer)}
       onMenu={(start) => p.onMenu(r, start)}
       onGo={(id) => goTo(id)}
       nameOf={nameOf}

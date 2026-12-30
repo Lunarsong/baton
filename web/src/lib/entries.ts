@@ -14,6 +14,7 @@ const movesForViewer = guard('ui_entry_moves_allowed', "an entry's menu offers e
 const typeFields = guard('ui_entry_type_fields', "an entry is sent with every type's fields, not only its own, and is refused")
 const candidatesGuard = guard('ui_entry_move_candidates', "an entry's move form offers entries the server refuses: an older or withdrawn entry as what resolved a finding, a note as what supersedes an open finding, the asker's own reply as the answer")
 const answerToMe = guard('ui_answer_to_me', "the composer starts as an answer to any open question: the writer's own, or one that asks someone else")
+const replyTarget = guard('ui_reply_target', 'a Reply does not say what it answers: its note is sent without the entry')
 const threadAnswers = guard('ui_thread_answers', 'an answered question collapses to a line though its answer is in the timeline, and nothing leads from the question to its answer')
 
 /** An entry body's limit: 16,384 bytes of UTF-8 (slice 2a plan, ruling 10). */
@@ -58,10 +59,12 @@ export interface EntryDraft {
   paths: string
   /** The entry a correction corrects or an answer answers. */
   target: string
+  /** The entry a note replies to (Reply, BAT-78). It stays while another type is chosen, which sends none. */
+  reply: string
 }
 
-export function emptyDraft(type: ComposerType, target = ''): EntryDraft {
-  return { type, body: '', confidence: '', evidence: '', evidence_key: '', addressee: '', severity: '', at: '', stopped_at: '', next: '', branch: '', head: '', paths: '', target }
+export function emptyDraft(type: ComposerType, target = '', reply = ''): EntryDraft {
+  return { type, body: '', confidence: '', evidence: '', evidence_key: '', addressee: '', severity: '', at: '', stopped_at: '', next: '', branch: '', head: '', paths: '', target, reply }
 }
 
 /** Bytes of UTF-8, as the server counts an entry body. */
@@ -140,10 +143,10 @@ export function appendBody(d: EntryDraft): Omit<EntryAppendBody, 'idempotency_ke
     stopped_at: d.stopped_at.trim() || undefined,
     next: lines(d.next).length ? lines(d.next) : undefined,
     work: work(d),
-    target: d.target || undefined,
+    target: (d.type === 'note' ? !replyTarget.off() && d.reply : d.target) || undefined,
   }
   const own: Record<ComposerType, (keyof typeof all)[]> = {
-    note: [],
+    note: ['target'],
     status: [],
     evidence: ['evidence_key'],
     question: ['addressee', 'assign'],

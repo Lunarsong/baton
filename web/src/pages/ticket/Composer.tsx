@@ -66,13 +66,13 @@ import { decisionsHref } from '../../lib/dashboard'
 
 export interface ComposerStart {
   type: ComposerType
-  /** For a reply or a correction: the entry it points at. */
+  /** The entry an answer answers, a correction corrects, or a note replies to. */
   target?: Pick<EntryRow, 'id' | 'type' | 'number' | 'severity' | 'addressee' | 'evidence_key' | 'excerpt' | 'truncated' | 'author'>
   /** For a hand-off a move asked for: the move, ticked under Also move to…. */
   moveTo?: string
-  /** The text it opens holding, the cursor after it: the asker's reply, "@<answerer> " (R268). */
+  /** The text it opens holding, the cursor after it: a reply to one whose entry is not known, "@<handle> " (R268). */
   body?: string
-  /** Whom the asker's reply answers, named in the dialog's title: "Reply to impl-2 on PA-7". */
+  /** Whom a reply answers, named in the dialog's title: "Reply to impl-2 on PA-7". */
   replyTo?: string
 }
 
@@ -121,7 +121,7 @@ function useDraft(ticket: string, start: ComposerStart, onAdded: (id: string, se
   const [template, setTemplate] = useState<string>()
   // A question starts at Automatic (BAT-225): the server asks who works the
   // ticket, else the board's pick, until the asker chooses.
-  const fresh = (type: ComposerType) => ({ ...emptyDraft(type, start.target?.id), addressee: type === 'question' ? AUTOMATIC : '' })
+  const fresh = (type: ComposerType) => ({ ...(start.type === 'note' ? emptyDraft(type, '', start.target?.id) : emptyDraft(type, start.target?.id)), addressee: type === 'question' ? AUTOMATIC : '' })
   const [draft, setDraft] = useState<EntryDraft>(() => ({ ...fresh(start.type), body: start.body ?? '' }))
   const chose = useRef(false)
   const [checked, setChecked] = useState(false)
@@ -387,6 +387,8 @@ export function Composer({ ticket, start, config, members, asker, defaultTo, onT
   const c = useDraft(ticket, start, onAdded)
   const { draft, add } = c
   const fixed = start.type === 'answer' || start.type === 'correction'
+  // A reply is a note: another type says nothing of what it answers.
+  const replies = draft.type === 'note'
   // Opened holding text (the asker's reply, R268): the focus on it, the
   // cursor after it, past the mention's space so no member list opens.
   // The dialog, a child, has focused the text by then.
@@ -403,7 +405,7 @@ export function Composer({ ticket, start, config, members, asker, defaultTo, onT
     }
   }
 
-  const title = start.replyTo ? `Reply to ${start.replyTo} on ${ticket}` : start.type === 'answer' ? 'Reply to the question' : start.type === 'correction' ? 'Correct an entry' : `Add an entry to ${ticket}`
+  const title = start.replyTo && replies ? `Reply to ${start.replyTo} on ${ticket}` : start.type === 'answer' ? 'Reply to the question' : start.type === 'correction' ? 'Correct an entry' : `Add an entry to ${ticket}`
 
   return (
     <Dialog
@@ -413,7 +415,7 @@ export function Composer({ ticket, start, config, members, asker, defaultTo, onT
       dirty={c.dirty && !add.busy}
       // Back to what opened it (round 3, R3-12).
       returnFocus={() => document.querySelector<HTMLElement>('[data-testid="composer-body"]')}
-      initialFocus={fixed || start.body ? 'textarea' : 'select'}
+      initialFocus={fixed || start.replyTo ? 'textarea' : 'select'}
       footer={
         <>
           <span className={s.keys}>
@@ -430,14 +432,20 @@ export function Composer({ ticket, start, config, members, asker, defaultTo, onT
     >
       <form id="composer" className={s.form} noValidate onKeyDown={onKeyDown} onSubmit={(e) => (e.preventDefault(), void add.run())} data-testid="composer">
         <ProblemNotice error={add.error} title={draft.type === 'handoff' ? refusedTitle(add.error) : undefined} />
-        {fixed && start.target ? (
+        {start.target && (fixed || replies) && (
           <blockquote className={s.target} data-testid="composer-target">
             <span className={s.muted}>
-              {start.type === 'answer' ? 'Answering' : 'Correcting'} {entryTitle(start.target)} by {start.target.author}:
+              {start.type === 'answer' ? 'Answering' : start.type === 'correction' ? 'Correcting' : 'Replying to'} {entryTitle(start.target)} by {start.target.author}:
             </span>{' '}
             {plainText(start.target.excerpt, { cut: start.target.truncated })}
           </blockquote>
-        ) : (
+        )}
+        {start.target && !fixed && !replies && (
+          <p className={s.muted} data-testid="composer-not-reply">
+            Only a note replies to an entry: this won’t say what it answers, and {start.target.author} isn’t told of it.
+          </p>
+        )}
+        {!(fixed && start.target) && (
           <Select
             label="Type"
             name="type"

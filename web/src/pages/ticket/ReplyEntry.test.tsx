@@ -82,6 +82,9 @@ async function open(canWrite = true, waiting?: ReadonlySet<string>) {
   return { host, onReply, onReplyTo, item, button: (id: string) => item(id).querySelector<HTMLElement>('[data-testid="entry-reply-to"]'), key: () => handle.current!.reply() }
 }
 
+/** What each Reply was for: the entry, and its writer by their whole handle. */
+const told = (fn: ReturnType<typeof vi.fn>) => fn.mock.calls.map(([r, writer]) => `${(r as EntryRow).id}: ${writer}`)
+
 it('stands beside the "…" of what somebody else wrote, and opens a note to its writer', async () => {
   const { host, item, button, onReplyTo } = await open()
   const names = ROWS.map((r) => [r.id, button(r.id)?.getAttribute('aria-label')]).filter(([, name]) => name)
@@ -91,7 +94,7 @@ it('stands beside the "…" of what somebody else wrote, and opens a note to its
   expect([...host.querySelectorAll('[data-testid="entry-reply"]')]).toEqual([item('question').querySelector('[data-testid="entry-reply"]')])
   expect(item('finding').querySelector('[data-testid="entry-actions"]')!.textContent).toBe('ResolveDecline…')
   for (const id of ['finding', 'cut']) act(() => button(id)!.click())
-  expect(onReplyTo.mock.calls).toEqual([['impl-1'], [LONG]])
+  expect(told(onReplyTo)).toEqual(['finding: impl-1', `cut: ${LONG}`])
 })
 
 it('is the key r on the focused entry too, and an open question’s r still answers it', async () => {
@@ -103,7 +106,7 @@ it('is the key r on the focused entry too, and an open question’s r still answ
     await settle()
   }
   expect(Object.keys(did).filter((id) => did[id])).toEqual(['note', 'finding', 'person', 'cut', 'question', 'answer'])
-  expect(onReplyTo.mock.calls).toEqual([['impl-1'], ['impl-1'], ['ana'], [LONG], ['ana']])
+  expect(told(onReplyTo)).toEqual(['note: impl-1', 'finding: impl-1', 'person: ana', `cut: ${LONG}`, 'answer: ana'])
   expect(onReply.mock.calls.map(([r]) => (r as EntryRow).id)).toEqual(['question'])
 })
 
@@ -121,5 +124,5 @@ it('is not in the head of an answer that waits on the viewer, whose own Reply is
   expect(button('note')).not.toBeNull()
   act(() => item('answer').focus())
   expect(key()).toBe(true)
-  expect(onReplyTo.mock.calls).toEqual([['ana']])
+  expect(told(onReplyTo)).toEqual(['answer: ana'])
 })
