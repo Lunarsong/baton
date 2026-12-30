@@ -12,7 +12,7 @@ import { AgentChecksPanel, checkPlace } from './AdminLint'
 
 type Out = components['schemas']['AgentCheckCountsOut']
 let reply: { data?: Out; error?: unknown } = {}
-vi.mock('../api/useApi', () => ({ useApi: () => reply, invalidate: () => {} }))
+vi.mock('../api/useApi', () => ({ forgetOnClear: () => {}, useApi: () => reply, invalidate: () => {} }))
 
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
 let cleanup: (() => void)[] = []

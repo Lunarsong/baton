@@ -1,11 +1,9 @@
 // A redaction reaches the pages that are open (BAT-78): the words it took
 // out leave them within seconds, wherever the page keeps them, and nothing
 // typed there is lost.
-import { execFileSync } from 'node:child_process'
-import { join } from 'node:path'
 import { agentOn, want, type WebClient } from './support/api'
 import { expect, test } from './support/fixtures'
-import { append, appendAll, key, newTicket, openTicket, type EntryInput } from './support/ticket'
+import { append, appendAll, key, newTicket, openTicket, writeDb, type EntryInput } from './support/ticket'
 
 type Target = { object: string; id: string; field: string }
 
@@ -66,7 +64,7 @@ test('an earlier title leaves the open history at once, and an open document its
   await expect(history).not.toContainText('Marblewren', { timeout: 5_000 })
   await expect(open.locator('main')).toContainText('Marblewren')
   // No feed tells the document's page: the app bar's counts do.
-  const id = execFileSync('sqlite3', ['-cmd', '.timeout 5000', join(baton.dataDir, 'baton.db'), "SELECT id FROM document_version WHERE text LIKE '%Marblewren%'"]).toString().trim()
+  const id = await writeDb(baton, "SELECT id FROM document_version WHERE text LIKE '%Marblewren%'")
   await redact(lead.web, 'PA', [{ object: 'document_version', id, field: 'text' }])
   await expect(open.locator('main')).not.toContainText('Marblewren', { timeout: 18_000 })
   await expect(open.locator('main')).toContainText('redacted by')
