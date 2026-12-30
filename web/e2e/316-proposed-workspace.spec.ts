@@ -215,6 +215,15 @@ test('pictures', async ({ leadPage: page, lead }) => {
     await expect(page.getByTestId('workspace-made')).toContainText('coord-3 is in it.')
     await shoot(page, `joined-${theme}`)
   }
+  // One whose connection holds every permission: what a person weighs comes first.
+  const far = (await agentOn(lead.web, 'PA', 'coord-4', 'box-q', 'coordinator', ['read', 'write', 'attach', 'propose', 'decide', 'provision', 'arcs_propose', 'arcs', 'arcs_approve'])).session
+  const all = await joined(far, 'MOLE', 'The mole')
+  for (const theme of ['light', 'dark'] as const) {
+    await setLook(lead, theme, { page, path: `/p/${all}` })
+    await expect(page.getByTestId('proposal-joins-powers')).toBeVisible()
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
+    await shoot(page, `join-all-${theme}`)
+  }
   for (const [theme, key] of [['dark', plain], ['light', like]] as const) {
     await setLook(lead, theme, { page, path: `/p/${key}` })
     await page.route(membersOf('.*'), (route) => route.abort())
