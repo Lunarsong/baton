@@ -231,8 +231,9 @@ function useEntryDraft(ticket: string, start: ComposerStart, onAdded: (id: strin
   }
   const applyTemplate = (key: string, text: string) => {
     setTemplate(key)
-    if (!typed) setGiven(text)
-    setDraft((d) => ({ ...d, body: d.body.trim() ? `${d.body.replace(/\s+$/, '')}\n\n${text}` : text }))
+    const after = (body: string) => (body.trim() ? `${body.replace(/\s+$/, '')}\n\n${text}` : text)
+    if (!typed) setGiven(after(draft.body))
+    setDraft((d) => ({ ...d, body: after(d.body) }))
   }
   return { draft, set, setType, aim, switched, answered, forget, dirty: dirty || uploads.uploads.length > 0, typed: typed && !add.busy, add, showErr, uploads, ticket, template, applyTemplate, ho, checked, reset }
 }

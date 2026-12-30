@@ -100,6 +100,8 @@ export function RaiseDecisionPage() {
   const blockKeysParam = parseTicketKeys(params.get('blocks') ?? '')[0] ?? ''
 
   const [question, setQuestion] = useState('')
+  // What the superseded decision put in the form, which is no text of the asker's.
+  const [given, setGiven] = useState<(string | undefined)[]>([])
   const [context, setContext] = useState('')
   const [options, setOptions] = useState<OptionDraft[]>([blank('A'), blank('B')])
   // The options whose key is shown to change (round 1, R1-73).
@@ -147,6 +149,7 @@ export function RaiseDecisionPage() {
     void getDecision(supersedesParam)
       .then((r) => {
         const d = r.decision
+        setGiven([d.question, ...(d.options ?? []).flatMap((o) => [o.label, o.trade_off, o.explanation])])
         setQuestion((q) => q || d.question)
         setOptions((os) => (os.every((o) => !o.label) ? (d.options ?? []).map((o) => ({ key: o.key, label: o.label, explanation: o.explanation ?? '', trade_off: o.trade_off ?? '' })) : os))
         setBlocks((b) => (b.length ? b : (d.blocks ?? [])))
@@ -312,9 +315,9 @@ export function RaiseDecisionPage() {
     navigate(`/d/${r.decision.key}`)
   })
 
-  // The asker's own words; what the address filled in (whom, the kind, the tickets) is no draft (BAT-314).
+  // The asker's own words; what the address filled in (whom, the kind, the tickets, a superseded decision's words) is no draft (BAT-314).
   const words = [question, context, reason, evidence, ...options.flatMap((o) => [o.label, o.trade_off, o.explanation]), ...Object.values(captions)]
-  useDraft((words.some((w) => !!w?.trim()) || optionUploads.uploads.length + contextUploads.uploads.length > 0) && !submit.busy)
+  useDraft((words.some((w) => !!w?.trim() && !given.includes(w)) || optionUploads.uploads.length + contextUploads.uploads.length > 0) && !submit.busy)
 
   function onSubmit(e: FormEvent) {
     e.preventDefault()

@@ -14,7 +14,7 @@ import { problemText } from '../lib/problem'
 import { charsLeft, SUMMARY_LIMITS } from '../lib/summary'
 import { useIdemKey, useSubmit } from '../lib/useSubmit'
 import { leaveThen, useDraft } from '../lib/drafts'
-import { checkInput, edge, emptyInput, fieldSpec, inputValue, type FieldInput as Value, allowedTargets, isFinished, pathTo, startNeeds, startStates, stateLabel, type FieldSpec } from '../lib/workflow'
+import { checkInput, edge, emptyInput, fieldSpec, holdsWords, inputValue, type FieldInput as Value, allowedTargets, isFinished, pathTo, startNeeds, startStates, stateLabel, type FieldSpec } from '../lib/workflow'
 import { Button } from '../ui/Button'
 import { ErrorState } from '../ui/ErrorState'
 import { Select } from '../ui/Select'
@@ -81,6 +81,8 @@ export function NewTicketPage() {
   const [title, setTitle] = useState('')
   const [goal, setGoal] = useState('')
   const [notes, setNotes] = useState('')
+  // The headings the template last put there, also once it is taken away.
+  const [given, setGiven] = useState('')
   const [type, setType] = useState('')
   const [priority, setPriority] = useState('')
   const [labels, setLabels] = useState<string[]>([])
@@ -166,6 +168,7 @@ export function NewTicketPage() {
         const text = descriptionFrom(t.sections)
         setNotes((n) => (n.trim() === '' || n === seeded.current ? text : n))
         seeded.current = text
+        setGiven(text)
       },
       () => live && setChosen(undefined),
     )
@@ -366,8 +369,8 @@ export function NewTicketPage() {
   })
 
   // Words of the person's own, not the headings a template put in the description (BAT-314).
-  const own = notes.trim() !== '' && notes !== (chosen ? descriptionFrom(chosen.sections) : '')
-  const typed = own || [title, goal, reason, ...Object.values(values)].some((v) => typeof v === 'string' && v.trim() !== '') || pics.uploads.length > 0
+  const own = notes.trim() !== '' && notes !== given
+  const typed = own || [title, goal, reason].some((v) => v.trim() !== '') || specs.some((sp) => holdsWords(sp, values[sp.path])) || pics.uploads.length > 0
   useDraft(typed && !submit.busy)
 
   function onSubmit(e: FormEvent) {
