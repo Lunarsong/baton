@@ -200,18 +200,23 @@ export function prefetch<T>(key: string, fetcher: () => Promise<T>): void {
   })
 }
 
-/** What forgets each read kept outside the cache (forgetOnClear). */
-const forgetters = new Set<() => void>()
+/** What forgets each read kept outside the cache (forgetOnClear), and whether it is what the reader typed. */
+const forgetters = new Map<() => void, boolean>()
 
-/** Has clearCache, as at sign-out, forget reads kept outside the cache too, as the whole reads of a plan's steps. */
-export function forgetOnClear(forget: () => void): void {
-  forgetters.add(forget)
+/** Has clearCache, as at sign-out, forget reads kept outside the cache too, as the whole reads of a plan's steps; typed, what the reader wrote, which only that forgets. */
+export function forgetOnClear(forget: () => void, typed = false): void {
+  forgetters.set(forget, typed)
+}
+
+/** Forgets the reads kept outside the cache, as when a redaction took words out of them. */
+export function forgetKept(): void {
+  for (const [forget, typed] of forgetters) if (!typed) forget()
 }
 
 /** Drops every cached read, and every read kept outside the cache, as at sign-out. */
 export function clearCache(): void {
   entries.clear()
-  for (const forget of forgetters) forget()
+  for (const forget of forgetters.keys()) forget()
   for (const key of listeners.keys()) emit(key)
 }
 

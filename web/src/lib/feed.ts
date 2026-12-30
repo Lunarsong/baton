@@ -8,6 +8,7 @@ import type { FeedEvent, FeedPage } from '../api/types'
 import { readAllAgain } from '../api/useApi'
 import { guard } from './guard'
 import { ASK_MS, HeldReads, Rested, type HeldReadsOptions } from './heldReads'
+import { REDACTED, redactionHeard } from './redacted'
 
 const resumeFromCursor = guard('ui_feed_resume', 'after a failed read the feed starts again from the board, skipping or repeating events')
 const pageHide = guard('ui_feed_pagehide', 'leaving the page leaves the long-poll for the browser to cut off mid-request')
@@ -97,8 +98,13 @@ export function hearEvents(h: Hearer): () => void {
   }
 }
 
-/** Hands events another feed read (the Dashboard's event.list) to every hearer. */
+/**
+ * Hands the events a feed read to every hearer. A redaction among them is
+ * heard here, after the page's own feed took its events, so whatever that
+ * read is read again too (lib/redacted).
+ */
 export function tellHearers(events: FeedEvent[]): void {
+  if (events.some((e) => e.type === REDACTED)) redactionHeard()
   for (const h of hearers) h(events)
 }
 
@@ -215,7 +221,7 @@ export class Feed {
         this.set({ state: 'live', asOf: now() })
         if (events.length > 0) {
           this.o.onEvents(events, page)
-          for (const h of hearers) h(events)
+          tellHearers(events)
         }
       } catch (e) {
         if (signal.aborted) return

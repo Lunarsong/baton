@@ -1,6 +1,7 @@
 // The reads pages share, each under one cache key, so that a write or a
 // feed event can invalidate it by name (useApi's invalidate).
 import { allPages } from '../lib/pages'
+import { redactionsCounted } from '../lib/redacted'
 import { useSession } from '../session'
 import { ApiError, api, call, onRefusal, type CallOptions } from './client'
 import type { AgentView, NeedsSection, PersonView, WorkspaceSummary } from './types'
@@ -319,7 +320,7 @@ const queryText = (q: Record<string, unknown>) => new URLSearchParams(Object.ent
 export function useNeedsCounts(enabled = true) {
   // Trusted until an event or a write changes it: the app bar's focus and
   // 15 s reads keep it fresh besides (BAT-160).
-  return useApi(enabled ? needsKeys.counts : null, () => call(() => api.GET('/v1/needs', { params: { query: { fields: 'counts' } } })).then((r) => ({ ...r.counts, unread: r.unread })), {
+  return useApi(enabled ? needsKeys.counts : null, () => call(() => api.GET('/v1/needs', { params: { query: { fields: 'counts' } } })).then((r) => (redactionsCounted(r.redactions), { ...r.counts, unread: r.unread })), {
     trust: TRUST_FEED,
   })
 }

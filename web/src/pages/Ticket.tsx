@@ -91,6 +91,7 @@ import { arcPhase, decisionKeys, decisionsFact, planApproval, stateWords, waitsF
 import { blockRows } from '../lib/decisions'
 import { needsPlace } from '../lib/arcNeeds'
 import s from './Ticket.module.css'
+import { useOnRedaction } from '../lib/redacted'
 import { setTitle } from '../lib/title'
 
 /**
@@ -1192,6 +1193,9 @@ export function useHistory(ws: string | undefined, key: string, startAfter: numb
   const started = startAfter !== undefined
   const startRef = useRef(startAfter)
   if (startRef.current === undefined) startRef.current = startAfter
+  // The history as read, titles and reasons in it, is read again after a redaction.
+  const historyAgain = useRef<() => void>(undefined)
+  useOnRedaction(() => historyAgain.current?.())
 
   const read = useCallback(
     // The history's reads are retried quietly when busy; the feed's keep the feed's own back-off.
@@ -1237,6 +1241,7 @@ export function useHistory(ws: string | undefined, key: string, startAfter: numb
       }
       return { after, mark }
     }
+    historyAgain.current = () => void history().catch((e) => live && setError(e))
     ;(async () => {
       const last = await history()
       if (!live) return
@@ -1255,7 +1260,7 @@ export function useHistory(ws: string | undefined, key: string, startAfter: numb
         },
         onReset: () => {
           onResetRef.current?.()
-          history().catch((e) => live && setError(e))
+          historyAgain.current?.()
         },
         onStatus: setStatus,
         fatal: (e) => e instanceof ApiError && [401, 403, 404].includes(e.status),

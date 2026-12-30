@@ -12,6 +12,7 @@ import { wsOfTicket } from '../lib/current'
 import { cx } from '../lib/cx'
 import { keyHref, useReaderWorkspaces } from '../lib/keyRefs'
 import { countWords, enough, marked, placeWords, rowHref, wholeKey, type SearchRow } from '../lib/quickSearch'
+import { useRedactions } from '../lib/redacted'
 import { plainLabel, stateLabel } from '../lib/workflow'
 import { useMe } from '../session'
 import { Badge } from '../ui/Badge'
@@ -68,6 +69,7 @@ export default function SearchResults({ words: typed, ws, name, reach, scopes, o
   const [refused, setRefused] = useState<{ words: string; ws: string | undefined; why: Refused }>()
   const [slow, setSlow] = useState(false)
   const [again, setAgain] = useState(0)
+  const redactions = useRedactions()
   const current = found?.words === words && found.ws === ws
   const trouble = refused && refused.words === words && refused.ws === ws ? refused.why : undefined
 
@@ -113,7 +115,7 @@ export default function SearchResults({ words: typed, ws, name, reach, scopes, o
       clearTimeout(late)
       setSlow(false)
     }
-  }, [words, ws, able, again, me])
+  }, [words, ws, able, again, redactions, me])
 
   // A key typed whole: its row comes first at once. Where the server looked and has no such ticket, it goes again.
   const key = wholeKey(typed, useReaderWorkspaces())
