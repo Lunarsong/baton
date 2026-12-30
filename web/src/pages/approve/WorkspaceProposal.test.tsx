@@ -72,6 +72,23 @@ it('says what approving makes, and "(you)" to the person it names alone', () => 
   expect(theirs.by('proposal-cannot-approve')!.textContent).toBe('Only lead can approve it, because coord-1 named them as the workspace’s admin. You can deny it.')
 })
 
+it('in a batch too, says who joins it, as what, and what it can do there, the powers a person weighs first and in full ink', () => {
+  const join = (scopes: string[], x: Partial<ProposalView> = {}) => mount(proposed({ body: { key: 'PB', name: 'Project B', admin: 'lead', join: { roles: ['implementer'], scopes } } as never, ...x }))
+  const plain = join(['read', 'write', 'propose'])
+  expect(plain.by('proposal-joins')!.textContent).toBe('Joinscoord-1, as implementerIt can read, write and propose there, and is not an admin')
+  expect(plain.by('proposal-joins-powers')).toBeNull()
+  expect(plain.by('proposal-workspace')!.textContent).not.toContain('is not a member of it')
+  const more = join(['read', 'write', 'propose', 'decide', 'provision'])
+  expect(more.by('proposal-joins')!.textContent).toBe(
+    'Joinscoord-1, as implementerIt can add connections and agents under a grant and answer the decisions its roles cover there.It can also read, write and propose there, and is not an admin',
+  )
+  expect(more.by('proposal-joins-powers')!.className).toBe('')
+  // Approve is off once that has changed, on this card as on its page.
+  const changed = join(['read'], { workspace_facts: { key_in_use: false, join_changed: true } as never })
+  expect(changed.approve().disabled).toBe(true)
+  expect(changed.by('proposal-join-changed')!.textContent).toContain('coord-1’s connection has changed.')
+})
+
 it('names the workspace it could be taken for, by key or by name', () => {
   const like = (looks_like: object) => mount(proposed({ workspace_facts: { key_in_use: false, looks_like } as ProposalView['workspace_facts'] })).by('proposal-looks-like')!.textContent
   expect(like({ key: 'P8', name: 'Project 8' })).toContain('Looks like P8, Project 8.')

@@ -128,7 +128,15 @@ func whatLine(ctx context.Context, q store.Queryer, r *row) (string, error) {
 	case d.agentAdd != nil:
 		return fmt.Sprintf("Create the agent %s", d.agentAdd.Handle), nil
 	case d.wsAdd != nil:
-		return fmt.Sprintf("Create the workspace %s, %s", d.wsAdd.Key, d.wsAdd.Name), nil
+		line := fmt.Sprintf("Create the workspace %s, %s", d.wsAdd.Key, d.wsAdd.Name)
+		j := d.wsAdd.Join
+		if j == nil {
+			return line, nil
+		}
+		// That it lets its proposer in, and with what, stands in the line
+		// itself: a list, the CLI and a page that knows no join show only it.
+		agent, err := handleOf(ctx, q, r.ProposedBy)
+		return fmt.Sprintf("%s; %s joins it with %s%s", line, agent, strings.Join(j.Scopes, ", "), roles(j.Roles)), err
 	case d.memberAdd != nil:
 		return fmt.Sprintf("Add %s to %s with %s access%s", d.memberAdd.Handle, r.WSKey, d.memberAdd.Access, roles(d.memberAdd.Roles)), nil
 	case d.memberUpd != nil:

@@ -421,7 +421,7 @@ function Outcome({ p, now, error, edited }: { p: ProposalView; now: number; erro
   if (error) return <ProblemNotice error={error} title={state === 'pending' ? 'Nothing changed.' : undefined} />
   if (state === 'approved')
     return (
-      <Alert tone="success" testid="proposal-approved" title={p.what}>
+      <Alert tone="success" testid="proposal-approved" title={p.operation === 'workspace.create' ? proposalHeading(p) : p.what}>
         Approved{by ? ` by ${by}` : ''}
         {p.decided ? ` at ${clock(p.decided.at)}` : ''}: {(arcsOutcomeLine(p.arcs) ?? titleWords(p)).replace(/\.$/, '')}.
         {p.operation === 'connection.add' ? (p.collected_at ? ` The proposer collected the connection's enrolment code at ${clock(p.collected_at)}.` : ' The proposer collects the enrolment code: you never see it.') : ''}

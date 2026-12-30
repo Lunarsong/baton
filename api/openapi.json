@@ -20966,7 +20966,7 @@
           },
           "workspace_facts": {
             "$ref": "#/components/schemas/WorkspaceFacts",
-            "description": "For a pending workspace.create: whether its key is used, and a workspace it could be taken for; shown to an operator in a web session alone"
+            "description": "For a pending workspace.create: whether its key is used, a workspace it could be taken for, and whether its proposer can still join as it says; shown to an operator in a web session alone"
           }
         },
         "required": [
@@ -28687,6 +28687,10 @@
             "pattern": "^[A-Za-z0-9._:-]{1,128}$",
             "type": "string"
           },
+          "join": {
+            "$ref": "#/components/schemas/WorkspaceJoin",
+            "description": "Only in an agent's proposal: approving it also lets that agent into the workspace, as an agent member with these roles, over the connection it proposes from"
+          },
           "key": {
             "description": "2 to 10 capital letters or digits, starting with a letter; unique, and the prefix of its ticket keys",
             "examples": [
@@ -28743,6 +28747,10 @@
       "WorkspaceFacts": {
         "additionalProperties": false,
         "properties": {
+          "join_changed": {
+            "description": "The connection its proposer would join over holds other scopes than join.scopes by now, was revoked, has expired or was taken out of the proposal's workspace, so approving fails: deny it",
+            "type": "boolean"
+          },
           "key_in_use": {
             "description": "A workspace has this key, so approving fails: deny it, naming another key",
             "type": "boolean"
@@ -28766,6 +28774,66 @@
         },
         "required": [
           "workspace"
+        ],
+        "type": "object"
+      },
+      "WorkspaceJoin": {
+        "additionalProperties": false,
+        "properties": {
+          "roles": {
+            "description": "The agent's role labels there; none that is or holds admin, owner, coordinator or operator, whatever its letter case, separators or digits (co-ordinator, 0wner, admin-2)",
+            "examples": [
+              [
+                "implementer"
+              ]
+            ],
+            "items": {
+              "maxLength": 40,
+              "minLength": 1,
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,39}$",
+              "type": "string"
+            },
+            "maxItems": 5,
+            "minItems": 1,
+            "type": [
+              "array",
+              "null"
+            ],
+            "uniqueItems": true
+          },
+          "scopes": {
+            "description": "What the agent may do there: what that connection holds. Leave it out of a proposal, and proposal.create fills it in; once the connection holds anything else, the proposal can't be approved",
+            "examples": [
+              [
+                "read",
+                "write",
+                "propose"
+              ]
+            ],
+            "items": {
+              "enum": [
+                "read",
+                "write",
+                "claim",
+                "decide",
+                "propose",
+                "provision",
+                "attach",
+                "arcs_propose",
+                "arcs",
+                "arcs_approve"
+              ],
+              "type": "string"
+            },
+            "type": [
+              "array",
+              "null"
+            ],
+            "uniqueItems": true
+          }
+        },
+        "required": [
+          "roles"
         ],
         "type": "object"
       },
@@ -52901,7 +52969,7 @@
             "session_cookie": []
           }
         ],
-        "summary": "Create a workspace with the Basic config; its first admin holds role owner; an agent may propose it, for the person it names as admin to approve",
+        "summary": "Create a workspace with the Basic config; its first admin holds role owner; an agent may propose it, for the person it names as admin to approve, and may join it by the same approval",
         "tags": [
           "workspace"
         ],
@@ -52937,6 +53005,7 @@
             "workspace.created",
             "config.changed",
             "member.added",
+            "connection.updated",
             "proposal.approved"
           ]
         }

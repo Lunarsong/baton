@@ -211,6 +211,12 @@ export function ProposalCard({ p, draft, onDraft, now, locked, focused, result, 
           </Alert>
         )}
 
+        {p.workspace_facts?.join_changed && !p.workspace_facts.key_in_use && open && (
+          <Alert tone="warning" role="alert" testid="proposal-join-changed" title={whole(`${p.proposed.by?.handle ?? 'Its proposer'}’s connection has changed.`, p.proposed.by?.handle)}>
+            <p>{whole(workspaceStop(p), p.proposed.by?.handle)}</p>
+          </Alert>
+        )}
+
         {/* A config change that lowers the human-only floor (R444): each
             lowered rule in the floor check's words; approved alone. */}
         {(p.lowers?.length ?? 0) > 0 && (

@@ -180,15 +180,22 @@ func decodeTarget(spec *registry.Spec, params map[string]string, body map[string
 	if !ok {
 		return nil, fmt.Errorf("%s is proposable, but its input %s does not implement core.ProposalInput", spec.Name, t)
 	}
-	hash, err := core.ProposalHash(pi)
+	tg := &target{spec: spec, in: in.Interface(), pi: pi, params: shape.PathParams(in.Interface())}
+	return tg, tg.seal()
+}
+
+// seal sets the target's stored body and its hash from its input.
+func (t *target) seal() error {
+	hash, err := core.ProposalHash(t.pi)
 	if err != nil {
-		return nil, err
+		return err
 	}
-	stored, err := canon.Marshal(pi.ProposalBody())
+	stored, err := canon.Marshal(t.pi.ProposalBody())
 	if err != nil {
-		return nil, err
+		return err
 	}
-	return &target{spec: spec, in: in.Interface(), pi: pi, params: shape.PathParams(in.Interface()), body: string(stored), hash: hash}, nil
+	t.hash, t.body = hash, string(stored)
+	return nil
 }
 
 func paramNames(m map[string]reflect.StructField) string {

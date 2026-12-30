@@ -1,13 +1,13 @@
 // A proposed workspace (BAT-4) on its card: its key, name and admin as
-// approving makes it, and the workspace it could be taken for. Once
-// approved, a line says that it is made, then whether its proposer is in it,
-// and offers to add it through Add agent's dialog: approving a workspace adds
-// no agent.
+// approving makes it, its proposer where the approval lets it in, its role
+// there and what it can do (BAT-D133), and the workspace it could be taken
+// for. Once approved, a line says that it is made, then whether its proposer
+// is in it, and offers to add one that isn't through Add agent's dialog.
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { keys, useMembers } from '../../api/queries'
 import type { ProposalView } from '../../api/types'
 import { invalidate } from '../../api/useApi'
-import { newWorkspace, workspaceStop } from '../../lib/newWorkspace'
+import { joinCan, joinPowers, newWorkspace, workspaceStop } from '../../lib/newWorkspace'
 import { useSession } from '../../session'
 import { Alert } from '../../ui/Alert'
 import { Button } from '../../ui/Button'
@@ -55,9 +55,20 @@ export function WorkspaceProposal({ p, open, Title }: { p: ProposalView; open: b
               {w.admin}
               {open && p.may_approve && ' (you)'}
             </span>
-            {notes && <span className={s.factNote}>{whole(`${p.proposed.by?.handle ?? 'Its proposer'} is not a member of it`, p.proposed.by?.handle)}</span>}
+            {notes && !w.join && <span className={s.factNote}>{whole(`${p.proposed.by?.handle ?? 'Its proposer'} is not a member of it`, p.proposed.by?.handle)}</span>}
           </dd>
         </div>
+        {open && w.join && (
+          <div data-testid="proposal-joins">
+            <dt>Joins</dt>
+            <dd className={s.factNoted}>
+              <span>{whole(`${w.join.agent}, as ${w.join.roles}`, w.join.agent)}</span>
+              {/* What a person weighs, in the ink of the fact itself; the rest as a note. */}
+              {notes && joinPowers(w.join.scopes) && <span data-testid="proposal-joins-powers">{joinPowers(w.join.scopes)}</span>}
+              {notes && <span className={s.factNote}>{joinCan(w.join.scopes)}</span>}
+            </dd>
+          </div>
+        )}
       </dl>
       {notes && <p className={s.sub}>Starts with the Basic workflow, and nothing else.</p>}
       {open && like && (

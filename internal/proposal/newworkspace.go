@@ -149,7 +149,8 @@ func tooManyWorkspaces(c *core.Cmd, op string) (*problem.Problem, error) {
 
 // workspaceFacts is what a new workspace's approver needs to know of the
 // workspaces that exist, archived ones included: whether its key is used,
-// and one it could be taken for. It tells which keys exist, so an operator
+// and one it could be taken for, and whether its proposer can still join it
+// as the card says. It tells which keys exist, so an operator
 // on the web alone reads it, and only while the proposal is pending: once
 // it is approved, its own workspace has the key.
 func workspaceFacts(ctx context.Context, q store.Queryer, a *core.Actor, r *row, now int64) (*api.WorkspaceFacts, error) {
@@ -179,7 +180,9 @@ func workspaceFacts(ctx context.Context, q store.Queryer, a *core.Actor, r *row,
 	if err := rows.Err(); err != nil {
 		return nil, err
 	}
-	return factsOf(d.wsAdd.Key, d.wsAdd.Name, all), nil
+	f := factsOf(d.wsAdd.Key, d.wsAdd.Name, all)
+	f.JoinChanged, err = joinChanged(ctx, q, r, now)
+	return f, err
 }
 
 // factsOf compares a proposed key and name with every workspace: the key
