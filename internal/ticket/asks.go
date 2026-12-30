@@ -149,11 +149,12 @@ func ownEntry(c *core.Cmd, ticketID, id string) (*Asked, error) {
 
 // toDoOwner is the handle of who is left with what an approver still wants
 // of ticket id: the agent the ticket is left with, whom approved_unmoved
-// reminds too (ticketsAgent), else the first person assigned who may write,
+// reminds too (ticketsAgent), unless it is disabled and reads nothing, else
+// the first person assigned who may write,
 // else a, who approves it.
 func toDoOwner(ctx context.Context, q store.Queryer, ws int64, id string, a *core.Actor) (string, error) {
 	var owner string
-	err := q.QueryRowContext(ctx, `SELECT COALESCE((SELECT o.handle FROM actor o WHERE o.id = `+ticketsAgent+`),
+	err := q.QueryRowContext(ctx, `SELECT COALESCE((SELECT o.handle FROM actor o WHERE o.disabled_at IS NULL AND o.id = `+ticketsAgent+`),
 		(SELECT h.handle FROM ticket_assignee s JOIN actor h ON h.id = s.actor_id
 			JOIN membership m ON m.workspace_id = s.workspace_id AND m.actor_id = s.actor_id
 			WHERE s.workspace_id = t.workspace_id AND s.ticket_id = t.id AND h.kind = 'human' AND h.disabled_at IS NULL AND m.access <> 'viewer'

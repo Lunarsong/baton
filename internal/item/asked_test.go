@@ -137,13 +137,14 @@ func TestApproveAsks(t *testing.T) {
 }
 
 // TestApproveAsksOwner (BAT-187): the asks go to the agent the ticket is
-// left with, assigned or its last holder; with none, to the first person
+// left with, assigned or its last holder; with none, or a disabled one, to the first person
 // assigned who may write; with no one, to the approver.
 func TestApproveAsksOwner(t *testing.T) {
 	testenv.ForEach(t, func(t *testing.T, engine store.Engine) {
 		w := newWorld(t, engine)
 		w.Human("pat", apitest.Member, apitest.PA)
 		w.Human("vic", apitest.Viewer, apitest.PA)
+		w.Agent("rev-2", "box-d", "reviewer")
 		alone := func(assignees ...string) string {
 			key := w.ticket(w.lead, nil)
 			if len(assignees) > 0 {
@@ -159,7 +160,12 @@ func TestApproveAsksOwner(t *testing.T) {
 		w.walk(held, "awaiting-approval")
 		v, _ := w.version(held)
 		w.lead.Call("ticket.update", apitest.P{"key": held}, body{"expected_version": v, "assignees": []string{}}).WantStatus(t, http.StatusOK)
+		left := alone("rev-2", "pat")
+		if _, err := w.Store().W.ExecContext(context.Background(), `UPDATE actor SET disabled_at = 1 WHERE handle = 'rev-2'`); err != nil {
+			t.Fatal(err)
+		}
 		for _, c := range []struct{ name, key, want string }{
+			{"a disabled agent and a person assigned", left, "pat"},
 			{"its last holder, with no one assigned", held, "impl-1"},
 			{"an agent and a person assigned", alone("pat", "rev-1"), "rev-1"},
 			{"people assigned", alone("vic", "pat"), "pat"},
