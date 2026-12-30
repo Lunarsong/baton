@@ -141,12 +141,46 @@ describe('a story whose words were redacted, or that is not read whole', () => {
   })
 })
 
+describe('a project’s turns since the reader looked', () => {
+  const look = (since: { seq: number; at: number }, events: Args[2], kids: Args[3] = []) => arcTurns('PA-7', wf, events, kids, { since }).map((t) => `${t.fresh ? 'new: ' : ''}${words(t)}`)
+  it('divide a day’s line at the look, so that none stands for some before it and some after', () => {
+    const add = (n: number, when: number) => ev('item.added', when, 'plan-1', { text: `Step ${n}` }, `i_${n}`)
+    const events = [move('plan-review', 'building', at(4), 'lead'), add(1, at(5, 9)), add(2, at(5, 10)), add(3, at(5, 14)), focus(at(5, 15), 'PA-7: later to paused #1')]
+    const done = (n: number, when: number) => kid(n, { createdAt: at(4, 12), category: 'done', finishedAt: when, finishedBy: 'impl-1' })
+    expect(look({ seq: events[2]!.seq, at: at(5, 13) }, events, [done(8, at(5, 11)), done(9, at(5, 16)), kid(10, { createdAt: at(5, 12) }), kid(11, { createdAt: at(5, 17) }), kid(12, { createdAt: at(5, 18) })])).toEqual([
+      'lead approved the plan', 'plan-1 opened 2 tickets: PA-8 and PA-9', 'plan-1 added 2 steps', 'PA-8 is finished: Part 8', 'plan-1 opened PA-10: Part 10',
+      'new: plan-1 added a step: Step 3', 'new: lead paused the project', 'new: PA-9 is finished: Part 9', 'new: plan-1 opened 2 tickets: PA-11 and PA-12'])
+  })
+  it('take an event’s place by its number: one written while the last look was being noted is new', () => {
+    const e = focus(at(5, 13), 'PA-7: later to paused #1')
+    expect(look({ seq: e.seq - 1, at: at(5, 14) }, [e])).toEqual(['new: lead paused the project'])
+    expect(look({ seq: e.seq, at: at(5, 12) }, [e])).toEqual(['lead paused the project'])
+  })
+})
+
+describe('the mark where what is new begins', () => {
+  const drawn = (items: { at: number }[], moves: { id: string; at: number }[], from: number) =>
+    weave(items, (x) => x.at, moves, () => false, { item: (x) => x.at > from, move: (m) => m.at > from }).map((x) => (x.kind === 'new' ? '--' : x.kind === 'item' ? 'entry' : x.kind === 'more' ? `more ${x.n}` : x.move.id))
+  const moves = (n: number, from = 0) => Array.from({ length: n }, (_, i) => ({ id: `m${i}`, at: from + i }))
+  it('stands before the first new entry or move, once, and nowhere when none is', () => {
+    expect(drawn([{ at: 1 }, { at: 5 }, { at: 7 }], [{ id: 'a', at: 2 }, { id: 'b', at: 6 }], 2)).toEqual(['entry', 'a', '--', 'entry', 'b', 'entry'])
+    expect(drawn([{ at: 1 }, { at: 9 }], [{ id: 'a', at: 2 }, { id: 'b', at: 6 }], 2)).toEqual(['entry', 'a', '--', 'b', 'entry'])
+    expect(drawn([{ at: 1 }], [{ id: 'a', at: 2 }], 2)).toEqual(['entry', 'a'])
+  })
+  it('divides a long run, so that it is never folded away with what is old', () => {
+    expect(drawn([], moves(RUN + 4), RUN)).toEqual([`more ${RUN + 1 - RUN_SHOWN}`, ...moves(RUN + 1).slice(-RUN_SHOWN).map((m) => m.id), '--', ...moves(RUN + 4).slice(RUN + 1).map((m) => m.id)])
+  })
+  it('stands below the line a cut story begins with', () => {
+    expect(drawn([], [{ id: EARLIER, at: 3 }, { id: 'a', at: 3 }], 2)).toEqual([EARLIER, '--', 'a'])
+  })
+})
+
 describe('the moves between the entries', () => {
   it('leaves the line a cut story begins with out of a long run’s count', () => {
     expect(drawn(weave([], () => 0, [{ id: EARLIER, at: 0 }, ...moves(RUN + 1)], () => false)).slice(0, 2)).toEqual([EARLIER, `more ${RUN + 1 - RUN_SHOWN}`])
   })
   const moves = (n: number, from = 0) => Array.from({ length: n }, (_, i) => ({ id: `m${i}`, at: from + i }))
-  const drawn = (w: ReturnType<typeof weave<{ at: number }, { id: string; at: number }>>) => w.map((x) => (x.kind === 'item' ? 'entry' : x.kind === 'more' ? `more ${x.n}` : x.move.id))
+  const drawn = (w: ReturnType<typeof weave<{ at: number }, { id: string; at: number }>>) => w.map((x) => (x.kind === 'item' ? 'entry' : x.kind === 'more' ? `more ${x.n}` : x.kind === 'new' ? '--' : x.move.id))
   it('puts each before the first entry later than it, one as old as an entry after it', () => {
     expect(drawn(weave([{ at: 1 }, { at: 5 }], (x) => x.at, [{ id: 'a', at: 0 }, { id: 'b', at: 1 }, { id: 'c', at: 9 }], () => false))).toEqual(['a', 'entry', 'b', 'entry', 'c'])
   })
