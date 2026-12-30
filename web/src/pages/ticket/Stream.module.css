@@ -631,3 +631,16 @@ a.ref,
   }
 
 }
+
+/* A project's moves between the entries (BAT-82): the dot level with the line's first line, and moves one after
+   another closer than cards stand. */
+.move > :first-child {
+  margin-top: 0;
+}
+.moveAfter {
+  margin-top: calc(-1 * var(--space-1));
+}
+.moveLine {
+  min-width: 0;
+  border-radius: var(--radius-sm);
+}

@@ -37,6 +37,7 @@ import { stateLabel } from '../../lib/workflow'
 import { cx } from '../../lib/cx'
 import { askedAutomatically } from '../../lib/autoAssign'
 import { ACTIVITY_CHIPS, answeredBy, answeredQuestions, authorOf, chipOf, drawnCollapsed, entryName, entryTitle, evidenceName, filterQuery, filtersOn, groupStream, NO_FILTERS, repliesTo, runText, STATE_CHOICES, TYPE_LABELS, whyText, writerOf, type EntryFilters, type StreamItem } from '../../lib/entries'
+import { weave } from '../../lib/arcStory'
 import { ago, agoTight, dateTime, dayClock, plural, shortId } from '../../lib/format'
 import { rememberFocus, rememberPlace } from '../../lib/holdPlace'
 import { useOverflow } from '../../lib/hooks'
@@ -120,6 +121,8 @@ export type ChipCounts = Partial<Record<'all' | 'note' | 'question' | 'finding' 
 export type EntryMoveStart = 'resolved' | 'declined' | 'answered'
 
 export interface StreamProps {
+  /** What stands between the entries by time, oldest first: a project's moves (BAT-82). whole says that x opened it. */
+  moves?: readonly { id: string; at: number; draw: (whole: boolean, onWhole: () => void) => ReactNode }[]
   ticket: string
   canWrite: boolean
   phone: boolean
@@ -307,8 +310,18 @@ export function Stream(p: StreamProps) {
   const drawnShut = (r: EntryRow) => drawnCollapsed(r, replies, p.waiting)
   // The timeline is oldest first, so the newest entry sits by the composer (R121b).
   const items = groupStream([...rows].reverse(), drawnShut)
-  /** The focusable items in order: an entry, a collapsed line, or a run. */
-  const order = items.flatMap((it) => (it.kind === 'entry' ? [it.row.id] : open.has(it.id) ? [it.id, ...it.rows.map((r) => r.id)] : [it.id]))
+  const on = filtersOn(filters)
+  // The moves stand between the entries that are drawn: none under a filter, and none older than the entries still to load.
+  const from = cursor ? Math.min(...rows.map((r) => r.created_at)) : 0
+  const moves = on || (loading && rows.length === 0) ? [] : (p.moves ?? []).filter((m) => m.at >= from)
+  const woven = weave(items, (it) => (it.kind === 'entry' ? it.row : it.rows[0]!).created_at, moves, (id) => open.has(id))
+  /** The focusable items in order: an entry, a collapsed line, a run, a move, or a long run of moves' line. */
+  const order = woven.flatMap((w) => {
+    if (w.kind === 'move') return [w.move.id]
+    if (w.kind === 'more') return [w.id]
+    const it = w.item
+    return it.kind === 'entry' ? [it.row.id] : open.has(it.id) ? [it.id, ...it.rows.map((r) => r.id)] : [it.id]
+  })
 
   function focusItem(id: string, block: ScrollLogicalPosition = 'nearest') {
     setFocused(id)
@@ -429,7 +442,6 @@ export function Stream(p: StreamProps) {
     reload: () => void load(filters),
   }))
 
-  const on = filtersOn(filters)
   // The quiet filters: author, state and confidence (the chips are the types).
   const quiet = (filters.state !== 'all' ? 1 : 0) + (filters.author_kind ? 1 : 0) + (filters.confidence ? 1 : 0)
 
@@ -574,7 +586,7 @@ export function Stream(p: StreamProps) {
       )}
       <ProblemNotice error={error} />
       {loading && rows.length === 0 && !error && <Skeleton kind="rows" what="Loading the entries" rows={3} testid="stream-skeleton" />}
-      {!loading && rows.length === 0 && !error && !(p.newCount > 0 && !on) && (
+      {!loading && rows.length === 0 && !error && !(p.newCount > 0 && !on) && moves.length === 0 && (
         <p className={s.empty} data-testid="stream-empty">
           {on ? 'No entries match these filters.' : p.canWrite ? 'No entries yet. Write the first below: a note, a status, a question, evidence, a finding or a hand-off.' : 'No entries yet.'}
         </p>
@@ -589,8 +601,31 @@ export function Stream(p: StreamProps) {
             </FeedButton>
           </li>
         )}
-        {items.map((it) =>
-          it.kind === 'entry' ? (
+        {woven.map((w) => {
+          if (w.kind === 'move') {
+            const { id, draw } = w.move
+            return (
+              <li key={id} className={cx(s.entry, s.move, w.after && s.moveAfter)}>
+                <span className={s.dot} aria-hidden="true" />
+                <div className={cx(s.moveLine, focused === id && s.focused)} tabIndex={-1} data-item={id} data-testid="stream-move" onFocus={() => setFocused(id)}>
+                  {draw(open.has(id), () => toggle(id))}
+                </div>
+              </li>
+            )
+          }
+          if (w.kind === 'more')
+            return (
+              <li key={w.id} className={cx(s.entry, s.move)}>
+                <span className={s.dot} aria-hidden="true" />
+                <div className={cx(s.moveLine, focused === w.id && s.focused)} tabIndex={-1} data-item={w.id} data-testid="stream-moves-more" onFocus={() => setFocused(w.id)}>
+                  <Button variant="link" size="sm" onClick={() => toggle(w.id)} aria-expanded={w.open}>
+                    {w.open ? 'Hide' : 'Show'} {plural(w.n, 'earlier change')}
+                  </Button>
+                </div>
+              </li>
+            )
+          const it = w.item
+          return it.kind === 'entry' ? (
             drawnShut(it.row) ? (
               <CollapsedLine key={it.row.id} ticket={p.ticket} row={it.row} open={open.has(it.row.id)} focused={focused === it.row.id} fresh={fresh.has(it.row.id)} onToggle={() => toggle(it.row.id)} onFocus={() => setFocused(it.row.id)} onGo={(id) => goTo(id)} nameOf={nameOf} rowOf={(id) => byId.get(id)} {...ends(it.row)} />
             ) : (
@@ -617,8 +652,8 @@ export function Stream(p: StreamProps) {
                 )}
               </div>
             </li>
-          ),
-        )}
+          )
+        })}
         {/* New entries wait at the end, above the composer (.feed-btn.new). */}
         {p.newCount > 0 && (
           <li className={s.feedRow}>

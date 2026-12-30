@@ -163,6 +163,8 @@ export async function readArcChildren(ws: string, key: string): Promise<ArcChild
     fromItem: r.item,
     createdBy: actorShort(r.created_by),
     createdAt: r.child?.created_at,
+    finishedAt: r.state_entered_at,
+    finishedBy: r.state_entered_by && actorShort(r.state_entered_by),
     type: r.type,
     tickets: r.child?.tickets,
     assignees: r.assignees ?? undefined,
