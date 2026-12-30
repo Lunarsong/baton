@@ -109,6 +109,7 @@ type ItemUpdateIn struct {
 type ItemUpdateBody struct {
 	IdempotencyKey  string            `json:"idempotency_key,omitempty" lint:"identifier" maxLength:"128" pattern:"^[A-Za-z0-9._:-]{1,128}$" doc:"Makes a retry take effect once"`
 	ExpectedVersion *int64            `json:"expected_version,omitempty" minimum:"1" doc:"The item's version as last read; required (428 without it)" example:"1"`
+	OverRedacted    bool              `json:"over_redacted,omitempty" doc:"Says its writer has seen that a text it replaces was redacted, and that the new text holds none of the redacted words (409 text_redacted without it)"`
 	State           string            `json:"state,omitempty" lint:"identifier" enum:"open,done,dropped" doc:"open, done, or dropped with a reason"`
 	Reason          string            `json:"reason,omitempty" lint:"text" maxLength:"200" doc:"Why it is dropped; at most 200 characters"`
 	Fields          *ItemUpdateFields `json:"fields,omitempty" doc:"The text, owner, what done means, place, confidence, evidence and detail that change"`
@@ -122,7 +123,8 @@ func (in *ItemUpdateIn) ProposalKey() string { return in.Body.Proposal }
 
 func (in *ItemUpdateIn) ProposalBody() any {
 	b := in.Body
-	b.Proposal, b.IdempotencyKey = "", ""
+	// Whether it is saved over a redaction is the approver's own to say.
+	b.Proposal, b.IdempotencyKey, b.OverRedacted = "", "", false
 	return b
 }
 

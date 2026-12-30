@@ -91,7 +91,8 @@ import { arcPhase, decisionKeys, decisionsFact, planApproval, stateWords, waitsF
 import { blockRows } from '../lib/decisions'
 import { needsPlace } from '../lib/arcNeeds'
 import s from './Ticket.module.css'
-import { afterRedaction, REDACTED, useOnRedaction } from '../lib/redacted'
+import { RedactedUnder } from '../components/RedactedUnder'
+import { afterRedaction, overRedacted, REDACTED, redactedUnder, saidRedacted, useOnRedaction } from '../lib/redacted'
 import { setTitle } from '../lib/title'
 
 /**
@@ -1057,7 +1058,7 @@ function EditForm({ t: latest, cfg, ws, onDone, onReload, onCancel }: { t: Ticke
   // only what changed from it. The page reloads the ticket when the feed
   // says it changed, and a newer version must not slip under the user's
   // edits; the server refuses the stale one, and the form says who changed it.
-  const [t] = useState(latest)
+  const [t, setT] = useState(latest)
   const changedUnder = latest.version !== t.version
   const members = useMembers(ws)
   const toast = useToast()
@@ -1070,6 +1071,24 @@ function EditForm({ t: latest, cfg, ws, onDone, onReload, onCancel }: { t: Ticke
   const names = Object.keys(cfg.fields ?? {})
   const initialFields = useRef(Object.fromEntries(names.map((n) => [n, toInput(cfg, n, (t.fields as Record<string, unknown>)?.[n])])))
   const [fields, setFields] = useState<Record<string, Value>>(initialFields.current)
+  // A save refused because a text it writes over was redacted: the form sends
+  // only what the person changed, so once told, the next save says it is seen.
+  const [redacted, setRedacted] = useState(false)
+  // The same version read again with other words was redacted: what nobody typed over follows it, and the rest is theirs.
+  useEffect(() => {
+    if (latest === t || latest.version !== t.version) return
+    const was = initialFields.current
+    const read = Object.fromEntries(names.map((n) => [n, toInput(cfg, n, (latest.fields as Record<string, unknown>)?.[n])]))
+    for (const n of names) if (JSON.stringify(read[n]) === JSON.stringify(was[n])) read[n] = was[n]
+    const under = redactedUnder<Record<string, Value>>(was, read, fields)
+    const over = redactedUnder({ title: t.title }, { title: latest.title }, { title })
+    initialFields.current = read
+    setT(latest)
+    setFields(under.draft)
+    setTitle(over.draft.title)
+    if (under.told || over.told) setRedacted(true)
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- only a read that arrives does this, never what is typed
+  }, [latest])
 
   const submit = useSubmit(async () => {
     const body: Record<string, unknown> = { expected_version: t.version }
@@ -1090,6 +1109,8 @@ function EditForm({ t: latest, cfg, ws, onDone, onReload, onCancel }: { t: Ticke
       onDone()
       return
     }
+    if (redacted) body.over_redacted = true
+    else Object.assign(body, overRedacted(body.title !== undefined && t.title, ...Object.keys(changed).map((n) => (t.fields as Record<string, unknown>)?.[n])))
     body.idempotency_key = idem.get()
     try {
       const r = await call(() => api.PATCH('/v1/tickets/{key}', { params: { path: { key: t.key } }, body }))
@@ -1099,7 +1120,8 @@ function EditForm({ t: latest, cfg, ws, onDone, onReload, onCancel }: { t: Ticke
       onDone()
     } catch (e) {
       idem.settle(e)
-      throw e
+      if (!saidRedacted(e)) throw e
+      setRedacted(true)
     }
   })
 
@@ -1141,6 +1163,7 @@ function EditForm({ t: latest, cfg, ws, onDone, onReload, onCancel }: { t: Ticke
       }
     >
     <form id={formId} onSubmit={onSubmit} noValidate>
+      <RedactedUnder told={redacted} />
       {conflict ? (
         <div role="alert" className={s.conflict}>
           <p>{conflictText(t.key, (submit.error as ApiError).problem)}</p>

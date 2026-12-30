@@ -41,6 +41,8 @@ type versionRow struct {
 	Sections                            []Section
 	Note, By, ApprovedBy, Session, Prop string
 	At, RestoreOf                       int64
+	// Redacted says its text is a redaction's marker, not the one saved.
+	Redacted bool
 }
 
 // storedSection is a section as document_version.sections holds it.
@@ -124,9 +126,10 @@ func loadVersion(ctx context.Context, q store.Queryer, d *docRow, n int64) (*ver
 	// ("redacted by …", within its bound), so any other text that is not
 	// the one saved is a damaged version (R335).
 	if sum := sha256.Sum256([]byte(v.Text)); hex.EncodeToString(sum[:]) != hash {
-		if !strings.HasPrefix(v.Text, "redacted by ") || len(v.Text) > api.RedactionMarkerMax {
+		if !core.IsRedactionMarker(v.Text) {
 			return nil, problem.Internal(fmt.Sprintf("%s version %d is damaged: its text is neither the one saved nor a redaction's marker.", d.Key, n))
 		}
+		v.Redacted = true
 		markerSections(v.Text, v.Sections)
 	}
 	return v, nil

@@ -17,7 +17,7 @@
 // links its decision, whose page has the card to answer it. A column at its WIP limit
 // (409 wip_limit_reached) lists the tickets in it and offers the human the
 // recorded confirmation to move past it (design 4.2).
-import { Fragment, useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
+import { Fragment, useEffect, useLayoutEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { Link } from 'react-router'
 import { api, ApiError, call, type ProblemDoc } from '../api/client'
 import { getSummary, needsKeys, useDecisionQueue } from '../api/queries'
@@ -40,16 +40,19 @@ import { Picker } from '../ui/Picker'
 import { TextArea } from '../ui/TextField'
 import { FieldInput } from './FieldInputs'
 import { ProblemNotice, violationLabel } from './ProblemNotice'
+import { RedactedUnder } from './RedactedUnder'
 import { ReviewSheet } from './ReviewSheet'
 import { asksOf, type Ask } from './StillToDo'
 import { useSession } from '../session'
 import { OthersInMove } from '../pages/ticket/Handoff'
 import type { ReviewDone, ReviewOpen, ReviewOutcome } from './ReviewStep'
 import { UNREAD, viewerMoves, type Approval } from '../lib/approvalCall'
+import { marked, overRedacted, saidRedacted, useOnRedaction } from '../lib/redacted'
 import { dropAction, type ReviewFrom } from '../lib/review'
 import { reviewConfirmable } from '../lib/approvals'
 import s from './MoveFlow.module.css'
 
+const formRedacted = guard('ui_move_form_redacted', 'a move’s form goes on showing words a redaction took out of the summary, and what was typed in it is lost when the redaction has the move refused')
 const conflictKept = guard('ui_move_conflict_kept', 'a move refused because the ticket changed closes its dialog, and what was typed in it is lost')
 
 export interface MoveSubject {
@@ -74,6 +77,8 @@ interface Extra {
 /** What was typed in the fields dialog over a review step when the ticket changed: the step's next Approve asks with it filled in. */
 interface KeptFields {
   values: Record<string, Value>
+  /** The summary's words the form was filled from. */
+  base?: Record<string, Value>
   conflict?: MoveConflict
 }
 
@@ -82,7 +87,7 @@ type Step =
   | { kind: 'pick'; t: MoveSubject; targets: Target[]; focus?: string; reason?: string; note?: string; conflict?: MoveConflict }
   | { kind: 'held'; t: MoveSubject; to: string; target?: Target; reason?: string }
   | { kind: 'review'; open: ReviewOpen; done?: ReviewDone; problem?: unknown; kept?: KeptFields }
-  | { kind: 'fields'; t: MoveSubject; to: string; specs: FieldSpec[]; extra: Extra; problem?: unknown; more?: number; summaryVersion?: number; initial?: Record<string, string>; kept?: KeptFields; editNeeded?: boolean; conflict?: MoveConflict }
+  | { kind: 'fields'; t: MoveSubject; to: string; specs: FieldSpec[]; extra: Extra; problem?: unknown; more?: number; summaryVersion?: number; initial?: Record<string, string>; kept?: KeptFields; editNeeded?: boolean; conflict?: MoveConflict; read?: Record<string, string>; told?: boolean }
   | { kind: 'refused'; t: MoveSubject; to: string; problem: ProblemDoc; allowed?: Target[]; more?: number }
   | { kind: 'blocked'; t: MoveSubject; to: string; problem: ProblemDoc; extra: Extra; conflict?: MoveConflict }
   | { kind: 'wip'; t: MoveSubject; to: string; problem: ProblemDoc; extra: Extra; conflict?: MoveConflict }
@@ -149,6 +154,15 @@ export function useMoveFlow(o: MoveFlowOptions) {
   const queue = useDecisionQueue()
   const asked = new Set((queue.data?.decisions ?? []).filter((x) => x.asked).map((x) => x.key))
   const { me } = useSession()
+  // The form over a summary lets go of the words a redaction took out of it.
+  useOnRedaction(() => {
+    if (formRedacted.off() || step.kind !== 'fields' || !step.specs.some((sp) => sp.kind === 'summary')) return
+    const key = step.t.key
+    void getSummary(key).then(
+      (sum) => setStep((cur) => (cur.kind === 'fields' && cur.t.key === key ? { ...cur, ...readOf(cur, sum) } : cur)),
+      () => undefined,
+    )
+  })
 
   async function send(t: MoveSubject, to: string, extra: Extra = {}) {
     setBusy(true)
@@ -213,6 +227,19 @@ export function useMoveFlow(o: MoveFlowOptions) {
           setStep({ kind: 'fields', t, to, specs, extra, problem: inFields ? e : undefined, more, summaryVersion, initial, kept, conflict: kept?.conflict, editNeeded })
           return
         }
+      }
+      if (saidRedacted(e) && extra.summary && !formRedacted.off()) {
+        // What was typed stays, in the form it was typed in or one of its fields alone, and the writer is told that it may hold the words taken out.
+        const sum = await getSummary(t.key).catch(() => undefined)
+        const own = Object.entries(extra.summary).filter(([k]) => summarySpec(k))
+        const form: Extract<Step, { kind: 'fields' }> = {
+          kind: 'fields', t, to, extra, summaryVersion: extra.summary.expected_version, specs: own.map(([k]) => summarySpec(k)!), kept: { values: Object.fromEntries(own.map(([k, v]) => [`summary.${k}`, v as string])) },
+        }
+        setStep((cur) => {
+          const f = cur.kind === 'fields' ? cur : form
+          return { ...f, problem: undefined, told: true, ...(sum && readOf(f, sum)) }
+        })
+        return
       }
       if (p.code === 'handoff_required' && o.onHandoff) {
         reviewing.current = undefined
@@ -506,8 +533,8 @@ export function useMoveFlow(o: MoveFlowOptions) {
           toName={stateLabel(o.movesBy ?? o.config, step.to)}
           busy={busy}
           onClose={close}
-          onSubmit={(extra, values) => {
-            if (reviewing.current) reviewing.current.kept = { values }
+          onSubmit={(extra, values, base) => {
+            if (reviewing.current) reviewing.current.kept = { values, base }
             void send(step.t, step.to, { ...step.extra, ...extra })
           }}
         />
@@ -847,6 +874,13 @@ export function ConflictNotice({ conflict, asked = [] }: { conflict: MoveConflic
   )
 }
 
+/** What a move's form asks of the summary, as it reads after a redaction: the fields', and those its conflict's notice shows. */
+function readOf(st: Extract<Step, { kind: 'fields' }>, sum: { status: string; next_step: string; goal: string; notes?: string }) {
+  const now = (f: string) => String((sum as Record<string, unknown>)[f] ?? '')
+  const conflict = st.conflict?.now && { ...st.conflict, now: Object.fromEntries(Object.keys(st.conflict.now).map((f) => [f, now(f)])) }
+  return { read: Object.fromEntries(st.specs.flatMap((sp) => (sp.kind === 'summary' ? [[sp.path, now(sp.name)]] : []))), ...(conflict ? { conflict } : {}) }
+}
+
 function FieldsDialog({
   step,
   toName,
@@ -859,11 +893,26 @@ function FieldsDialog({
   toName: string
   busy: boolean
   onClose: () => void
-  onSubmit: (extra: Extra, values: Record<string, Value>) => void
+  onSubmit: (extra: Extra, values: Record<string, Value>, base: Record<string, Value>) => void
 }) {
   const [values, setValues] = useState<Record<string, Value>>(() => Object.fromEntries(step.specs.map((sp) => [sp.path, step.kept?.values[sp.path] ?? step.initial?.[sp.path] ?? emptyInput(sp)])))
   // Text kept from before is typed text: closing asks before it goes.
-  const [initial] = useState(() => (step.kept ? '' : JSON.stringify(values)))
+  const [start, setStart] = useState(() => (step.kept ? undefined : values))
+  // The summary's words the form was filled from: read again after a redaction, or as the form comes back, what nobody typed over follows them.
+  const [base, setBase] = useState<Record<string, Value>>(() => step.kept?.base ?? step.initial ?? {})
+  const [under, setUnder] = useState(false)
+  const read = step.read ?? (step.kept?.base && step.initial)
+  useLayoutEffect(() => {
+    if (!read) return
+    const left = Object.fromEntries(Object.entries(read).filter(([k]) => k in base && values[k] === base[k]))
+    if (Object.keys(read).some((k) => !(k in left) && values[k] && read[k] !== base[k] && marked(read[k]))) setUnder(true)
+    setBase({ ...base, ...read })
+    setValues({ ...values, ...left })
+    setStart((st) => st && { ...st, ...left })
+    // Once for each read, on what the form holds then.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [read])
+  const told = under || !!step.told
   const [checked, setChecked] = useState(false)
   // A field of a state's sets is needed only while no set is filled (R208).
   const errors = checkInputs(step.specs, values, fieldLabel)
@@ -888,8 +937,8 @@ function FieldsDialog({
     if (!valid || step.conflict?.moved) return
     const got = moveExtra(step.specs, values)
     const fields: Record<string, unknown> = { ...(step.extra.fields ?? {}), ...got.fields }
-    const summary = Object.keys(got.summary).length && step.summaryVersion ? { ...(step.extra.summary ?? {}), ...got.summary, expected_version: step.summaryVersion } : step.extra.summary
-    onSubmit({ ...(Object.keys(fields).length ? { fields } : {}), ...(got.reason !== undefined ? { reason: got.reason } : {}), ...(summary ? { summary } : {}) }, values)
+    const summary = Object.keys(got.summary).length && step.summaryVersion ? { ...(step.extra.summary ?? {}), ...got.summary, expected_version: step.summaryVersion, ...(told ? { over_redacted: true } : overRedacted(...Object.keys(got.summary).map((k) => base[`summary.${k}`]))) } : step.extra.summary
+    onSubmit({ ...(Object.keys(fields).length ? { fields } : {}), ...(got.reason !== undefined ? { reason: got.reason } : {}), ...(summary ? { summary } : {}) }, values, base)
   }
 
   // "one more field: Summary goal; and Merged revision, or Result ref"
@@ -901,7 +950,7 @@ function FieldsDialog({
       title={`Move ${step.t.key} to ${toName}`}
       onClose={onClose}
       fill
-      dirty={JSON.stringify(values) !== initial && !busy}
+      dirty={(!start || JSON.stringify(values) !== JSON.stringify(start)) && !busy}
       wide={step.specs.some((sp) => sp.kind === 'table')}
       footer={
         <>
@@ -921,6 +970,7 @@ function FieldsDialog({
           {step.more ? `, and ${step.more} more the server did not list; it asks for them once these are sent` : ''}.
         </p>
         <ConflictNotice conflict={step.conflict} asked={step.specs.flatMap((sp) => (sp.kind === 'summary' ? [sp.name] : []))} />
+        <RedactedUnder told={told} />
         <ProblemNotice error={step.problem} />
         {plain.map(input)}
         {groups.map((g) => (

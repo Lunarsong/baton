@@ -8,9 +8,10 @@ import { useEffect, useId, useRef, useState, type FormEvent } from 'react'
 import { api, call } from '../../api/client'
 import { needsKeys } from '../../api/queries'
 import type { CurrentView, MemberView } from '../../api/types'
-import { invalidate, useApi } from '../../api/useApi'
+import { invalidate, reread, useApi } from '../../api/useApi'
 import { ProblemNotice } from '../../components/ProblemNotice'
 import { RedactedUnder } from '../../components/RedactedUnder'
+import { overRedacted, saidRedacted } from '../../lib/redacted'
 import { plural } from '../../lib/format'
 import { plainText } from '../../lib/markdown'
 import { useIdemKey, useSubmit } from '../../lib/useSubmit'
@@ -301,7 +302,7 @@ export function EditItemDialog({ ticket, id, members, me, step, onDone, onClose 
       return
     }
     try {
-      const out = await call(() => api.PATCH('/v1/tickets/{key}/items/{id}', { params: { path: { key: ticket, id } }, body: { expected_version: it.version, fields: changes, idempotency_key: idem.get() } }))
+      const out = await call(() => api.PATCH('/v1/tickets/{key}/items/{id}', { params: { path: { key: ticket, id } }, body: { expected_version: it.version, fields: changes, idempotency_key: idem.get(), ...overRedacted(...Object.keys(changes).map((k) => (it as Record<string, unknown>)[k])) } }))
       idem.settle()
       toast(step ? 'The step is saved.' : 'The item is saved.', 'success')
       noteUnknownMentions(toast, out)
@@ -309,7 +310,9 @@ export function EditItemDialog({ ticket, id, members, me, step, onDone, onClose 
       onDone()
     } catch (e) {
       idem.settle(e)
-      throw e
+      if (!saidRedacted(e)) throw e
+      setRedacted(true)
+      await reread(`item.get:${ticket}:${id}`)
     }
   })
   return (

@@ -8,7 +8,6 @@ import (
 	"strconv"
 	"strings"
 
-	"baton/internal/api"
 	"baton/internal/canon"
 	"baton/internal/core"
 	"baton/internal/problem"
@@ -347,7 +346,7 @@ func locate(ctx context.Context, q store.Queryer, ws int64, wsKey string, t Targ
 
 // markerless is "" unless the text is a marker already.
 func (s *spot) markerless() string {
-	if strings.HasPrefix(s.text, "redacted by ") && len(s.text) <= api.RedactionMarkerMax {
+	if isMarker(s.text) {
 		return s.text
 	}
 	return ""

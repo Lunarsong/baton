@@ -35,6 +35,8 @@ import { useToast } from '../../ui/Toast'
 import { arcsOutcomeLine, arcsWithReply } from '../approve/ArcsProposal'
 import { proposalLink } from '../../lib/docProposal'
 import { approvable, newProposalDraft, ProposalCard, proposalProblem, type ProposalDraft } from '../approve/ProposalCard'
+import { saidRedacted } from '../../lib/redacted'
+import { RedactedSince } from '../approve/RedactedSince'
 import { approveProposal, approveRequest, denyProposal, denyRequest, getProposal, getRequest, useProposals, useRequests } from '../approve/requests'
 import { newRequestDraft, RequestCard, type RequestDraft } from '../approve/RequestCard'
 import { WorkspaceMade } from '../approve/WorkspaceProposal'
@@ -331,10 +333,16 @@ type BatchCard =
 
 type Result = { ok: true; text: string; notices?: string[]; arcs?: ProposalView['arcs'] } | { ok: false; error: unknown }
 
-/** A proposal card's send in a batch, as its own page sends it: an approval with its confirms and the moves its person unticked, or a denial. */
-export function sendProposal(p: ProposalView, draft: ProposalDraft, idem: string): Promise<unknown> {
-  return draft.choice === 'approve' ? approveProposal(p, idem, draft.confirms, undefined, draft.skip) : denyProposal(p.key, draft.reason.trim(), idem)
+/** A proposal card's send in a batch, as its own page sends it: an approval with its confirms and the moves its person unticked, or a denial; over once it was refused for a redaction and is approved again. */
+export function sendProposal(p: ProposalView, draft: ProposalDraft, idem: string, over = false): Promise<unknown> {
+  return draft.choice === 'approve' ? approveProposal(p, idem, draft.confirms, undefined, draft.skip, over) : denyProposal(p.key, draft.reason.trim(), idem)
 }
+
+/** Whether an approval was refused because a redaction took words out of what it changes. */
+const stoppedByRedaction = (r?: Result) => !!r && !r.ok && saidRedacted(r.error)
+
+/** An approval a redaction stopped is no longer chosen: it goes with the next Send only when its approver chooses it again. */
+const unchosen = (c: BatchCard): BatchCard => (c.kind === 'proposal' && c.draft.choice === 'approve' && stoppedByRedaction(c.result) ? { ...c, draft: { ...c.draft, choice: '' } } : c)
 
 /** Batch mode: the items' cards stacked, one Send for every card with a choice, one undo window, each its own command. */
 export const APPROVE_BATCH = 'batch:approve'
@@ -365,7 +373,7 @@ function ApproveBatch({ items, now, onDone }: { items: ApproveItem[]; now: numbe
       // A proposal done reads approved or denied, as its own page does.
       const decided = (c: BatchCard, r?: Result) =>
         r?.ok && c.kind === 'proposal' && c.p ? { p: { ...c.p, state: c.draft.choice === 'approve' ? ('approved' as const) : ('denied' as const), ...(r.arcs ? { arcs: r.arcs } : {}) } } : {}
-      setCards((cs) => cs.map((c) => (results.has(c.id) ? { ...c, result: results.get(c.id), ...decided(c, results.get(c.id)) } : c)))
+      setCards((cs) => cs.map((c) => (results.has(c.id) ? { ...c, result: results.get(c.id), ...decided(c, results.get(c.id)) } : c)).map(unchosen))
       const ok = [...results.values()].filter((r) => r.ok).length
       setSummary(`${plural(ok, 'item')} done${results.size > ok ? `; ${results.size - ok} refused, each saying why` : ''}`)
       // A refused workspace is read again, as on its own page: its key may be used by now, or its admin gone.
@@ -472,7 +480,7 @@ function ApproveBatch({ items, now, onDone }: { items: ApproveItem[]; now: numbe
                 results.set(c.id, { ok: true, text: 'Denied: the device is told why.' })
               }
             } else {
-              const reply = await sendProposal(c.p!, c.draft, idem)
+              const reply = await sendProposal(c.p!, c.draft, idem, stoppedByRedaction(c.result))
               // An arcs.move's reply says which moves were made, left out or refused (BAT-231).
               const arcs = c.draft.choice === 'approve' && c.p!.operation === 'arcs.move' && c.p!.arcs ? arcsWithReply(c.p!.arcs, reply) : undefined
               const done = (arcs && arcsOutcomeLine(arcs)) ?? c.p!.what
@@ -503,7 +511,7 @@ function ApproveBatch({ items, now, onDone }: { items: ApproveItem[]; now: numbe
     )
   }
 
-  const resultNode = (r?: Result, made?: ProposalView) =>
+  const resultNode = (r?: Result, made?: ProposalView, of?: ProposalView) =>
     r ? (
       r.ok ? (
         <>
@@ -517,6 +525,8 @@ function ApproveBatch({ items, now, onDone }: { items: ApproveItem[]; now: numbe
           ))}
           {made && <WorkspaceMade p={made} />}
         </>
+      ) : of && r.error instanceof ApiError && saidRedacted(r.error) ? (
+        <RedactedSince p={of} problem={r.error.problem} />
       ) : (
         <ProblemNotice error={r.error} title="Refused; nothing changed." />
       )
@@ -543,7 +553,7 @@ function ApproveBatch({ items, now, onDone }: { items: ApproveItem[]; now: numbe
               <Loading what={`Loading ${c.id}`} />
             )
           ) : c.p ? (
-            <ProposalCard mode="batch" p={c.p} draft={c.draft} onDraft={(d) => setCards((cs) => cs.map((x) => (x.id === c.id && x.kind === 'proposal' ? { ...x, draft: d } : x)))} now={now} locked={undo.waiting || busy || !!c.result?.ok} result={resultNode(c.result, c.result?.ok && c.p.operation === 'workspace.create' && c.p.state === 'approved' ? c.p : undefined)}
+            <ProposalCard mode="batch" p={c.p} draft={c.draft} onDraft={(d) => setCards((cs) => cs.map((x) => (x.id === c.id && x.kind === 'proposal' ? { ...x, draft: d } : x)))} now={now} locked={undo.waiting || busy || !!c.result?.ok} result={resultNode(c.result, c.result?.ok && c.p.operation === 'workspace.create' && c.p.state === 'approved' ? c.p : undefined, c.p)}
               asks={c.p.operation === 'ticket.transition' && c.result && !c.result.ok && c.result.error instanceof ApiError ? moveConfirms(c.result.error.problem) : undefined}
             />
           ) : (

@@ -478,14 +478,29 @@ func compactOf(key string, s *summary) compactSummary {
 
 // checkSummaryVersion is stage 9 for a summary edit: the summary's own
 // version, its conflict naming the summary's events and fitted to
-// RefusalBudget.
-func checkSummaryVersion(c *core.Cmd, expected *int64, tk *row, key string, s *summary) error {
+// RefusalBudget, then the fields a redaction replaced. in is the member of
+// the request that carries the edit, "" for summary.update.
+func checkSummaryVersion(c *core.Cmd, e *api.SummaryEdit, in string, tk *row, key string, s *summary, ch summaryChange) error {
 	c.SetTarget(SummaryObjectType, SummaryObjectID(tk.ID), key+"'s summary")
-	err := c.CheckVersion(expected, s.Version, compactOf(key, s))
+	err := c.CheckVersion(e.ExpectedVersion, s.Version, compactOf(key, s))
 	if p := problem.As(err); p != nil && p.Code == problem.CodeVersionConflict {
 		return fitRefusal(p, nil, nil)
 	}
-	return err
+	if err != nil {
+		return err
+	}
+	return checkSummaryRedacted(c, e.OverRedacted, in, tk, key, s, ch)
+}
+
+// checkSummaryRedacted refuses text_redacted an edit that writes over a
+// summary field a redaction replaced. The summary's own events carry its
+// texts, and its ticket's ticket.created those it was created with.
+func checkSummaryRedacted(c *core.Cmd, over bool, in string, tk *row, key string, s *summary, ch summaryChange) error {
+	n := &ch.next
+	return c.CheckRedacted(core.Rewrites{What: key + "'s summary", In: in, Over: over, Record: c.RedactedEvent(SummaryObjectID(tk.ID), tk.ID),
+		Texts: []core.Rewrite{{Field: "goal", Old: s.Goal, New: n.Goal}, {Field: "status", Old: s.Status, New: n.Status},
+			{Field: "status_evidence", Old: evidenceList(s.StatusEvidence), New: evidenceList(n.StatusEvidence)},
+			{Field: "next_step", Old: s.NextStep, New: n.NextStep}, {Field: "notes", Old: s.Notes, New: n.Notes}}})
 }
 
 // emptiedRequired lists the summary fields an edit empties that the
@@ -537,7 +552,9 @@ type summaryTarget struct {
 	pending []string
 }
 
-func summaryUpdateHandler() core.Write[api.SummaryUpdateIn, summaryTarget, api.SummaryUpdateOut] {
+// summaryUpdateHandler is summary.update; within is the member of the
+// request that carries the edit, "" for summary.update's own.
+func summaryUpdateHandler(within string) core.Write[api.SummaryUpdateIn, summaryTarget, api.SummaryUpdateOut] {
 	return core.Write[api.SummaryUpdateIn, summaryTarget, api.SummaryUpdateOut]{
 		Load: func(c *core.Cmd, in *api.SummaryUpdateIn) (*summaryTarget, error) {
 			sp, err := loadSpace(c.Ctx, c.Q, c.WS)
@@ -572,7 +589,8 @@ func summaryUpdateHandler() core.Write[api.SummaryUpdateIn, summaryTarget, api.S
 			if err := lease(c, t.tk, t.sp, WriteSummary); err != nil {
 				return err
 			}
-			return checkSummaryVersion(c, in.Body.ExpectedVersion, t.tk, t.tk.key(c.WSKey), t.cur)
+			return checkSummaryVersion(c, &api.SummaryEdit{ExpectedVersion: in.Body.ExpectedVersion, OverRedacted: in.Body.OverRedacted}, within,
+				t.tk, t.tk.key(c.WSKey), t.cur, t.ch)
 		},
 		Rules: func(c *core.Cmd, in *api.SummaryUpdateIn, t *summaryTarget, v *core.Violations) {
 			r := rules{ws: c.WSKey}

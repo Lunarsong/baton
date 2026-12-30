@@ -119,7 +119,7 @@ func bind(r *registry.Registry, _ deps.Deps) {
 // it, its escapes counted, so a marker in any response, a template
 // version's included, takes at most that much (R157).
 func Marker(handle string, at int64, reason string) string {
-	m := fmt.Sprintf("redacted by %s, %s: %s", handle, time.UnixMilli(at).UTC().Format("2 Jan"), reason)
+	m := fmt.Sprintf(core.RedactionMarkerPrefix+"%s, %s: %s", handle, time.UnixMilli(at).UTC().Format("2 Jan"), reason)
 	for len(m) > api.RedactionMarkerMax || core.EncodedLen(m)-2 > api.RedactionMarkerMax && !guardMarkerSent.Off() {
 		_, n := utf8.DecodeLastRuneInString(m)
 		m = m[:len(m)-n]

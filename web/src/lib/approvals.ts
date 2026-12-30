@@ -31,6 +31,7 @@ const approverAuthority = guard('ui_approver_authority', 'the request card lets 
 const proposalApprover = guard('ui_proposal_approver', 'the proposal page offers Approve whatever the proposal\'s may_approve says, so a viewer the approval refuses (an operator outside the workspace, on an arcs level) learns it only from the server, after the 10-second undo')
 const powerConfirmed = guard('ui_approve_power_confirm', 'approving grants decide, propose or provision without sending its confirmation, so the server refuses the approval with confirmation_required after the 10-second undo')
 const connectionConfirmSent = guard('ui_connection_confirm_sent', 'adding a connection, changing its permissions, or approving a proposal of either sends no confirm, so the server refuses each power it adds with confirmation_required')
+const overRedacted = guard('ui_approve_over_redacted', 'an approval refused because of a redaction is refused each time it is sent again')
 const cascadeTicked = guard('ui_revoke_cascade', 'revoking a grant leaves what it made in place unless the admin ticks "also revoke what it made"')
 
 // ---------------------------------------------------------------------------
@@ -599,13 +600,16 @@ export function powersGiven(scopes: readonly string[], held: readonly string[] =
  * cut. A connection's add or update also confirms each power its scopes
  * give, the arcs level too, which the card states as its consequence
  * (R95(a), R273); the hash leaves confirm out too. A move's approval adds
- * the confirms the person gave (R246), which its hash leaves out.
+ * the confirms the person gave (R246), which its hash leaves out, as it
+ * does over_redacted: the approver was told that a redaction took words out
+ * of what the change writes over, and approves it again.
  */
 export function approvalRequest(
   p: Pick<ProposalView, 'key' | 'operation' | 'params' | 'body'>,
   idempotencyKey: string,
   current?: { version?: number },
   confirms: readonly MoveConfirm[] = [],
+  over = false,
 ): { method: string; path: string; body: Record<string, unknown> } {
   const route = PROPOSAL_ROUTES[p.operation]
   if (!route) throw new Error(`${p.operation} is not an operation Baton approves from a proposal`)
@@ -622,6 +626,7 @@ export function approvalRequest(
     if (confirm) body.confirm = confirm
   }
   if (p.operation === 'ticket.transition') for (const c of confirms) body[c] = true
+  if (over && !overRedacted.off()) body.over_redacted = true
   // The rewrite the guard stands for: the version brought up to date, so
   // the approval "just works" against a config that moved.
   if (bodyVerbatim.off() && current?.version !== undefined && 'expected_version' in stored) body.expected_version = current.version
@@ -723,6 +728,9 @@ export const FIELD_WORDS: Record<string, string> = {
   handle: 'Handle',
   reason: 'Reason',
 }
+
+/** An item's fields, as its change names them. */
+export const ITEM_WORDS: Record<string, string> = { text: 'Text', owner: 'Owner', done_when: 'Done when', detail: 'Notes', evidence: 'Evidence' }
 
 /** An item as it stands, as its change reads it. */
 export interface ItemWas {

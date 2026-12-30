@@ -168,7 +168,8 @@ func TestSchemaRefusalFits(t *testing.T) {
 // the 1.5 KB envelope with at least 10% to spare and with nothing left out
 // (slice 1 ruling R14; finding budgets-05; R295); ticket.create's alone
 // may use the backstop, listing title, type and summary (R421), and
-// ticket.transition's alone the 10%, still with nothing left out. The bodies follow the
+// ticket.transition's and ticket.update's alone the 10%, still with nothing
+// left out. The bodies follow the
 // description at GET /v1/openapi.json, which a refusal that still cannot
 // hold every field names. Engine-agnostic: schema refusals come before the
 // database. Guard schema_group.
@@ -288,11 +289,13 @@ func TestEverySchemaRefusalFits(t *testing.T) {
 			// ticket.create alone may need the backstop with every field
 			// wrong (R421): it still fits the envelope, names the
 			// description, and lists title, type and summary.
-			// ticket.transition alone may use the 10%, with its asks, and
-			// leaves nothing out: its next field has about 90 bytes.
+			// ticket.transition, with its asks, and ticket.update, with
+			// over_redacted (BAT-318), alone may use the 10%, and leave
+			// nothing out: the next field of the one has about 90 bytes, of
+			// the other about 140.
 			const spare = 1536 * 9 / 10
 			limit := spare
-			if op.OperationID == "ticket.transition" {
+			if op.OperationID == "ticket.transition" || op.OperationID == "ticket.update" {
 				limit = 1536
 			}
 			if op.OperationID == "ticket.create" && len(omitted.Omitted) != 0 {

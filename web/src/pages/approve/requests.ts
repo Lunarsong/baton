@@ -4,6 +4,7 @@
 import { api, call } from '../../api/client'
 import type { EnrolmentApproveBody, ProposalView } from '../../api/types'
 import { invalidate, useApi } from '../../api/useApi'
+import { saidRedacted } from '../../lib/redacted'
 import { approvalRequest, withEdits, type ApprovalEdit, type MoveConfirm } from '../../lib/approvals'
 import { othersProposals } from '../../lib/focusDraft'
 import { allPages } from '../../lib/pages'
@@ -75,11 +76,13 @@ export function useProposal(key: string | undefined) {
  * for a connection's powers, confirm). Every read the operation may change
  * is fetched again: configs, connections, members, people and agents, so
  * agent.list shows an agent an approval made. A move's approval sends the
- * confirms its person gave (R246), and its ticket is read again.
+ * confirms its person gave (R246), and its ticket is read again. over: its
+ * person was told of a redaction of what it changes, and approves it again.
+ * Refused for one, what it changes is read again.
  */
-export async function approveProposal(p: Pick<ProposalView, 'key'>, key: string, confirms: readonly MoveConfirm[] = [], edit?: ApprovalEdit, skip: readonly string[] = []): Promise<unknown> {
+export async function approveProposal(p: Pick<ProposalView, 'key'>, key: string, confirms: readonly MoveConfirm[] = [], edit?: ApprovalEdit, skip: readonly string[] = [], over = false): Promise<unknown> {
   const whole = (await getProposal(p.key, true)).proposal
-  const req = approvalRequest(whole, key, undefined, confirms)
+  const req = approvalRequest(whole, key, undefined, confirms, over)
   // The moves of an arcs.move its person unticked, left out (BAT-231).
   if (whole.operation === 'arcs.move' && skip.length > 0) req.body = { ...(req.body as Record<string, unknown>), skip: [...skip] }
   // A person's edited approval of a document's proposed edit sends their text (R330).
@@ -95,7 +98,10 @@ export async function approveProposal(p: Pick<ProposalView, 'key'>, key: string,
         return api.POST(req.path as never, opts as never)
     }
   }
-  const body = await call(send as () => Promise<{ data?: unknown; error?: unknown; response: Response }>)
+  const body = await call(send as () => Promise<{ data?: unknown; error?: unknown; response: Response }>).catch((e: unknown) => {
+    if (saidRedacted(e)) invalidate((k) => k.startsWith('item.'))
+    throw e
+  })
   invalidate(approveKeys.any)
   invalidate((k) => k.startsWith('config.get:') || k.startsWith('connection.') || k.startsWith('member.') || k.startsWith('person.') || k.startsWith('agent.') || k.startsWith('ticket.') || k.startsWith('event.read:ticket:'))
   return body

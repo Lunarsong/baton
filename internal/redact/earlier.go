@@ -143,9 +143,7 @@ func earlierValues(ctx context.Context, q store.Queryer, ws int64, s *spot, targ
 }
 
 // isMarker reports whether a text is a redaction's marker.
-func isMarker(t string) bool {
-	return strings.HasPrefix(t, "redacted by ") && len(t) <= api.RedactionMarkerMax
-}
+func isMarker(t string) bool { return core.IsRedactionMarker(t) }
 
 // eventOccurrence is an event, of another object than the target's, whose
 // payload holds the target's text, and the fields of its object's rows

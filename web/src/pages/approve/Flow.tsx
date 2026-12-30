@@ -19,9 +19,11 @@ import { noteAnswer } from '../../lib/answerNotices'
 import { cardShows, heldDraft, signingOut, thisSession, tookDraft, type Hold } from '../../lib/heldSend'
 import { SendBar, useUndoSend } from '../decide/SendBar'
 import { proposalHeading } from '../../lib/proposalWhy'
+import { saidRedacted } from '../../lib/redacted'
 import { arcsApproveLine, arcsOutcomeLine } from './ArcsProposal'
 import { approvable, chooseFor, newProposalDraft, ProposalCard, proposalProblem, proposalState, type ProposalDraft } from './ProposalCard'
 import { newRequestDraft, RequestCard, type CodeFrom, type RequestDraft } from './RequestCard'
+import { RedactedSince } from './RedactedSince'
 import { WorkspaceMade } from './WorkspaceProposal'
 import { approveProposal, approveRequest, denyProposal, denyRequest, getProposal, getRequest } from './requests'
 import d from '../decide/Decide.module.css'
@@ -331,11 +333,13 @@ export function useProposalSend({ p, setP, draft, onActed, now, edit, page, as }
     const idem = newKey()
     const still = thisSession()
     const edited = edit
+    // Told that a redaction took words out of what it changes, and Approve pressed again.
+    const over = saidRedacted(error)
     setError(undefined)
     pressed.current = undo.start(
       // A person's edits, as they stood when Approve was pressed (R348's countdown).
       async () => {
-        const reply = await (choice === 'approve' ? approveProposal(p, idem, draft.confirms, edited, draft.skip) : denyProposal(p.key, reason, idem))
+        const reply = await (choice === 'approve' ? approveProposal(p, idem, draft.confirms, edited, draft.skip, over) : denyProposal(p.key, reason, idem))
         // As the page that makes the change itself says it (BAT-294); past the session, or as it is signed out, to nobody.
         // Its page left, each stays until it is closed: "Sent" comes over them on a phone.
         if (still() && !signingOut(id)) noteAnswer(cardShows(id) ? toast : (t) => toast(t, 'info', () => true), reply)
@@ -401,18 +405,19 @@ function titleWords(p: ProposalView): string {
 }
 
 /** What became of a proposal: approved (and, for a connection, whether its code was collected), denied, withdrawn, expired, or a refusal. */
-export function ProposalOutcome({ p, now, error }: { p: ProposalView; now: number; error?: unknown }) {
+export function ProposalOutcome({ p, now, error, edited }: { p: ProposalView; now: number; error?: unknown; edited?: boolean }) {
   return (
     <>
-      <Outcome p={p} now={now} error={error} />
+      <Outcome p={p} now={now} error={error} edited={edited} />
       {p.operation === 'workspace.create' && p.state === 'approved' && <WorkspaceMade p={p} />}
     </>
   )
 }
 
-function Outcome({ p, now, error }: { p: ProposalView; now: number; error?: unknown }) {
+function Outcome({ p, now, error, edited }: { p: ProposalView; now: number; error?: unknown; edited?: boolean }) {
   const state = proposalState(p, now)
   const by = p.decided?.by?.handle
+  if (error instanceof ApiError && saidRedacted(error)) return <RedactedSince p={p} problem={error.problem} edited={edited} />
   if (error) return <ProblemNotice error={error} title={state === 'pending' ? 'Nothing changed.' : undefined} />
   if (state === 'approved')
     return (

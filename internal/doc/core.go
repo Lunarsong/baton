@@ -164,7 +164,10 @@ func saveDoc() core.Write[api.DocSaveIn, target, api.DocAck] {
 			if in.Body.Proposal != "" {
 				return nil
 			}
-			return c.CheckVersion(in.Body.ExpectedVersion, t.d.Current, docAck{in.Doc, t.d.Current})
+			if err := c.CheckVersion(in.Body.ExpectedVersion, t.d.Current, docAck{in.Doc, t.d.Current}); err != nil {
+				return err
+			}
+			return checkRedacted(c, in, t.cur, in.Body.Text)
 		},
 		Rules: func(c *core.Cmd, in *api.DocSaveIn, t *target, v *core.Violations) {
 			t.secs = split(v, in.Body.Text, t.cur.Sections, t.cur.Text, t.used)
@@ -179,6 +182,14 @@ func saveDoc() core.Write[api.DocSaveIn, target, api.DocAck] {
 			return saveVersion(c, t.d, t.cfg, t.cur, newVersion{Text: in.Body.Text, Sections: t.secs, Note: in.Body.Note})
 		},
 	}
+}
+
+// checkRedacted refuses text_redacted a save of text made from version v
+// once a redaction replaced v's text, unless it says over_redacted. The
+// version's own hash is the record: a document's events carry no text.
+func checkRedacted(c *core.Cmd, in *api.DocSaveIn, v *versionRow, text string) error {
+	return c.CheckRedacted(core.Rewrites{What: fmt.Sprintf("%s version %d", in.Doc, v.Number), Over: in.Body.OverRedacted,
+		Record: func(string) (bool, error) { return v.Redacted, nil }, Texts: []core.Rewrite{{Field: "text", Old: v.Text, New: text}}})
 }
 
 func restoreDoc() core.Write[api.DocRestoreIn, target, api.DocAck] {

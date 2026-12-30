@@ -287,6 +287,9 @@ func approve(c *core.Cmd, in *api.DocSaveIn) (*api.DocAck, error) {
 		}
 		onto = t.d.Current
 	}
+	if err := checkRedacted(c, in, t.cur, text); err != nil {
+		return nil, err
+	}
 	secs, bad := splitFrom(text, t.cur.Sections, t.cur.Text, t.used)
 	if len(bad) > 0 {
 		return nil, unsplit(bad, text, onto, ref.Key, ref.Proposer)

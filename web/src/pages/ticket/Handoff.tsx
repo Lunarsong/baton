@@ -13,6 +13,8 @@ import { useApi } from '../../api/useApi'
 import { wsOfTicket } from '../../lib/current'
 import { afterChoice, afterLine, checkPlan, emptyPlan, moveFields, partitionItems, readyLine, settleIndex, settleList, type After, type HandoffPlan, type SettleTo } from '../../lib/handoff'
 import { emptyInput, stateLabel } from '../../lib/workflow'
+import { saidRedacted } from '../../lib/redacted'
+import { ProblemNotice } from '../../components/ProblemNotice'
 import { FieldInput } from '../../components/FieldInputs'
 import { TicketPicker } from '../../components/TicketPicker'
 import { useSession } from '../../session'
@@ -300,6 +302,12 @@ export const HANDOFF_REFUSED = 'Nothing was handed off. What you wrote is kept, 
 /** The notice's title for a hand-off's error: only a refusal (4xx) says nothing was stored; an outcome not known says nothing of it. */
 export function refusedTitle(error: unknown): string | undefined {
   return error instanceof ApiError && error.status >= 400 && error.status < 500 ? HANDOFF_REFUSED : undefined
+}
+
+/** A hand-off's refusal. One whose summary edit writes over a redaction says so in the page's words; handing off again says its writer has seen it. */
+export function HandoffRefused({ error, ticket }: { error: unknown; ticket: string }) {
+  const brief = saidRedacted(error) ? `Words of ${ticket}’s summary were redacted, and yours may still hold them. Your text is kept: take them out, then hand off again.` : undefined
+  return <ProblemNotice error={error} title={refusedTitle(error)} brief={brief} />
 }
 
 /** The hand-off card's last line: what one command does, then Cancel and Hand off. */
