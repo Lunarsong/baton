@@ -74,7 +74,7 @@ func TestPicturesNotInDecision(t *testing.T) {
 		w.impl.Call("decision.amend", apitest.P{"key": out.Decision.Key}, body{"expected_version": out.Decision.Version, "fields": body{"urgency": "high"}}).
 			WantStatus(t, http.StatusOK).JSON(t, &amended)
 		d := missing(amended.Warnings)
-		if amended.Decision.Version == out.Decision.Version || !strings.Contains(d, call(amended.Decision.Version)) {
+		if amended.Decision.Version == out.Decision.Version || !strings.Contains(d, call(amended.Decision.Version)) || unshown(t, amended.Warnings) != "" {
 			t.Fatalf("an amendment that leaves the picture out: %q; want it to say %q", d, call(amended.Decision.Version))
 		}
 		entry := entriesIn(t, d)
@@ -273,6 +273,21 @@ func TestPicturesNotInDecisionBounded(t *testing.T) {
 			!strings.Contains(got[0].Detail, "And 1 more: baton call attachment.list key="+pa7+" lists it.") {
 			t.Errorf("seven pictures left out: %d bytes, %+v; want one warning listing 6 cite lines, then 1 more with attachment.list key=%s, in at most 1,024 bytes",
 				n, got, pa7)
+		}
+		// Names of the widest characters leave room for fewer: they are
+		// counted, and the call is there still.
+		if _, err := w.Store().W.ExecContext(context.Background(), "UPDATE attachment SET filename = ?", strings.Repeat("請", 196)+".png"); err != nil {
+			t.Fatal(err)
+		}
+		got = nil
+		for _, v := range w.raise(w.impl, w.request("", "role:owner", nil, body{"about": []string{pa7}, "context": "The receipt rounds per line now."})).Warnings {
+			if v.Code == problem.CodePicturesNotInDecision {
+				got = append(got, v)
+			}
+		}
+		if n = core.EncodedLen(got); len(got) != 1 || n > 1024 || !strings.Contains(got[0].Detail, " with decision.amend on ") ||
+			!strings.Contains(got[0].Detail, fmt.Sprintf(" And %d more: baton call attachment.list key=%s lists them.", 7-strings.Count(got[0].Detail, "](attachment:"), pa7)) {
+			t.Errorf("seven pictures with wide names: %d bytes, %+v; want the call, those listed and the rest counted, in at most 1,024 bytes", n, got)
 		}
 	})
 }
