@@ -31,13 +31,13 @@ func (w *world) ownWhy(c *apitest.Client, id string) (string, bool) {
 // labels gives the member handle these role labels.
 func (w *world) labels(handle string, roles ...string) {
 	w.T.Helper()
-	w.member(handle, body{"roles": roles})
+	w.member(handle, 1, body{"roles": roles})
 }
 
-// member changes a member of PA, whom nobody has changed yet, as the lead does.
-func (w *world) member(handle string, set body) {
+// member changes a member of PA, at this version, as the lead does.
+func (w *world) member(handle string, version int, set body) {
 	w.T.Helper()
-	set["expected_version"] = 1
+	set["expected_version"] = version
 	w.lead.Call("member.update", apitest.P{"ws": apitest.PA, "handle": handle}, set).WantSuccess(w.T)
 }
 
@@ -183,8 +183,10 @@ func TestUnnamedQuestionPersonGone(t *testing.T) {
 				t.Errorf("%s: the reply says %q", what, went)
 			}
 		}
-		w.member("pat", body{"access": "viewer"})
+		w.member("pat", 1, body{"access": "viewer"})
 		wants("pat may only view")
+		// A member again, so that being disabled is all that leaves pat out.
+		w.member("pat", 2, body{"access": "member"})
 		var pv api.PersonGetOut
 		w.lead.Call("person.get", apitest.P{"handle": "pat"}, nil).WantStatus(t, http.StatusOK).JSON(t, &pv)
 		w.lead.Call("person.update", apitest.P{"handle": "pat"}, body{"expected_version": pv.Person.Version, "disabled": true}).WantSuccess(t)
