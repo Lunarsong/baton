@@ -156,12 +156,19 @@ export function readLength(src: string): number {
   return n
 }
 
-function picturesOnly(block: string): boolean {
-  return block.replace(IMAGE, '').trim() === '' && imagesOf(block).length > 0
+type IsFile = (id: string) => boolean
+
+function picturesOnly(block: string, isFile: IsFile): boolean {
+  const all = imagesOf(block)
+  return block.replace(IMAGE, '').trim() === '' && all.length > 0 && !all.some((x) => isFile(x.id))
 }
 
-/** The context's summary, parts and pictures, as the page shows them. */
-export function contextParts(src: string): ContextDigest {
+/**
+ * The context's summary, parts and pictures, as the page shows them. A
+ * cited file that isFile says is no picture stays in its text (BAT-312).
+ */
+export function contextParts(src: string, isFile: IsFile = () => false): ContextDigest {
+  const picturesOf = (text: string) => imagesOf(text).filter((x) => !isFile(x.id))
   let summary = ''
   let summed = false
   const loose: ContextPicture[] = []
@@ -171,7 +178,7 @@ export function contextParts(src: string): ContextDigest {
   let cur: { label: string; texts: string[]; alone: ContextPicture[] } | undefined
   const done: { label: string; texts: string[]; alone: ContextPicture[] }[] = []
   for (const block of blocks(src)) {
-    if (picturesOnly(block)) {
+    if (picturesOnly(block, isFile)) {
       const pics = imagesOf(block)
       if (cur) cur.alone.push(...pics)
       else if (summed) (pre ??= { texts: [], alone: [] }).alone.push(...pics)
@@ -195,13 +202,13 @@ export function contextParts(src: string): ContextDigest {
   if (pre) done.unshift({ label: leads ? MORE_LABEL : REST_LABEL, ...pre })
   for (const p of done) {
     const body = p.texts.join('\n\n')
-    const inline = p.texts.flatMap((t) => imagesOf(t))
+    const inline = p.texts.flatMap(picturesOf)
     parts.push({ label: p.label, body, first: plainText(p.texts[0] ?? ''), pictures: [...inline, ...p.alone].sort((a, b) => order(src, a) - order(src, b)), alone: p.alone })
   }
   const plain = plainText(src)
   const words = plain ? plain.split(' ').length : 0
   const chars = readLength(src)
-  return { summary, parts, pictures: imagesOf(src), loose, chars, words, minutes: Math.max(1, Math.round(words / 200)), leads, folds: chars > CONTEXT_FOLD_CHARS }
+  return { summary, parts, pictures: picturesOf(src), loose, chars, words, minutes: Math.max(1, Math.round(words / 200)), leads, folds: chars > CONTEXT_FOLD_CHARS }
 }
 
 function order(src: string, p: ContextPicture): number {

@@ -21,6 +21,7 @@ import { Level } from '../../ui/Level'
 import { MetaLine } from '../../ui/MetaLine'
 import { askedLine, waitsOn, type RowAbout } from './rowWords'
 import s from './Decide.module.css'
+import { ReaderWorkspaces } from '../../lib/keyRefs'
 
 export function QueueRow({ r, now, index, focused, search, onRatifyTab, mark, whole, viewer, roles = [], about, inPlace, onFocus, fresh }: { r: DecisionRow; now: number; index: number; focused: boolean; search: boolean; onRatifyTab?: boolean; mark?: string; whole?: string; viewer: string; roles?: readonly string[]; about?: RowAbout; inPlace?: string; onFocus: () => void; fresh?: boolean }) {
   const overdue = isOverdue(r, now)
@@ -103,7 +104,12 @@ export function QueueRow({ r, now, index, focused, search, onRatifyTab, mark, wh
         </span>
         {search && (r.answer || r.reason || r.supersedes || r.superseded_by || r.reclassified_to) && (
           <span className={s.searchAnswer} data-testid="search-why">
-            {r.answer && <AnswerQuote a={r.answer} compact testid="search-answer" />}
+            {/* The row is a link: a key in its words stays text. */}
+            {r.answer && (
+              <ReaderWorkspaces.Provider value={undefined}>
+                <AnswerQuote a={r.answer} compact testid="search-answer" />
+              </ReaderWorkspaces.Provider>
+            )}
             {r.reason && (
               <span className={s.muted}>
                 Why: {r.reason}

@@ -381,6 +381,17 @@ fail postgres decision_lean_unchanged ./internal/decision TestLeanUnchanged
 fail sqlite decision_list_about ./internal/decision TestDecisionListAbout
 fail postgres decision_list_about ./internal/decision TestDecisionListAbout
 
+# BAT-309: a raise that names a picture's file and shows it in no option is
+# told how to; never of a picture it cites or is told of already; and it
+# asks the database nothing when it names no file.
+fail sqlite pictures_not_in_options_warning ./internal/decision TestPicturesNotInOptions
+fail postgres pictures_not_in_options_warning ./internal/decision TestPicturesNotInOptions
+fail sqlite pictures_not_in_options_told ./internal/decision TestPicturesNotInOptionsTold
+fail postgres pictures_not_in_options_told ./internal/decision TestPicturesNotInOptionsTold
+fail none pictures_not_in_options_asks ./internal/decision TestPicturesNotInOptionsAsks
+fail sqlite pictures_not_in_decision_call ./internal/decision TestPicturesNotInDecision
+fail postgres pictures_not_in_decision_call ./internal/decision TestPicturesNotInDecision
+
 # A coordinator never answers a decision it raised, and answers a kind
 # naming roles it holds none of only under pass_roles (design section 5;
 # D44 B).

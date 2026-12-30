@@ -8,7 +8,7 @@
 // available".
 import type { DecisionView } from '../api/types'
 import type { Picture } from '../ui/Thumbnail'
-import { pictureOf, refId, refsById, type AttachmentInfo, type DecisionImage } from './attachments'
+import { isFileRef, pictureOf, refId, refsById, type AttachmentInfo, type DecisionImage } from './attachments'
 import { imagesOf } from './markdown'
 
 export interface DecisionPicture extends Picture {
@@ -36,7 +36,7 @@ export function decisionPictures(d: DecisionView): DecisionPicture[] {
   const out: DecisionPicture[] = []
   const push = (ps: Picture[], place: DecisionPicture['place'], set: string, option?: string) => ps.forEach((p, i) => out.push({ ...p, set, place, option, n: i + 1, of: ps.length }))
   const looks = (d.looks ?? []).flatMap((l, i) => (l.image ? [imagePicture({ image: l.image, caption: l.label }, refs, `look-${i}`, l.label)] : []))
-  const context = imagesOf(d.context ?? '').map((x, i) => {
+  const context = imagesOf(d.context ?? '').filter((x) => !isFileRef(refs.get(x.id))).map((x, i) => {
     const ref = refs.get(x.id)
     return ref ? pictureOf(ref, x.alt, `context-${i}`) : ({ key: `context-${i}`, id: x.id, alt: x.alt, state: 'missing' } as Picture)
   })

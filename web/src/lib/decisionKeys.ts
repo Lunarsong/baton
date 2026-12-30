@@ -12,8 +12,11 @@ const keysInline = guard('ui_decision_keys_inline', "a decision key in a summary
 const KEY = /\b[A-Z][A-Z0-9]{1,9}-D[1-9][0-9]{0,17}\b/g
 const SKIP = new Set(['A', 'CODE', 'PRE', 'BUTTON', 'KBD'])
 
-/** Wraps each decision key in root's text in a button; how many it wrapped. */
-export function linkDecisionKeys(root: Element): number {
+/**
+ * Wraps each decision key in root's text in a button; how many it wrapped.
+ * With the reader's workspaces, only those workspaces' keys (BAT-309).
+ */
+export function linkDecisionKeys(root: Element, workspaces?: ReadonlySet<string>): number {
   if (keysInline.off()) return 0
   const doc = root.ownerDocument
   const walker = doc.createTreeWalker(root, 4 /* NodeFilter.SHOW_TEXT */)
@@ -35,6 +38,7 @@ export function linkDecisionKeys(root: Element): number {
     const frag = doc.createDocumentFragment()
     let at = 0
     for (const m of s.matchAll(KEY)) {
+      if (workspaces && !workspaces.has(m[0].slice(0, m[0].lastIndexOf('-')))) continue
       const i = m.index ?? 0
       if (i > at) frag.append(doc.createTextNode(s.slice(at, i)))
       const b = doc.createElement('button')

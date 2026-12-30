@@ -651,8 +651,9 @@ func raiseHandler() core.Write[api.DecisionRaiseIn, raiseTarget, api.DecisionRai
 				return nil, err
 			}
 			out.Warnings = withWarning(out.Warnings, t.linked)
-			// question_cut, context_missing and context_long are sent whole
-			// after the budget, as bare_attachment is.
+			// question_cut, context_missing, context_long and
+			// pictures_not_in_options are sent whole after the budget, as
+			// bare_attachment is.
 			out.Warnings = append(out.Warnings, questionCut(b.Question)...)
 			out.Warnings = append(out.Warnings, contextMissing(c, d.Context)...)
 			out.Warnings = append(out.Warnings, contextLong(c, d.Context)...)
@@ -671,6 +672,11 @@ func raiseHandler() core.Write[api.DecisionRaiseIn, raiseTarget, api.DecisionRai
 				return nil, err
 			}
 			out.Warnings = append(out.Warnings, missing...)
+			unshown, err := picturesNotInOptions(c, d, out.Warnings)
+			if err != nil {
+				return nil, err
+			}
+			out.Warnings = append(out.Warnings, unshown...)
 			return out, nil
 		},
 	}

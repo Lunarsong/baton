@@ -39,6 +39,7 @@ import s0 from './Arcs.module.css'
 import { failureText, violationText } from '../../lib/problem'
 import { arcKeys } from './data'
 import s from './FocusProposal.module.css'
+import { KeyText } from '../../components/KeyText'
 
 type S = components['schemas']
 type Crumb = { label: string; to?: string }
@@ -201,7 +202,7 @@ function Proposal({ ws, p, setP, level, focus, arcs, labels, head, now, onCopy }
         <div className={s.main}>
           <Panel testid="fp-why" className={s.why}>
             <span className={s.eyebrow}>Why, in {who}’s words</span>
-            <blockquote className={s.quote}>{p.reason}</blockquote>
+            <blockquote className={s.quote}>{p.reason && <KeyText text={p.reason} />}</blockquote>
             <p className={s.meta}>
               {who} {agent ? 'holds the projects permission at propose only: it may propose a change to the focus, never apply one.' : 'may propose a change to the focus; someone at edit level applies it.'}
             </p>

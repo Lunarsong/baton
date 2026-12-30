@@ -11,6 +11,7 @@ import { cx } from '../lib/cx'
 import { guard } from '../lib/guard'
 import { addressesIn, newTab } from '../lib/markdown'
 import s from './FieldText.module.css'
+import { KeyText } from '../components/KeyText'
 
 const fieldLinks = guard('ui_field_links', "a field's http or https address shows as plain text, not as a link that opens in a new tab")
 
@@ -46,7 +47,7 @@ export function FieldText({ text, className }: { text: string; className?: strin
               {p.text}
             </a>
           ) : (
-            p.text
+            <KeyText text={p.text} />
           )}
         </Fragment>
       ))}

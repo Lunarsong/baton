@@ -228,8 +228,8 @@ func wantAck(t *testing.T, what string, r *apitest.Response) {
 }
 
 // lessWhole is r's size less the warnings sent whole after the budget,
-// question_cut's and context_long's (BAT-119, R466), each with its comma,
-// and the codes of those it left out.
+// question_cut's, context_long's and pictures_not_in_options's (BAT-119,
+// R466, BAT-309), each with its comma, and the codes of those it left out.
 func lessWhole(t *testing.T, r *apitest.Response) (int, map[string]bool) {
 	t.Helper()
 	r.WantSuccess(t)
@@ -243,7 +243,7 @@ func lessWhole(t *testing.T, r *apitest.Response) (int, map[string]bool) {
 		if err := json.Unmarshal(raw, &v); err != nil {
 			t.Fatal(err)
 		}
-		if v.Code == decision.WarnQuestionCut || v.Code == decision.WarnContextLong {
+		if v.Code == decision.WarnQuestionCut || v.Code == decision.WarnContextLong || v.Code == decision.WarnPicturesNotInOptions {
 			size -= len(raw) + 1
 			whole[v.Code] = true
 		}
@@ -254,8 +254,8 @@ func lessWhole(t *testing.T, r *apitest.Response) (int, map[string]bool) {
 // wantAckCut checks a raise's acknowledgement whose question is filler at
 // its 300-character limit, the worst case for every read that shows it. It
 // ends mid-word or with no question mark, so it rightly draws question_cut,
-// which is sent whole after the budget, as bare_attachment and
-// context_long are; the acknowledgement less them fits (BAT-119).
+// which is sent whole after the budget, as lessWhole's others are; the
+// acknowledgement less them fits (BAT-119).
 func wantAckCut(t *testing.T, what string, r *apitest.Response) {
 	t.Helper()
 	size, whole := lessWhole(t, r)
@@ -263,9 +263,9 @@ func wantAckCut(t *testing.T, what string, r *apitest.Response) {
 		t.Errorf("%s: no %s among the warnings: %s", what, decision.WarnQuestionCut, r.Body)
 		return
 	}
-	t.Logf("%s acknowledgement less question_cut and context_long: %d bytes", what, size)
+	t.Logf("%s acknowledgement less the warnings sent whole: %d bytes", what, size)
 	if size > api.DecisionAckMax {
-		t.Errorf("%s: the acknowledgement less question_cut and context_long is %d bytes; the budget is %d: %s", what, size, api.DecisionAckMax, r.Body)
+		t.Errorf("%s: the acknowledgement less the warnings sent whole is %d bytes; the budget is %d: %s", what, size, api.DecisionAckMax, r.Body)
 	}
 }
 

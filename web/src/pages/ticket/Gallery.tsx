@@ -21,6 +21,7 @@ import { Button } from '../../ui/Button'
 import { Chips } from '../../ui/Chips'
 import { EmptyState } from '../../ui/EmptyState'
 import { ImageCompare } from '../../ui/ImageCompare'
+import { TextViewer } from '../../components/TextViewer'
 import { ImageViewer } from '../../ui/ImageViewer'
 import { Panel } from '../../ui/Panel'
 import { Skeleton } from '../../ui/Skeleton'
@@ -124,6 +125,8 @@ export function Gallery({ ticket, canWrite, admin, placeName, onGoToEntry }: Gal
   const [reading, setReading] = useState(false)
   const [counted, setCounted] = useState<Partial<Record<Kind, number>>>({})
   const [viewing, setViewing] = useState<number>()
+  // The text file open in the viewer (BAT-312).
+  const [openText, setOpenText] = useState<AttachmentRow>()
   const [comparing, setComparing] = useState<[number, number]>()
   const [redacting, setRedacting] = useState<AttachmentRow>()
   const file = useRef<HTMLInputElement>(null)
@@ -273,7 +276,15 @@ export function Gallery({ ticket, canWrite, admin, placeName, onGoToEntry }: Gal
       )
     }
     const ext = extensionOf(r.filename)
-    const what = r.kind === 'text' ? linesText(r.lines) : r.kind === 'archive' ? (r.linted_inside ?? 'archive') : 'file'
+    const what = r.kind === 'text' ? linesText(r.lines) || 'text' : r.kind === 'archive' ? (r.linted_inside ?? 'archive') : 'file'
+    if (r.kind === 'text')
+      return (
+        <button type="button" className={s.file} aria-label={`Open ${r.filename}`} data-text-file={r.id} onClick={(e) => (e.currentTarget.focus(), setOpenText(r))}>
+          <FileIcon size={22} />
+          {ext && <span className={s.ext}>{ext}</span>}
+          <small>{what}</small>
+        </button>
+      )
     return (
       <a className={s.file} href={contentPath(ticket, r.id, r.sha256)} aria-label={`Download ${r.filename}`} download>
         {r.kind === 'archive' ? <Archive size={22} /> : <FileIcon size={22} />}
@@ -428,6 +439,7 @@ export function Gallery({ ticket, canWrite, admin, placeName, onGoToEntry }: Gal
           )}
         </>
       )}
+      {openText && <TextViewer ticket={ticket} id={openText.id} name={openText.filename} backLabel={ticket} onClose={() => setOpenText(undefined)} />}
       {viewing !== undefined && openable[viewing] && (
         <ImageViewer
           pictures={openable}

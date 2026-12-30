@@ -9,6 +9,7 @@ import { MemoryRouter } from 'react-router'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import type { DecisionView } from '../../api/types'
 import { ApiError, networkProblem } from '../../api/client'
+import { hasDraft } from '../../lib/drafts'
 import { sessionOver } from '../../lib/heldSend'
 import { ToastProvider } from '../../ui/Toast'
 import { useSingleCard, type SingleCard } from './useCard'
@@ -53,6 +54,21 @@ async function answered(comment = 'As we said.') {
   const q = (id: string) => host.querySelector<HTMLElement>(`[data-testid="${id}"]`)
   return { show, q, undo: () => act(async () => q('held-undo')!.click()) }
 }
+
+it('words typed and not sent are asked about before a link leaves them; once pressed, or taken out, nothing is (R361)', async () => {
+  const { show } = await answered()
+  expect(hasDraft()).toBe(false)
+  await show(decision('PA-D4'))
+  const type = (more: object) => act(() => card!.setState({ draft: { ...card!.state.draft, ...more } }))
+  type({ mode: 'option', option: 'A' })
+  expect(hasDraft()).toBe(false)
+  for (const field of ['comment', 'text', 'reasoning', 'evidence']) {
+    type({ [field]: 'Only if' })
+    expect(hasDraft(), field).toBe(true)
+    type({ [field]: '' })
+    expect(hasDraft(), field).toBe(false)
+  }
+})
 
 it('counts on as the page goes to the next decision, whose card is its own; then a toast says it was sent', async () => {
   const { show, q } = await answered()

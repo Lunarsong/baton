@@ -10,6 +10,7 @@ import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'reac
 import { decisionKeys, useConfig, useDecision, useDecisionList, useMembers } from '../api/queries'
 import type { DecisionView, FeedEvent } from '../api/types'
 import { invalidate } from '../api/useApi'
+import { KeyText } from '../components/KeyText'
 import { LookFirst } from '../components/LookFirst'
 import { Markdown } from '../components/Markdown'
 import { linksNotIn, addresseeText, cutText, decisionActions, defaultNote, defaultText, delegationText, draftSummary, draftUntouched, humanOnlyKind, kindsOf, liveMark, newDraft, nextWaiting, purposeOf, sendingWhat, whenText, whoAnswersText, wsOfDecision, type Purpose } from '../lib/decisions'
@@ -264,7 +265,7 @@ function DecisionPageFor({ decisionKey: key }: { decisionKey: string }) {
       // ticket it blocks (the one its asker came from; round 1, R1-48), the decision.
       crumbs={[{ label: 'Dashboard', to: decisionsHref() }, ...(ws ? [{ label: ws, to: `/w/${ws}/board` }] : []), ...(crumbTicket ? [{ label: crumbTicket, to: `/t/${crumbTicket}` }] : []), { label: d.key }]}
       crumbsTestid="decision-crumbs"
-      title={<span data-testid="decision-question">{d.question}</span>}
+      title={<span data-testid="decision-question"><KeyText text={d.question} /></span>}
       // The question at decision.html's 24 / 30, in a frame of 1,000 pixels.
       titleClassName={s.pageTitle}
       width={1000}
@@ -490,7 +491,7 @@ function Request({ d, now }: { d: DecisionView; now: number }) {
           {opts.map((o) => (
             <li key={o.key}>
               <p className={s.requestOptionHead}>
-                <strong>{o.key}</strong> {o.label}{' '}
+                <strong>{o.key}</strong> <KeyText text={o.label} />{' '}
                 {d.recommendation?.option === o.key && (
                   <Badge outline>
                     <Star size={12} />
@@ -498,8 +499,8 @@ function Request({ d, now }: { d: DecisionView; now: number }) {
                   </Badge>
                 )}
               </p>
-              {o.explanation && <p>{o.explanation}</p>}
-              {o.trade_off && <p className={s.muted}>{o.trade_off}</p>}
+              {o.explanation && <p><KeyText text={o.explanation} /></p>}
+              {o.trade_off && <p className={s.muted}><KeyText text={o.trade_off} /></p>}
               {strip(o.key)}
             </li>
           ))}
@@ -518,16 +519,16 @@ function Request({ d, now }: { d: DecisionView; now: number }) {
             {opts.map((o) => (
               <tr key={o.key}>
                 <td>
-                  <strong>{o.key}</strong> {o.label} {d.recommendation?.option === o.key && (
+                  <strong>{o.key}</strong> <KeyText text={o.label} /> {d.recommendation?.option === o.key && (
                     <Badge outline>
                       <Star size={12} />
                       Recommended
                     </Badge>
                   )}
                 </td>
-                {explained && <td>{o.explanation}</td>}
+                {explained && <td>{o.explanation && <KeyText text={o.explanation} />}</td>}
                 <td>
-                  {o.trade_off}
+                  {o.trade_off && <KeyText text={o.trade_off} />}
                   {strip(o.key)}
                 </td>
               </tr>
@@ -540,7 +541,7 @@ function Request({ d, now }: { d: DecisionView; now: number }) {
       <LookFirst looks={d.looks} items={linksNotIn(d.looks, d.context ?? '')} decisionKey={d.key} onPage level={3} pictures={(d.looks ?? []).map((_, i) => pics.pictures.find((x) => x.key === `look-${i}`))} onPicture={(i) => pics.open(`look-${i}`)} />
       {d.recommendation?.reason && (
         <p>
-          <strong>Why {d.recommendation.option}:</strong> {d.recommendation.reason}
+          <strong>Why {d.recommendation.option}:</strong> <KeyText text={d.recommendation.reason} />
         </p>
       )}
       {d.default && (d.state === 'open' || d.state === 'delegated') && (
@@ -549,7 +550,7 @@ function Request({ d, now }: { d: DecisionView; now: number }) {
           {defaultNote(optionText(d.default.option, opts), d.default.on_deadline, d.on_deadline_sent ?? undefined) && <span className={s.muted}>{defaultNote(optionText(d.default.option, opts), d.default.on_deadline, d.on_deadline_sent ?? undefined)}</span>}
         </p>
       )}
-      <DecisionEvidence refs={d.evidence ?? []} />
+      <DecisionEvidence refs={d.evidence ?? []} files={d.refs} />
     </section>
   )
 }

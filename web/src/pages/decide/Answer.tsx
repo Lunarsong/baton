@@ -3,6 +3,7 @@
 // shown as plain text that keeps every line break and space. Nothing here
 // renders an answer as markdown or rewrites it.
 import type { DecisionAnswerBrief, DecisionAnswerView, DecisionOption } from '../../api/types'
+import { KeyText } from '../../components/KeyText'
 import { Check } from '../../icons'
 import { Badge } from '../../ui/Badge'
 import { CoordChip } from '../../ui/CoordChip'
@@ -46,7 +47,7 @@ export function optionText(key: string | undefined, options: readonly DecisionOp
 export function Verbatim({ text, testid, label }: { text: string; testid?: string; label?: string }) {
   return (
     <p className={s.verbatim} data-testid={testid} aria-label={label}>
-      {text}
+      <KeyText text={text} />
     </p>
   )
 }
@@ -131,7 +132,7 @@ export function AnswerQuote({ a, options, compact, testid = 'answer', refs }: { 
       ) : null}
       {/* The answer's pictures under its comment (ruling 22). */}
       {!compact && <QuotedPictures images={view.images} refs={refs} who={actor ? actorShort(actor) : 'the'} testid={`${testid}-pictures`} />}
-      {!compact && <DecisionEvidence refs={view.evidence ?? []} testid={`${testid}-evidence`} />}
+      {!compact && <DecisionEvidence refs={view.evidence ?? []} files={refs} testid={`${testid}-evidence`} />}
       {!compact && view.source && <p className={s.muted}>Decided elsewhere: {view.source}</p>}
       {a.truncated && <p className={s.muted}>Cut to fit; the decision's page shows it whole.</p>}
     </div>
