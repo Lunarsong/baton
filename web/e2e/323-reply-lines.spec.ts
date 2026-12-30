@@ -232,6 +232,30 @@ test('beside “Corrected” a line holds no part of a word @webkit', async ({ l
   }
 })
 
+test('what somebody writes before the entries come stays where it is as they come in above it @webkit', async ({ leadPage: page, lead }) => {
+  const t = await newTicket(lead.web, 'The October export leaves out refunds')
+  await appendAll(lead.web, t, Array.from({ length: 14 }, (_, i): EntryInput => ({ type: 'note', body: `Run ${i + 1} of the export is under way.` })), 1)
+  let release: () => void = () => {}
+  const held = new Promise<void>((r) => (release = r))
+  await page.route(`**/v1/tickets/${t}/entries?*`, async (r) => {
+    await held
+    await r.continue()
+  })
+  await page.goto(`/t/${t}`)
+  const area = page.getByTestId('composer-item').locator('textarea[name="body"]')
+  await area.click()
+  await area.pressSequentially('The refunds')
+  const top = () => area.evaluate((e) => e.getBoundingClientRect().top)
+  let was = NaN
+  await expect.poll(async () => was === (was = await top())).toBe(true)
+  release()
+  await expect(page.getByTestId('stream-count')).toContainText('14')
+  await page.waitForTimeout(300)
+  expect(Math.abs((await top()) - was), 'the box').toBeLessThan(1)
+  await expect(area).toBeFocused()
+  await expect(area).toHaveValue('The refunds')
+})
+
 test('nothing in view moves when a reply comes in @webkit', async ({ leadPage: page, lead }) => {
   test.setTimeout(120_000)
   const long = await agentOn(lead.web, 'PA', LONG, 'box-a', 'implementer')
