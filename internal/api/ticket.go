@@ -449,6 +449,13 @@ func (in *TicketTransitionIn) ProposalBody() any {
 	// any confirm the move needs, as a normal move does. Nor does it carry
 	// asks (BAT-187): they are the approver's own.
 	b.ConfirmOpenWaits, b.ConfirmWIP, b.Asks = false, false, nil
+	// Nor whether its summary edit is saved over a redaction, which the
+	// approver says too.
+	if b.Summary != nil && b.Summary.OverRedacted {
+		s := *b.Summary
+		s.OverRedacted = false
+		b.Summary = &s
+	}
 	return b
 }
 

@@ -7478,6 +7478,8 @@ export interface components {
             idempotency_key?: string;
             /** @description What changed; an approval without one takes the proposal's reason, which doc.propose checks */
             note?: string;
+            /** @description Says its writer has seen that a text it replaces was redacted, and that the new text holds none of the redacted words (409 text_redacted without it) */
+            over_redacted?: boolean;
             /**
              * @description Approves this proposed edit: the body must be the one proposed (422 proposal_mismatch), unless a person sends edited
              * @example PA-P14
@@ -11248,7 +11250,7 @@ export interface components {
         };
         ProblemDocument: {
             /** @enum {string} */
-            code: "access_required" | "agent_exists" | "already_asked" | "answer_as_note" | "approval_no_exit" | "arcs_permission_required" | "ask_as_question" | "attachment_in_use" | "blocked" | "busy" | "children_open" | "choices_as_question" | "claim_changed" | "claim_expired" | "claim_held" | "claim_lost" | "claim_required" | "client_too_old" | "config_invalid" | "confirm_adds_no_one" | "confirmation_required" | "connection_mismatch" | "content_redacted" | "csrf_failed" | "deadline_too_soon" | "decision_closed" | "dependency_cycle" | "doc_changed" | "doc_invalid" | "doc_not_claimable" | "doc_not_marked" | "doc_section_unknown" | "done_when_pull_request" | "duplicate_of_closed" | "duplicate_state_missing" | "enrolment_denied" | "evidence_required" | "field_immutable" | "focus_invalid" | "gone" | "grant_exceeded" | "grants_disabled" | "handoff_required" | "human_only" | "human_only_decision" | "idempotency_key_required" | "idempotency_key_reused" | "idle" | "install_id_in_use" | "internal" | "invalid_reference" | "items_unsettled" | "last_admin" | "lint_pattern_invalid" | "lint_rules_changed" | "merge_kind" | "merge_not_allowed" | "merged_since" | "no_eligible_answerer" | "not_addressee" | "not_an_agent" | "not_author" | "not_delegable" | "not_found" | "not_holder" | "not_item_owner" | "not_member" | "not_narrowing" | "not_proposable" | "not_raiser" | "not_wait_party" | "open_question_to_person" | "outcome_unknown" | "outside_tracker" | "own_proposal" | "own_work" | "pages_need_https" | "park_needs_wait" | "pictures_not_in_decision" | "possible_duplicate" | "proposal_mismatch" | "quota_exceeded" | "rate_limited" | "reasoning_required" | "redaction_lint" | "redaction_too_large" | "request_closed" | "required_fields_missing" | "reserved_entry_type" | "reserved_wait_kind" | "review_required" | "role_not_held" | "scope_missing" | "self_answer" | "session_ended" | "storage_full" | "storage_unavailable" | "summary_edit_required" | "supersedes_or_unrelated_required" | "supersession_conflict" | "template_invalid" | "ticket_closed" | "token_revoked" | "too_large" | "too_many_items" | "too_many_links" | "too_many_sessions" | "too_many_views" | "too_many_waits" | "transition_not_allowed" | "unauthenticated" | "unsupported_media_type" | "use_mark_duplicate" | "validation_failed" | "version_conflict" | "version_required" | "weigh_in_only" | "wip_limit_reached" | "withdraw_window_closed" | "workspace_archived" | "workspace_not_in_session";
+            code: "access_required" | "agent_exists" | "already_asked" | "answer_as_note" | "approval_no_exit" | "arcs_permission_required" | "ask_as_question" | "attachment_in_use" | "blocked" | "busy" | "children_open" | "choices_as_question" | "claim_changed" | "claim_expired" | "claim_held" | "claim_lost" | "claim_required" | "client_too_old" | "config_invalid" | "confirm_adds_no_one" | "confirmation_required" | "connection_mismatch" | "content_redacted" | "csrf_failed" | "deadline_too_soon" | "decision_closed" | "dependency_cycle" | "doc_changed" | "doc_invalid" | "doc_not_claimable" | "doc_not_marked" | "doc_section_unknown" | "done_when_pull_request" | "duplicate_of_closed" | "duplicate_state_missing" | "enrolment_denied" | "evidence_required" | "field_immutable" | "focus_invalid" | "gone" | "grant_exceeded" | "grants_disabled" | "handoff_required" | "human_only" | "human_only_decision" | "idempotency_key_required" | "idempotency_key_reused" | "idle" | "install_id_in_use" | "internal" | "invalid_reference" | "items_unsettled" | "last_admin" | "lint_pattern_invalid" | "lint_rules_changed" | "merge_kind" | "merge_not_allowed" | "merged_since" | "no_eligible_answerer" | "not_addressee" | "not_an_agent" | "not_author" | "not_delegable" | "not_found" | "not_holder" | "not_item_owner" | "not_member" | "not_narrowing" | "not_proposable" | "not_raiser" | "not_wait_party" | "open_question_to_person" | "outcome_unknown" | "outside_tracker" | "own_proposal" | "own_work" | "pages_need_https" | "park_needs_wait" | "pictures_not_in_decision" | "possible_duplicate" | "proposal_mismatch" | "quota_exceeded" | "rate_limited" | "reasoning_required" | "redaction_lint" | "redaction_too_large" | "request_closed" | "required_fields_missing" | "reserved_entry_type" | "reserved_wait_kind" | "review_required" | "role_not_held" | "scope_missing" | "self_answer" | "session_ended" | "storage_full" | "storage_unavailable" | "summary_edit_required" | "supersedes_or_unrelated_required" | "supersession_conflict" | "template_invalid" | "text_redacted" | "ticket_closed" | "token_revoked" | "too_large" | "too_many_items" | "too_many_links" | "too_many_sessions" | "too_many_views" | "too_many_waits" | "transition_not_allowed" | "unauthenticated" | "unsupported_media_type" | "use_mark_duplicate" | "validation_failed" | "version_conflict" | "version_required" | "weigh_in_only" | "wip_limit_reached" | "withdraw_window_closed" | "workspace_archived" | "workspace_not_in_session";
             /** @description The object as it stands, in compact form (version_conflict) */
             current?: unknown;
             detail: string;
@@ -13368,6 +13370,8 @@ export interface components {
              * @description Notes, as markdown; at most 2,000 characters
              */
             notes?: string;
+            /** @description Says its writer has seen that a text it replaces was redacted, and that the new text holds none of the redacted words (409 text_redacted without it) */
+            over_redacted?: boolean;
             /**
              * Format: markdown
              * @description Where the work stands, as markdown; at most 600 characters
@@ -13462,6 +13466,8 @@ export interface components {
              * @description Notes, as markdown; at most 2,000 characters
              */
             notes?: string;
+            /** @description Says its writer has seen that a text it replaces was redacted, and that the new text holds none of the redacted words (409 text_redacted without it) */
+            over_redacted?: boolean;
             /**
              * Format: markdown
              * @description Where the work stands, as markdown; at most 600 characters
@@ -26204,7 +26210,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["ProblemDocument"];
                 };
             };
-            /** @description Conflict: blocked, claim_expired, claim_lost, claim_required, not_holder, version_conflict, wip_limit_reached, workspace_archived */
+            /** @description Conflict: blocked, claim_expired, claim_lost, claim_required, not_holder, text_redacted, version_conflict, wip_limit_reached, workspace_archived */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -28154,7 +28160,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["ProblemDocument"];
                 };
             };
-            /** @description Conflict: claim_expired, claim_lost, claim_required, not_holder, version_conflict, workspace_archived */
+            /** @description Conflict: claim_expired, claim_lost, claim_required, not_holder, text_redacted, version_conflict, workspace_archived */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -28289,7 +28295,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["ProblemDocument"];
                 };
             };
-            /** @description Conflict: blocked, children_open, claim_expired, claim_lost, claim_required, merged_since, not_holder, request_closed, version_conflict, wip_limit_reached, workspace_archived */
+            /** @description Conflict: blocked, children_open, claim_expired, claim_lost, claim_required, merged_since, not_holder, request_closed, text_redacted, version_conflict, wip_limit_reached, workspace_archived */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -31304,7 +31310,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["ProblemDocument"];
                 };
             };
-            /** @description Conflict: doc_changed, request_closed, version_conflict, workspace_archived */
+            /** @description Conflict: doc_changed, request_closed, text_redacted, version_conflict, workspace_archived */
             409: {
                 headers: {
                     [name: string]: unknown;

@@ -194,7 +194,8 @@ func (in *DocSaveIn) ProposalBody() any {
 	if b.Edited {
 		return docEditedBody{Edited: true}
 	}
-	b.Proposal, b.IdempotencyKey = "", ""
+	// Whether it is saved over a redaction is the approver's own to say.
+	b.Proposal, b.IdempotencyKey, b.OverRedacted = "", "", false
 	return b
 }
 
@@ -208,6 +209,7 @@ type DocSaveBody struct {
 	Proposal        string `json:"proposal,omitempty" lint:"identifier" pattern:"^[A-Z][A-Z0-9]{1,9}-P[1-9][0-9]{0,17}$" doc:"Approves this proposed edit: the body must be the one proposed (422 proposal_mismatch), unless a person sends edited" example:"PA-P14"`
 	Edited          bool   `json:"edited,omitempty" doc:"A person's approval with their own edits: the text need not be the one proposed, and it closes the proposal as approved with edits; an agent's approval is always exact (422 proposal_mismatch); only with proposal (400 validation_failed without)"`
 	ExpectedVersion *int64 `json:"expected_version,omitempty" minimum:"0" doc:"The document's version as last read; required (428 without it)"`
+	OverRedacted    bool   `json:"over_redacted,omitempty" doc:"Says its writer has seen that a text it replaces was redacted, and that the new text holds none of the redacted words (409 text_redacted without it)"`
 	Text            string `json:"text" lint:"text" maxLength:"262144" doc:"The whole markdown of the next version"`
 	Note            string `json:"note,omitempty" lint:"text" maxLength:"500" doc:"What changed; an approval without one takes the proposal's reason, which doc.propose checks"`
 }

@@ -109,3 +109,9 @@ fail sqlite entry_row_redacted ./internal/redact TestRowsSayRedacted
 fail postgres entry_row_redacted ./internal/redact TestRowsSayRedacted
 fail sqlite decision_row_redacted ./internal/redact TestRowsSayRedacted
 fail postgres decision_row_redacted ./internal/redact TestRowsSayRedacted
+# A save begun before a redaction, sent after it, is refused until it says
+# over_redacted (BAT-318).
+fail sqlite redaction_overwrite ./internal/redact TestSaveOverRedactedDocument
+fail postgres redaction_overwrite ./internal/redact TestSaveOverRedactedDocument
+fail sqlite redaction_overwrite ./internal/redact TestSaveOverRedactedSummary
+fail postgres redaction_overwrite ./internal/redact TestSaveOverRedactedSummary

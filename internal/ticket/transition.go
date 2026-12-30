@@ -387,7 +387,7 @@ func transitionWith(settled *int64, related bool) core.Write[api.TicketTransitio
 				return nil
 			}
 			key := t.tk.key(c.WSKey)
-			err := checkSummaryVersion(c, in.Body.Summary.ExpectedVersion, t.tk, key, t.sum)
+			err := checkSummaryVersion(c, in.Body.Summary, "summary", t.tk, key, t.sum, t.sumCh)
 			c.SetTarget(ObjectType, t.tk.ID, key)
 			return err
 		},

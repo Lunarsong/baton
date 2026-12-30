@@ -173,6 +173,10 @@ const (
 	CodeArcsPermissionRequired = "arcs_permission_required"
 )
 
+// CodeTextRedacted refuses a save that writes over a redaction's marker and
+// does not say that its writer has seen it (BAT-318).
+const CodeTextRedacted = "text_redacted"
+
 // The design-documents step's codes (design-docs plan, section 2; R316 D,
 // R319): own_proposal refuses every session of the agent that proposed a
 // document's edit its approval, and doc_not_claimable every claim on a
@@ -219,6 +223,7 @@ func init() {
 		{CodeCSRFFailed, 403, false, "Reload the page, which fetches the token again, and resend from the server's own origin."},
 		{CodeNotFound, 404, false, "Check the key or id."},
 		{CodeVersionConflict, 409, false, "Merge your change into 'current' and resend with its version."},
+		{CodeTextRedacted, 409, false, "Read the text again, take the redacted words out of yours, and resend it with \"over_redacted\": true."},
 		{CodeBlocked, 409, false, "Wait for the waits to close; a human may confirm and resend."},
 		{CodeTooLarge, 413, false, "Send less: split the request or shorten the field."},
 		{CodeUnsupportedMediaType, 415, false, "Send JSON with Content-Type: application/json."},
