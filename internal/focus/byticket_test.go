@@ -58,7 +58,7 @@ func TestEventsByProject(t *testing.T) {
 		change(w.lead, 1, body{"paused": []body{{"arc": one}}}).WantStatus(t, http.StatusOK)
 		change(w.lead, 2, body{"paused": []body{{"arc": one}}, "next": []body{{"arc": ten}}}).WantStatus(t, http.StatusOK)
 		change(w.lead, 3, body{"next": many(one, ten, two)}).WantStatus(t, http.StatusOK)
-		change(w.lead, 4, body{"next": many(two, ten)}).WantStatus(t, http.StatusOK) // one leaves, and a version stored whole does not list it
+		change(w.lead, 4, body{"next": many(ten, two)}).WantStatus(t, http.StatusOK) // one leaves, and a version stored whole does not list it
 
 		read := func(key string, types ...string) []string {
 			t.Helper()
