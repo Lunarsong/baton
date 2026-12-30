@@ -365,6 +365,8 @@ test('pictures of a project’s Activity and of what is new on it', async ({ bro
     await ctx.addCookies([rae.browserCookie(baton.url)])
     const page = await ctx.newPage()
     await page.route('**/v1/**', async (route) => {
+      // The look is not noted, so that each picture is of the same visit.
+      if (route.request().url().endsWith('/v1/read-markers')) return route.fulfill({ status: 200, json: { scope: 'ticket', moved: false } })
       const r = await route.fetch({ timeout: 60_000 }).catch(() => undefined)
       if (!r) return route.abort().catch(() => undefined)
       if (!(r.headers()['content-type'] ?? '').includes('json')) return route.fulfill({ response: r }).catch(() => undefined)
