@@ -81,6 +81,8 @@ import { moveIsPrimary, TicketHeader } from './ticket/TicketHeader'
 import { ArcCall, ArcDecisionCall, ArcDropDialog, ArcOutsideNow, useBuiltMove } from './arcs/ArcActions'
 import { STORY_TYPES } from '../lib/arcStory'
 import { useArcMoves } from './arcs/ArcMoves'
+import { ArcNews, useArcNews } from './arcs/ArcNews'
+import { rememberPlace } from '../lib/holdPlace'
 import { ArcBrief, ArcDecisionsNone, ArcGoing, ArcMore, ArcPlan, ArcReadAgain, ArcStrip, ArcSummary, useArcSteps } from './arcs/ArcPage'
 import { ArcDroppedBand } from './arcs/ArcRestore'
 import { landOnStep, useFlowLanding } from './arcs/landing'
@@ -136,6 +138,8 @@ function Ticket({ ticketKey: key }: { ticketKey: string }) {
   const [newIds, setNewIds] = useState<string[]>([])
   const [changed, setChanged] = useState<{ id: string; seq: number }[]>([])
   const [rows, setRows] = useState<EntryRow[]>([])
+  // The entries as the page first read them: what is new on a project since its reader looked is told from them.
+  const [newest, setNewest] = useState<{ rows: EntryRow[]; more: boolean }>()
   // The answers that wait on the viewer, who asked: while the viewer's You
   // asked row offers Accept, Reply and Reopen, the page offers them under
   // the answer as the Dashboard does (R263), marks the answer and never collapses
@@ -376,7 +380,12 @@ function Ticket({ ticketKey: key }: { ticketKey: string }) {
   // the config, since that names the type a project has here: so it is read once.
   const tells = !!t && (!!cfg || !!config.error) && t.type === (cfg?.arc_type || 'arc')
   const history = useHistory(ws, key, ticket.data?.as_of_seq, onEvents, () => stream.current?.reload(), cfg || config.error ? tells : null)
-  const moves = useArcMoves(tells ? ws : undefined, key, t?.state, arcWf, history, now)
+  const { moves, turns } = useArcMoves(tells ? ws : undefined, key, t?.state, arcWf, history, now, seen)
+  // What is new since the reader's last look (BAT-82): the line comes in above a reader who is further down, who stays where they are.
+  const layout = useRef<HTMLDivElement>(null)
+  const place = useRef<() => void>(undefined)
+  const begins = history.earlier && history.turns[0]?.seq
+  const news = useArcNews({ ws: tells ? ws : undefined, key, visit: shownSince, since: seen, turns, begins, entries: newest, me: viewer.handle, members: members.data || members.error ? memberList : undefined }, () => (place.current = rememberPlace(layout.current?.children ?? [])))
   // An open reply, or an entry's open menu, quotes the entry: after a
   // redaction the quote is read again, or let go of. What the person typed
   // is theirs.
@@ -562,6 +571,8 @@ function Ticket({ ticketKey: key }: { ticketKey: string }) {
     <div className={s.slot}>
       <Stream
         moves={moves}
+        newSince={news && seen?.since_seq}
+        onNewest={(rows, more) => setNewest((x) => x ?? { rows, more })}
         ticket={t.key}
         requestEntry={t.assign_request?.entry}
         canWrite={canWrite}
@@ -835,8 +846,9 @@ function Ticket({ ticketKey: key }: { ticketKey: string }) {
         // A project's page is one column at every width (R464, d15c): how it
         // is going, the plan full width, its side panels folded into one row
         // under it, then its pictures, pages, activity and history.
-        <div className={s.arcLayout} data-testid="top-screen">
+        <div ref={layout} className={s.arcLayout} data-testid="top-screen">
           <ArcReadAgain t={arcProps.t} ws={arcProps.ws} />
+          {news && seen && <ArcNews parts={news} since={seen.since_at} now={now} onShow={() => stream.current?.toNew()} onDrawn={() => place.current?.()} />}
           <ArcGoing {...arcProps} />
           <ArcPlan {...arcProps} approved={approved} />
           {arcMore}

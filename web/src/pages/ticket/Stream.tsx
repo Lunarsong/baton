@@ -37,7 +37,7 @@ import { stateLabel } from '../../lib/workflow'
 import { cx } from '../../lib/cx'
 import { askedAutomatically } from '../../lib/autoAssign'
 import { ACTIVITY_CHIPS, answeredBy, answeredQuestions, authorOf, chipOf, drawnCollapsed, entryName, entryTitle, evidenceName, filterQuery, filtersOn, groupStream, NO_FILTERS, repliesTo, runText, STATE_CHOICES, TYPE_LABELS, whyText, writerOf, type EntryFilters, type StreamItem } from '../../lib/entries'
-import { EARLIER, weave } from '../../lib/arcStory'
+import { EARLIER, NEW_MARK, weave } from '../../lib/arcStory'
 import { ago, agoTight, dateTime, dayClock, plural, shortId } from '../../lib/format'
 import { rememberFocus, rememberPlace } from '../../lib/holdPlace'
 import { useOverflow } from '../../lib/hooks'
@@ -112,6 +112,8 @@ export interface StreamHandle {
   /** Whether news would wait behind "n new entries" now: something could move under the pointer (R175). */
   holds(): boolean
   show(f: Partial<EntryFilters>): void
+  /** Goes to the mark where what is new to the reader begins: a filter is cleared for it, and older entries load up to it. */
+  toNew(): void
   reload(): void
 }
 
@@ -122,7 +124,9 @@ export type EntryMoveStart = 'resolved' | 'declined' | 'answered'
 
 export interface StreamProps {
   /** What stands between the entries by time, oldest first: a project's moves (BAT-82). whole says that x opened it. */
-  moves?: readonly { id: string; at: number; draw: (whole: boolean, onWhole: () => void) => ReactNode }[]
+  moves?: readonly { id: string; at: number; by?: string; fresh?: boolean; draw: (whole: boolean, onWhole: () => void) => ReactNode }[]
+  /** The reader's last look, by the workspace's sequence, when something is new to them since: a mark stands where that begins. */
+  newSince?: number
   ticket: string
   canWrite: boolean
   phone: boolean
@@ -145,6 +149,8 @@ export interface StreamProps {
   onCorrect: (r: EntryRow) => void
   /** The entry's menu; with a move, opened on it (a finding's Resolve and Decline). */
   onMenu: (r: EntryRow, start?: EntryMoveStart) => void
+  /** The newest entries, each time they are read with no filter, and whether there are older ones. */
+  onNewest?: (rows: EntryRow[], more: boolean) => void
   /** The stream's rows as loaded, for the menu's supersede choices. */
   onRows?: (rows: EntryRow[]) => void
   /** The composer, the timeline's last item. */
@@ -201,7 +207,7 @@ export function Stream(p: StreamProps) {
   // The moves come after the entries, and by themselves: they are drawn once it is remembered where the reader is, at an
   // entry a link opened, in the composer, or at what is in view.
   const [told, setTold] = useState<ReadonlySet<string>>(() => new Set())
-  const moveIds = (p.moves ?? []).map((m) => m.id).join()
+  const moveIds = [...(p.moves ?? []).map((m) => m.id), ...(p.newSince === undefined ? [] : [NEW_MARK])].join()
   useLayoutEffect(() => {
     place.current?.()
     place.current = undefined
@@ -216,6 +222,8 @@ export function Stream(p: StreamProps) {
     setTold(new Set(moveIds ? moveIds.split(',') : []))
   }, [moveIds])
 
+  const onNewest = useRef(p.onNewest)
+  onNewest.current = p.onNewest
   const load = useCallback(
     async (f: EntryFilters, after?: string) => {
       const g = after ? gen.current : ++gen.current
@@ -269,6 +277,7 @@ export function Stream(p: StreamProps) {
         setListRefs((had) => (after || joined ? mergeRefs(had, refs) : refs))
         setCursor(older.current)
         setTotal(r.total)
+        if (!after && !filtersOn(f)) onNewest.current?.(rowsRef.current, !!older.current)
         return { entries: got, next: older.current }
       } catch (e) {
         if (g !== gen.current) return
@@ -322,16 +331,21 @@ export function Stream(p: StreamProps) {
   // An answer that waits on the viewer is never a collapsed line (R277).
   const drawnShut = (r: EntryRow) => drawnCollapsed(r, replies, p.waiting)
   // The timeline is oldest first, so the newest entry sits by the composer (R121b).
-  const items = groupStream([...rows].reverse(), drawnShut)
+  // A run of collapsed ones divides where what is new to the reader begins.
+  const asc = [...rows].reverse()
+  const isNew = (r: EntryRow) => r.seq > p.newSince! && authorOf(r, p.members) !== p.viewer
+  const firstNew = p.newSince === undefined ? -1 : asc.findIndex(isNew)
+  const items = firstNew > 0 ? [...groupStream(asc.slice(0, firstNew), drawnShut), ...groupStream(asc.slice(firstNew), drawnShut)] : groupStream(asc, drawnShut)
   const on = filtersOn(filters)
   // The moves stand between the entries that are drawn: none under a filter, and none older than the entries still to load.
   const from = cursor ? Math.min(...rows.map((r) => r.created_at)) : 0
   const moves = on || (loading && rows.length === 0) ? [] : (p.moves ?? []).filter((m) => m.at >= from && told.has(m.id))
-  const woven = weave(items, (it) => (it.kind === 'entry' ? it.row : it.rows[0]!).created_at, moves, (id) => open.has(id))
+  const woven = weave(items, (it) => (it.kind === 'entry' ? it.row : it.rows[0]!).created_at, moves, (id) => open.has(id), on || !told.has(NEW_MARK) || p.newSince === undefined ? undefined : { item: (it) => (it.kind === 'entry' ? [it.row] : it.rows).some(isNew), move: (m) => !!m.fresh && m.by !== p.viewer })
   /** The focusable items in order: an entry, a collapsed line, a run, a move, or a long run of moves' line. */
   const order = woven.flatMap((w) => {
     if (w.kind === 'move') return [w.move.id]
     if (w.kind === 'more') return [w.id]
+    if (w.kind === 'new') return [NEW_MARK]
     const it = w.item
     return it.kind === 'entry' ? [it.row.id] : open.has(it.id) ? [it.id, ...it.rows.map((r) => r.id)] : [it.id]
   })
@@ -422,6 +436,17 @@ export function Stream(p: StreamProps) {
     goToNow.current(reaching.id, reaching.whole)
   }, [rows, reaching])
 
+  // Gone to once the rows are those of no filter and reach back to the look, or as far as a link's would.
+  const [toNew, setToNew] = useState(false)
+  useEffect(() => {
+    if (!toNew || loading) return
+    if (!error && readWith.current !== filters) return
+    if (!error && cursor && rows.length < REACH_ROWS && rows.every((r) => r.seq > (p.newSince ?? 0))) return void load(filters, cursor)
+    setToNew(false)
+    focusItem(NEW_MARK, 'start')
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [toNew, loading, error, rows, cursor, filters])
+
   useImperativeHandle(p.handle, () => ({
     next: () => step(1),
     prev: () => step(-1),
@@ -452,6 +477,10 @@ export function Stream(p: StreamProps) {
     goTo,
     holds: () => filtersOn(filters) > 0 || !showAtOnce({ empty: rows.length === 0, hidden: document.visibilityState === 'hidden', ...stillnessOf([list.current]) }),
     show: (f) => setFilters({ ...NO_FILTERS, ...f }),
+    toNew: () => {
+      if (on) setFilters(NO_FILTERS)
+      setToNew(true)
+    },
     reload: () => void load(filters),
   }))
 
@@ -634,6 +663,15 @@ export function Stream(p: StreamProps) {
                   <Button variant="link" size="sm" onClick={() => toggle(w.id)} aria-expanded={w.open}>
                     {w.open ? 'Hide' : 'Show'} {plural(w.n, 'earlier change')}
                   </Button>
+                </div>
+              </li>
+            )
+          if (w.kind === 'new')
+            return (
+              <li key={NEW_MARK} className={cx(s.entry, s.move)}>
+                <span className={s.dot} aria-hidden="true" />
+                <div className={cx(s.newMark, focused === NEW_MARK && s.focused)} tabIndex={-1} data-item={NEW_MARK} data-testid="stream-new" onFocus={() => setFocused(NEW_MARK)}>
+                  New since you looked
                 </div>
               </li>
             )

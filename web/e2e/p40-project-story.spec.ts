@@ -1,6 +1,7 @@
 // Playwright test p40 (BAT-82): a project's Activity tells what happened to it. Its moves stand between the entries, by
-// time: planned, sent back with the reason, approved, paused, its tickets opened and finished. On one invented project
-// over nine days, and on one nobody wrote on. BATON_SCREENS=DIR also takes its pictures, with the story's own days.
+// time: planned, sent back with the reason, approved, paused, its tickets opened and finished. A line near the top says
+// what is new since its reader looked, and leads to where that begins. On one invented project over nine days, which rae
+// looked at on the fifth, and on one nobody wrote on. BATON_SCREENS=DIR also takes its pictures, with the story's own days.
 import { mkdirSync } from 'node:fs'
 import { join } from 'node:path'
 import AxeBuilder from '@axe-core/playwright'
@@ -11,6 +12,12 @@ import { claimMove, move } from './support/decision'
 import { expect, test } from './support/fixtures'
 import { moveTo, toApproval } from './support/needs'
 import { append, editSummary, key } from './support/ticket'
+
+/** A person's look at a project, as its page notes it. */
+async function looks(who: WebClient, arc: string) {
+  const { read_seq } = want(await who.call('GET', `/v1/tickets/${arc}`), 200, 'look')
+  want(await who.call('POST', '/v1/read-markers', { scope: 'ticket', workspace: 'PA', ticket: arc, seq: read_seq }), 200, 'read_marker.set')
+}
 
 /** Both projects as they went, and told: the story's own time for each time the server wrote. */
 async function story(L: WebClient) {
@@ -68,6 +75,7 @@ async function story(L: WebClient) {
   await at(5, '11:10')
   const q = await append(impl2.session, arc, { type: 'question', body: 'The bank’s test cards refuse a part payment. Do we wait for new ones, or ship whole payments first?', fields: { addressee: 'lead' } })
   await at(5, '13:00')
+  await looks(rae, arc)
   await at(5, '16:45')
   await append(L, arc, { type: 'answer', body: 'Wait for them. Paying part by gift card is what people ask for, and the bank says two days.', fields: { target: q } })
   await at(5, '17:00')
@@ -187,13 +195,105 @@ test('a project’s Activity tells its moves between the notes, live, and asks f
   await expect(rows(page).last()).toContainText('Gift cards by mail stay.”')
 })
 
-test('a link to an entry of a project stays on it when the moves come in above it later @webkit', async ({ leadPage: page, lead }) => {
+test('a line near the top says what is new since its reader looked, once, and Show goes to where it begins @webkit', async ({ page, baton, lead }) => {
+  test.setTimeout(300_000)
+  const { arc, quiet, rae } = await story(lead.web)
+  await page.context().addCookies([rae.browserCookie(baton.url)])
+  const line = page.getByTestId('arc-news')
+  const mark = page.getByTestId('stream-new')
+  const NEW = /^Since you looked at \d\d:\d\d Paused by lead, and back since \d\d:\d\d · 2 tickets finished · 2 tickets opened · 1 question answered · 1 new note Show$/
+  const reads = async () => (await line.innerText()).replace(/\s+/g, ' ').replace(/ ?· ?/g, ' · ').trim()
+  const beside = () =>
+    page.locator('[data-testid="stream"] ol > li').evaluateAll((xs) => {
+      const i = xs.findIndex((x) => x.querySelector('[data-testid="stream-new"]'))
+      return [xs[i - 1], xs[i + 1]].map((x) => x?.textContent ?? '')
+    })
+  // The look is not noted yet, so that each load is the same visit.
+  await page.route('**/v1/read-markers', (route) => route.fulfill({ status: 200, json: { scope: 'ticket', moved: false } }))
+  const asked: string[] = []
+  page.on('request', (r) => {
+    const u = new URL(r.url())
+    if (u.pathname.endsWith('/events') && u.searchParams.get('ticket') === arc && !Number(u.searchParams.get('wait'))) asked.push('history')
+    if (u.pathname.endsWith('/tickets') && u.searchParams.get('parent') === arc && u.searchParams.get('with') === 'child') asked.push('tickets')
+    if (u.pathname.endsWith(`/tickets/${arc}/entries`) && u.searchParams.get('replies')) asked.push('entries')
+  })
+  const load = async (width: number) => {
+    await page.setViewportSize({ width, height: 844 })
+    await page.goto(`/t/${arc}`)
+    await expect(line).toBeVisible()
+    expect(await reads()).toMatch(NEW)
+    await expect(page.getByText('5 changed since you looked')).toBeVisible()
+    await expect(mark).toHaveText('New since you looked')
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
+  }
+  const widths = test.info().project.name === 'phone' ? [390] : [390, 1280]
+  for (const width of widths) {
+    asked.length = 0
+    await load(width)
+    expect(asked.sort()).toEqual(['entries', 'history', 'tickets'])
+    for (const colorScheme of ['light', 'dark'] as const) {
+      await page.emulateMedia({ colorScheme })
+      for (const part of ['arc-news', 'stream']) expect((await new AxeBuilder({ page }).include(`[data-testid="${part}"]`).analyze()).violations).toEqual([])
+    }
+    // On a phone Show stands beside the line's first words, with the rest below both.
+    const [head, words, show] = await Promise.all([line.locator('b'), line.locator('b + span'), line.getByRole('button')].map(async (x) => (await x.boundingBox())!))
+    expect(Math.abs(head!.y + head!.height / 2 - (show!.y + show!.height / 2))).toBeLessThan(6)
+    if (width === 390) expect(words!.y).toBeGreaterThanOrEqual(show!.y + show!.height - 1)
+  }
+
+  // Show, with the keyboard: the focus is on the mark, clear of the app bar, and goes on from there.
+  await line.getByRole('button', { name: 'Show what is new' }).focus()
+  await page.keyboard.press('Enter')
+  await expect(mark).toBeFocused()
+  await expect(mark).toBeInViewport({ ratio: 1 })
+  const bar = (await page.locator('header').first().boundingBox())!
+  expect((await mark.boundingBox())!.y).toBeGreaterThanOrEqual(bar.y + bar.height)
+  const [above, below] = await beside()
+  expect(above).toContain('The bank’s test cards refuse a part payment.')
+  expect(below).toContain('Wait for them.')
+  if (test.info().project.name !== 'phone') {
+    await page.keyboard.press('j')
+    await expect(page.locator('[data-item]:focus')).toContainText('Wait for them.')
+  }
+
+  // What comes while the page is open is in Activity: the line and the mark stay as they are.
+  await changeFocus(lead.web, (b) => ({ ...b, now: [], paused: [...(b.paused ?? []), { arc }] }))
+  await expect(rows(page).last()).toContainText('lead paused the project')
+  expect(await reads()).toMatch(NEW)
+  expect(await beside()).toEqual([above, below])
+  // Under a filter there is no mark: Show clears it.
+  await page.getByTestId('stream').getByRole('radio', { name: /^Notes/ }).click()
+  await expect(mark).toHaveCount(0)
+  await line.getByRole('button').click()
+  await expect(mark).toBeFocused()
+  await expect(page.getByTestId('stream').getByRole('radio', { name: /^All/ })).toBeChecked()
+
+  // It is there for one visit. What the reader does themselves is not news, and a first visit has none.
+  await page.unroute('**/v1/read-markers')
+  const noted = page.waitForResponse('**/v1/read-markers')
+  await page.goto(`/t/${arc}`)
+  await expect(line).toContainText('Paused by lead · 2 tickets finished')
+  await noted
+  await append(rae, arc, { type: 'note', body: 'I will ask the bank about the cards.' })
+  for (const t of [arc, quiet]) {
+    await page.goto(`/t/${t}`)
+    await expect(rows(page).last()).toBeVisible()
+    await page.waitForTimeout(500)
+    await expect(line).toHaveCount(0)
+    await expect(mark).toHaveCount(0)
+  }
+})
+
+test('a link to an entry of a project stays on it when the moves and what is new come in above it later @webkit', async ({ page, baton, lead }) => {
   test.setTimeout(120_000)
-  const { arc, newest } = await story(lead.web)
+  const { arc, newest, rae } = await story(lead.web)
+  await page.context().addCookies([rae.browserCookie(baton.url)])
   // A long history is read after the entries are drawn: hold it back.
+  let go = () => {}
+  const held = new Promise<void>((ok) => (go = ok))
   await page.route('**/events?**', async (route) => {
     const u = new URL(route.request().url())
-    if (u.searchParams.get('ticket') === arc && !Number(u.searchParams.get('wait'))) await new Promise((r) => setTimeout(r, 2500))
+    if (u.searchParams.get('ticket') === arc && !Number(u.searchParams.get('wait'))) await held
     await route.continue().catch(() => undefined)
   })
   await page.goto(`/t/${arc}#entry-${newest}`)
@@ -201,7 +301,9 @@ test('a link to an entry of a project stays on it when the moves come in above i
   await expect(note).toBeInViewport({ ratio: 0.9 })
   expect(await rows(page).count()).toBe(0)
   const before = (await note.boundingBox())!.y
+  go()
   await expect(rows(page)).toHaveCount(TOLD.length)
+  await expect(page.getByTestId('arc-news')).toHaveCount(1)
   await page.waitForTimeout(500)
   await expect(note).toBeInViewport({ ratio: 0.9 })
   expect(Math.abs((await note.boundingBox())!.y - before)).toBeLessThan(40)
@@ -252,7 +354,7 @@ test('the history of a project whose type has another name is read once', async 
   await page.unrouteAll({ behavior: 'ignoreErrors' })
 })
 
-test('pictures of a project’s Activity', async ({ browser, baton, lead }) => {
+test('pictures of a project’s Activity and of what is new on it', async ({ browser, baton, lead }) => {
   const out = process.env.BATON_SCREENS
   test.skip(!out, 'BATON_SCREENS names no folder')
   test.setTimeout(300_000)
@@ -269,12 +371,15 @@ test('pictures of a project’s Activity', async ({ browser, baton, lead }) => {
       const body = (await r.text()).replace(/\b1[789]\d{11}\b/g, (n) => String(Number(n) < from ? n : told(Number(n))))
       await route.fulfill({ response: r, body }).catch(() => undefined)
     })
-    for (const [name, t] of [['a', arc], ['quiet-a', quiet]] as const) {
+    for (const [name, t] of [['activity', arc], ['quiet-activity', quiet]] as const) {
       await page.goto(`/t/${t}`)
       await rows(page).last().waitFor()
       await page.getByTestId('composer-item').waitFor()
       const b = (await page.getByTestId('stream').boundingBox())!
       await page.screenshot({ path: join(out!, `${name}-${size}.png`), clip: { x: 0, y: b.y - 24, width, height: b.height + 48 } })
+      if (t !== arc) continue
+      const line = (await page.getByTestId('arc-news').boundingBox())!
+      await page.screenshot({ path: join(out!, `top-${size}.png`), clip: { x: 0, y: 0, width, height: line.y + line.height + (size === 'wide' ? 260 : 200) } })
     }
     await ctx.unrouteAll({ behavior: 'ignoreErrors' })
     await ctx.close()

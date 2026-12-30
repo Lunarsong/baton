@@ -13,6 +13,10 @@ import s from './ArcMoves.module.css'
 export interface Move {
   id: string
   at: number
+  /** Who did it; none when several did. */
+  by?: string
+  /** Later than the reader's last look. */
+  fresh?: boolean
   draw: (whole: boolean, onWhole: () => void) => ReactNode
 }
 
@@ -25,21 +29,24 @@ interface Told {
 
 /**
  * The project's moves for its stream; none without a workspace, for a ticket that is no project, and until all they are
- * told from is read. A history that is not read to its beginning has a first line that says so and reads on.
+ * told from is read. A history that is not read to its beginning has a first line that says so and reads on. since is the
+ * reader's last look; the turns are given back too, for what is new since (useArcNews).
  */
-export function useArcMoves(ws: string | undefined, key: string, state: string | undefined, wf: components['schemas']['Workflow'] | undefined, { turns: events, earlier, going }: Told, now: number): Move[] | undefined {
+export function useArcMoves(ws: string | undefined, key: string, state: string | undefined, wf: components['schemas']['Workflow'] | undefined, { turns: events, earlier, going }: Told, now: number, since?: components['schemas']['ArcSinceSeen']): { moves?: Move[]; turns?: Turn[] } {
   const kids = useArcChildren(ws, key).data
   const plan = useArcItems(ws && key)
   const items = plan.data?.items ?? (plan.data || plan.error ? NO_ITEMS : undefined)
   const cut = !!earlier
+  const seq = since?.since_seq
+  const at = since?.since_at
   const turns = useMemo(
-    () => (ws && wf && kids && items && events.length > 0 ? arcTurns(key, wf, events, kids, { state, cut, steps: new Map(items.map((i) => [i.id, i.text])) }) : undefined),
-    [ws, wf, kids, items, events, key, state, cut],
+    () => (ws && wf && kids && items && events.length > 0 ? arcTurns(key, wf, events, kids, { state, cut, steps: new Map(items.map((i) => [i.id, i.text])), since: seq === undefined || at === undefined ? undefined : { seq, at } }) : undefined),
+    [ws, wf, kids, items, events, key, state, cut, seq, at],
   )
-  const moves = turns?.map((turn): Move => ({ id: turn.id, at: turn.at, draw: (whole, onWhole) => <MoveLine turn={turn} now={now} whole={whole} onWhole={onWhole} /> }))
+  const moves = turns?.map((turn): Move => ({ id: turn.id, at: turn.at, by: turn.by, fresh: turn.fresh, draw: (whole, onWhole) => <MoveLine turn={turn} now={now} whole={whole} onWhole={onWhole} /> }))
   const from = events[0]?.at
   if (moves && earlier && from !== undefined) moves.unshift({ id: EARLIER, at: from, draw: () => <EarlierLine from={from} now={now} going={going} onMore={earlier} /> })
-  return moves
+  return { moves, turns }
 }
 
 const NO_ITEMS: components['schemas']['ItemRow'][] = []
