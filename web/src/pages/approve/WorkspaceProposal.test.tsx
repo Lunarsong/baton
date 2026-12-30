@@ -80,7 +80,7 @@ it('in a batch too, says who joins it, as what, and what it can do there, the po
   expect(plain.by('proposal-workspace')!.textContent).not.toContain('is not a member of it')
   const more = join(['read', 'write', 'propose', 'decide', 'provision'])
   expect(more.by('proposal-joins')!.textContent).toBe(
-    'Joinscoord-1, as implementerIt can add connections and agents under a grant and answer the decisions its roles cover there.It can also read, write and propose there, and is not an admin',
+    'Joinscoord-1, as implementerIt can add connections and agents where an admin allows it and answer the decisions its roles cover there.It can also read, write and propose there, and is not an admin',
   )
   expect(more.by('proposal-joins-powers')!.className).toBe('')
   // Approve is off once that has changed, on this card as on its page.

@@ -22,7 +22,7 @@ describe('a proposed workspace its proposer joins', () => {
   it('says first, and apart, what a person weighs', () => {
     expect(joinPowers(['read', 'write', 'claim', 'propose', 'attach'])).toBe('')
     expect(joinPowers(['read', 'write', 'claim', 'decide', 'propose', 'provision', 'attach', 'arcs_propose', 'arcs', 'arcs_approve'])).toBe(
-      'It can add connections and agents under a grant, change the focus without asking, approve plans, accept outcomes and answer the decisions its roles cover there.',
+      'It can add connections and agents where an admin allows it, change the focus without asking, approve plans, accept outcomes and answer the decisions its roles cover there.',
     )
     // One this page has no words for is named before all.
     expect(joinPowers(['read', 'new_one', 'decide'])).toBe('It can use the permission new_one and answer the decisions its roles cover there.')

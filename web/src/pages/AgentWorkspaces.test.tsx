@@ -1,0 +1,205 @@
+// @vitest-environment jsdom
+// Server admin's agents that make workspaces (BAT-4): the form names all the
+// agent can do, sends that and nothing newer, and a refusal keeps what was
+// filled in and says what changed; ending asks once; Check offers the end
+// only while there is something to end.
+import { act } from 'react'
+import { createRoot } from 'react-dom/client'
+import { MemoryRouter } from 'react-router'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { api } from '../api/client'
+import type { CheckRow, WorkspaceGrantConnection, WorkspaceGrantRow } from '../api/types'
+import { clearCache } from '../api/useApi'
+import { MadeActions } from '../components/EndAllowed'
+import { ToastProvider } from '../ui/Toast'
+import { AgentWorkspaces } from './AgentWorkspaces'
+
+;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
+vi.mock('../session', () => ({ useMe: () => ({ person: { handle: 'lead' } }), useSession: () => ({ me: { person: { handle: 'lead' } } }) }))
+
+const DAY = 86_400_000
+const grant = (p: Partial<WorkspaceGrantRow> = {}): WorkspaceGrantRow =>
+  ({ id: 'wg_1', agent: 'coord-1', host_label: 'box-k', connection: 'c_1', giver: 'lead', state: 'live', used_count: 1, max_count: 3, made: [{ workspace: 'XA', at: Date.now() - DAY }], created_at: Date.now() - DAY, expires_at: Date.now() + 6 * DAY, version: 1, ...p }) as WorkspaceGrantRow
+const conn = (p: Partial<WorkspaceGrantConnection> = {}): WorkspaceGrantConnection => ({ id: 'c_1', agent: 'coord-1', host_label: 'box-k', scopes: ['read', 'write', 'decide', 'provision'], ...p })
+
+let host: HTMLElement
+let root: ReturnType<typeof createRoot>
+const post = vi.fn()
+const get = vi.fn<(path: string, o: { params: { query: { connections?: boolean; agent?: string } } }) => Promise<unknown>>()
+let total: number
+let grants: WorkspaceGrantRow[]
+let conns: WorkspaceGrantConnection[]
+const reply = (data: unknown) => ({ data, response: new Response(null, { status: 200 }) })
+const refused = (code: string, field?: string) => ({ error: { type: 'about:blank', title: 'No', status: 422, code, detail: 'The connection holds a live grant.', fix: 'workspace_grant.end', retryable: false, field }, response: new Response(null, { status: 422 }) })
+
+beforeEach(() => {
+  HTMLDialogElement.prototype.showModal ??= function (this: HTMLDialogElement) { this.open = true }
+  HTMLDialogElement.prototype.close ??= function (this: HTMLDialogElement) { this.open = false }
+  Element.prototype.scrollIntoView ??= () => {}
+  clearCache()
+  grants = []
+  conns = [conn()]
+  post.mockReset()
+  post.mockResolvedValue(reply({ agent: 'coord-1', expires_at: Date.now() + 7 * DAY, grant: { id: 'wg_1', version: 1 }, used_count: 0, event_seq: 1 }))
+  vi.spyOn(api, 'POST').mockImplementation(post as never)
+  total = 0
+  get.mockReset()
+  get.mockImplementation(async (_, o) => reply({ grants, total: grants.length, ...(o.params.query.connections && { connections: conns, connections_total: total || conns.length }) }))
+  vi.spyOn(api, 'GET').mockImplementation(get as never)
+  host = document.body.appendChild(document.createElement('div'))
+  root = createRoot(host)
+})
+afterEach(() => {
+  act(() => root.unmount())
+  host.remove()
+  vi.restoreAllMocks()
+})
+const draw = (el: React.ReactNode) =>
+  act(async () =>
+    root.render(
+      <MemoryRouter>
+        <ToastProvider>{el}</ToastProvider>
+      </MemoryRouter>,
+    ),
+  )
+const button = (name: string) => [...document.querySelectorAll('button')].filter((b) => b.textContent?.startsWith(name)).at(-1)!
+const press = (name: string) => act(async () => button(name).click())
+const field = (label: string) => document.getElementById([...document.querySelectorAll('label')].find((l) => l.textContent === label)!.htmlFor) as HTMLInputElement
+const fill = (el: HTMLInputElement | HTMLSelectElement, v: string) =>
+  act(async () => {
+    Object.getOwnPropertyDescriptor(Object.getPrototypeOf(el), 'value')!.set!.call(el, v)
+    el.dispatchEvent(new Event(el instanceof HTMLSelectElement ? 'change' : 'input', { bubbles: true }))
+  })
+const tick = () => act(async () => document.querySelector<HTMLInputElement>('input[type=checkbox]')!.click())
+const formText = () => document.querySelector('[data-testid="let-agent-form"]')!.textContent!
+
+/** The form, filled in: three workspaces, joined as implementer. */
+async function filled() {
+  await draw(<AgentWorkspaces />)
+  await press('Allow an agent')
+  await fill(field('How many'), '3')
+  await tick()
+  await fill(field('Its roles there'), 'implementer')
+}
+
+describe('letting an agent make workspaces', () => {
+  it('names all it can do in what it joins, the far-reaching first (ui_let_agent_powers)', async () => {
+    await filled()
+    expect(document.querySelector('[data-testid="let-agent-can"]')!.textContent).toBe(
+      'It can add connections and agents where an admin allows it and answer the decisions its roles cover there. It can also read and write there, and is not an admin.',
+    )
+  })
+
+  it('sends what the person read (ui_let_agent_as_read)', async () => {
+    await filled()
+    await press('Allow')
+    expect(post.mock.calls[0]![1].body).toMatchObject({ connection: 'c_1', max_count: 3, expires_in_days: 7, join: { roles: ['implementer'], scopes: ['read', 'write', 'decide', 'provision'] } })
+    expect(document.querySelector('[data-testid="let-agent-form"]')).toBeNull()
+  })
+
+  it('refused, keeps what was filled in, says what changed in its own words, and sends the new only on another press (ui_let_agent_says_what_changed)', async () => {
+    await filled()
+    post.mockResolvedValueOnce(refused('validation_failed', 'join.scopes'))
+    conns = [conn({ scopes: ['read', 'write', 'provision', 'arcs_propose'] })]
+    await press('Allow')
+    expect(formText()).toContain('Nothing was allowed.What coord-1 on box-k can do has changed since you opened this: it can now propose changes to the focus, and it can no longer answer the decisions its roles cover.')
+    expect(formText()).not.toMatch(/grant|scope|provision/)
+    expect([field('How many').value, field('Its roles there').value]).toEqual(['3', 'implementer'])
+    expect(post).toHaveBeenCalledTimes(1)
+    await press('Allow')
+    expect(post.mock.calls[1]![1].body.join.scopes).toEqual(['read', 'write', 'provision', 'arcs_propose'])
+  })
+
+  it('says at the role field that a role is one it can’t have', async () => {
+    await filled()
+    post.mockResolvedValueOnce(refused('validation_failed', 'join.roles'))
+    await press('Allow')
+    expect(formText()).toContain('It can’t be an admin, owner, coordinator or operator there.')
+  })
+
+  it('shows an agent that may make some already, and lets no one choose it (ui_let_agent_one_each)', async () => {
+    conns = [conn({ grant: 'wg_1' }), conn({ id: 'c_2', agent: 'coord-2' }), conn({ id: 'c_3', agent: 'coord-3' })]
+    await draw(<AgentWorkspaces />)
+    await press('Allow an agent')
+    const taken = field('Agent').querySelector<HTMLOptionElement>('[value="c_1"]')!
+    expect(taken.disabled).toBe(true)
+    expect(taken.textContent).toBe('coord-1 on box-k: may make some already; end that first')
+    // Of several, none is chosen for the person, and Allow says so.
+    await press('Allow')
+    expect(formText()).toContain('Choose an agent.')
+    expect(post).not.toHaveBeenCalled()
+  })
+
+  it('of more than one answer lists, finds an agent by its handle; an answer that comes late changes nothing', async () => {
+    conns = [conn(), conn({ id: 'c_2', agent: 'coord-2' })]
+    total = 73
+    await draw(<AgentWorkspaces />)
+    await press('Allow an agent')
+    expect(formText()).toContain('The first 2 of 73 are listed.')
+    // "coord-9" is answered before "coord-", whose answer holds none.
+    let late = () => {}
+    get.mockImplementationOnce(() => new Promise((done) => (late = () => done(reply({ grants: [], total: 0, connections: [], connections_total: 0 })))))
+    await fill(field('Find an agent'), 'coord-')
+    conns = [conn({ id: 'c_9', agent: 'coord-9' })]
+    total = 1
+    await fill(field('Find an agent'), 'coord-9')
+    await act(async () => late())
+    expect(get.mock.calls.at(-1)![1].params.query.agent).toBe('coord-9')
+    expect([...field('Agent').querySelectorAll('option')].map((o) => o.textContent)).toEqual(['Choose an agent and its computer', 'coord-9 on box-k'])
+  })
+
+  it('with no agent to choose, says what one needs', async () => {
+    conns = []
+    await draw(<AgentWorkspaces />)
+    await press('Allow an agent')
+    expect(document.querySelector('dialog')!.textContent).toContain('An agent needs the permission “Add agents” on its connection, and none has it.')
+    expect(document.querySelector('dialog button[type=submit]')).toBeNull()
+  })
+})
+
+describe('the agents that make workspaces', () => {
+  it('ends one after asking, and says what stays; one that is over already is no error', async () => {
+    grants = [grant()]
+    await draw(<AgentWorkspaces />)
+    // It makes another after the page was read: the question says so.
+    grants = [grant({ used_count: 2, made: [{ workspace: 'XA', at: 1 }, { workspace: 'XB', at: 2 }] })]
+    await press('End now…')
+    expect(post).not.toHaveBeenCalled()
+    const ask = document.querySelector('[data-testid="end-allowed"]')!.textContent
+    expect(ask).toContain('1 of 3 is left now')
+    expect(ask).toContain('XA and XB stay, and you are their admin.')
+    post.mockResolvedValueOnce(refused('request_closed'))
+    await press('End now')
+    expect(post).toHaveBeenCalledTimes(1)
+    expect(document.querySelector('[data-testid="end-allowed"]')).toBeNull()
+    expect(document.body.textContent).toContain('That was over already')
+  })
+
+  it('says who allowed another person’s, and why one can make none for now', async () => {
+    grants = [grant({ giver: 'pat', join_changed: true, join_roles: ['implementer'], join_scopes: ['read'] })]
+    await draw(<AgentWorkspaces />)
+    const row = document.querySelector('[data-testid="agent-allowed"]')!.textContent!
+    expect(row).toContain('allowed by pat, the admin of each')
+    expect(row).toContain('Joins each one as implementer. It can read there, and is not an admin.')
+    expect(row).toContain('has changed since pat allowed this')
+  })
+})
+
+describe('Check’s row of a workspace an agent made', () => {
+  const row = { id: 'e0.1', source: 'workspace_made', object: 'wg_1', actor: 'coord-1', workspace: 'XA', what: 'x', at: 1 } as CheckRow
+  const text = async () => (await draw(<ul><li><MadeActions r={row} href="/w/XA" rest="rest" /></li></ul>), host.querySelector('li')!.textContent)
+
+  it('offers Open and the end while the agent can make more', async () => {
+    grants = [grant()]
+    expect(await text()).toBe('Open XAEnd the grant…')
+  })
+
+  it('offers no end of what is over (ui_let_agent_end_live)', async () => {
+    grants = [grant({ state: 'used_up' })]
+    expect(await text()).toBe('rest')
+  })
+
+  it('offers none to someone who no longer runs the server', async () => {
+    expect(await text()).toBe('rest')
+  })
+})

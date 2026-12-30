@@ -6,7 +6,7 @@ type Of = Partial<Pick<ProposalView, 'key' | 'operation' | 'body' | 'proposed' |
 
 const asker = (p: Of) => p.proposed?.by?.handle ?? 'its proposer'
 /** "a", "a and b", "a, b and c"; a comma before the last where it holds an "and" of its own. */
-const list = (w: readonly string[]) => (w.length < 2 ? (w[0] ?? '') : `${w.slice(0, -1).join(', ')}${w.at(-1)!.includes(' and ') ? ',' : ''} and ${w.at(-1)}`)
+export const list = (w: readonly string[]) => (w.length < 2 ? (w[0] ?? '') : `${w.slice(0, -1).join(', ')}${w.at(-1)!.includes(' and ') ? ',' : ''} and ${w.at(-1)}`)
 
 /** Its proposer let in as the workspace is made: the agent, its roles there in words, and what its connection may do. */
 export interface Join {
@@ -33,7 +33,7 @@ const CAN: Record<string, string[]> = {
 }
 /** The same for those that a person weighs before giving them, the furthest-reaching first. */
 const POWERS: Record<string, string[]> = {
-  provision: ['add connections and agents under a grant'],
+  provision: ['add connections and agents where an admin allows it'],
   arcs_approve: ['change the focus without asking', 'approve plans', 'accept outcomes'],
   arcs: ['change the focus without asking'],
   arcs_propose: ['propose changes to the focus'],
@@ -55,6 +55,16 @@ export function joinCan(scopes: readonly string[]): string {
   const can = said(scopes, CAN)
   return can.length ? `It can ${joinPowers(scopes) && 'also '}${list(can)} there, and is not an admin` : 'It is not an admin'
 }
+
+/** Everything the permissions let it do, those that another holds too. */
+const all = (scopes: readonly string[]) => {
+  const words = { ...POWERS, ...CAN }
+  const held = [...Object.keys(words).filter((s) => scopes.includes(s) || WITHIN[s]?.some((w) => scopes.includes(w))), ...scopes.filter((s) => !words[s])]
+  return [...new Set(held.flatMap((s) => words[s] ?? [`use the permission ${s}`]))]
+}
+
+/** What it can do with the permissions after that it could not with those before. */
+export const canGained = (before: readonly string[], after: readonly string[]) => all(after).filter((w) => !all(before).includes(w))
 
 /** The workspace it was proposed in, which its approver is a member of. */
 const home = (p: Of) => p.key?.replace(/-P\d+$/, '') ?? 'its workspace'
