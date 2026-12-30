@@ -1,7 +1,9 @@
 package entry_test
 
 import (
+	"fmt"
 	"net/http"
+	"net/url"
 	"strings"
 	"testing"
 
@@ -49,17 +51,36 @@ func TestQuestionAnsweredByAgentsOtherSession(t *testing.T) {
 		}
 
 		// Marked by the asker, or by anyone it asks, with what the other
-		// session wrote.
-		for _, by := range []*apitest.Client{one, coord} {
+		// session wrote. The session that asked hears of it from the others.
+		for _, by := range []*apitest.Client{one, two, coord} {
 			q = w.question(one, key, "", "Which rounding does it use?")
 			said := w.add(two, key, body{"type": "status", "body": "It rounds half to even, as the bank does."})
-			w.set(by, key, q.ID, body{"state": "answered", "answer": said.ID}).WantStatus(t, http.StatusOK)
+			var set api.EntrySetStateOut
+			w.set(by, key, q.ID, body{"state": "answered", "answer": said.ID}).WantStatus(t, http.StatusOK).JSON(t, &set)
+			var page api.EventReadOut
+			one.CallQuery("event.read", apitest.P{"ws": apitest.PA}, url.Values{"after": {fmt.Sprint(set.EventSeq - 1)}, "addressed_to": {"me"}}, nil).
+				WantStatus(t, http.StatusOK).JSON(t, &page)
+			if heard := len(page.Events) == 1; heard == (by == one) {
+				t.Errorf("marked by %s, session %s, the session that asked hears %d events", by.Handle, by.SessionID, len(page.Events))
+			}
+		}
+
+		// A question or an answer written outside a session says nothing of
+		// which session wrote it, so it is the asker's own.
+		q = w.question(one, key, "", "Who reads the export?")
+		said := w.add(two, key, body{"type": "status", "body": "Finance does."})
+		w.sql("UPDATE entry SET author_session_id = '' WHERE id = ?", said.ID)
+		w.set(one, key, q.ID, body{"state": "answered", "answer": said.ID}).WantProblem(t, http.StatusUnprocessableEntity, problem.CodeInvalidReference)
+		w.sql("UPDATE entry SET author_session_id = '' WHERE id = ?", q.ID)
+		w.answer(two, key, q.ID, "Finance does.")
+		if s := state(q.ID); s != api.EntryOpen {
+			t.Errorf("a question written outside a session, after an answer from one of the agent's: %s", s)
 		}
 
 		// A question to a person is theirs, whichever session of the agent
 		// writes under it.
 		q = w.question(one, key, "lead", "May the old export go?")
-		said := w.answer(two, key, q.ID, "I think so.")
+		said = w.answer(two, key, q.ID, "I think so.")
 		if s := state(q.ID); s != api.EntryOpen {
 			t.Errorf("a question to lead after the other session's answer: %s", s)
 		}

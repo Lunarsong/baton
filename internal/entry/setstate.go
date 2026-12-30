@@ -334,9 +334,10 @@ func setStateHandler() core.Write[api.EntrySetStateIn, setTarget, api.EntrySetSt
 				pl.Reason = b.Reason
 			}
 			// A question marked answered with an entry already written tells
-			// its asker, as an answer does (appendAudience).
+			// its asker, as an answer does (appendAudience): the session of an
+			// agent that asked it too, when another of the agent marks it.
 			var audience []string
-			if b.State == api.EntryAnswered && e.Type == api.EntryQuestion && e.AuthorID != "" && e.AuthorID != c.Actor.ID && !guardMarkedAudience.Off() {
+			if b.State == api.EntryAnswered && e.Type == api.EntryQuestion && e.AuthorID != "" && (e.AuthorID != c.Actor.ID || otherSession(e, c.Actor.SessionID)) && !guardMarkedAudience.Off() {
 				audience = []string{core.AudienceActor + e.AuthorID}
 			}
 			if b.State == api.EntryOpen {
@@ -536,7 +537,7 @@ func setRules(in *api.EntrySetStateIn, t *setTarget, v *core.Violations) {
 				"Name an answer to this question: entry.get lists them under answers.")
 		case t.other.AuthorID == e.AuthorID && !otherSession(e, t.other.AuthorSession) && !guardAskerSelfAnswer.Off():
 			invalid("answer", fmt.Sprintf("answer names %s, the asker's own reply; a question is answered by someone else.", b.Answer),
-				"Accept another member's answer, or withdraw the question (state withdrawn) if it no longer needs one.")
+				"Accept another member's answer, or, for an agent's question that names no one, that of another session of the agent; or withdraw the question (state withdrawn) if it no longer needs one.")
 		}
 	}
 }

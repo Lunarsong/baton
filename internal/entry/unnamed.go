@@ -42,7 +42,8 @@ import (
 // Never to its asker. unnamed works it out for every reader: the owed
 // lists, needs.get, the board, the digest, the question's event and
 // entry.append's reply. Whoever it goes to, anyone but its asker may answer
-// it and mark it answered (mayAnswerUnnamed).
+// it and mark it answered, another session of the agent that asked it too
+// (mayAnswerUnnamed).
 
 var (
 	guardUnnamedMentioned = guard.Declare("unnamed_mentioned",
