@@ -284,6 +284,29 @@ test('a line near the top says what is new since its reader looked, once, and Sh
   }
 })
 
+test('Show reads older entries up to where the new part begins, and the line counts at least those it knows @webkit', async ({ page, baton, lead }) => {
+  test.setTimeout(120_000)
+  const rae = await humanOn(lead.web, 'PA', 'rae', 'member', [], 'Rae Lind')
+  const impl = await agentOn(lead.web, 'PA', 'impl-1', 'box-a', 'implementer')
+  const arc = await newArc(lead.web, 'Gift cards by mail', { summary: { goal: 'A shopper sends a gift card by mail.' } })
+  await append(impl.session, arc, { type: 'note', body: 'Read before.' })
+  await looks(rae, arc)
+  // More than the page reads at first.
+  for (let i = 1; i <= 25; i++) await append(impl.session, arc, { type: 'note', body: `Week ${i} of the test.` })
+  await page.context().addCookies([rae.browserCookie(baton.url)])
+  await page.goto(`/t/${arc}`)
+  await expect(page.getByTestId('arc-news')).toContainText('At least 20 new entries')
+  await expect(page.getByTestId('stream')).not.toContainText('Week 5 of the test.')
+  await page.getByTestId('arc-news').getByRole('button').click()
+  const mark = page.getByTestId('stream-new')
+  await expect(mark).toBeFocused()
+  await expect(mark).toBeInViewport({ ratio: 1 })
+  const around = page.locator('[data-testid="stream"] ol > li').filter({ has: mark })
+  await expect(around.locator('xpath=preceding-sibling::li[1]')).toContainText('Read before.')
+  await expect(around.locator('xpath=following-sibling::li[1]')).toContainText('Week 1 of the test.')
+  await expect(page.getByTestId('arc-news')).toContainText('At least 20 new entries')
+})
+
 test('a link to an entry of a project stays on it when the moves and what is new come in above it later @webkit', async ({ page, baton, lead }) => {
   test.setTimeout(120_000)
   const { arc, newest, rae } = await story(lead.web)
