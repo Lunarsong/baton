@@ -82,8 +82,8 @@ function Editor({ ticket, first, latest, onSaved, onCancel, onDirty }: SummaryEd
   // Read again after a redaction, which leaves its version as it was.
   const [read, setRead] = useState(first)
   const [redacted, setRedacted] = useState(false)
-  const readAgain = () => void getSummary(ticket).then(setRead, () => undefined)
-  useOnRedaction(readAgain)
+  const readAgain = () => getSummary(ticket).then(setRead, () => undefined)
+  useOnRedaction(() => void readAgain())
   useEffect(() => {
     if (read === base || read.version !== base.version) return
     const now = draftOf(read)
@@ -142,7 +142,7 @@ function Editor({ ticket, first, latest, onSaved, onCancel, onDirty }: SummaryEd
       idem.settle(e)
       if (!saidRedacted(e)) throw e
       setRedacted(true)
-      readAgain()
+      await readAgain()
     }
   })
 

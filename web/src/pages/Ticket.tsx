@@ -92,7 +92,7 @@ import { blockRows } from '../lib/decisions'
 import { needsPlace } from '../lib/arcNeeds'
 import s from './Ticket.module.css'
 import { RedactedUnder } from '../components/RedactedUnder'
-import { afterRedaction, overRedacted, REDACTED, redactedUnder, saidRedacted, useOnRedaction } from '../lib/redacted'
+import { afterRedaction, overRedacted, REDACTED, saidRedacted, useOnRedaction } from '../lib/redacted'
 import { setTitle } from '../lib/title'
 
 /**
@@ -1071,23 +1071,9 @@ function EditForm({ t: latest, cfg, ws, onDone, onReload, onCancel }: { t: Ticke
   const names = Object.keys(cfg.fields ?? {})
   const initialFields = useRef(Object.fromEntries(names.map((n) => [n, toInput(cfg, n, (t.fields as Record<string, unknown>)?.[n])])))
   const [fields, setFields] = useState<Record<string, Value>>(initialFields.current)
-  // The ticket read again at the same version with other words was redacted:
-  // what the person has not changed follows it, and the rest is theirs.
-  const began = useRef(t)
+  // A save refused because a text it writes over was redacted: the form sends
+  // only what the person changed, so once told, the next save says it is seen.
   const [redacted, setRedacted] = useState(false)
-  useEffect(() => {
-    const was = began.current
-    began.current = t
-    if (t === was || t.version !== was.version) return
-    const read = Object.fromEntries(names.map((n) => [n, toInput(cfg, n, (t.fields as Record<string, unknown>)?.[n])]))
-    const texts = (title: string, fs: Record<string, Value>) => ({ title, ...Object.fromEntries(names.map((n) => [`fields.${n}`, JSON.stringify(fs[n])])) }) as Record<string, string>
-    const r = redactedUnder(texts(was.title, initialFields.current), texts(t.title, read), texts(title, fields))
-    initialFields.current = read
-    setTitle(r.draft.title!)
-    setFields(Object.fromEntries(names.map((n) => [n, r.draft[`fields.${n}`] === undefined ? fields[n]! : (JSON.parse(r.draft[`fields.${n}`]!) as Value)])))
-    if (r.told) setRedacted(true)
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- only a read that arrives does this, never what is typed
-  }, [t])
 
   const submit = useSubmit(async () => {
     const body: Record<string, unknown> = { expected_version: t.version }
@@ -1108,7 +1094,8 @@ function EditForm({ t: latest, cfg, ws, onDone, onReload, onCancel }: { t: Ticke
       onDone()
       return
     }
-    Object.assign(body, overRedacted(body.title !== undefined && t.title, ...Object.keys(changed).map((n) => (t.fields as Record<string, unknown>)?.[n])))
+    if (redacted) body.over_redacted = true
+    else Object.assign(body, overRedacted(body.title !== undefined && t.title, ...Object.keys(changed).map((n) => (t.fields as Record<string, unknown>)?.[n])))
     body.idempotency_key = idem.get()
     try {
       const r = await call(() => api.PATCH('/v1/tickets/{key}', { params: { path: { key: t.key } }, body }))
@@ -1120,7 +1107,6 @@ function EditForm({ t: latest, cfg, ws, onDone, onReload, onCancel }: { t: Ticke
       idem.settle(e)
       if (!saidRedacted(e)) throw e
       setRedacted(true)
-      invalidate(`ticket.get:${t.key}`)
     }
   })
 
