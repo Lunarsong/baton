@@ -224,7 +224,7 @@ function rowMeta(
         </span>
       ) : (
         <span>
-          <span className={s.nw}>{asker} asked,</span> naming no one; you are assigned
+          <span className={s.nw}>{asker} asked,</span> {unnamedWords(r.why)}
         </span>
       )
       return [...cost, asked, ago(r.since, now)]
@@ -240,6 +240,21 @@ function rowMeta(
     default:
       return [...cost, sinceText(r.since, now)]
   }
+}
+
+/** Why a question that names no one is in this list (needs.get's why), after who asked it. */
+export function unnamedWords(why: OwedRow['why']): string {
+  switch (why) {
+    case 'mentioned':
+      return 'mentioning you'
+    case 'coordinator':
+      return 'naming no one; it waits on the coordinators'
+    case 'responsible':
+      return 'naming no one; you are responsible for it'
+    case 'any_human':
+      return 'naming no one'
+  }
+  return 'naming no one; you are assigned'
 }
 
 /** The row's meta parts, with nothing empty among them: a dot never leads a line. */

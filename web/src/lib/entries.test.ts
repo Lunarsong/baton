@@ -1,7 +1,7 @@
 import { AUTOMATIC } from '../ui/picker/types'
 import { describe, expect, it } from 'vitest'
 import type { EntryRow } from '../api/types'
-import { ACTIVITY_CHIPS, answeredBy, answeredQuestions, answerShown, appendBody, checkEntry, chipOf, drawnCollapsed, emptyDraft, filterQuery, groupStream, mayMake, moveCandidates, moveWhoText, NO_FILTERS, questionsToMe, runText, timeline, whyText } from './entries'
+import { ACTIVITY_CHIPS, answeredBy, answeredQuestions, answerShown, appendBody, checkEntry, chipOf, drawnCollapsed, emptyDraft, filterQuery, groupStream, mayMake, moveCandidates, moveWhoText, NO_FILTERS, questionsAnswered, questionsToMe, runText, timeline, whyText } from './entries'
 import { clock } from './format'
 import { verifiedFix } from './summary'
 
@@ -215,5 +215,16 @@ describe('a question at Automatic (BAT-225)', () => {
     const d = { ...emptyDraft('question'), body: 'Which layout ships?', addressee: AUTOMATIC }
     expect(checkEntry(d).addressee).toBeUndefined()
     expect(appendBody(d).fields).toEqual({ assign: 'auto' })
+  })
+})
+
+describe('questionsAnswered', () => {
+  it('offers a question that names no one to whoever writes here but its asker (BAT-310)', () => {
+    const unnamed = row({ type: 'question', state: 'open', author: 'impl-2' })
+    const toOther = row({ type: 'question', state: 'open', author: 'impl-2', addressee: 'rev-1' })
+    const note = row({ author: 'lead' })
+    const of = (viewer: Parameters<typeof questionsAnswered>[2]) => questionsAnswered(note, [unnamed, toOther], viewer).map((q) => q.id)
+    expect(of({ handle: 'lead', access: 'member', roles: [] })).toEqual([unnamed.id])
+    expect(of({ handle: 'sam', access: 'viewer', roles: [] })).toEqual([])
   })
 })

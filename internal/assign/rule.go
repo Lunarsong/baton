@@ -6,6 +6,7 @@ import (
 
 	"baton/internal/api"
 	"baton/internal/core"
+	"baton/internal/ticket"
 )
 
 // The rule's numbers (build plan 3.2), fixed before the corpus replay
@@ -23,7 +24,7 @@ const (
 // The eligibility numbers: an agent is away with no session started in
 // recentMs, and busy with openCap open tickets assigned to it.
 const (
-	recentMs = 7 * 24 * 3600 * 1000
+	recentMs = ticket.RecentSessionMs
 	openCap  = 5
 )
 

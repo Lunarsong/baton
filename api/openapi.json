@@ -12144,6 +12144,13 @@
               "array",
               "null"
             ]
+          },
+          "went_to": {
+            "description": "For an agent's question with no addressee, in a sentence: whom it went to (those it mentions, else the workspace's coordinators, else the ticket's assigned person, the person responsible for the agent or any person), and how to ask a person",
+            "examples": [
+              "It names no one in fields.addressee, so it went to coord-1, as coordinator. To ask a person, name them there, or any_human."
+            ],
+            "type": "string"
           }
         },
         "required": [
@@ -19069,6 +19076,20 @@
             "description": "What waits, in words; cut to fit, marked truncated. A question's words have its own lines first: outside a fenced block or a \u003e quote, then those blocks",
             "examples": [
               "approve: in awaiting-approval"
+            ],
+            "type": "string"
+          },
+          "why": {
+            "description": "On a question row whose question names no addressee: why it is in this list. An agent's goes to the members it mentions, else to the workspace's coordinators, else to the ticket's assigned people, the person responsible for the agent or any person; it waits on no agent that has been gone for a day, or that has not been there since it was asked for pickup.question_s (30 minutes when absent). A person's goes to the assigned people, else to any person",
+            "enum": [
+              "mentioned",
+              "coordinator",
+              "assigned",
+              "responsible",
+              "any_human"
+            ],
+            "examples": [
+              "coordinator"
             ],
             "type": "string"
           },

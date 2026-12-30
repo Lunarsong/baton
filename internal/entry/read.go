@@ -319,9 +319,14 @@ func getEntry(ctx context.Context, c *core.ReadCmd, in *api.EntryGetIn) (*api.En
 			}
 		}
 		if e.open() {
-			author := handleOf(d.actor)
+			author, person := handleOf(d.actor), ""
+			if e.Type == api.EntryQuestion {
+				if _, person, err = sentTo(ctx, q, c.WS, e.ID); err != nil {
+					return err
+				}
+			}
 			for _, to := range movesOf(e.Type) {
-				ev.Moves = append(ev.Moves, api.EntryMove{To: to, Needs: needsOf(to), WhoCan: whoCanMove(to, author, e.Addressee, cfg)})
+				ev.Moves = append(ev.Moves, api.EntryMove{To: to, Needs: needsOf(to), WhoCan: whoCanMove(to, author, e.Addressee, person, cfg)})
 			}
 		} else if reopens(e) {
 			ev.Moves = append(ev.Moves, api.EntryMove{To: api.EntryOpen, Needs: []string{},

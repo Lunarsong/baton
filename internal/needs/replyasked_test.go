@@ -16,16 +16,17 @@ import (
 
 // TestReplyNotAlsoAnswer (BAT-212): a question that waits under the
 // person's Answer, on a ticket they filed, is no reply in their FYI as
-// well, whether it names them, no one, any human or a role they hold; the
+// well, whether it names them, any human or a role they hold; the
 // newest other entry on the ticket is its reply, on the whole read and on
-// FYI's own. A question to a role they do not hold is not theirs to
+// FYI's own. A question to a role they do not hold, or an agent's to no one,
+// which goes to the coordinator, is not theirs to
 // answer, and is the ticket's reply. Guard reply_skips_asked.
 func TestReplyNotAlsoAnswer(t *testing.T) {
 	testenv.ForEach(t, func(t *testing.T, engine store.Engine) {
 		for _, c := range []struct {
 			to      string
 			answers bool
-		}{{apitest.LeadHandle, true}, {"", true}, {core.AudienceAnyHuman, true}, {"role:owner", true}, {"role:reviewer", false}} {
+		}{{apitest.LeadHandle, true}, {"", false}, {core.AudienceAnyHuman, true}, {"role:owner", true}, {"role:reviewer", false}} {
 			t.Run("to="+c.to, func(t *testing.T) {
 				w := newWorld(t, engine)
 				key := w.ticket(apitest.PA, "Gift card totals")

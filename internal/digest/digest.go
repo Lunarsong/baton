@@ -664,6 +664,9 @@ func questionRows(asked []needs.Question, now int64) (mine, people []api.DigestR
 		if role, ok := strings.CutPrefix(x.Addressee, core.AudienceRole); ok {
 			r.Why += ", role " + role
 		}
+		if x.Why == api.AskedCoordinator {
+			r.Why += ", as coordinator"
+		}
 		if len(*rows) < PartRows {
 			words, _ := core.CutText(mdref.OwnWordsFirst(x.Body), RowBudget)
 			r.Text = x.By + ", " + askedAt(x.At, now) + ": " + words

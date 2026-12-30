@@ -5,6 +5,7 @@ import { describe, expect, it } from 'vitest'
 import type { Config, MemberView } from '../api/types'
 import { AUTOMATIC, type AssignedView } from '../ui/picker/types'
 import rule from '../../../internal/assign/rule.go?raw'
+import reach from '../../../internal/ticket/reach.go?raw'
 import { autoStateHint, AWAY_DAYS, createAssign, createdWords, newTicketGroups, newTicketLine, noFitWhy, OPEN_CAP, questionLine, questionTo, readyState, stateName, ticketLine } from './autoAssign'
 
 const cfg = { workflow: { initial: 'backlog', states: [{ name: 'backlog', category: 'backlog' }, { name: 'ready', category: 'ready' }, { name: 'done', category: 'done' }] } } as unknown as Config
@@ -123,8 +124,8 @@ describe("New ticket's groups", () => {
 })
 
 describe('the server’s eligibility numbers in the words', () => {
-  it('says the away and busy limits the board uses: recentMs and openCap in internal/assign/rule.go', () => {
-    const ms = /recentMs\s*=\s*([\d *]+)/.exec(rule)?.[1]
+  it('says the away and busy limits the board uses: RecentSessionMs in internal/ticket/reach.go and openCap in internal/assign/rule.go', () => {
+    const ms = /RecentSessionMs\s*=\s*([\d *]+)/.exec(reach)?.[1]
     const cap = /openCap\s*=\s*(\d+)/.exec(rule)?.[1]
     expect(ms && cap).toBeTruthy()
     const days = ms!.split('*').reduce((a, n) => a * Number(n), 1) / 86_400_000

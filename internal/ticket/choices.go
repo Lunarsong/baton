@@ -64,8 +64,7 @@ func ChoicesAsQuestion(c *core.Cmd, ticketID, key, entryID, body, addressee stri
 }
 
 // goesToPerson says a question to addressee goes to a person: one with no
-// addressee (the ticket's person assignees, else the asking agent's
-// responsible human), any_human, or the handle of a person who may
+// addressee (its caller asks only of one that goes to a person), any_human, or the handle of a person who may
 // write, or a role one holds: never a viewer or a disabled person.
 func goesToPerson(c *core.Cmd, addressee string) (bool, error) {
 	switch {

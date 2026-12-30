@@ -24,8 +24,6 @@ var (
 		"a claim that lapsed moves its ticket back to ready at once, though the workspace's quiet hours are not over (BAT-D121)")
 	guardLapseReturns = guard.Declare("lapse_returns",
 		"a quiet ticket stays in its active state for good once its claim lapsed: no reaper's tick moves it back when its hours are over")
-	guardLapseFrees = guard.Declare("lapse_frees",
-		"an agent stopped at an idle limit is refused the ticket it held last, while the ticket is quiet and Baton tells it to take it again")
 )
 
 // personWaits are the wait kinds a person owes: a ticket with one open is
@@ -131,31 +129,6 @@ type returnedPayload struct {
 	Actor      string `json:"actor"`
 	MovedTo    string `json:"moved_to"`
 	QuietSince int64  `json:"quiet_since"`
-}
-
-// afterLapse is the run of a new claim by the caller on ticket ref, given
-// the run rn that runOf found: a new one when an idle limit would refuse
-// the claim, on an active ticket whose last claim was the caller's own and
-// died, waiting on no person. Baton tells that agent to take the ticket
-// again, and must not refuse the command it gave (BAT-D121); once the
-// ticket is back in ready, the move there frees it, as a change by someone
-// else.
-func afterLapse(c *core.Cmd, ref *ticket.Ref, rn run) (run, error) {
-	if rn.idle == "" || ref.Category != workflow.CategoryActive || guardLapseFrees.Off() {
-		return rn, nil
-	}
-	last, err := rowsWhere(c.Ctx, c.Q, `c.workspace_id = ? AND c.ticket_id = ? ORDER BY c.taken_at DESC, c.id DESC LIMIT 1`, ref.WS, ref.ID)
-	if err != nil || len(last) == 0 || last[0].ActorID != c.Actor.ID {
-		return rn, err
-	}
-	r := &last[0]
-	if died := r.State == StateExpired || r.State == StateRevoked || r.State == StateActive && !r.live(c.Now); !died {
-		return rn, nil
-	}
-	if waiting, err := waitsOnPerson(c, ref.WS, ref.ID); waiting || err != nil {
-		return rn, err
-	}
-	return run{started: c.Now, active: c.Now}, nil
 }
 
 // lapseInto is the ready state a lapse moves ref from its state into, by an

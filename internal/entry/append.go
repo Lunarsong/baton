@@ -107,6 +107,8 @@ type appendTarget struct {
 	// its writer (satisfies.go).
 	satisfies []satisfied
 	awaited   []wait.Awaited
+	// asks is a question that names no one, with whom it goes to (unnamed).
+	asks *openQuestion
 }
 
 func appendHandler() core.Write[api.EntryAppendIn, appendTarget, api.EntryAppendOut] {
@@ -364,7 +366,7 @@ func answerCloses(c *core.Cmd, q *entry, cfg *workflow.Config) (bool, error) {
 	}
 	switch {
 	case q.Addressee == "":
-		return a.ID != q.AuthorID, nil
+		return mayAnswerUnnamed(a, q.AuthorID), nil
 	case q.Addressee == "any_human":
 		return a.Kind == core.KindHuman || cfg != nil && !guardCoordQuestions.Off() && c.ActsForPeople(cfg, workflow.PowerQuestions), nil
 	case strings.HasPrefix(q.Addressee, "role:"):
@@ -379,15 +381,25 @@ func answerCloses(c *core.Cmd, q *entry, cfg *workflow.Config) (bool, error) {
 
 // sentToPerson reports whether a question to an agent was also sent to
 // actor, the agent's person, because the agent did not pick it up in
-// time (R481): that person may answer it, and the first answer settles it.
+// time (R481): that person may answer it, by an answer or by marking it
+// answered, and the first answer settles it.
 func sentToPerson(ctx context.Context, q store.Queryer, ws int64, entry, actor string) (bool, error) {
+	id, _, err := sentTo(ctx, q, ws, entry)
+	return id != "" && id == actor, err
+}
+
+// sentTo is the person, by id and handle, a question to an agent was also
+// sent to (sentToPerson), "" when it was not.
+func sentTo(ctx context.Context, q store.Queryer, ws int64, entry string) (id, handle string, err error) {
 	if guardPickupPersonAnswers.Off() {
-		return false, nil
+		return "", "", nil
 	}
-	var n int
-	err := q.QueryRowContext(ctx, `SELECT COUNT(*) FROM pickup WHERE workspace_id = ? AND item_kind = 'question' AND object_id = ?
-		AND state = 'passed' AND person_id = ?`, ws, entry, actor).Scan(&n)
-	return n > 0, err
+	err = q.QueryRowContext(ctx, `SELECT p.id, p.handle FROM pickup k JOIN actor p ON p.id = k.person_id
+		WHERE k.workspace_id = ? AND k.item_kind = 'question' AND k.object_id = ? AND k.state = 'passed'`, ws, entry).Scan(&id, &handle)
+	if store.IsNoRows(err) {
+		err = nil
+	}
+	return id, handle, err
 }
 
 // heldRoles returns the role labels an actor acts with in a workspace: an
@@ -588,6 +600,12 @@ func appendApply(c *core.Cmd, in *api.EntryAppendIn, t *appendTarget) (*api.Entr
 		return nil, err
 	}
 	pl.Mentions = ment.handles
+	if b.Type == api.EntryQuestion && t.fields.Addressee == "" {
+		if t.asks, err = asking(c, id, t.ref.ID, ment.able); err != nil {
+			return nil, err
+		}
+		pl.GoesTo = t.asks.coordinators()
+	}
 	var no int64
 	if b.Type == api.EntryFinding {
 		no = t.next
@@ -702,6 +720,9 @@ func appendApply(c *core.Cmd, in *api.EntryAppendIn, t *appendTarget) (*api.Entr
 	}
 	out := &api.EntryAppendOut{Entry: api.EntryRef{ID: id, Type: b.Type, State: state, Version: 1, QuestionState: qstate}, EventSeq: seq,
 		Marks: marks, Assigned: t.assigned}
+	if t.asks != nil && c.Actor.Kind == core.KindAgent {
+		out.WentTo = wentTo(t.asks)
+	}
 	if no > 0 {
 		out.Entry.Number = pl.Number
 	}
@@ -788,8 +809,9 @@ func appendApply(c *core.Cmd, in *api.EntryAppendIn, t *appendTarget) (*api.Entr
 	// A handle that names no member is kept as text, with a warning.
 	// An agent's question that offers a person choices is kept with a
 	// warning giving the decision.raise that asks it where people choose,
-	// or refused where the workspace refuses it (BAT-227).
-	if b.Type == api.EntryQuestion {
+	// or refused where the workspace refuses it (BAT-227). One that names
+	// no one and went to agents offers a person none.
+	if b.Type == api.EntryQuestion && (t.asks == nil || t.asks.toPerson()) {
 		addr := t.fields.Addressee
 		if t.assigned != nil && guardAssignBeforeChoices.Off() {
 			addr = ""

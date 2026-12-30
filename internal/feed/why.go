@@ -32,6 +32,10 @@ var lostNow LostNow
 // UseLostNow sets the read that why names a lost ticket by.
 func UseLostNow(f LostNow) { lostNow = f }
 
+// unnamedWhy is why a question that names no one wakes a coordinator it
+// goes to (its event's goes_to).
+const unnamedWhy = "a question that names no one, yours as a coordinator"
+
 // why says why an event addressed to the caller (me, whose audience
 // in the event's workspace is to) concerns it, in a word or
 // a short phrase that baton wait prints: a question addressed to it or one
@@ -50,6 +54,7 @@ func why(ctx context.Context, db store.Queryer, ws int64, me *core.Actor, to add
 			Type     string          `json:"type"`
 			Fields   api.EntryFields `json:"fields"`
 			Mentions []string        `json:"mentions"`
+			GoesTo   []string        `json:"goes_to"`
 		}
 		if err := json.Unmarshal([]byte(r.payload), &p); err != nil {
 			return "", fmt.Errorf("event %d: payload: %w", r.seq, err)
@@ -73,11 +78,15 @@ func why(ctx context.Context, db store.Queryer, ws int64, me *core.Actor, to add
 		if slices.Contains(p.Mentions, me.Handle) {
 			return "a mention", nil
 		}
+		if slices.Contains(p.GoesTo, me.Handle) {
+			return unnamedWhy, nil
+		}
 	case "entry.state_set":
 		// The caller's question, marked answered with an entry written
 		// before; or one asked of it, open again.
 		var p struct {
-			To string `json:"to"`
+			To     string   `json:"to"`
+			GoesTo []string `json:"goes_to"`
 		}
 		if err := json.Unmarshal([]byte(r.payload), &p); err != nil {
 			return "", fmt.Errorf("event %d: payload: %w", r.seq, err)
@@ -103,6 +112,9 @@ func why(ctx context.Context, db store.Queryer, ws int64, me *core.Actor, to add
 			}
 			if asked == core.AudienceAnyHuman && to.questions {
 				return "a question to any person, which you may answer", nil
+			}
+			if slices.Contains(p.GoesTo, me.Handle) {
+				return unnamedWhy, nil
 			}
 		}
 	case "ticket.created", "ticket.updated":

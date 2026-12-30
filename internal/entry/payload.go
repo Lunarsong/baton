@@ -39,6 +39,10 @@ type appendedPayload struct {
 	// Mentions are the handles of the members its body mentions (BAT-67),
 	// in order: its event is addressed to them.
 	Mentions []string `json:"mentions,omitempty"`
+	// GoesTo are the handles of the coordinators a question that names no
+	// one went to when it was asked (unnamed): its event is addressed to
+	// them.
+	GoesTo []string `json:"goes_to,omitempty"`
 	// AsCoordinator marks an answer a coordinator gave for people, which
 	// closed a question asked of any_human under the questions power.
 	AsCoordinator bool `json:"as_coordinator,omitempty"`
@@ -61,6 +65,9 @@ type stateSetPayload struct {
 	// questions it opens by the seq of their closing event's row
 	// (CloseQuestions), since a redaction may make this payload the marker.
 	ClosedSeq int64 `json:"closed_seq,omitempty"`
+	// GoesTo are, for a question that names no one open again, the
+	// coordinators it goes to then, as entry.appended's.
+	GoesTo []string `json:"goes_to,omitempty"`
 	// AsCoordinator marks a question a coordinator marked answered for
 	// people: one asked of any_human, under the questions power.
 	AsCoordinator bool `json:"as_coordinator,omitempty"`
