@@ -230,7 +230,7 @@ export function arcTurns(key: string, wf: Pick<S['Workflow'], 'initial' | 'state
   const born = events.find((e) => e.type === 'ticket.created')?.at ?? start
   const opened = kids.filter((k) => (k.createdAt ?? 0) > 0 && k.createdAt! >= born).map((k) => ({ k, at: k.createdAt!, by: bare(k.createdBy) }))
   const first = approvals.flatMap(({ at, by, turn }, i) => {
-    const mine = opened.filter((x) => x.by === by && x.at >= at && x.at - at < HOUR && !(approvals[i + 1] && x.at >= approvals[i + 1]!.at))
+    const mine = opened.filter((x) => x.by === by && x.at >= at && x.at - at < HOUR && (turn.fresh || !later(x)) && !(approvals[i + 1] && x.at >= approvals[i + 1]!.at))
     if (mine.length > 0) tails.find((x) => x.turn === turn)?.tail.push(`opened ${i === 0 && !known.cut ? 'its first ' : ''}${mine.length === 1 ? (i === 0 && !known.cut ? 'ticket' : 'a ticket') : plural(mine.length, 'ticket')}`)
     return mine
   })

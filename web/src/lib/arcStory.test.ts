@@ -151,6 +151,11 @@ describe('a project’s turns since the reader looked', () => {
       'lead approved the plan', 'plan-1 opened 2 tickets: PA-8 and PA-9', 'plan-1 added 2 steps', 'PA-8 is finished: Part 8', 'plan-1 opened PA-10: Part 10',
       'new: plan-1 added a step: Step 3', 'new: lead paused the project', 'new: PA-9 is finished: Part 9', 'new: plan-1 opened 2 tickets: PA-11 and PA-12'])
   })
+  it('tell of tickets opened after the look on a line of their own, not on that of an approval before it', () => {
+    const events = [move('plan-review', 'building', at(4, 9), 'lead')]
+    const kids = [kid(8, { createdAt: at(4, 9), createdBy: 'lead' }), kid(9, { createdAt: at(4, 9) + 20 * 60_000, createdBy: 'lead' })]
+    expect(look({ seq: events[0]!.seq, at: at(4, 9) + 10 * 60_000 }, events, kids)).toEqual(['lead approved the plan and opened its first ticket', 'new: lead opened PA-9: Part 9'])
+  })
   it('take an event’s place by its number: one written while the last look was being noted is new', () => {
     const e = focus(at(5, 13), 'PA-7: later to paused #1')
     expect(look({ seq: e.seq - 1, at: at(5, 14) }, [e])).toEqual(['new: lead paused the project'])
