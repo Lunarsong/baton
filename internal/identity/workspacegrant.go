@@ -300,6 +300,9 @@ func connectionRef(detail, fix string) *problem.Problem {
 func (s *svc) createWorkspaceGrant(c *core.Cmd, in *api.WorkspaceGrantCreateIn, t *workspaceGrantTarget) (*api.WorkspaceGrantCreateOut, error) {
 	b := &in.Body
 	g := &workspaceGrant{ID: newID(workspaceGrantPrefix), Version: 1, ExpiresAt: c.Now + int64(b.ExpiresInDays)*24*time.Hour.Milliseconds()}
+	if t.m.ExpiresAt.Valid {
+		g.ExpiresAt = min(g.ExpiresAt, t.m.ExpiresAt.Int64)
+	}
 	var roles any
 	scopes := []string{}
 	payload := map[string]any{"grant": g.ID, "agent": t.agent.Handle, "connection": t.m.ID, "max_count": b.MaxCount, "expires_at": g.ExpiresAt}

@@ -174,6 +174,13 @@ func TestProvisionWorkspaceRefused(t *testing.T) {
 		if n := count(t, w, "workspace WHERE key LIKE 'X%'") + one[int](t, w, "SELECT used_count FROM workspace_grant WHERE id = ?", g); n != 0 {
 			t.Errorf("%d workspaces and uses, want none", n)
 		}
+
+		// One over a connection that expires sooner says that date.
+		soon := w.Clock.NowMs() + 3600*1000
+		exec(t, w, "UPDATE connection SET expires_at = ? WHERE host_label = 'box-c'", soon)
+		if o := giveWG(t, lead, wgBody(connectionOf(t, w, "coord-1", "box-c"), nil)); o.ExpiresAt != soon {
+			t.Errorf("expires at %d, its connection at %d", o.ExpiresAt, soon)
+		}
 	})
 }
 
