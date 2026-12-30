@@ -185,6 +185,36 @@ test('@webkit an approved ticket with something still to do says so on its card,
   await expect(page.getByTestId('ticket-to-do')).toHaveCount(0)
 })
 
+test('a dialog over the step keeps what was ticked and written, and sends it', async ({ lead, leadPage: page }) => {
+  want(await lead.web.call('POST', '/v1/workspaces', { key: 'PA', name: 'Project A', admin: 'lead' }), 201, 'workspace.create PA')
+  const impl = (await agentOn(lead.web, 'PA', 'impl-1', 'box-a', 'implementer', ['read', 'write', 'claim', 'propose'])).session
+  const c = await config(lead.web)
+  want(await lead.web.call('PUT', '/v1/workspaces/PA/config', { idempotency_key: idemKey('cfg'), expected_version: c.config_version, config: { ...c.config, columns: { ...c.config.columns, approved: { wip: 1 } } } }), 200, 'one approved at a time')
+  const first = await newTicket(lead.web, 'Round the order total once', { goal: 'Totals add up.' })
+  const t = await newTicket(lead.web, 'Gift card codes in the order email', { goal: 'The order email shows no whole code.' })
+  await toApproval(impl, first)
+  want(await move(lead.web, first, 'approved'), 200, `${first} approved`)
+  await toApproval(impl, t)
+  await append(lead.web, t, { type: 'note', body: 'Can the plain-text email hide the code too?' })
+  await page.goto(`/t/${t}?review=1`)
+  const sheet = page.getByTestId('review-sheet')
+  const approve = sheet.getByTestId('review-approve')
+  await sheet.getByTestId('to-do-line').check()
+  await sheet.getByTestId('to-do-text').fill('Name the sender')
+  await approve.click()
+  const anyway = page.getByRole('button', { name: 'Move anyway' })
+  await expect(anyway).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(anyway).toHaveCount(0)
+  await expect(approve).toHaveText('Approve, 2 to do')
+  await expect(sheet.getByTestId('to-do-line')).toBeChecked()
+  await expect(sheet.getByTestId('to-do-text')).toHaveValue('Name the sender')
+  await approve.click()
+  await anyway.click()
+  await expect(sheet.getByTestId('review-done')).toContainText('with 2 to do.')
+  expect((await items(lead.web, t)).map((i) => i.text)).toEqual(['Can the plain-text email hide the code too?', 'Name the sender'])
+})
+
 test('an approval that closes the ticket asks for nothing more', async ({ lead, leadPage: page }) => {
   want(await lead.web.call('POST', '/v1/workspaces', { key: 'PA', name: 'Project A', admin: 'lead' }), 201, 'workspace.create PA')
   const impl = (await agentOn(lead.web, 'PA', 'impl-1', 'box-a', 'implementer', ['read', 'write', 'claim', 'propose'])).session
