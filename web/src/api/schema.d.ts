@@ -8598,7 +8598,7 @@ export interface components {
             /** @description Names the server's data: made with it, and the same after a restore from a backup of it. An answer with restarted gives one made for it alone, so a reader that compares epochs starts again too */
             epoch: string;
             events: components["schemas"]["Event"][] | null;
-            /** @description More events follow: the page reached its limit or its 16 KB */
+            /** @description More events follow, or with order=newest come before: the page reached its limit or its 16 KB */
             has_more: boolean;
             /**
              * Format: int64
@@ -8610,6 +8610,11 @@ export interface components {
              * @description Send it as after for the next page: the last event's sequence number when has_more, otherwise the head read
              */
             next_after: number;
+            /**
+             * Format: int64
+             * @description With order=newest, when has_more: send it as before for the page further back. next_after is then the head read, from which newer events follow
+             */
+            next_before?: number;
             /**
              * @description Send it as mark beside next_after: which event that number is, by the first digits of its hash; absent before a workspace's first event
              * @example 1a2b3c4d
@@ -33817,6 +33822,10 @@ export interface operations {
                 ticket?: string;
                 /** @description Each event's payload, as data */
                 full?: boolean;
+                /** @description newest: the last events first, each page further back from the head. Not with after, mark or wait */
+                order?: "oldest" | "newest";
+                /** @description With order=newest: only events before this sequence number, the previous page's next_before */
+                before?: number;
                 /** @description me: only events addressed to the caller */
                 addressed_to?: "me";
                 /** @description Only events on this decision */

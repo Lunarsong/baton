@@ -48,9 +48,9 @@ type EventReadOut struct {
 	// NextBefore is a page's of order=newest alone, whose next_after is the
 	// head: what comes after the whole of it is read from there.
 	NextBefore int64 `json:"next_before,omitempty" doc:"With order=newest, when has_more: send it as before for the page further back. next_after is then the head read, from which newer events follow"`
-	HasMore   bool    `json:"has_more" doc:"More events follow, or with order=newest come before: the page reached its limit or its 16 KB"`
-	HeadSeq   int64   `json:"head_seq" doc:"The workspace's latest committed sequence number"`
-	Restarted bool    `json:"restarted,omitempty" doc:"The place asked for is not in the server's history: its data was put back from a backup older than it. The answer holds no events and next_after is the head: read the state again, then go on from there"`
+	HasMore    bool  `json:"has_more" doc:"More events follow, or with order=newest come before: the page reached its limit or its 16 KB"`
+	HeadSeq    int64 `json:"head_seq" doc:"The workspace's latest committed sequence number"`
+	Restarted  bool  `json:"restarted,omitempty" doc:"The place asked for is not in the server's history: its data was put back from a backup older than it. The answer holds no events and next_after is the head: read the state again, then go on from there"`
 }
 
 // Event is one recorded change: compact by default (about 300 bytes), with

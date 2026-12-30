@@ -13353,7 +13353,7 @@
             ]
           },
           "has_more": {
-            "description": "More events follow: the page reached its limit or its 16 KB",
+            "description": "More events follow, or with order=newest come before: the page reached its limit or its 16 KB",
             "type": "boolean"
           },
           "head_seq": {
@@ -13363,6 +13363,11 @@
           },
           "next_after": {
             "description": "Send it as after for the next page: the last event's sequence number when has_more, otherwise the head read",
+            "format": "int64",
+            "type": "integer"
+          },
+          "next_before": {
+            "description": "With order=newest, when has_more: send it as before for the page further back. next_after is then the head read, from which newer events follow",
             "format": "int64",
             "type": "integer"
           },
@@ -60412,6 +60417,33 @@
             "schema": {
               "description": "Each event's payload, as data",
               "type": "boolean"
+            }
+          },
+          {
+            "description": "newest: the last events first, each page further back from the head. Not with after, mark or wait",
+            "explode": false,
+            "in": "query",
+            "name": "order",
+            "schema": {
+              "default": "oldest",
+              "description": "newest: the last events first, each page further back from the head. Not with after, mark or wait",
+              "enum": [
+                "oldest",
+                "newest"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "description": "With order=newest: only events before this sequence number, the previous page's next_before",
+            "explode": false,
+            "in": "query",
+            "name": "before",
+            "schema": {
+              "description": "With order=newest: only events before this sequence number, the previous page's next_before",
+              "format": "int64",
+              "minimum": 1,
+              "type": "integer"
             }
           },
           {
