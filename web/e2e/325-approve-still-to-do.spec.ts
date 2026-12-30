@@ -3,7 +3,9 @@
 // written they are the ticket's open items, impl-1's, from the approval on;
 // the step says so before it is sent and after. With nothing of theirs the
 // step is as short as ever: one quiet line, and Approve is one press. Where
-// the approval closes the ticket the step asks nothing.
+// the approval closes the ticket the step asks nothing. From the approval on
+// the ticket's card, its page and the board's panel say "1 to do" until it
+// is done, which tells it from an approved ticket with nothing left.
 import AxeBuilder from '@axe-core/playwright'
 import { mkdirSync } from 'node:fs'
 import { join } from 'node:path'
@@ -111,6 +113,76 @@ test('@webkit what the approver ticks and writes is still to do after the approv
   await approve.click()
   await expect(sheet.getByTestId('review-done')).toContainText(`Approved · ${plain} moved to Approved.`)
   expect(await items(lead.web, plain)).toEqual([])
+})
+
+test('lines that come late do not move Approve', async ({ lead, leadPage: page }) => {
+  want(await lead.web.call('POST', '/v1/workspaces', { key: 'PA', name: 'Project A', admin: 'lead' }), 201, 'workspace.create PA')
+  const impl = (await agentOn(lead.web, 'PA', 'impl-1', 'box-a', 'implementer', ['read', 'write', 'claim', 'propose'])).session
+  const t = await newTicket(lead.web, 'Gift card codes in the order email', { goal: 'The order email shows no whole code.' })
+  await toApproval(impl, t)
+  await append(lead.web, t, { type: 'note', body: 'Can the plain-text email hide the code too?' })
+  let asked = false
+  let release = () => {}
+  const held = new Promise<void>((ok) => (release = ok))
+  await page.route(/\/entries\?.*type=note.*limit=50/, async (route) => {
+    asked = true
+    await held
+    await route.continue()
+  })
+  await page.goto(`/t/${t}?review=1`)
+  const sheet = page.getByTestId('review-sheet')
+  const approve = sheet.getByTestId('review-approve')
+  await expect(sheet.getByTestId('to-do-open')).toBeVisible()
+  await expect(approve).toBeEnabled()
+  await expect.poll(() => asked).toBe(true)
+  const before = await approve.boundingBox()
+  release()
+  await expect(sheet.getByTestId('to-do-line')).toHaveCount(1)
+  expect(await approve.boundingBox()).toEqual(before)
+})
+
+test('@webkit an approved ticket with something still to do says so on its card, its page and in the panel', async ({ lead, leadPage: page }) => {
+  want(await lead.web.call('POST', '/v1/workspaces', { key: 'PA', name: 'Project A', admin: 'lead' }), 201, 'workspace.create PA')
+  const impl = (await agentOn(lead.web, 'PA', 'impl-1', 'box-a', 'implementer', ['read', 'write', 'claim', 'propose'])).session
+  const clear = await newTicket(lead.web, 'Show the gift card balance on the account page', { goal: 'The balance is on the page.' })
+  const owing = await newTicket(lead.web, 'Gift card codes in the order email', { goal: 'The order email shows no whole code.' })
+  for (const [t, asks] of [[clear, undefined], [owing, [{ text: 'Hide the code in the plain-text email too' }]]] as const) {
+    await toApproval(impl, t)
+    want(await move(lead.web, t, 'approved', asks ? { asks } : {}), 200, `${t} approved`)
+  }
+  const wide = page.viewportSize()!.width >= 700
+  const card = (t: string) => page.locator(`[data-testid="card"][data-key="${t}"]`)
+  const accessible = async (what: string) => expect((await new AxeBuilder({ page }).include(what).analyze()).violations).toEqual([])
+  for (const look of [
+    { theme: 'light', palette: 'graphite' },
+    { theme: 'dark', palette: 'graphite' },
+  ] as const) {
+    await setLook(lead, look, { page, path: '/w/PA/board' })
+    if (!wide) await page.getByRole('tablist', { name: 'States' }).getByRole('tab', { name: /^Approved/ }).click()
+    await expect(card(owing).getByTestId('card-to-do')).toHaveText('1 to do')
+    await expect(card(clear)).toBeVisible()
+    await expect(card(clear).getByTestId('card-to-do')).toHaveCount(0)
+    await accessible('main')
+    await card(owing).scrollIntoViewIfNeeded()
+    await shot(page, `board-${look.theme}`)
+
+    await page.goto(`/w/PA/board?peek=${owing}`)
+    const peek = page.getByTestId('ticket-peek')
+    await expect(peek.getByTestId('ticket-to-do')).toHaveText('1 to do')
+    await accessible('[data-testid="ticket-peek"]')
+    await shot(page, `peek-${look.theme}`)
+
+    await page.goto(`/t/${owing}`)
+    await expect(page.getByTestId('header-meta').getByTestId('ticket-to-do')).toHaveText('1 to do')
+    await accessible('[data-testid="facts-row"]')
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true)
+    await shot(page, `ticket-${look.theme}`)
+  }
+
+  // Done, it is said nowhere: the ticket waits only to be closed.
+  const [item] = (want(await lead.web.call('GET', `/v1/tickets/${owing}/items?state=open`), 200, 'item.list') as { items: { id: string; version: number }[] }).items
+  want(await lead.web.call('PATCH', `/v1/tickets/${owing}/items/${item!.id}`, { expected_version: item!.version, state: 'done' }), 200, 'item done')
+  await expect(page.getByTestId('ticket-to-do')).toHaveCount(0)
 })
 
 test('an approval that closes the ticket asks for nothing more', async ({ lead, leadPage: page }) => {
