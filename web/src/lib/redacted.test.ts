@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { clearCache, forgetOnClear, useApi } from '../api/useApi'
 import type { FeedEvent } from '../api/types'
 import { tellHearers } from './feed'
-import { redactedUnder, redactionsCounted, useOnRedaction, useRedactions } from './redacted'
+import { overRedacted, redactedUnder, redactionsCounted, useOnRedaction, useRedactions } from './redacted'
 
 const event = (type: string, seq = 1, object = 'x') => ({ seq, type, workspace: 'PA', at: 1, object }) as unknown as FeedEvent
 
@@ -161,5 +161,15 @@ describe('an editor that is open as its text is redacted (ui_redacted_editor)', 
     expect(redactedUnder(was, now, was)).toEqual({ draft: now, told: false })
     expect(redactedUnder(was, now, { ...was, status: 'Done.' })).toEqual({ draft: { ...now, status: 'Done.' }, told: false })
     expect(redactedUnder(was, now, { ...was, goal: 'The key is Marblewren, once.' })).toEqual({ draft: { ...now, goal: 'The key is Marblewren, once.' }, told: true })
+  })
+})
+
+describe('a save over a text shown as redacted (ui_over_redacted)', () => {
+  it('says so once its editor holds the marker, and nothing while it holds the words', () => {
+    const marker = 'redacted by lead, 30 Dec: a name'
+    expect(overRedacted('The key is Marblewren.', undefined, false)).toEqual({})
+    expect(overRedacted('The key is Marblewren.', marker)).toEqual({ over_redacted: true })
+    expect(overRedacted([{ ref: { url: marker } }])).toEqual({ over_redacted: true })
+    expect(overRedacted(`${marker}${' and more'.repeat(20)}`), 'longer than a marker is').toEqual({})
   })
 })

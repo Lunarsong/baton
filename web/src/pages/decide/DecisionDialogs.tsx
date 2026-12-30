@@ -6,9 +6,10 @@ import { useEffect, useState, type FormEvent } from 'react'
 import { api, call } from '../../api/client'
 import type { DecisionKind, DecisionReclassifyOut, DecisionView } from '../../api/types'
 import { ProblemNotice } from '../../components/ProblemNotice'
+import { invalidate } from '../../api/useApi'
 import { RedactedUnder } from '../../components/RedactedUnder'
 import { fromLocalInput, parseTicketKeys, stricterKinds, TEXT_MAX_BYTES, toLocalInput, URGENCIES, whoAnswersText, holdsKind, type Viewer } from '../../lib/decisions'
-import { redactedUnder } from '../../lib/redacted'
+import { overRedacted, redactedUnder, saidRedacted } from '../../lib/redacted'
 import { useIdemKey, useSubmit } from '../../lib/useSubmit'
 import { Button } from '../../ui/Button'
 import { Dialog } from '../../ui/Dialog'
@@ -152,6 +153,7 @@ export function AmendDialog({ d, kinds, onClose, onDone }: Common & { kinds: Dec
     if (d.default && dl !== undefined && dl !== d.default.deadline) fields.default = { ...d.default, deadline: dl }
     if (Object.keys(fields).length) body.fields = fields
     if (Object.keys(body).length === 1) return onClose()
+    Object.assign(body, overRedacted(body.question !== undefined && was.question, fields.context !== undefined && was.context))
     body.idempotency_key = idem.get()
     try {
       const r = await call(() => api.PATCH('/v1/decisions/{key}', { params: { path: { key: d.key } }, body }))
@@ -159,7 +161,9 @@ export function AmendDialog({ d, kinds, onClose, onDone }: Common & { kinds: Dec
       onDone(`${d.key} is amended (version ${r.decision.version}).`)
     } catch (e) {
       idem.settle(e)
-      throw e
+      if (!saidRedacted(e)) throw e
+      setRedacted(true)
+      invalidate((k) => k.startsWith('decision.'))
     }
   })
   return (

@@ -682,5 +682,6 @@ fail ui_text_viewer_keys src/components/TextViewer.test.tsx a text file named in
 fail ui_redaction_counted src/lib/redacted.test.ts a redaction reaches the page (ui_redaction_counted, ui_redaction_heard) > reads the page again when the counts say one more
 fail ui_redaction_heard src/lib/redacted.test.ts a redaction reaches the page (ui_redaction_counted, ui_redaction_heard) > reads the page again at once
 fail ui_redacted_editor src/lib/redacted.test.ts an editor that is open as its text is redacted (ui_redacted_editor) > lets go of what nobody typed over, keeps what was typed, and tells of it only where it began from words taken out
+fail ui_over_redacted src/lib/redacted.test.ts a save over a text shown as redacted (ui_over_redacted) > says so once its editor holds the marker, and nothing while it holds the words
 fail ui_redaction_once src/lib/redacted.test.ts a redaction told of twice is read for once (ui_redaction_once) > whichever of the feed and the counts tells first
 fail ui_redaction_few src/lib/redacted.test.ts what is read again goes four at a time (ui_redaction_few)

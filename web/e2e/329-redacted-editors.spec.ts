@@ -137,3 +137,21 @@ test('a redaction elsewhere disturbs nobody who is typing, and an entry unfolded
   await page.waitForTimeout(1_000)
   expect(await Promise.all(open.map(at))).toEqual(was)
 })
+
+test('a ticket being edited as its title is redacted: told before a save, and the next save is the person’s', async ({ leadPage: page, lead }) => {
+  const { ticket } = want(await lead.web.call('POST', '/v1/workspaces/PA/tickets', { title: 'Pay Marblewren by post' }), 201, 'ticket')
+  await page.goto(`/t/${ticket.key}`)
+  await page.getByTestId('edit-ticket').click()
+  const form = page.getByTestId('edit-form')
+  await form.locator('[name=title]').fill('Pay the desk by post')
+  await redact(lead.web, [{ object: 'ticket', id: ticket.key, field: 'title' }])
+  // Told by the refusal, or by the feed before the save: the first press after it is told saves.
+  await expect(async () => {
+    if (!(await form.getByTestId('redacted-under').isVisible())) await form.getByRole('button', { name: 'Save' }).click()
+    await expect(form.getByTestId('redacted-under')).toContainText(TOLD, { timeout: 1000 })
+  }).toPass()
+  await expect(form.locator('[name=title]')).toHaveValue('Pay the desk by post')
+  await form.getByRole('button', { name: 'Save' }).click()
+  await expect(form).toHaveCount(0)
+  expect(want(await lead.web.call('GET', `/v1/tickets/${ticket.key}`), 200, 'ticket').ticket.title).toBe('Pay the desk by post')
+})

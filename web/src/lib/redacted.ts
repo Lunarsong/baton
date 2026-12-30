@@ -6,6 +6,7 @@
 // redaction by its id, so one learnt both ways is read for once. What is
 // read again goes four at a time, since every open page does it at once.
 import { useEffect, useRef, useSyncExternalStore } from 'react'
+import { ApiError } from '../api/client'
 import { forgetKept, forgetOnClear, invalidate } from '../api/useApi'
 import { guard } from './guard'
 import { limiter } from './queue'
@@ -15,6 +16,8 @@ const counted = guard('ui_redaction_counted', 'a page no feed tells of a redacti
 const under = guard('ui_redacted_editor', 'an editor open as its text is redacted keeps the words where nothing was typed, and does not say that what was typed may hold them')
 const once = guard('ui_redaction_once', 'a redaction both the feed and the counts tell of has the page read everything twice')
 const few = guard('ui_redaction_few', 'a redaction has the page send everything it reads again at once')
+
+const seen = guard('ui_over_redacted', 'a save over a text shown as redacted does not say so, and is refused each time')
 
 export const REDACTED = 'redaction.applied'
 
@@ -89,6 +92,26 @@ export function redactedUnder<T extends object>(was: T, now: T, draft: T): { dra
   }
   return { draft: out, told }
 }
+
+/** Whether a value is a redaction's marker, or has a text that is one, as the server tests it (core.IsRedactionMarker). */
+function marked(v: unknown): boolean {
+  if (typeof v === 'string') return v.startsWith('redacted by ') && new TextEncoder().encode(v).length <= 120
+  return typeof v === 'object' && v !== null && Object.values(v).some(marked)
+}
+
+/**
+ * What a save says of the texts it writes over, as its editor holds them:
+ * over_redacted once one is a redaction's marker, which the writer then has
+ * before them. An editor that still holds the words says nothing, and its
+ * save is refused (saidRedacted): the text is read again, the writer told,
+ * and the next save says it.
+ */
+export function overRedacted(...held: unknown[]): { over_redacted?: true } {
+  return !seen.off() && held.some(marked) ? { over_redacted: true } : {}
+}
+
+/** A save refused because a redaction took out words of the text it writes over. */
+export const saidRedacted = (e: unknown): boolean => e instanceof ApiError && e.code === 'text_redacted'
 
 /**
  * How many times this page has learnt of a redaction: a dependency of each

@@ -39,7 +39,7 @@ import { noteUnknownMentions } from '../../lib/mentions'
 import s from './SummaryEditor.module.css'
 import { StickyActions } from '../../ui/StickyActions'
 import { RedactedUnder } from '../../components/RedactedUnder'
-import { redactedUnder, useOnRedaction } from '../../lib/redacted'
+import { overRedacted, redactedUnder, saidRedacted, useOnRedaction } from '../../lib/redacted'
 
 export interface SummaryEditorProps {
   ticket: string
@@ -82,7 +82,8 @@ function Editor({ ticket, first, latest, onSaved, onCancel, onDirty }: SummaryEd
   // Read again after a redaction, which leaves its version as it was.
   const [read, setRead] = useState(first)
   const [redacted, setRedacted] = useState(false)
-  useOnRedaction(() => void getSummary(ticket).then(setRead, () => undefined))
+  const readAgain = () => void getSummary(ticket).then(setRead, () => undefined)
+  useOnRedaction(readAgain)
   useEffect(() => {
     if (read === base || read.version !== base.version) return
     const now = draftOf(read)
@@ -130,7 +131,7 @@ function Editor({ ticket, first, latest, onSaved, onCancel, onDirty }: SummaryEd
     }
     try {
       const r = await call(() =>
-        api.PATCH('/v1/tickets/{key}/summary', { params: { path: { key: ticket } }, body: { expected_version: base.version, idempotency_key: idem.get(), ...patch } }),
+        api.PATCH('/v1/tickets/{key}/summary', { params: { path: { key: ticket } }, body: { expected_version: base.version, idempotency_key: idem.get(), ...patch, ...overRedacted(...Object.keys(patch).map((k) => (base as Record<string, unknown>)[k])) } }),
       )
       idem.settle()
       await uploads.keepCited(draft.notes)
@@ -139,7 +140,9 @@ function Editor({ ticket, first, latest, onSaved, onCancel, onDirty }: SummaryEd
       onSaved()
     } catch (e) {
       idem.settle(e)
-      throw e
+      if (!saidRedacted(e)) throw e
+      setRedacted(true)
+      readAgain()
     }
   })
 

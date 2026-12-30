@@ -20,7 +20,7 @@ import { cx } from '../../lib/cx'
 import { bothChanged, carryOver, composeSection, headingLevel, partOf, saveChange, sentenceWords, wordMarks, type Base, type Change, type Part } from '../../lib/docEdit'
 import { readWhole, sectionBody, type DocSection } from '../../lib/docs'
 import { useDraft, useShellAsks } from '../../lib/drafts'
-import { redactedUnder } from '../../lib/redacted'
+import { overRedacted, redactedUnder, saidRedacted } from '../../lib/redacted'
 import { useUploads } from '../../lib/uploads'
 import { Button } from '../../ui/Button'
 import { MarkdownEditor } from '../../ui/MarkdownEditor'
@@ -84,18 +84,6 @@ export function NewSection(p: Props & { className?: string; after: number }) {
 
 function baseOf(version: number, by: string | undefined, sections: readonly DocSection[]): Base {
   return { version, by, parts: sections.map((x) => partOf(x.outline, x.text)) }
-}
-
-/**
- * Whether a redaction took out the text of the version an edit began from,
- * while it is still the document's newest: its first section then reads
- * otherwise. Asked before each save, which sends every section as it was
- * read: the page may not have heard of the redaction yet.
- */
-export async function redactedSince(ws: string, doc: string, version: number, first: Part | undefined): Promise<boolean> {
-  const read = (query: { section?: string; version?: number }) => call(() => api.GET('/v1/workspaces/{ws}/docs/{doc}', { params: { path: { ws, doc }, query } }))
-  if (!first || (await read({})).version !== version) return false
-  return ((await read({ section: first.id, version })).text ?? '') !== first.text
 }
 
 export function SectionEditor({ ws, doc, version, sections, target, refs, onClose, onDraft, switching }: Props) {
@@ -188,13 +176,9 @@ export function SectionEditor({ ws, doc, version, sections, target, refs, onClos
     setBusy(true)
     setErr(undefined)
     try {
-      if (await redactedSince(ws, doc, base.version, base.parts[0])) {
-        setRedacted(true)
-        return invalidate(`doc.read:${ws}:${doc}`)
-      }
       const r = await saveChange(
         {
-          save: (t, expected) => call(() => api.PUT('/v1/workspaces/{ws}/docs/{doc}', { params: { path: { ws, doc } }, body: { text: t, expected_version: expected, ...(sent ? { note: sent } : {}) } })),
+          save: (t, expected) => call(() => api.PUT('/v1/workspaces/{ws}/docs/{doc}', { params: { path: { ws, doc } }, body: { text: t, expected_version: expected, ...overRedacted(base.parts[0]?.text), ...(sent ? { note: sent } : {}) } })),
           read: async () => {
             const w = await readWhole((section, v) => call(() => api.GET('/v1/workspaces/{ws}/docs/{doc}', { params: { path: { ws, doc }, query: { ...(section ? { section } : {}), ...(v ? { version: v } : {}) } } })))
             return baseOf(w.head.version, w.head.saved_by, w.sections)
@@ -210,7 +194,11 @@ export function SectionEditor({ ws, doc, version, sections, target, refs, onClos
         close(true)
       } else setRefused({ next: r.refused, theirs: r.theirs })
     } catch (e) {
-      setErr(e)
+      // Redacted before the page heard of it: read again, and said beside Save.
+      if (saidRedacted(e)) {
+        setRedacted(true)
+        invalidate(`doc.read:${ws}:${doc}`)
+      } else setErr(e)
     } finally {
       setBusy(false)
     }

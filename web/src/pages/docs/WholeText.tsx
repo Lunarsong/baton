@@ -24,14 +24,14 @@ import { hasMarks, headingStarts, isVersionConflict, mergeWhole, pictureAt, type
 import { changedWords, readWhole, type DocRead, type DocSection } from '../../lib/docs'
 import { useNow } from '../../lib/hooks'
 import { useDraft, useShellAsks } from '../../lib/drafts'
-import { redactedUnder } from '../../lib/redacted'
+import { overRedacted, redactedUnder, saidRedacted } from '../../lib/redacted'
 import { useUploads } from '../../lib/uploads'
 import { Button } from '../../ui/Button'
 import { ErrorState } from '../../ui/ErrorState'
 import { MarkdownEditor } from '../../ui/MarkdownEditor'
 import { Skeleton } from '../../ui/Skeleton'
 import { TextArea, TextField } from '../../ui/TextField'
-import { Marks, redactedSince } from './SectionEdit'
+import { Marks } from './SectionEdit'
 import de from './SectionEdit.module.css'
 import w from './WholeText.module.css'
 
@@ -182,18 +182,18 @@ function WholeText({ ws, doc, read }: { ws: string; doc?: string; read?: Read })
         invalidate((k) => k.startsWith('doc.'))
         return navigate(`/w/${ws}/docs/${r.doc}`)
       }
-      if (await redactedSince(ws, doc, base!.head.version, baseOf(base!).parts[0])) {
-        setRedacted(true)
-        return invalidate(`doc.whole:${ws}:${doc}`)
-      }
-      await call(() => api.PUT('/v1/workspaces/{ws}/docs/{doc}', { params: { path: { ws, doc } }, body: { text, expected_version: base!.head.version, ...(note.trim() ? { note: note.trim() } : {}) } }))
+      await call(() => api.PUT('/v1/workspaces/{ws}/docs/{doc}', { params: { path: { ws, doc } }, body: { text, expected_version: base!.head.version, ...overRedacted(baseOf(base!).parts[0]?.text), ...(note.trim() ? { note: note.trim() } : {}) } }))
       // Saved: the pictures it cites stay; any it no longer cites are withdrawn.
       pics.markSent()
       void pics.keepCited(text)
       invalidate((k) => k.startsWith('doc.') || k === `attachment.list:${doc}`)
       navigate(back)
     } catch (e) {
-      if (doc && isVersionConflict(e)) {
+      // Redacted before the page heard of it: read again, and said beside Save.
+      if (saidRedacted(e)) {
+        setRedacted(true)
+        invalidate(`doc.whole:${ws}:${doc}`)
+      } else if (doc && isVersionConflict(e)) {
         try {
           setRefused(await readDoc(ws, doc))
         } catch (e2) {
