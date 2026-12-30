@@ -566,11 +566,15 @@ function Request({ d, now }: { d: DecisionView; now: number }) {
 }
 
 function Chain({ d }: { d: DecisionView }) {
-  const items: { key: string; what: string }[] = []
+  const items: { key: string; what: string; also?: string[] }[] = []
   if (d.supersedes) items.push({ key: d.supersedes, what: 'supersedes' })
   if (d.superseded_by) items.push({ key: d.superseded_by, what: 'superseded by' })
   if (d.reclassified_to) items.push({ key: d.reclassified_to, what: 'reclassified to' })
-  for (const u of d.unrelated_to ?? []) items.push({ key: u, what: 'leaves in force' })
+  // One line however many: an agent that decides often names each on its
+  // ticket. Its record says no more than that it is not about them, which a
+  // person who was asked one may check.
+  const [first, ...also] = d.unrelated_to ?? []
+  if (first) items.push({ key: first, what: agentsOwn(d) ? `${d.raised.by.handle ?? 'its agent'} says it is not about` : 'leaves in force', also })
   // Only when another decision is related; what it blocks is the card's
   // (round 2, R2-59; audit F23).
   if (items.length === 0) return null
@@ -584,6 +588,11 @@ function Chain({ d }: { d: DecisionView }) {
         {items.map((x) => (
           <li key={x.what + x.key}>
             {x.what === 'supersedes' ? 'replaces' : x.what === 'superseded by' ? 'replaced by' : x.what} <Link to={`/d/${x.key}`}>{x.key}</Link>
+            {x.also?.map((k) => (
+              <Link key={k} to={`/d/${k}`}>
+                {k}
+              </Link>
+            ))}
           </li>
         ))}
       </ul>

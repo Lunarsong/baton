@@ -530,7 +530,7 @@ export function DecisionCard(p: DecisionCardProps) {
       {state.mark && state.outcome?.kind !== 'amended' && state.outcome?.kind !== 'closed' && (
         <div className={s.markNote} role="status" data-testid="card-mark">
           <Warning size={14} />
-          <span>{state.mark === 'amended' ? `${d.key} was amended since you read it.` : state.mark === 'answered' ? `${d.key} was answered since you read it.` : `${d.key} was closed since you read it.`} Read it again before sending.</span>
+          <span>{state.mark === 'amended' ? `${d.key} was amended since you read it.` : state.mark === 'answered' ? `${d.key} was ${agentsOwn(d) ? 'confirmed or changed' : 'answered'} since you read it.` : `${d.key} was closed since you read it.`} Read it again before sending.</span>
           <Button size="sm" onClick={p.onReread}>
             Read it again
           </Button>
