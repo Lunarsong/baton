@@ -119,3 +119,15 @@ fail sqlite redaction_overwrite ./internal/redact TestSaveOverRedactedRecords
 fail postgres redaction_overwrite ./internal/redact TestSaveOverRedactedRecords
 fail sqlite redaction_overwrite ./internal/redact TestApproveOverRedactedItem
 fail postgres redaction_overwrite ./internal/redact TestApproveOverRedactedItem
+
+# BAT-32: the old text of a redaction leaves the database's files soon after
+# it, several in one clear, and none is said to be cleared before it is; what
+# stands in the way is told. SQLite alone: on PostgreSQL Baton says "server"
+# and does nothing (TestOldTextStates, which no guard changes there).
+fail sqlite clear_file ./internal/redact TestRedactedTextLeavesTheFiles
+fail sqlite clear_log ./internal/redact TestRedactedTextLeavesTheFiles
+fail sqlite clear_owed ./internal/redact TestRedactedTextLeavesTheFiles
+fail sqlite clear_together ./internal/redact TestRedactionsClearedTogether
+fail sqlite clear_by_hand ./internal/redact TestOldTextStates
+fail sqlite clear_hold ./internal/redact TestOldTextStates
+fail sqlite clear_wait ./internal/redact TestSavesBesideAClear

@@ -328,14 +328,15 @@ func setAgent() core.Write[api.DocAgentSetIn, commentT, api.DocAck] {
 // read_marker.set is.
 func prefs(ctx context.Context, c *core.ReadCmd, in *api.DocPrefsIn) (*api.DocPrefsOut, error) {
 	value := in.Body.Comments
-	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
-	defer cancel()
+	ctx = context.WithoutCancel(ctx)
 	st := c.Engine().Store()
-	release, err := st.AcquireWriter(ctx)
+	release, _, err := st.AcquireWriterWithin(ctx, 5*time.Second)
 	if err != nil {
 		return nil, err
 	}
 	defer release()
+	ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
+	defer cancel()
 	tx, err := st.W.BeginTx(ctx, nil)
 	if err != nil {
 		return nil, err

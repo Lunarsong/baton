@@ -99,3 +99,7 @@ fail none event_place_cut ./internal/apitest TestPlacesAcrossARestore
 # A command line released before marked places keeps bare ones (BAT-285).
 fail sqlite places_bare ./internal/apitest TestPlacesForCommandLines
 fail postgres places_bare ./internal/apitest TestPlacesForCommandLines
+
+# BAT-32: redactions from before a start are cleared from the database's
+# files after it.
+fail none clear_file ./internal/apitest TestOldRedactionsClearedAfterAStart

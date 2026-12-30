@@ -1,12 +1,14 @@
 package identity_test
 
 import (
+	"context"
 	"net/http"
 	"strings"
 	"testing"
 	"time"
 
 	"baton/internal/apitest"
+	"baton/internal/config"
 	"baton/internal/store"
 	"baton/internal/testenv"
 )
@@ -97,6 +99,37 @@ func TestPickupBindingOff(t *testing.T) {
 		w.Token(near.out.RequestCode).From("10.200.87.99").Call("connection.enroll", nil, body{"install_id": near.install, "host_label": near.host, "client_version": "1.0.0"}).
 			WantStatus(t, http.StatusCreated)
 		w.Check(t)
+	})
+}
+
+// TestWrongCodeCountsBesideAClear: a poll with a wrong code that comes while
+// the database file is cleared after a redaction, for longer than a read may
+// take, is refused after it as at any other time, and counts.
+func TestWrongCodeCountsBesideAClear(t *testing.T) {
+	t.Run(string(store.SQLite), func(t *testing.T) {
+		const limit, hold = time.Second, 2500 * time.Millisecond
+		w := realWorld(t, store.SQLite, apitest.WithConfig(func(c *config.Config) { c.ReadTimeout = limit }))
+		d := newDevice(89, "box-k")
+		ask(t, w, d, askBody(d, "wrong-1", true, map[string]string{apitest.PA: "implementer"}))
+		held, cleared := make(chan struct{}), make(chan error, 1)
+		go func() {
+			_, err := w.Store().Clear(t.Context(), false, func(context.Context, store.Queryer) error {
+				close(held)
+				time.Sleep(hold)
+				return nil
+			})
+			cleared <- err
+		}()
+		<-held
+		i := strings.LastIndexByte(d.out.RequestCode, '_') + 1
+		wrong := d.out.RequestCode[:i] + strings.Repeat("0", len(d.out.RequestCode)-i)
+		w.Token(wrong).From(d.addr).Call("enrolment.status", nil, nil).WantProblem(t, http.StatusUnauthorized, "unauthenticated")
+		if err := <-cleared; err != nil {
+			t.Fatal(err)
+		}
+		if n := count(t, w, "credential WHERE failed_attempts = 1"); n != 1 {
+			t.Errorf("%d codes count a wrong secret, want 1", n)
+		}
 	})
 }
 

@@ -239,15 +239,16 @@ func setMarker(ctx context.Context, c *core.ReadCmd, in *api.ReadMarkerSetIn) (*
 
 // bookkeep runs fn in a short write transaction outside a command, on the
 // writer pool, as the touch tables are written (appendix E2): detached
-// from the caller, within 5 s.
+// from the caller, at the writer within 5 s and done within 5 more.
 func bookkeep(ctx context.Context, st *store.Store, fn func(ctx context.Context, tx *store.Tx) error) error {
-	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
-	defer cancel()
-	release, err := st.AcquireWriter(ctx)
+	ctx = context.WithoutCancel(ctx)
+	release, _, err := st.AcquireWriterWithin(ctx, 5*time.Second)
 	if err != nil {
 		return err
 	}
 	defer release()
+	ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
+	defer cancel()
 	tx, err := st.W.BeginTx(ctx, nil)
 	if err != nil {
 		return err

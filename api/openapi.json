@@ -159,6 +159,9 @@
       "AdminStorageOut": {
         "additionalProperties": false,
         "properties": {
+          "database": {
+            "$ref": "#/components/schemas/DatabaseFigures"
+          },
           "next_cursor": {
             "description": "Absent on the last page",
             "type": "string"
@@ -183,6 +186,7 @@
         },
         "required": [
           "store",
+          "database",
           "workspaces",
           "total"
         ],
@@ -5928,6 +5932,56 @@
         "required": [
           "waits",
           "count"
+        ],
+        "type": "object"
+      },
+      "DatabaseFigures": {
+        "additionalProperties": false,
+        "properties": {
+          "command": {
+            "description": "With by_hand and something not cleared: what to run in a shell on the server's computer, with the server stopped",
+            "examples": [
+              "baton redaction clear --data /srv/baton"
+            ],
+            "type": "string"
+          },
+          "folder": {
+            "description": "The folder whose disk is short of space; present with need_bytes",
+            "type": "string"
+          },
+          "free_bytes": {
+            "description": "The space free there; present with need_bytes",
+            "format": "int64",
+            "type": "integer"
+          },
+          "need_bytes": {
+            "description": "The free space that clearing them needs in folder, where there is less; with no_space, free it, and they are cleared within a minute",
+            "format": "int64",
+            "type": "integer"
+          },
+          "not_cleared": {
+            "description": "Redactions, of every workspace, whose old text may still be in the database's files; absent on PostgreSQL, where Baton cannot tell",
+            "format": "int64",
+            "type": "integer"
+          },
+          "old_text": {
+            "description": "How the old text of a redaction leaves the database's files, as redaction.plan says it",
+            "enum": [
+              "soon",
+              "by_hand",
+              "no_space",
+              "server"
+            ],
+            "type": "string"
+          },
+          "size_bytes": {
+            "description": "The SQLite database's size; absent on PostgreSQL",
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "old_text"
         ],
         "type": "object"
       },
@@ -21619,12 +21673,17 @@
               "array",
               "null"
             ]
+          },
+          "old_text": {
+            "$ref": "#/components/schemas/RedactionOldText",
+            "description": "What becomes of the old text in the database's own files: this redaction is not cleared yet"
           }
         },
         "required": [
           "id",
           "marker",
-          "counts"
+          "counts",
+          "old_text"
         ],
         "type": "object"
       },
@@ -21914,6 +21973,30 @@
         ],
         "type": "object"
       },
+      "RedactionOldText": {
+        "additionalProperties": false,
+        "properties": {
+          "not_cleared": {
+            "description": "The workspace's redactions whose old text may still be in the database's files; absent on PostgreSQL, where Baton cannot tell",
+            "format": "int64",
+            "type": "integer"
+          },
+          "state": {
+            "description": "soon: Baton clears its database file, usually within a minute, and a save meanwhile waits a moment; by_hand: the file is so large that saves would wait too long, so it stays there until the person who runs the server stops it and runs the command that admin.storage gives; no_space: it is cleared once the disk has room for that, and admin.storage says how much; server: on PostgreSQL, whose files and log (pg_wal) keep the text for a time that Baton neither shortens nor knows",
+            "enum": [
+              "soon",
+              "by_hand",
+              "no_space",
+              "server"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "state"
+        ],
+        "type": "object"
+      },
       "RedactionPlace": {
         "additionalProperties": false,
         "properties": {
@@ -22036,6 +22119,10 @@
             "format": "int64",
             "type": "integer"
           },
+          "old_text": {
+            "$ref": "#/components/schemas/RedactionOldText",
+            "description": "What becomes of the old text in the database's own files after an apply"
+          },
           "places": {
             "description": "At most 20 places, then counts",
             "items": {
@@ -22055,7 +22142,8 @@
           "observers",
           "earlier",
           "earlier_count",
-          "as_of_seq"
+          "as_of_seq",
+          "old_text"
         ],
         "type": "object"
       },
