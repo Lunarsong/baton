@@ -213,7 +213,7 @@ test('a long project tells its last moves, says where its story begins, and read
   const arc = await newArc(lead.web, 'Gift cards by mail', { summary: { goal: 'A shopper sends a gift card by mail.' } })
   // A year of notes: more than the history reads at once.
   let version = want(await lead.web.call('GET', `/v1/tickets/${arc}/summary`), 200, 'summary.get').summary.version
-  for (let i = 0; i < 80; i++) version = want(await lead.web.call('PATCH', `/v1/tickets/${arc}/summary`, { expected_version: version, notes: `Week ${i}. ${'The post office takes cards. '.repeat(68)}` }), 200, 'summary.update').version
+  for (let i = 0; i < 80; i++) version = want(await lead.web.call('PATCH', `/v1/tickets/${arc}/summary`, { expected_version: version, notes: `Week ${i}. ${'The post office takes cards. '.repeat(68)}` }), 200, 'summary.update').summary.version
   want(await move(lead.web, arc, 'to-shape'), 200, 'shape this')
   const asked: number[] = []
   page.on('request', (r) => {
@@ -239,7 +239,7 @@ test('the history of a project whose type has another name is read once', async 
   await page.route(/\/v1\/(workspaces\/PA\/config|tickets\/PA-\d+)(\?|$)/, async (route) => {
     const r = await route.fetch()
     if (route.request().url().includes('/config')) await new Promise((done) => setTimeout(done, 1500))
-    await route.fulfill({ response: r, body: (await r.text()).replaceAll('"arc"', '"effort"') }).catch(() => undefined)
+    await route.fulfill({ response: r, body: (await r.text()).replaceAll('"arc"', '"effort"').replace('"config":{', '"config":{"arc_type":"effort",') }).catch(() => undefined)
   })
   const asked: string[] = []
   page.on('request', (r) => {
