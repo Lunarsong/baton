@@ -171,24 +171,24 @@ func TestUnnamedQuestionPersonGone(t *testing.T) {
 		if got, want := w.waitsOn(id, "pat", "lead"), map[string]string{"pat": api.AskedResponsible}; !reflect.DeepEqual(got, want) || went != to+"pat, the person responsible for you"+how {
 			t.Errorf("with pat responsible it waits on %v and went to %q", got, went)
 		}
-		wants := func(what string, ids ...string) {
+		wants := func(what string) {
 			t.Helper()
-			for _, id := range ids {
+			next, went := ask()
+			for _, id := range []string{id, next} {
 				if got, want := w.waitsOn(id, "pat", "lead"), map[string]string{"lead": api.AskedAnyHuman}; !reflect.DeepEqual(got, want) {
 					t.Errorf("%s: it waits on %v, want %v", what, got, want)
 				}
 			}
+			if went != to+"any person here"+how {
+				t.Errorf("%s: the reply says %q", what, went)
+			}
 		}
 		w.member("pat", body{"access": "viewer"})
-		next, went := ask()
-		wants("pat may only view", id, next)
-		if went != to+"any person here"+how {
-			t.Errorf("pat may only view: the reply says %q", went)
-		}
+		wants("pat may only view")
 		var pv api.PersonGetOut
 		w.lead.Call("person.get", apitest.P{"handle": "pat"}, nil).WantStatus(t, http.StatusOK).JSON(t, &pv)
 		w.lead.Call("person.update", apitest.P{"handle": "pat"}, body{"expected_version": pv.Person.Version, "disabled": true}).WantSuccess(t)
-		wants("pat is disabled", id, next)
+		wants("pat is disabled")
 		w.Check(t)
 	})
 }
