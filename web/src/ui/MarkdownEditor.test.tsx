@@ -102,6 +102,14 @@ describe('MarkdownEditor', () => {
     expect([area().value, kept]).toEqual(['see here', [true, false]])
   })
 
+  it('takes a key held down as one press: Mod+K leaves the link it made', () => {
+    const { area } = mount('see here')
+    select(area(), 4, 8)
+    key(area(), 'k', ctrl)
+    for (let i = 0; i < 3; i++) key(area(), 'k', { ...ctrl, repeat: true })
+    expect(area().value).toBe('see [here](url)')
+  })
+
   it('hands back what is typed, byte for byte', () => {
     // A textarea holds a line break as LF (the HTML standard), so the text has none as CRLF.
     const typed = 'Keep e\u0301 and \u00e9,\n\u200b\u{1f44d}\u{1f3fd} \u201cquoted\u201d <b>tags</b> **as typed**  \t'

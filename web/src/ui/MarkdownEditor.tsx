@@ -354,6 +354,8 @@ export function MarkdownEditor(p: MarkdownEditorProps) {
     }
     const a = actionForKey(e.key)
     if (a && actions.includes(a)) {
+      // A key held down is one press: its repeats would take back and make again.
+      if (e.repeat) return e.preventDefault()
       // Link's key is Search's too: pressed again at once it takes the link
       // back, and goes on to open Search (BAT-296).
       const el = e.currentTarget
