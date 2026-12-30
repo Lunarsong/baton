@@ -115,6 +115,9 @@ export type ProposalView = S['ProposalView']
 export type ConfigDiff = S['ConfigDiff']
 export type GrantRow = S['GrantRow']
 export type GrantView = S['GrantView']
+/** An agent that may make workspaces (BAT-4), and the connections that may be let. */
+export type WorkspaceGrantRow = S['WorkspaceGrantRow']
+export type WorkspaceGrantConnection = S['WorkspaceGrantConnection']
 export type GrantUse = S['GrantUse']
 export type GrantCreateBody = S['GrantCreateBody']
 

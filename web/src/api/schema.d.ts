@@ -1033,6 +1033,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/provision/workspaces": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Make a workspace under a workspace grant, over the connection it names, with the grant's giver as its admin */
+        post: operations["provision.workspace_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/read-markers": {
         parameters: {
             query?: never;
@@ -1852,6 +1869,41 @@ export interface paths {
         put?: never;
         /** Revoke a personal token, as its owner or an operator, ending its CLI sessions */
         post: operations["token.revoke"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/workspace-grants": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List workspace grants, live ones first, then those of the last 30 days: every one for an operator on the web, an agent's own for its session */
+        get: operations["workspace_grant.list"];
+        put?: never;
+        /** Let an agent, over one connection, make up to 5 workspaces within up to 30 days, the giver the admin of each; with join, the agent joins each one as an ordinary member */
+        post: operations["workspace_grant.create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/workspace-grants/{id}/end": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** End a workspace grant at once; the workspaces it made stay */
+        post: operations["workspace_grant.end"];
         delete?: never;
         options?: never;
         head?: never;
@@ -4410,7 +4462,7 @@ export interface components {
              * @example default_applied
              * @enum {string}
              */
-            source: "default_applied" | "delegation_resolved" | "agent_answer" | "answered_for_you" | "human_only_refused" | "connection_mismatch" | "grant_used" | "pickup_refused" | "moot" | "superseded" | "overridden" | "stood" | "wait_satisfied" | "item_dropped" | "behind" | "claim_forced" | "claim_stranded" | "claim_stopped" | "stale" | "steps_without_tickets" | "tickets_closed" | "merged" | "fixed_by" | "not_duplicate" | "reply" | "mention" | "replied" | "answered" | "delegated" | "ratified" | "withdrawn" | "reclassified" | "question_answered" | "wait_closed" | "wait_cancelled" | "claim_lost" | "claim_lapsing";
+            source: "default_applied" | "delegation_resolved" | "agent_answer" | "answered_for_you" | "human_only_refused" | "connection_mismatch" | "grant_used" | "workspace_made" | "pickup_refused" | "moot" | "superseded" | "overridden" | "stood" | "wait_satisfied" | "item_dropped" | "behind" | "claim_forced" | "claim_stranded" | "claim_stopped" | "stale" | "steps_without_tickets" | "tickets_closed" | "merged" | "fixed_by" | "not_duplicate" | "reply" | "mention" | "replied" | "answered" | "delegated" | "ratified" | "withdrawn" | "reclassified" | "question_answered" | "wait_closed" | "wait_cancelled" | "claim_lost" | "claim_lapsing";
             /**
              * Format: int64
              * @description For stale: how long, in seconds, the ticket has stood unchanged, the workspace's stale_active_s; for behind: how long, in seconds, it has been behind
@@ -11885,6 +11937,43 @@ export interface components {
             /** @description The member's handle was cut to fit 200 bytes; it is the one the request named */
             truncated?: boolean;
         };
+        ProvisionWorkspaceCreateBody: {
+            /**
+             * @description The grant used
+             * @example wg_01JA6Z3E4M7Q8R2S5T6V7W8X9Y
+             */
+            grant: string;
+            /**
+             * @description Required: only an agent's session calls it
+             * @example PA:workspace:XA
+             */
+            idempotency_key: string;
+            /**
+             * @description 2 to 10 capital letters or digits, starting with a letter, and with the grant's prefix if it has one; one that is used, or that could be taken for another workspace's, is refused
+             * @example XA
+             */
+            key: string;
+            /**
+             * @description As workspace.create's; no other workspace's
+             * @example Project A2
+             */
+            name: string;
+        };
+        ProvisionWorkspaceCreateOut: {
+            /**
+             * Format: int64
+             * @description The sequence number of workspace.created on the instance stream
+             */
+            event_seq: number;
+            /** @description The agent joined it: a session started from now on may name it */
+            joined?: boolean;
+            /**
+             * Format: int64
+             * @description How many more workspaces the grant makes
+             */
+            left: number;
+            workspace: components["schemas"]["WorkspaceRef"];
+        };
         QuietTicket: {
             /**
              * @description The handle of whoever held it last
@@ -15139,6 +15228,201 @@ export interface components {
         };
         WorkspaceGetOut: {
             workspace: components["schemas"]["WorkspaceView"];
+        };
+        WorkspaceGrantConnection: {
+            /** @example coord-1 */
+            agent: string;
+            /**
+             * Format: int64
+             * @description When the connection expires, and with it a grant for longer; never when absent
+             */
+            expires_at?: number;
+            /**
+             * @description The live grant it has, which must end before another is given
+             * @example wg_01JA6Z3E4M7Q8R2S5T6V7W8X9Y
+             */
+            grant?: string;
+            /** @example box-k */
+            host_label: string;
+            /** @example c_01JA6Z3E4M7Q8R2S5T6V7W8X9Y */
+            id: string;
+            /**
+             * @description What the agent may do in each workspace it joins over it
+             * @example [
+             *       "read",
+             *       "write",
+             *       "provision"
+             *     ]
+             */
+            scopes: string[] | null;
+        };
+        WorkspaceGrantCreateBody: {
+            /**
+             * @description The agent's connection that may use the grant, which holds provision; no other connection of that agent may. One live grant for a connection
+             * @example c_01JA6Z3E4M7Q8R2S5T6V7W8X9Y
+             */
+            connection: string;
+            /**
+             * Format: int64
+             * @description Days until the grant expires
+             * @example 7
+             */
+            expires_in_days: number;
+            /** @description Makes a retry take effect once */
+            idempotency_key?: string;
+            /** @description The agent also joins each workspace it makes, as an agent member with these roles, over this connection; absent, it can't enter them */
+            join?: components["schemas"]["WorkspaceGrantJoin"];
+            /**
+             * @description What each workspace's key starts with; any key when absent
+             * @example X
+             */
+            key_prefix?: string;
+            /**
+             * Format: int64
+             * @description How many workspaces in all
+             * @example 3
+             */
+            max_count: number;
+        };
+        WorkspaceGrantCreateOut: {
+            /** @example coord-1 */
+            agent: string;
+            /** Format: int64 */
+            event_seq: number;
+            /** Format: int64 */
+            expires_at: number;
+            grant: components["schemas"]["WorkspaceGrantRef"];
+            /**
+             * @description With join: what the agent may do in each workspace it makes
+             * @example [
+             *       "read",
+             *       "write",
+             *       "provision"
+             *     ]
+             */
+            scopes?: string[] | null;
+        };
+        WorkspaceGrantEndBody: {
+            /** @description Makes a retry take effect once */
+            idempotency_key?: string;
+        };
+        WorkspaceGrantEndOut: {
+            /** Format: int64 */
+            event_seq: number;
+            grant: components["schemas"]["WorkspaceGrantRef"];
+            /**
+             * Format: int64
+             * @description How many workspaces it made, which stay
+             */
+            used_count: number;
+        };
+        WorkspaceGrantJoin: {
+            /**
+             * @description The agent's role labels there; none that is or holds admin, owner, coordinator or operator, whatever its letter case, separators or digits (co-ordinator, 0wner, admin-2)
+             * @example [
+             *       "implementer"
+             *     ]
+             */
+            roles: string[] | null;
+            /**
+             * @description What the agent may do there: what the connection holds. Send what you were shown, and the grant is refused if the connection holds anything else by now; once it does, the grant makes nothing
+             * @example [
+             *       "read",
+             *       "write",
+             *       "provision"
+             *     ]
+             */
+            scopes?: ("read" | "write" | "claim" | "decide" | "propose" | "provision" | "attach" | "arcs_propose" | "arcs" | "arcs_approve")[] | null;
+        };
+        WorkspaceGrantListOut: {
+            /** @description With connections: the live connections of active agents that hold provision, by agent, at most 50; name the agent for the rest */
+            connections?: components["schemas"]["WorkspaceGrantConnection"][] | null;
+            /**
+             * Format: int64
+             * @description With connections: how many there are
+             */
+            connections_total?: number;
+            grants: components["schemas"]["WorkspaceGrantRow"][] | null;
+            /** @description Absent on the last page */
+            next_cursor?: string;
+            /** Format: int64 */
+            total: number;
+        };
+        WorkspaceGrantMade: {
+            /** Format: int64 */
+            at: number;
+            /** @example XA */
+            workspace: string;
+        };
+        WorkspaceGrantRef: {
+            /** @example wg_01JA6Z3E4M7Q8R2S5T6V7W8X9Y */
+            id: string;
+            /** Format: int64 */
+            version: number;
+        };
+        WorkspaceGrantRow: {
+            /** @example coord-1 */
+            agent: string;
+            /** @example c_01JA6Z3E4M7Q8R2S5T6V7W8X9Y */
+            connection: string;
+            /** Format: int64 */
+            created_at: number;
+            /**
+             * @description ended: a person ended it; giver: its giver no longer runs this server or is disabled; agent: its agent was disabled; connection_revoked and connection_replaced: its connection was revoked, by an admin for a workspace of theirs too, or enrolled anew with another token
+             * @enum {string}
+             */
+            end_reason?: "ended" | "giver" | "agent" | "connection_revoked" | "connection_replaced";
+            /** Format: int64 */
+            ended_at?: number;
+            /**
+             * @description Who ended it, or did what ended it
+             * @example lead
+             */
+            ended_by?: string;
+            /** Format: int64 */
+            expires_at: number;
+            /**
+             * @description The admin of each workspace it makes
+             * @example lead
+             */
+            giver: string;
+            /** @example box-k */
+            host_label: string;
+            /** @example wg_01JA6Z3E4M7Q8R2S5T6V7W8X9Y */
+            id: string;
+            /** @description The connection holds other permissions than join_scopes by now, so the grant makes nothing until it holds those again */
+            join_changed?: boolean;
+            /**
+             * @description What the agent joins each workspace as; absent when it joins none
+             * @example [
+             *       "implementer"
+             *     ]
+             */
+            join_roles?: string[] | null;
+            /**
+             * @description What it may do there
+             * @example [
+             *       "read",
+             *       "write",
+             *       "provision"
+             *     ]
+             */
+            join_scopes?: string[] | null;
+            /** @example X */
+            key_prefix?: string;
+            /** @description The workspaces it made, oldest first */
+            made?: components["schemas"]["WorkspaceGrantMade"][] | null;
+            /** Format: int64 */
+            max_count: number;
+            /**
+             * @description Only a live grant makes a workspace
+             * @enum {string}
+             */
+            state: "live" | "used_up" | "expired" | "ended";
+            /** Format: int64 */
+            used_count: number;
+            /** Format: int64 */
+            version: number;
         };
         WorkspaceJoin: {
             /**
@@ -22608,6 +22892,120 @@ export interface operations {
             };
         };
     };
+    "provision.workspace_create": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProvisionWorkspaceCreateBody"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProvisionWorkspaceCreateOut"];
+                };
+            };
+            /** @description Bad Request: validation_failed */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDocument"];
+                };
+            };
+            /** @description Unauthorized: session_ended, token_revoked, unauthenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDocument"];
+                };
+            };
+            /** @description Forbidden: access_required, connection_mismatch, grant_exceeded, role_not_held, scope_missing */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDocument"];
+                };
+            };
+            /** @description Conflict: request_closed */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDocument"];
+                };
+            };
+            /** @description Request Entity Too Large: too_large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDocument"];
+                };
+            };
+            /** @description Unsupported Media Type: unsupported_media_type */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDocument"];
+                };
+            };
+            /** @description Unprocessable Entity: idempotency_key_required, idempotency_key_reused, invalid_reference, redaction_lint */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDocument"];
+                };
+            };
+            /** @description Too Many Requests: rate_limited */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDocument"];
+                };
+            };
+            /** @description Internal Server Error: internal, outcome_unknown */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDocument"];
+                };
+            };
+            /** @description Service Unavailable: busy */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDocument"];
+                };
+            };
+        };
+    };
     "read_marker.set": {
         parameters: {
             query?: never;
@@ -29279,6 +29677,320 @@ export interface operations {
             };
             /** @description Not Found: not_found */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDocument"];
+                };
+            };
+            /** @description Request Entity Too Large: too_large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDocument"];
+                };
+            };
+            /** @description Unsupported Media Type: unsupported_media_type */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDocument"];
+                };
+            };
+            /** @description Unprocessable Entity: idempotency_key_reused, redaction_lint */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDocument"];
+                };
+            };
+            /** @description Too Many Requests: rate_limited */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDocument"];
+                };
+            };
+            /** @description Internal Server Error: internal, outcome_unknown */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDocument"];
+                };
+            };
+            /** @description Service Unavailable: busy */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDocument"];
+                };
+            };
+        };
+    };
+    "workspace_grant.list": {
+        parameters: {
+            query?: {
+                /** @description Only this agent's grants, and connections */
+                agent?: string;
+                /** @description Also the connections a grant may be given to, for an operator on the web: the form's choices */
+                connections?: boolean;
+                /** @description The next_cursor of the previous page */
+                cursor?: string;
+                /** @description At most this many rows; a page also stops at 8 KB, keeping at least one row, and then carries next_cursor */
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkspaceGrantListOut"];
+                };
+            };
+            /** @description Bad Request: validation_failed */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDocument"];
+                };
+            };
+            /** @description Unauthorized: session_ended, token_revoked, unauthenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDocument"];
+                };
+            };
+            /** @description Forbidden: access_required, connection_mismatch, scope_missing */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDocument"];
+                };
+            };
+            /** @description Too Many Requests: rate_limited */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDocument"];
+                };
+            };
+            /** @description Internal Server Error: internal */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDocument"];
+                };
+            };
+            /** @description Service Unavailable: busy */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDocument"];
+                };
+            };
+        };
+    };
+    "workspace_grant.create": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorkspaceGrantCreateBody"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkspaceGrantCreateOut"];
+                };
+            };
+            /** @description Bad Request: validation_failed */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDocument"];
+                };
+            };
+            /** @description Unauthorized: session_ended, token_revoked, unauthenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDocument"];
+                };
+            };
+            /** @description Forbidden: access_required, csrf_failed, human_only */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDocument"];
+                };
+            };
+            /** @description Request Entity Too Large: too_large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDocument"];
+                };
+            };
+            /** @description Unsupported Media Type: unsupported_media_type */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDocument"];
+                };
+            };
+            /** @description Unprocessable Entity: idempotency_key_reused, invalid_reference, redaction_lint */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDocument"];
+                };
+            };
+            /** @description Too Many Requests: rate_limited */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDocument"];
+                };
+            };
+            /** @description Internal Server Error: internal, outcome_unknown */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDocument"];
+                };
+            };
+            /** @description Service Unavailable: busy */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDocument"];
+                };
+            };
+        };
+    };
+    "workspace_grant.end": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The grant's id */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorkspaceGrantEndBody"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkspaceGrantEndOut"];
+                };
+            };
+            /** @description Bad Request: validation_failed */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDocument"];
+                };
+            };
+            /** @description Unauthorized: session_ended, token_revoked, unauthenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDocument"];
+                };
+            };
+            /** @description Forbidden: access_required, csrf_failed, human_only */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDocument"];
+                };
+            };
+            /** @description Not Found: not_found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDocument"];
+                };
+            };
+            /** @description Conflict: request_closed */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };

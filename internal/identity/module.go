@@ -11,6 +11,7 @@ package identity
 
 import (
 	"context"
+	"slices"
 	"sync"
 	"time"
 
@@ -71,7 +72,7 @@ func Module() deps.Module {
 				{Name: "identity.request_sweep", Every: RequestSweepEvery, Run: s.sweepRequests},
 			}
 		},
-		Checks: append(append(checks(), grantAudit()...), archiveAudit()...),
+		Checks: slices.Concat(checks(), grantAudit(), workspaceGrantAudit(), archiveAudit()),
 		Start: func(ctx context.Context, d deps.Deps) error {
 			s.init(d)
 			return s.startSetupLink(ctx)
@@ -90,5 +91,7 @@ func (s *svc) bind(r *registry.Registry) {
 	s.bindToken(r)
 	s.bindEnrolment(r)
 	s.bindGrant(r)
+	s.bindWorkspaceGrant(r)
+	s.bindProvisionWorkspace(r)
 	s.bindArchive(r)
 }

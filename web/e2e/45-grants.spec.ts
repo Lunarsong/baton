@@ -144,10 +144,10 @@ test('an admin gives provision on the web, confirmed once at Save, and the grant
   await box.getByTestId('connection-rescope').click()
   const dialog = page.getByRole('dialog', { name: 'Permissions of box-k' })
   // Each permission says what it does; adding provision confirms once, at Save (R95(a), revised).
-  await expect(dialog.getByRole('checkbox', { name: 'provision', exact: true })).toHaveAccessibleDescription('Adds connections and agents under a grant.')
+  await expect(dialog.getByRole('checkbox', { name: 'provision', exact: true })).toHaveAccessibleDescription('Adds connections and agents under a grant, and makes workspaces where someone who runs the server allows it.')
   await dialog.getByRole('checkbox', { name: 'provision', exact: true }).check()
   await dialog.getByTestId('rescope-save').click()
-  await expect(dialog.getByTestId('permission-confirm')).toContainText('coord-1 may add connections and agents under any grant that names it.')
+  await expect(dialog.getByTestId('permission-confirm')).toContainText('coord-1 may add connections and agents under any grant that names it, and make workspaces where someone who runs the server allows it.')
   await dialog.getByRole('button', { name: 'Give these permissions' }).click()
   await expect(dialog).toBeHidden({ timeout: 10_000 })
   const m = want(await lead.web.call('GET', connectionPath(coord.handle, coord.connectionId)), 200, 'connection.get').connection

@@ -322,6 +322,7 @@ describe('checkHref: every Check and FYI row the server sends opens its page, or
     replied: { row: { id: 'e3.18', at, source: 'replied', workspace: 'PA', ticket: 'PA-61', object: 'e_2', actor: 'impl-1', entry_type: 'note', title: 'Export', what: '@pat, B fits.', read: 'entry.get' }, href: '/t/PA-61#entry-e_2' },
     pickup_refused: { row: { id: 's9', at, source: 'pickup_refused', object: 'er_1', code: 'install_mismatch', count: 1, what: 'a pickup of the request from box-k was refused', read: 'enrolment.get' }, href: '/approve/er_1' },
     grant_used: { row: { id: 'e0.40', at, source: 'grant_used', workspace: 'PA', object: 'g_1', actor: 'coord-1', what: 'coord-1 used a grant', read: 'grant.get' }, href: '/w/PA/admin/grants' },
+    workspace_made: { row: { id: 'e0.41', at, source: 'workspace_made', workspace: 'XA', object: 'wg_1', actor: 'coord-1', what: 'coord-1 made the workspace XA, Project A2, as you allowed (1 of 3)', read: 'workspace_grant.list' }, href: '/w/XA' },
     // A refusal opens where a person can do what the agent tried: its connection, on Team.
     human_only_refused: { row: security('human_only_refused', 'human_only'), href: '/team?open=impl-1' },
     connection_mismatch: { row: security('connection_mismatch', 'connection_mismatch', 'ticket.get'), href: '/team?open=impl-1' },
@@ -338,7 +339,7 @@ describe('checkHref: every Check and FYI row the server sends opens its page, or
 
   it('maps every read a row names to a path, and a refusal by its operation', () => {
     const reads = new Set(Object.values(sent).map(({ row }) => row.read ?? ''))
-    expect([...reads].sort()).toEqual(['', 'decision.get', 'enrolment.get', 'entry.get', 'grant.get', 'item.get', 'item.list', 'ticket.get', 'wait.get'])
+    expect([...reads].sort()).toEqual(['', 'decision.get', 'enrolment.get', 'entry.get', 'grant.get', 'item.get', 'item.list', 'ticket.get', 'wait.get', 'workspace_grant.list'])
     for (const { href } of Object.values(sent)) expect(href).toBeDefined()
     expect(
       Object.values(sent)

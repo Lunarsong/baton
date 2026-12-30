@@ -120,7 +120,7 @@ export const SCOPE_WORDS: Record<string, string> = {
   attach: 'Attaches files and pictures to tickets and to the documents it imports, and takes back its own while nothing cites them.',
   decide: 'Answers the decisions its roles cover; decisions only humans may answer stay refused.',
   propose: 'Proposes admin changes for a human to approve.',
-  provision: 'Adds connections and agents under a grant.',
+  provision: 'Adds connections and agents under a grant, and makes workspaces where someone who runs the server allows it.',
 }
 
 export type Binding = 'exact' | 'subnet' | 'off'
@@ -157,7 +157,7 @@ export function bindingChoices(asked: string): Binding[] {
 export const POWER_WORDS: Record<string, (agent: string) => string> = {
   decide: (agent) => `${agent} may answer the decisions its roles cover. Decisions only humans may answer stay refused.`,
   propose: (agent) => `${agent} may put admin changes in front of humans to approve. Nothing changes until a human approves it on the web.`,
-  provision: (agent) => `${agent} may add connections and agents under any grant that names it.`,
+  provision: (agent) => `${agent} may add connections and agents under any grant that names it, and make workspaces where someone who runs the server allows it.`,
   // The arcs permission's levels (team-arcs-permission.html, for an agent).
   arcs_propose: (agent) => `${agent} may propose a change to the focus as a diff. Someone at edit level approves, changes or denies it.`,
   arcs: (agent) => `${agent} may change the focus itself, with nobody’s approval. Each change is a focus version that names it.`,

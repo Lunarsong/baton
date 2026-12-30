@@ -1,0 +1,87 @@
+/* The agents that may make workspaces (BAT-4): Grants' cards, as rows with
+   their end at the right. */
+.rows {
+  display: grid;
+  gap: var(--space-3);
+  margin: 0 0 var(--space-3);
+  padding: 0;
+  list-style: none;
+}
+
+.row {
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+  margin: 0;
+}
+
+.what {
+  min-width: 0;
+}
+
+.stuck {
+  grid-column: 1 / -1;
+  margin: 0;
+}
+
+/* A workspace made: its key alone, which on a phone is a target of 44. */
+.made {
+  font-weight: 700;
+}
+
+.lead {
+  margin: 0 0 var(--space-3);
+}
+
+.pair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0 var(--space-3);
+}
+
+/* What the tick opens stands under its words, past the box. */
+.joins {
+  margin: 0 0 var(--space-3) 28px;
+}
+
+.joins > p {
+  margin: 0;
+}
+
+.note {
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+}
+
+/* What it can do there is read before it is allowed: in the ink of the text itself. */
+.can > p {
+  margin: 0 0 var(--space-1);
+  overflow-wrap: anywhere;
+}
+
+.facts {
+  display: grid;
+  gap: var(--space-1);
+  margin: 0;
+  padding: var(--space-3) var(--space-3) var(--space-3) 32px;
+  border-radius: var(--radius);
+  background: var(--surface-2);
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 699px) {
+  .row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  /* In the line, so its room for a finger moves no words. */
+  .made {
+    margin-inline: -8px;
+    padding: 14px 12px;
+  }
+
+  /* Under the words, not the picture. */
+  .end {
+    justify-self: start;
+    margin-left: 28px;
+  }
+}

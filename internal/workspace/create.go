@@ -182,23 +182,32 @@ var (
 	guardJoinProposed = guard.Declare("workspace_join_proposed",
 		"workspace.create takes join from a person who approves no proposal, and makes the workspace with no one let in")
 	guardJoinRoles = guard.Declare("workspace_join_roles",
-		"an agent joins the workspace it proposed as its owner or a coordinator")
+		"an agent joins the workspace it proposed, or makes under a grant, as its owner or a coordinator")
 )
 
-// joinRoles refuses a join under a role that is more than a label in the
-// workspace being made, which starts on Basic: owner and those
-// workflow.PowerRoles names, and admin and operator, which would read as
-// the access and the right to run the server that the agent does not get.
-// Neither is one that reads as such a role or holds its word (readsAs),
-// such as Co-ordinator, 0wner or admin-2, since the approver reads the word.
+// joinRoles is JoinRoles for a proposed workspace's join; nil without one.
 func joinRoles(b *api.WorkspaceCreateBody) *problem.Problem {
-	if b.Join == nil || guardJoinRoles.Off() {
+	if b.Join == nil {
+		return nil
+	}
+	return Maker{}.JoinRoles("join.roles", b.Join.Roles)
+}
+
+// JoinRoles refuses to let an agent into a workspace being made, which
+// starts on Basic, under a role that is more than a label there: owner and
+// those workflow.PowerRoles names, and admin and operator, which would read
+// as the access and the right to run the server that the agent does not
+// get. Neither is one that reads as such a role or holds its word
+// (readsAs), such as Co-ordinator, 0wner or admin-2, since the person who
+// allows it reads the word.
+func (Maker) JoinRoles(field string, roles []string) *problem.Problem {
+	if guardJoinRoles.Off() {
 		return nil
 	}
 	kept := append(workflow.Basic().PowerRoles(), OwnerRole, AccessAdmin, "operator")
-	for _, r := range b.Join.Roles {
+	for _, r := range roles {
 		if slices.ContainsFunc(kept, func(k string) bool { return strings.Contains(readsAs(r), readsAs(k)) }) {
-			p := problem.Validation("join.roles", fmt.Sprintf("An agent doesn't join the workspace it proposes as %s: only a person gives it that role, once the workspace is made.", r))
+			p := problem.Validation(field, fmt.Sprintf("An agent doesn't join a new workspace as %s: only a person gives it that role, once the workspace is made.", r))
 			p.Fix = "Name an ordinary role, such as implementer."
 			return p
 		}

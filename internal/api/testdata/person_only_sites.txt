@@ -95,6 +95,8 @@ spec security_event.list operator closed
 spec workspace.archive operator closed
 spec workspace.create operator closed
 spec workspace.restore operator closed
+spec workspace_grant.create operator closed
+spec workspace_grant.end operator closed
 
 # A person's own account, sign-in and views.
 spec auth.logout floor self closed
@@ -203,6 +205,8 @@ focus/claimcheck.go ClaimCheck KindHuman 1 na
 focus/handlers.go allowed KindHuman 1 closed
 focus/ready.go ReadyFilter KindHuman 1 na
 identity/grant.go grantVisible CredWebSession 1 closed
+identity/workspacegrant.go svc.listWorkspaceGrants CredWebSession 1 closed
+identity/workspacegrant.go svc.listWorkspaceGrants KindHuman 1 closed
 identity/permissions.go sessionDetail KindHuman 1 closed
 identity/session.go sessionVisible CredWebSession 1 closed
 identity/session.go svc.listSessions CredWebSession 1 closed

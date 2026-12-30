@@ -7,6 +7,8 @@
 // first admin, who holds role owner, then Who works here? (R214): Team's
 // Add agent flow for the new workspace, or Skip. Archive… takes a workspace
 // out of every list after asking, and the Archived list restores it (R364).
+// Agents that make workspaces: which one may, until when, what it made, and
+// its end (AgentWorkspaces, BAT-4).
 // Team links here from an account (?q=handle finds it).
 //
 // A row whose display name was cut to its budget (appendix C2; slice 1
@@ -18,6 +20,7 @@ import { keys, useAgents, useArchivedWorkspaces, usePeople, useWorkspaces, whole
 import { useRestoreWorkspace } from '../components/Archived'
 import { useApi } from '../api/useApi'
 import type { AgentView, ConnectionAddOut, PersonView, WorkspaceSummary } from '../api/types'
+import { AgentWorkspaces } from './AgentWorkspaces'
 import { AddAgentDialog } from './team/AddAgent'
 import { AddConnectionDialog, CodeDialog } from './team/Connections'
 import { invalidate } from '../api/useApi'
@@ -119,6 +122,7 @@ function AdminTabs() {
           <StorageLine />
           <Accounts />
           <Workspaces />
+          <AgentWorkspaces />
           <ArchivedWorkspaces />
         </>
       )}

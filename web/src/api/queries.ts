@@ -21,6 +21,7 @@ export const keys = {
   /** person.list, whole or for one workspace (person.list:PA); invalidate(keys.people) clears both. */
   people: 'person.list',
   agents: 'agent.list',
+  workspaceGrants: 'workspace_grant.list',
   /** Team's reads of several workspaces' members, and every connection the caller may list. */
   team: 'team',
 }
