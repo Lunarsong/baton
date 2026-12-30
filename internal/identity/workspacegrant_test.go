@@ -164,9 +164,27 @@ func TestWorkspaceGrantRefused(t *testing.T) {
 		second := giveWG(t, lead, wgBody(conn, nil))
 		// One that is over, though no one ended it, is no hindrance.
 		exec(t, w, "UPDATE workspace_grant SET expires_at = ? WHERE id = ?", w.Clock.NowMs(), second.Grant.ID)
+		lead.Call("workspace_grant.end", apitest.P{"id": second.Grant.ID}, body{}).WantProblem(t, http.StatusConflict, problem.CodeRequestClosed)
 		giveWG(t, lead, wgBody(conn, body{"join": nil}))
 		if n := count(t, w, "workspace_grant"); n != 3 {
 			t.Errorf("%d grants, want 3", n)
+		}
+		// Those over are listed after the live one, for 30 days.
+		states := func() string {
+			var out []string
+			for _, g := range listWG(t, lead, nil).Grants {
+				out = append(out, g.State)
+			}
+			return strings.Join(out, " ")
+		}
+		if got := states(); got != "live expired ended" && got != "live ended expired" {
+			t.Errorf("listed: %s", got)
+		}
+		const day = 24 * 3600 * 1000
+		exec(t, w, "UPDATE workspace_grant SET ended_at = ? WHERE id = ?", w.Clock.NowMs()-30*day, first.Grant.ID)
+		exec(t, w, "UPDATE workspace_grant SET expires_at = ? WHERE id = ?", w.Clock.NowMs()-29*day, second.Grant.ID)
+		if got := states(); got != "live expired" {
+			t.Errorf("a month on, listed: %s", got)
 		}
 	})
 }

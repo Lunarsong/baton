@@ -87,6 +87,10 @@ const (
 	// request's and a grant's ids.
 	PatternEnrolmentRequestID = `^er_[0-9A-HJKMNP-TV-Z]{26}$`
 	PatternGrantID            = `^g_[0-9A-HJKMNP-TV-Z]{26}$`
+	// PatternWorkspaceGrantID is a workspace grant's id, and
+	// PatternKeyPrefix what the keys of the workspaces it makes start with.
+	PatternWorkspaceGrantID = `^wg_[0-9A-HJKMNP-TV-Z]{26}$`
+	PatternKeyPrefix        = `^[A-Z][A-Z0-9]{0,8}$`
 	// PatternUserCode is an enrolment request's user code: 8 letters of
 	// RFC 8628's 20-consonant alphabet, as XXXX-XXXX, case and hyphen
 	// ignored (follow-up plan, ruling 3).
@@ -160,7 +164,7 @@ var Patterns = []string{PatternKey, PatternWorkspace, PatternTicket, PatternHand
 	PatternConnectionID, PatternSessionID, PatternCredentialID, PatternInstallID, PatternVersion,
 	PatternEntryID, PatternRevision, PatternURL, PatternAddressee,
 	PatternDecision, PatternOptionKey, PatternBatchKey, PatternManyKey, PatternDelegate, PatternWaitingOn, PatternArcFilter, PatternItemOwner, PatternItemOwnerFilter,
-	PatternProposal, PatternEnrolmentRequestID, PatternGrantID, PatternUserCode,
+	PatternProposal, PatternEnrolmentRequestID, PatternGrantID, PatternWorkspaceGrantID, PatternKeyPrefix, PatternUserCode,
 	PatternWaitID, PatternItemID, PatternLinkID, PatternLinkRef, PatternEventCursor, PatternFragment,
 	PatternAttachmentID, PatternAttachmentRef, PatternName, PatternLintRuleID, PatternLintAllowID, PatternLintRuleRef,
 	PatternFieldPath, PatternVersionNumber, PatternDigestSince, PatternClaimID, PatternViewID, PatternDate, PatternArcPlace, PatternCheckGroup, PatternFinishedID,

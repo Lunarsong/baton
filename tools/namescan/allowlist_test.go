@@ -166,6 +166,9 @@ var textPlaces = map[string][]string{
 	"WorkPointer.paths":                     {"row entry.fields work.paths[]", "event entry.appended fields.work.paths[]"},
 	"WorkspaceCreateBody.admin":             {"event member.added handle"},
 	"WorkspaceCreateBody.name":              {"row workspace.name", "event workspace.created name"},
+	"WorkspaceGrantJoin.roles": {"row workspace_grant.join_roles[]", "event workspace_grant.created join_roles[]", "row membership.role_labels",
+		"event member.added roles[]"},
+	"ProvisionWorkspaceCreateBody.name": {"row workspace.name", "event workspace.created name", "event workspace_grant.used name"},
 	"WorkspaceJoin.roles": {"row proposal.body join.roles[]", "event proposal.created body.join.roles[]", "row membership.role_labels",
 		"event member.added roles[]", "event connection.updated roles.*[]"},
 
@@ -363,6 +366,8 @@ var textPlaces = map[string][]string{
 	"DecisionRaiseFields.about":             {"event decision.raised about[]", "event entry.appended ticket"},
 	"DecisionAmendFields.about":             {"event decision.amended about[]"},
 	"DecisionRecordFields.about":            {"event decision.recorded about[]", "event entry.appended ticket"},
+	"ProvisionWorkspaceCreateBody.key": {"row workspace.key", "event workspace.created key", "object_id workspace", "object_id config",
+		"event workspace_grant.used workspace", "row idempotency.response_body workspace.key"},
 	"WorkspaceCreateBody.key": {"row workspace.key", "event workspace.created key", "object_id workspace", "object_id config",
 		"key event session.started acting_roles.*", "event proposal.approved result_stream", "event proposal.approved object", "row idempotency.response_body workspace.key"},
 

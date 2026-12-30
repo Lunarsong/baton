@@ -217,8 +217,10 @@ func (s *svc) bindWorkspaceGrant(r *registry.Registry) {
 			return g, err
 		},
 		Rules: func(c *core.Cmd, in *api.WorkspaceGrantEndIn, g *workspaceGrant, v *core.Violations) {
-			if g.EndedAt.Valid {
-				p := problem.RequestClosed("The workspace grant ended already.", "ended")
+			// One that only lapsed (state's recheck) is still ended for good.
+			if state, _ := g.state(c.Now); g.EndedAt.Valid || state == "used_up" || state == "expired" {
+				p := problem.RequestClosed("The workspace grant is over already: it "+
+					map[string]string{"ended": "ended", "used_up": "made every workspace it allows", "expired": "expired"}[state]+".", state)
 				p.Fix = "workspace_grant.list says when, and who ended it."
 				v.Add(p)
 			}
@@ -332,12 +334,14 @@ func endWorkspaceGrant(c *core.Cmd, id string, version int64, reason string) (in
 // endWorkspaceGrants ends, in the command that takes away what they rest
 // on, the workspace grants whose column (giver, agent_id or connection_id)
 // is id: the giver's right to run the server, the agent, the connection or
-// its token. It returns the last event's sequence, or 0.
+// its token. One that expired or was used up is over already. It returns the
+// last event's sequence, or 0.
 func endWorkspaceGrants(c *core.Cmd, column, id, reason string) (int64, error) {
 	if guardWGEnds.Off() {
 		return 0, nil
 	}
-	rows, err := c.Q.QueryContext(c.Ctx, "SELECT id, version FROM workspace_grant WHERE "+column+" = ? AND ended_at IS NULL ORDER BY created_at, id", id)
+	rows, err := c.Q.QueryContext(c.Ctx, "SELECT id, version FROM workspace_grant WHERE "+column+
+		" = ? AND ended_at IS NULL AND used_count < max_count AND expires_at > ? ORDER BY created_at, id", id, c.Now)
 	if err != nil {
 		return 0, err
 	}
@@ -385,10 +389,14 @@ func (s *svc) listWorkspaceGrants(ctx context.Context, c *core.ReadCmd, in *api.
 		// Live ones first, then those over for no longer than a month.
 		var live, over []*workspaceGrant
 		for _, g := range read {
+			at := min(g.ExpiresAt, c.Now)
+			if g.EndedAt.Valid {
+				at = g.EndedAt.Int64
+			}
 			switch state, _ := g.state(c.Now); {
 			case state == "live":
 				live = append(live, g)
-			case max(g.EndedAt.Int64, min(g.ExpiresAt, c.Now)) > c.Now-workspaceGrantShown.Milliseconds():
+			case at > c.Now-workspaceGrantShown.Milliseconds():
 				over = append(over, g)
 			}
 		}
