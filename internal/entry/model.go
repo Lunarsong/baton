@@ -44,6 +44,7 @@ type entry struct {
 	FindingNo                 int64
 	CreatedSeq, CreatedAt     int64
 	AuthorID, AuthorKind      string
+	AuthorSession             string // the session that wrote it; "" for one written outside a session
 	ClosedAt                  int64
 	ClosedBy                  string
 	Version                   int64
@@ -67,7 +68,7 @@ func (e *entry) open() bool { return e.State == api.EntryCurrent || e.State == a
 
 const metaColumns = `en.id, en.ticket_id, en.type, en.state, en.fields, en.confidence, en.evidence, en.evidence_key, en.addressee,
 	en.target_entry_id, en.resolution, en.reason, en.superseded_by, en.finding_no, en.created_seq, en.created_at,
-	en.author_id, en.author_kind, en.closed_at, en.closed_by, en.version`
+	en.author_id, en.author_kind, COALESCE(en.author_session_id, ''), en.closed_at, en.closed_by, en.version`
 
 func scanMeta(sc interface{ Scan(...any) error }, extra ...any) (*entry, error) {
 	e := &entry{}
@@ -75,7 +76,7 @@ func scanMeta(sc interface{ Scan(...any) error }, extra ...any) (*entry, error) 
 	var no, closedAt sql.NullInt64
 	var ev string
 	dest := append([]any{&e.ID, &e.TicketID, &e.Type, &e.State, &e.FieldsJSON, &conf, &ev, &key, &addr, &target, &res, &reason, &sup,
-		&no, &e.CreatedSeq, &e.CreatedAt, &e.AuthorID, &e.AuthorKind, &closedAt, &closedBy, &e.Version}, extra...)
+		&no, &e.CreatedSeq, &e.CreatedAt, &e.AuthorID, &e.AuthorKind, &e.AuthorSession, &closedAt, &closedBy, &e.Version}, extra...)
 	if err := sc.Scan(dest...); err != nil {
 		return nil, err
 	}

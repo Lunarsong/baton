@@ -12640,7 +12640,7 @@
         "additionalProperties": false,
         "properties": {
           "answer": {
-            "description": "To answered: the entry that answered the question, any entry of the ticket written since it by anyone but its asker",
+            "description": "To answered: the entry that answered the question, any entry of the ticket written since it by anyone but its asker, and for an agent's question that names no one by another session of that agent",
             "examples": [
               "e_01JA6Z3E4M7Q8R2S5T6V7W8X9Y"
             ],
@@ -22159,6 +22159,13 @@
             "description": "The entry's state when it is neither current nor open: what a superseded entry says may not hold any more",
             "examples": [
               "superseded"
+            ],
+            "type": "string"
+          },
+          "goal": {
+            "description": "What the ticket is for, when text is absent: the first sentence of its goal, as much as the row has room for, at most 240 bytes",
+            "examples": [
+              "Order totals follow the decided rule."
             ],
             "type": "string"
           },

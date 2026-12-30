@@ -94,10 +94,11 @@ func whoCanMove(to, author, addressee, person string, cfg *workflow.Config) prob
 // coordinator answers for people while the questions power is on; one that
 // names no one asks whoever may answer it (mayAnswerUnnamed), whoever it
 // goes to.
-func askedOf(c *core.Cmd, a *core.Actor, id, author, addressee string, cfg *workflow.Config) (bool, error) {
+func askedOf(c *core.Cmd, a *core.Actor, q *entry, cfg *workflow.Config) (bool, error) {
+	id, addressee := q.ID, q.Addressee
 	switch {
 	case addressee == "":
-		return mayAnswerUnnamed(a, author) && !guardUnnamedMarked.Off(), nil
+		return mayAnswerUnnamed(a, q) && !guardUnnamedMarked.Off(), nil
 	case addressee == "any_human":
 		return a.Kind == core.KindHuman || cfg != nil && !guardCoordQuestions.Off() && c.ActsForPeople(cfg, workflow.PowerQuestions), nil
 	case strings.HasPrefix(addressee, "role:"):
@@ -276,7 +277,7 @@ func setStateHandler() core.Write[api.EntrySetStateIn, setTarget, api.EntrySetSt
 				ok = mine
 				if !ok && !guardAnsweredByAsked.Off() {
 					var err error
-					if ok, err = askedOf(c, a, t.e.ID, t.e.AuthorID, t.e.Addressee, t.cfg); err != nil {
+					if ok, err = askedOf(c, a, t.e, t.cfg); err != nil {
 						return err
 					}
 				}
@@ -333,9 +334,10 @@ func setStateHandler() core.Write[api.EntrySetStateIn, setTarget, api.EntrySetSt
 				pl.Reason = b.Reason
 			}
 			// A question marked answered with an entry already written tells
-			// its asker, as an answer does (appendAudience).
+			// its asker, as an answer does (appendAudience): the session of an
+			// agent that asked it too, when another of the agent marks it.
 			var audience []string
-			if b.State == api.EntryAnswered && e.Type == api.EntryQuestion && e.AuthorID != "" && e.AuthorID != c.Actor.ID && !guardMarkedAudience.Off() {
+			if b.State == api.EntryAnswered && e.Type == api.EntryQuestion && e.AuthorID != "" && (e.AuthorID != c.Actor.ID || otherSession(e, c.Actor.SessionID)) && !guardMarkedAudience.Off() {
 				audience = []string{core.AudienceActor + e.AuthorID}
 			}
 			if b.State == api.EntryOpen {
@@ -529,13 +531,13 @@ func setRules(in *api.EntrySetStateIn, t *setTarget, v *core.Violations) {
 			// Any entry written since, of any type (D60): what was said
 			// already closes the question; nothing is retyped.
 			invalid("answer", fmt.Sprintf("answer names %s, which is no entry of %s written since %s.", b.Answer, key, e.ID),
-				"Name an entry of this ticket written since the question, by anyone but its asker and not withdrawn: an answer, a note, a status or any other.")
+				"Name an entry of this ticket written since the question, by anyone but its asker and not withdrawn: an answer, a note, a status or any other. For an agent's question that names no one, another session of the agent counts too.")
 		case guardAnsweredAnyEntry.Off() && (t.other == nil || t.other.Type != api.EntryAnswer || t.other.Target != e.ID):
 			invalid("answer", fmt.Sprintf("answer names %s, which is no answer to %s.", b.Answer, e.ID),
 				"Name an answer to this question: entry.get lists them under answers.")
-		case t.other.AuthorID == e.AuthorID && !guardAskerSelfAnswer.Off():
+		case t.other.AuthorID == e.AuthorID && !otherSession(e, t.other.AuthorSession) && !guardAskerSelfAnswer.Off():
 			invalid("answer", fmt.Sprintf("answer names %s, the asker's own reply; a question is answered by someone else.", b.Answer),
-				"Accept another member's answer, or withdraw the question (state withdrawn) if it no longer needs one.")
+				"Accept another member's answer, or, for an agent's question that names no one, that of another session of the agent; or withdraw the question (state withdrawn) if it no longer needs one.")
 		}
 	}
 }

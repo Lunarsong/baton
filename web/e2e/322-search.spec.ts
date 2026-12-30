@@ -76,6 +76,8 @@ test('opens by its box, / and Mod+K over the page, keeps the words, and gives th
     await expect(rows(page).first().locator('mark')).toHaveText('Periw')
     await expect(row(page, w.note)).toContainText('Your note, ')
     await expect(row(page, w.goal)).toContainText('Goal: ')
+    // Its title has the word, so its line says what it is for.
+    await expect(row(page, w.title)).toContainText('Goal: Each parcel gets one label.')
     await expect(page.getByTestId('search-count')).toHaveText('3 tickets, a match in the title first, then the newest')
     const url = page.url()
 

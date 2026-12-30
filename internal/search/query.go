@@ -38,6 +38,8 @@ var (
 		"the words somebody searches for are logged")
 	guardSearchFit = guard.Declare("search_fit",
 		"a row of search.query is sent whole, whatever its size")
+	guardSearchGoal = guard.Declare("search_goal",
+		"a ticket found by its title or its key is a title alone, with nothing of what it is for")
 )
 
 // atOnce is how many searches run at once on a server: one reads a
@@ -504,6 +506,7 @@ var order = []string{PlaceGoal, PlaceStatus, "next step", PlaceNotes, "field", P
 func (s *query) row(h *hit) (*api.SearchRow, bool, error) {
 	r := &api.SearchRow{Key: h.sp.key + "-" + strconv.FormatInt(h.number, 10), Title: h.title, State: h.state,
 		ClosedAs: h.closedAs(), UpdatedAt: h.updated, In: h.in}
+	var texts map[At][]string
 	if h.in == "" {
 		best, err := s.best(h)
 		if err != nil || best == nil {
@@ -513,8 +516,7 @@ func (s *query) row(h *hit) (*api.SearchRow, bool, error) {
 		if object == "" {
 			object = ticket.TextTicket
 		}
-		texts, err := Source(s.ctx, s.q, h.sp.id, object, h.id, best.at.ID)
-		if err != nil {
+		if texts, err = Source(s.ctx, s.q, h.sp.id, object, h.id, best.at.ID); err != nil {
 			return nil, false, err
 		}
 		most := 0
@@ -553,6 +555,17 @@ func (s *query) row(h *hit) (*api.SearchRow, bool, error) {
 		if r.Title != title && r.In == api.SearchInTitle {
 			r.Text = sentence(title, s.words, api.SearchTextMax)
 			fitRow(r)
+		}
+	}
+	if r.Text == "" && !guardSearchGoal.Off() {
+		if texts == nil { // found by its key; a title was read with its goal
+			var err error
+			if texts, err = Source(s.ctx, s.q, h.sp.id, ticket.TextTicket, h.id, ""); err != nil {
+				return nil, false, err
+			}
+		}
+		for _, goal := range texts[At{Place: PlaceGoal}] {
+			r.Goal = opening(goal, min(api.SearchTextMax, api.SearchRowBudget-core.EncodedLen(r)-len(`,"goal":""`)))
 		}
 	}
 	return r, true, nil
