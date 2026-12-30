@@ -83,7 +83,7 @@ import (
 func Modules() []deps.Module {
 	return []deps.Module{secevent.Module(), auth.Module(), identity.Module(), proposal.Module(), workspace.Module(), seed.Module(),
 		ticket.Module(), entry.Module(), wait.Module(), decision.Module(), item.Module(), link.Module(), needs.Module(), feed.Module(),
-		attach.Module(), template.Module(), redact.Module(), workflowHooks(), workspaceMaker(), claimHooks(), arcHooks(), digest.Module(), view.Module(),
+		attach.Module(), template.Module(), redact.Module(), workflowHooks(), workspaceMaker(), workspaceJoiner(), claimHooks(), arcHooks(), digest.Module(), view.Module(),
 		noticeHooks(), restart.Module(), focus.Module(), docHooks(), doc.Module(), similar.Module(), search.Module(), merge.Module(), findHooks(),
 		assign.Module(), assignHooks(), proposalHooks(), pickup.Module()}
 }
@@ -313,11 +313,18 @@ func workflowHooks() deps.Module {
 // workspaceMaker is the module whose Provide registers workspace's maker
 // with core: setup.complete makes the first workspace with it, in setup's
 // own command (R364), and identity may not import workspace, so app wires
-// it. The other way, workspace.create lets the agent that proposed the
-// workspace in through identity's joiner (BAT-4).
+// it.
 func workspaceMaker() deps.Module {
 	return deps.Module{Name: "workspace-maker", Provide: func(*deps.Deps) {
 		core.UseWorkspaceMaker(workspace.Maker{})
+	}}
+}
+
+// workspaceJoiner is the module whose Provide registers identity's joiner
+// with core: approving a proposed workspace lets its proposer in with it
+// (BAT-4), and workspace may not import identity, so app wires it.
+func workspaceJoiner() deps.Module {
+	return deps.Module{Name: "workspace-joiner", Provide: func(*deps.Deps) {
 		core.UseWorkspaceJoiner(identity.Joiner{})
 	}}
 }
@@ -439,7 +446,7 @@ func New(ctx context.Context, cfg config.Config, opts Options) (*App, error) {
 			"could not make the first workspace; the server will not start without it"))
 	}
 	if core.Joiner() == nil && !guardWorkspaceJoiner.Off() {
-		return fail(errors.New("no workspace joiner is registered (the workspace-maker module's Provide registers it), so approving a " +
+		return fail(errors.New("no workspace joiner is registered (the workspace-joiner module's Provide registers it), so approving a " +
 			"proposed workspace could not let its proposer in as its card says; the server will not start without it"))
 	}
 	if missing := claimHooksMissing(); len(missing) > 0 && !guardClaimHooks.Off() {

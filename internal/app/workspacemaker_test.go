@@ -11,7 +11,6 @@ import (
 	"baton/internal/core"
 	"baton/internal/store"
 	"baton/internal/testenv"
-	"baton/internal/workspace"
 )
 
 // TestNewRefusesWithoutWorkspaceMaker: setup.complete makes the first
@@ -48,7 +47,7 @@ func TestNewRefusesWithoutWorkspaceMaker(t *testing.T) {
 
 // TestNewRefusesWithoutWorkspaceJoiner: approving a proposed workspace lets
 // its proposer in through core's workspace joiner (BAT-4), so app.New
-// refuses to start with none registered; with the workspace-maker module,
+// refuses to start with none registered; with the workspace-joiner module,
 // whose Provide registers identity's, it starts. Guard workspace_joiner.
 func TestNewRefusesWithoutWorkspaceJoiner(t *testing.T) {
 	testenv.ForEach(t, func(t *testing.T, engine store.Engine) {
@@ -58,8 +57,7 @@ func TestNewRefusesWithoutWorkspaceJoiner(t *testing.T) {
 		t.Cleanup(func() { core.UseWorkspaceJoiner(old) })
 
 		core.UseWorkspaceJoiner(nil)
-		core.UseWorkspaceMaker(workspace.Maker{})
-		a, err := app.New(ctx, serverConfig(t, engine), app.Options{Modules: without(t, "workspace-maker"), Logger: logger})
+		a, err := app.New(ctx, serverConfig(t, engine), app.Options{Modules: without(t, "workspace-joiner"), Logger: logger})
 		if err == nil {
 			a.Close()
 			t.Fatal("app.New started with no workspace joiner registered")
@@ -70,11 +68,11 @@ func TestNewRefusesWithoutWorkspaceJoiner(t *testing.T) {
 
 		a, err = app.New(ctx, serverConfig(t, engine), app.Options{Logger: logger})
 		if err != nil {
-			t.Fatalf("app.New with the workspace-maker module: %v", err)
+			t.Fatalf("app.New with the workspace-joiner module: %v", err)
 		}
 		defer a.Close()
 		if core.Joiner() == nil {
-			t.Fatal("the workspace-maker module's Provide registered no workspace joiner")
+			t.Fatal("the workspace-joiner module's Provide registered no workspace joiner")
 		}
 	})
 }
