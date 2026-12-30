@@ -6,8 +6,9 @@
 // says that nothing waits, and takes a change in words. Dark, then light;
 // axe on both; the keys.
 import AxeBuilder from '@axe-core/playwright'
+import type { Page } from '@playwright/test'
 import { agentOn, want } from './support/api'
-import { decision, undoWindow } from './support/decision'
+import { decision } from './support/decision'
 import { expect, test } from './support/fixtures'
 import { key, scrollsSideways, setLook } from './support/ticket'
 
@@ -19,9 +20,13 @@ const CALLS: [string, string][] = [
   ['The plain-text email keeps the last four characters of the code', 'pull request 52'],
 ]
 
+/** The undo window from now on, on the page that is open. */
+const undoWindow = (page: Page, ms: number) => page.evaluate((m) => void ((window as unknown as { __BATON_UNDO_MS__: number }).__BATON_UNDO_MS__ = m), ms)
+
 test('what agents decided without the viewer is confirmed, changed or left to stand, and never waits on them @webkit', async ({ leadPage: page, lead }) => {
   test.setTimeout(180_000)
   const phone = test.info().project.name === 'phone'
+  want(await lead.web.call('POST', '/v1/workspaces', { key: 'PA', name: 'Project A', admin: 'lead' }), 201, 'workspace')
   const impl = await agentOn(lead.web, 'PA', 'impl-1', 'box-a', 'implementer', ['read', 'write', 'decide'])
   const rev = await agentOn(lead.web, 'PA', 'rev-1', 'box-b', 'reviewer', ['read', 'write', 'decide'])
   const ticket = async (title: string) => want(await lead.web.call('POST', '/v1/workspaces/PA/tickets', { type: 'task', title, priority: 'normal', idempotency_key: key('t') }), 201, 'ticket').ticket.key as string
@@ -43,7 +48,7 @@ test('what agents decided without the viewer is confirmed, changed or left to st
   // The newest first, each with its ticket, where it can be seen and its day.
   await expect(card('impl-1').getByTestId('own-row')).toHaveCount(3)
   expect(await card('impl-1').getByTestId('own-row').evaluateAll((es) => es.map((e) => (e as HTMLElement).dataset.key))).toEqual([...mine].reverse())
-  await expect(row(mine[2]).getByTestId('own-line')).toHaveText(new RegExp(`^${on[2]} · pull request 52 · stands on \\d{1,2} [A-Z][a-z]{2}( \\d{4})?$`))
+  await expect(row(mine[2]).getByTestId('own-line')).toHaveText(new RegExp(`^${on[2]} · pull request 52 · stands on \\d{1,2} [A-Z][a-z]{2}$`))
   // In the tab's number, and in no other.
   await expect(tab).toContainText('3')
   expect((want(await lead.web.call('GET', '/v1/needs?fields=counts'), 200, 'needs') as { counts: { ratify: number } }).counts.ratify).toBe(0)
@@ -109,7 +114,7 @@ test('what agents decided without the viewer is confirmed, changed or left to st
 
   // The decision's own page: what it is, and a change in words.
   await row(mine[2]).getByRole('link').click()
-  await expect(page.getByTestId('own-lead')).toHaveText(/^impl-1 decided this without asking\. Nothing waits on you: it stands by itself on \d{1,2} [A-Z][a-z]{2}( \d{4})?\.$/)
+  await expect(page.getByTestId('own-lead')).toHaveText(/^impl-1 decided this without asking\. Nothing waits on you: it stands by itself on \d{1,2} [A-Z][a-z]{2}\.$/)
   await expect(page.getByTestId('decision-page').getByRole('button', { name: 'Confirm', exact: true })).toBeVisible()
   expect((await new AxeBuilder({ page }).include('[data-testid="decision-page"]').analyze()).violations).toEqual([])
   if (process.env.OWN_SHOTS) await page.screenshot({ path: `${process.env.OWN_SHOTS}/own-page-${test.info().project.name}.png`, fullPage: true })

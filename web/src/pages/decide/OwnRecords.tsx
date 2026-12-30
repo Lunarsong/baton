@@ -42,7 +42,6 @@ export interface OwnRecordsProps {
   rows: readonly DecisionRow[]
   /** How many there are, when more than were read. */
   total: number
-  now: number
   /** The index of its first line among the page's rows, for j and k. */
   start: number
   focus: number
@@ -52,7 +51,7 @@ export interface OwnRecordsProps {
   after?: boolean
 }
 
-export function OwnRecords({ rows, total, now, start, focus, onFocus, shown, after }: OwnRecordsProps) {
+export function OwnRecords({ rows, total, start, focus, onFocus, shown, after }: OwnRecordsProps) {
   // A line whose change is being written stays, though the decision was settled meanwhile: its words are the person's.
   const [writing, setWriting] = useState<Record<string, DecisionRow>>({})
   const write = useCallback((r: DecisionRow, on: boolean) => {
@@ -80,7 +79,7 @@ export function OwnRecords({ rows, total, now, start, focus, onFocus, shown, aft
   return (
     <div ref={root} className={cx(s.cards, after && s.after)} data-testid="own-records" onFocus={() => (within.current = true)} onBlur={(e) => e.relatedTarget && !root.current?.contains(e.relatedTarget) && (within.current = false)}>
       {groups.map((g) => (
-        <Card key={g.agent} g={g} now={now} open={isOpen(g)} onOpen={(on) => setOpen((o) => ({ ...o, [g.agent]: on }))} writing={writing} onWrite={write} index={(k) => start + lines.indexOf(k)} focus={focus} onFocus={onFocus} />
+        <Card key={g.agent} g={g} open={isOpen(g)} onOpen={(on) => setOpen((o) => ({ ...o, [g.agent]: on }))} writing={writing} onWrite={write} index={(k) => start + lines.indexOf(k)} focus={focus} onFocus={onFocus} />
       ))}
       {total > rows.length && (
         <p className={s.note} data-testid="own-more">
@@ -91,7 +90,7 @@ export function OwnRecords({ rows, total, now, start, focus, onFocus, shown, aft
   )
 }
 
-function Card({ g, now, open, onOpen, writing, onWrite, index, focus, onFocus }: { g: OwnGroup; now: number; open: boolean; onOpen: (on: boolean) => void; writing: Readonly<Record<string, DecisionRow>>; onWrite: (r: DecisionRow, on: boolean) => void; index: (key: string) => number; focus: number; onFocus: (i: number) => void }) {
+function Card({ g, open, onOpen, writing, onWrite, index, focus, onFocus }: { g: OwnGroup; open: boolean; onOpen: (on: boolean) => void; writing: Readonly<Record<string, DecisionRow>>; onWrite: (r: DecisionRow, on: boolean) => void; index: (key: string) => number; focus: number; onFocus: (i: number) => void }) {
   const toast = useToast()
   const [failed, setFailed] = useState<Record<string, string>>({})
   const [error, setError] = useState('')
@@ -174,7 +173,7 @@ function Card({ g, now, open, onOpen, writing, onWrite, index, focus, onFocus }:
       {lines.length > 0 && (
         <ul className={s.list} aria-labelledby={id}>
           {lines.map((r) => (
-            <Line key={r.key} r={r} now={now} locked={busy} failed={failed[r.key]} onWrite={onWrite} index={index(r.key)} focused={index(r.key) === focus} onFocus={onFocus} />
+            <Line key={r.key} r={r} locked={busy} failed={failed[r.key]} onWrite={onWrite} index={index(r.key)} focused={index(r.key) === focus} onFocus={onFocus} />
           ))}
         </ul>
       )}
@@ -234,7 +233,7 @@ function Held({ what, waiting, msLeft, undo, undoRef, of }: { what: string; wait
   )
 }
 
-function Line({ r, now, locked, failed, onWrite, index, focused, onFocus }: { r: DecisionRow; now: number; locked: boolean; failed?: string; onWrite: (r: DecisionRow, on: boolean) => void; index: number; focused: boolean; onFocus: (i: number) => void }) {
+function Line({ r, locked, failed, onWrite, index, focused, onFocus }: { r: DecisionRow; locked: boolean; failed?: string; onWrite: (r: DecisionRow, on: boolean) => void; index: number; focused: boolean; onFocus: (i: number) => void }) {
   const toast = useToast()
   const id = answerId(r.key)
   // Words of a change that was undone or refused away from here come back.
@@ -295,7 +294,7 @@ function Line({ r, now, locked, failed, onWrite, index, focused, onFocus }: { r:
             {q}
           </Link>
           <p className={s.sub} data-testid="own-line">
-            {ownLine(r, now)}
+            {ownLine(r)}
           </p>
         </div>
         <div className={s.acts}>

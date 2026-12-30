@@ -45,6 +45,22 @@ var (
 // two record operations write a source, and decision.record is a person's.
 func (d *row) own() bool { return d.Source != "" && d.RaisedByKind == core.KindAgent }
 
+// ownSourceCut is what a row or a card keeps of where an agent's record
+// can be seen, in bytes.
+const ownSourceCut = 100
+
+// ownRecordOf is what is said of an agent's record under cfg: where it can
+// be seen, and when it stands by itself, if agents may still answer its
+// kind.
+func (d *row) ownRecordOf(cfg *workflow.Config) *api.DecisionOwnRecord {
+	o := &api.DecisionOwnRecord{}
+	o.Source, _ = core.CutText(d.Source, ownSourceCut)
+	if openToAgents(cfg, d.Kind) {
+		o.StandsAt = d.RatificationDue
+	}
+	return o
+}
+
 // ownRecord is what an agent's record adds to a recorded decision: why,
 // and the confirmation it waits for.
 type ownRecord struct {

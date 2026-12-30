@@ -79,6 +79,9 @@ func viewOf(ctx context.Context, c *core.ReadCmd, q store.Queryer, sp *space, d 
 		return v, err
 	}
 	v.RatifiedBy = d.ratifier(mems) // who confirms it now
+	if d.own() && d.Ratification == api.RatificationPending {
+		v.OwnRecord = d.ownRecordOf(&sp.Config)
+	}
 	auth := effective(&sp.Config, d.Kind, d.to(), mems)
 	// Only humans may answer it where its authority says so, or where no
 	// agent could answer it as addressed (A6).
@@ -792,8 +795,8 @@ func listDecisions(ctx context.Context, c *core.ReadCmd, in *api.DecisionListIn)
 			}
 			about.name(&r, h.d)
 			r.WaitingFor, r.SharedBy = h.wait, h.sharedBy
-			if r.OwnRecord != nil && !openToAgents(&h.sp.Config, h.d.Kind) {
-				r.OwnRecord.StandsAt = 0 // it stands no longer by itself
+			if h.d.own() {
+				r.OwnRecord = h.d.ownRecordOf(&h.sp.Config)
 			}
 			r.Asked = asked(h.d, me)
 			if who == nil && len(h.d.to()) > 1 {

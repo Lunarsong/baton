@@ -910,6 +910,9 @@ type DecisionView struct {
 	TakenBy           string   `json:"taken_by,omitempty" doc:"Advisory: who is answering it"`
 	TakenUntil        int64    `json:"taken_until,omitempty"`
 	Source            string   `json:"source,omitempty" doc:"A recorded decision's source"`
+	// OwnRecord is there while an agent's record of its own decision is
+	// neither confirmed, changed nor stood (BAT-185).
+	OwnRecord *DecisionOwnRecord `json:"own_record,omitempty" doc:"Of a decision an agent made without asking and recorded, until it is confirmed, changed or stands: where it can be seen, and when it stands"`
 	// Raised is when it was raised, at which event, and by whom (I4).
 	Raised    Changed `json:"raised"`
 	Changed   Changed `json:"changed" doc:"The last change: when, its event and its actor"`

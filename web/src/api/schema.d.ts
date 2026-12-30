@@ -6827,6 +6827,8 @@ export interface components {
             options: components["schemas"]["DecisionOptionView"][] | null;
             /** @description Its deadline has passed */
             overdue?: boolean;
+            /** @description Of a decision an agent made without asking and recorded, until it is confirmed, changed or stands: where it can be seen, and when it stands */
+            own_record?: components["schemas"]["DecisionOwnRecord"];
             question: string;
             raised: components["schemas"]["Changed"];
             /** @enum {string} */

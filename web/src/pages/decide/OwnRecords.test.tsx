@@ -43,7 +43,7 @@ const draw = (rows: DecisionRow[], total = rows.length) =>
   act(() =>
     root.render(
       <MemoryRouter>
-        <OwnRecords rows={rows} total={total} now={NOW} start={2} focus={-1} onFocus={() => {}} shown={shown} />
+        <OwnRecords rows={rows} total={total} start={2} focus={-1} onFocus={() => {}} shown={shown} />
       </MemoryRouter>,
     ),
   )

@@ -174,20 +174,12 @@ func asked(d *row, p *party) bool {
 	return askedOfAnother(d, p.actor, p.handle)
 }
 
-// ownSourceCut is what a list's row keeps of where an agent's record can
-// be seen, in bytes.
-const ownSourceCut = 100
-
 // rowOf is a decision's list row, before it is fitted; with search, the
 // answer in force, why, the chain and the tickets.
 func rowOf(ctx context.Context, q store.Queryer, d *row, now int64, search bool) (api.DecisionRow, error) {
 	r := api.DecisionRow{Key: d.Key(), Workspace: d.WSKey, Kind: d.Kind, State: d.State, Urgency: d.Urgency, Version: d.Version,
 		Question: d.Question, Deadline: d.Deadline, OnDeadline: d.OnDeadline, Addressee: d.Addressee, RaisedAt: d.CreatedAt,
 		Ratification: d.Ratification, Looks: len(d.Looks), Pictures: pictureCount(d)}
-	if d.own() {
-		r.OwnRecord = &api.DecisionOwnRecord{StandsAt: d.RatificationDue}
-		r.OwnRecord.Source, _ = core.CutText(d.Source, ownSourceCut)
-	}
 	if to := d.to(); len(to) > 1 {
 		r.Addressees = to // everyone it asks (R406)
 	}

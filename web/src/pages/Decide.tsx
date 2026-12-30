@@ -728,7 +728,7 @@ export function DecidePage() {
           )}
           {/* What agents decided without the viewer (BAT-185), under what waits on them. */}
           {!batchRows && !!own.error && tab === 'ratify' && !q && <ProblemNotice error={own.error} title="What agents decided without you could not be read." />}
-          {!batchRows && ownRows.length > 0 && <OwnRecords rows={ownRows} total={own.data?.total ?? 0} now={now} start={shown.length} focus={focus} onFocus={setFocus} shown={ownShown} after={shown.length > 0 || !!openKey} />}
+          {!batchRows && ownRows.length > 0 && <OwnRecords rows={ownRows} total={own.data?.total ?? 0} start={shown.length} focus={focus} onFocus={setFocus} shown={ownShown} after={shown.length > 0 || !!openKey} />}
           {list.data?.next_cursor && !batch && (
             <p className={s.more}>
               Showing {shown.length} of {list.data.total}. Narrow the filters to see the rest.

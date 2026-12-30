@@ -9075,6 +9075,10 @@
             "description": "Its deadline has passed",
             "type": "boolean"
           },
+          "own_record": {
+            "$ref": "#/components/schemas/DecisionOwnRecord",
+            "description": "Of a decision an agent made without asking and recorded, until it is confirmed, changed or stands: where it can be seen, and when it stands"
+          },
           "question": {
             "type": "string"
           },

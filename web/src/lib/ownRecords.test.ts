@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { DecisionRow } from '../api/types'
-import { changeNote, notConfirmed, ownGroups, ownLine, ownWords } from './ownRecords'
+import { changeNote, notConfirmed, ownGroups, ownLead, ownLine, ownWords } from './ownRecords'
 
 const DAY = 86_400_000
 const NOW = Date.UTC(2026, 11, 28, 12)
@@ -20,7 +20,7 @@ describe('what agents decided without the viewer (BAT-185)', () => {
     expect(ownWords([rec(1), rec(2)])).toEqual({ waits: '', stands: 'Nothing waits on you. Each stands by itself after 7 days.' })
     expect(ownWords([rec(1)]).stands).toBe('Nothing waits on you. It stands by itself after 7 days.')
     expect(ownWords([rec(1), rec(2, {}, 3)]).stands).toBe('Nothing waits on you. Each stands by itself on the day it says.')
-    expect(ownLine(rec(1), NOW)).toBe('PA-1 · pull request 51 · stands on 3 Jan 2027')
+    expect(ownLine(rec(1))).toBe('PA-1 · pull request 51 · stands on 3 Jan')
   })
 
   it('says what waits for the viewer, its kind closed to agents since, and lists it first (ui_own_waits)', () => {
@@ -29,7 +29,14 @@ describe('what agents decided without the viewer (BAT-185)', () => {
     expect(ownWords([rec(1), shut])).toEqual({ waits: '1 waits for you: agents may no longer decide this kind.', stands: 'The other stands by itself after 7 days.' })
     expect(ownWords([shut, rec(3, {}, null)]).waits).toBe('All wait for you: agents may no longer decide this kind.')
     expect(ownGroups([rec(1), shut])[0].rows.map((r) => r.key)).toEqual(['PA-D2', 'PA-D1'])
-    expect(ownLine(shut, NOW)).toBe('PA-2 · pull request 52 · waits for you')
+    expect(ownLine(shut)).toBe('PA-2 · pull request 52 · waits for you')
+  })
+
+  it('leads its own page with who decided it, and whom it waits for, if anyone', () => {
+    const d = (own_record: object) => ({ raised: { by: { kind: 'agent', handle: 'impl-1' } }, ratified_by: 'role:owner', own_record }) as never
+    expect(ownLead(d({ stands_at: NOW + 2 * DAY }), true)).toBe('impl-1 decided this without asking. Nothing waits on you: it stands by itself on 30 Dec.')
+    expect(ownLead(d({}), true)).toBe('impl-1 decided this without asking. Agents may no longer decide this kind, so it waits for you.')
+    expect(ownLead(d({}), false)).toContain('so it waits for role owner.')
   })
 
   it('says what a change does and does not do, and who is told', () => {

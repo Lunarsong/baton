@@ -289,7 +289,7 @@ function DecisionPageFor({ decisionKey: key }: { decisionKey: string }) {
       {showCard && d.state === 'open' && (overriding || purpose !== 'ratify') && <ChoiceLine d={d} weighIn={!!weighIn} />}
       {own && !cardSent && (
         <p className={s.newsLine} data-testid="own-lead">
-          {ownLead(d, !!actions.ratify, now)}
+          {ownLead(d, !!actions.ratify)}
         </p>
       )}
       {viewer.access === 'viewer' && <p className={s.muted} data-testid="viewer-line">You can view {ws}. Viewers can’t move, edit or answer.</p>}

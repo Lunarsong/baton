@@ -84,7 +84,7 @@ func TestRecordOwn(t *testing.T) {
 			t.Errorf("confirmed by %q, stands at %d; want lead, %d", out.RatifiedBy, out.StandsAt, stands)
 		}
 		v := w.get(w.lead, key)
-		if v.State != api.DecisionAnswered || v.Ratification != api.RatificationPending || v.Source != "pull request 47" || len(v.Answers) != 1 {
+		if v.State != api.DecisionAnswered || v.Ratification != api.RatificationPending || v.Source != "pull request 47" || len(v.Answers) != 1 || v.OwnRecord == nil || v.OwnRecord.StandsAt != stands {
 			t.Fatalf("the record: %+v", v)
 		}
 		if a := v.Answers[0]; a.HumanBacked || a.By.Handle != "impl-1" || a.Text != "Receipts older than two years open as PDF only" || a.Reasoning != "The old template is gone; the PDFs were kept." {
@@ -235,13 +235,16 @@ func TestRecordOwnKindShut(t *testing.T) {
 		if r := w.list(w.lead, url.Values{"waiting_on": {"me"}, "own_records": {"true"}}).Decisions[0].OwnRecord; r == nil || r.StandsAt != 0 {
 			t.Errorf("its kind closed, its row still says when it stands: %+v", r)
 		}
+		if v := w.get(w.lead, key); v.OwnRecord == nil || v.OwnRecord.StandsAt != 0 {
+			t.Errorf("its kind closed, the decision still says when it stands: %+v", v.OwnRecord)
+		}
 		w.setKinds(func(k *workflow.DecisionKind) {
 			if k.Name == "technical" {
 				k.AnswerableBy = []string{workflow.AnswerableAny}
 			}
 		})
 		w.tick()
-		if v := w.get(w.lead, key); v.Ratification != api.RatificationStood {
+		if v := w.get(w.lead, key); v.Ratification != api.RatificationStood || v.OwnRecord != nil {
 			t.Errorf("its kind open again: %q", v.Ratification)
 		}
 		w.Check(t)
