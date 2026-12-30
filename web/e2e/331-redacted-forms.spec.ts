@@ -20,7 +20,7 @@ async function redact(web: WebClient, ...targets: Target[]): Promise<void> {
 const TOLD = /may still hold them/
 const summary = async (web: WebClient, t: string) => want(await web.call('GET', `/v1/tickets/${t}/summary`), 200, 'summary.get').summary as Record<string, string>
 
-test('a move’s form: what was typed stays through a redaction, an empty field stays empty, the old words leave its notice, and the move is made', async ({ leadPage: page, lead }) => {
+test('a move’s form: what was typed stays through a redaction, an empty field stays empty, its notice lets go of the redacted words, and the move is made', async ({ leadPage: page, lead }) => {
   test.setTimeout(60_000)
   const c = await config(lead.web)
   const states = c.config.workflow.states.map((st: { name: string }) => (st.name === 'ready' ? { ...st, required_fields: ['summary.status', 'summary.next_step'] } : st))

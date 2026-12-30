@@ -1080,13 +1080,13 @@ function EditForm({ t: latest, cfg, ws, onDone, onReload, onCancel }: { t: Ticke
     const was = initialFields.current
     const read = Object.fromEntries(names.map((n) => [n, toInput(cfg, n, (latest.fields as Record<string, unknown>)?.[n])]))
     for (const n of names) if (JSON.stringify(read[n]) === JSON.stringify(was[n])) read[n] = was[n]
-    const f = redactedUnder<Record<string, Value>>(was, read, fields)
-    const h = redactedUnder({ title: t.title }, { title: latest.title }, { title })
+    const under = redactedUnder<Record<string, Value>>(was, read, fields)
+    const over = redactedUnder({ title: t.title }, { title: latest.title }, { title })
     initialFields.current = read
     setT(latest)
-    setFields(f.draft)
-    setTitle(h.draft.title)
-    if (f.told || h.told) setRedacted(true)
+    setFields(under.draft)
+    setTitle(over.draft.title)
+    if (under.told || over.told) setRedacted(true)
     // eslint-disable-next-line react-hooks/exhaustive-deps -- only a read that arrives does this, never what is typed
   }, [latest])
 
