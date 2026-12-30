@@ -140,6 +140,11 @@ test('where the workflow has no duplicate state, Open Config carries the prepare
   const dialog = await mergeFromPage(page)
   await expect(dialog).toContainText(`PA's workflow has no duplicate state, so ${t} cannot be merged.`)
   await expect(dialog).toContainText('422 duplicate_state_missing')
+  // Its link leaves the dialog: the reason typed there is asked for first; the ticket picked alone is not (BAT-314).
+  await dialog.getByTestId('merge-open-config').click()
+  const ask = page.getByTestId('leave-discard')
+  await ask.getByRole('button', { name: 'Keep editing' }).click()
+  await dialog.getByTestId('merge-reason').fill('')
   await dialog.getByTestId('merge-open-config').click()
   await expect(page).toHaveURL(/\/w\/PA\/admin\/config/)
 

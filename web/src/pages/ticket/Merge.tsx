@@ -187,8 +187,7 @@ export function MergeDialog({ ticket, version, ws, rows = [], of: preset, admin,
     <Dialog
       title={`Mark ${ticket} as a duplicate`}
       onClose={onClose}
-      // The reason alone: a ticket picked is no text, and a refusal's Open Config is a link that leaves.
-      dirty={reason.trim() !== '' && !submit.busy}
+      dirty={!!(other || reason) && !submit.busy}
       testid="merge"
       footer={
         <>
