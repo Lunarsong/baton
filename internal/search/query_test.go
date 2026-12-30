@@ -299,7 +299,8 @@ func TestQueryNotLogged(t *testing.T) {
 // wait behind it. Guards search_turns, search_turn_each and search_leave.
 func TestQueryTurns(t *testing.T) {
 	testenv.ForEach(t, func(t *testing.T, engine store.Engine) {
-		x := newWorld(t, engine)
+		var log syncBuffer
+		x := newWorld(t, engine, apitest.WithLog(&log))
 		one, two, three := x.w.Agent("impl-7", "host-7", "implementer"), x.w.Agent("impl-8", "host-8", "implementer"), x.w.Agent("impl-9", "host-9", "implementer")
 		long := "SELECT pg_sleep(60)"
 		if engine == store.SQLite {
@@ -371,9 +372,16 @@ func TestQueryTurns(t *testing.T) {
 		within("the next caller's search passes the one that waits for its own caller's", running)
 		defer begin(three)()
 		waits("a third caller's search, beside two others,")
+		time.Sleep(400 * time.Millisecond) // with the 600 ms above, well past the 500 ms that make a request slow
 		left()
 		if err := <-answered; err == nil {
 			t.Error("a search whose caller left as it waited was answered")
+		}
+		// The server learns of it a moment later: its slow-request line says so.
+		for until := time.Now().Add(10 * time.Second); !leftAt.MatchString(log.String()); time.Sleep(10 * time.Millisecond) {
+			if time.Now().After(until) {
+				t.Fatalf("10 s after its caller left a waiting search, the server has not ended it:\n%s", log.String())
+			}
 		}
 		close(end) // the later ones' own reading ends at once
 		older()
@@ -449,6 +457,9 @@ func TestQueryTurnWait(t *testing.T) {
 		}
 	})
 }
+
+// leftAt is the slow-request line of a search whose caller left it.
+var leftAt = regexp.MustCompile(`op=search\.query status=499 `)
 
 // syncBuffer is a log that a test reads while the server writes it.
 type syncBuffer struct {

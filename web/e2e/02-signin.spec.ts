@@ -5,6 +5,7 @@
 import { chooseWorkspace, expect, expectWorkspace, test } from './support/fixtures'
 
 test('sign in, the workspace list and switcher, sign out, a wrong password and the throttle @webkit', async ({ page, lead, isMobile }) => {
+  test.setTimeout(120_000) // a dozen passwords are checked, slowly on a loaded computer, and the throttle's wait is sat out
   await page.goto('/')
   await expect(page).toHaveURL(/\/login$/)
 
@@ -60,7 +61,7 @@ test('sign in, the workspace list and switcher, sign out, a wrong password and t
   await expect(async () => {
     await page.getByRole('button', { name: 'Sign in' }).click()
     await expect(page.getByTestId('login-error')).toHaveText(/^Too many failed sign-ins\. Try again in \d+ s\.$/, { timeout: 500 })
-  }).toPass({ timeout: 15_000 })
+  }).toPass({ timeout: 30_000 })
 
   // Once the wait is over, the right password signs in and returns to the board.
   await page.getByLabel('Password').fill(lead.password)
