@@ -241,7 +241,8 @@ export function Stream(p: StreamProps) {
         // The newest page read again leaves the older entries the reader has
         // loaded, while it joins on to them and no filter chooses them.
         const joined = after || afresh || readWith.current !== f || filtersOn(f) ? undefined : renewed(xs, got)
-        if (!after) place.current = rememberPlace(list.current?.children ?? [])
+        // The first read has nothing being read yet: the list holds the composer alone.
+        if (!after && xs.length > 0) place.current = rememberPlace(list.current?.children ?? [])
         rowsRef.current = after ? [...xs, ...got.filter((x) => !xs.some((y) => y.id === x.id))] : (joined ?? got)
         if (!joined) older.current = r.next_cursor || undefined
         readWith.current = f

@@ -30,6 +30,8 @@ function measure(page: Page, root: string) {
         const r = document.createRange()
         r.setStart(n, m.index!)
         r.setEnd(n, m.index! + m[0].length)
+        // A form not drawn at this width: a reply's line says "3d" on a phone.
+        if (r.getClientRects().length === 0) continue
         let box = n.parentElement!
         while (['inline', 'contents'].includes(getComputedStyle(box).display) && box.parentElement) box = box.parentElement
         // Through the CSSOM: the page's CSP refuses a style attribute.
