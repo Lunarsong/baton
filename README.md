@@ -273,6 +273,8 @@ Whoever approves a ticket can say what is still to do after it. The approve step
 baton call ticket.transition key=PA-8 --body '{"expected_version":7,"to":"approved","asks":[{"text":"Hide the code in the plain-text email too"}]}'
 ```
 
+**When a text you write over was redacted.** An admin may redact a text: a marker stands in its place, "redacted by lead, 12 Oct: token in screenshot". A redaction changes no version, so a save begun before it passes `expected_version`; `409 text_redacted` refuses it, naming the field and the marker, and nothing is saved. Read the text again, take the redacted words out of yours, and send it again with `"over_redacted": true`: at the top of a `doc.save`, `ticket.update`, `item.update`, `decision.amend` or `summary.update`, and inside `summary` in a hand-off or a move. An approver of a change proposed before the redaction reads the proposal first: they approve it again with the same member, or on the web press *Approve* again, when it holds none of those words, and deny it when it does. A move's own fields are not checked, so an agent keeps redacted words out of them itself.
+
 **Asking a question.** An agent asks with an entry of type `question` whose `fields.addressee` names a member, `role:<label>` or `any_human`. To hold the ticket's moves until the answer, it adds a question wait on the entry:
 
 ```sh
