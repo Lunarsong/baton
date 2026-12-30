@@ -38,3 +38,14 @@ fail postgres seq_margin ./internal/store TestSeqBefore
 # BAT-293: a start reads the database file into memory once, so that its
 # first pages do not wait for the disk.
 fail sqlite file_warm ./internal/store TestWarmReadsTheFile
+
+# BAT-32: after a redaction the database file is written anew and its log
+# emptied, so that the old text is in neither. A write that waits for it is
+# served after it. SQLite alone: PostgreSQL's files are its server's.
+fail sqlite clear_file ./internal/store TestClearLeavesNoDeletedText
+fail sqlite clear_log ./internal/store TestClearLeavesNoDeletedText
+fail sqlite clear_log ./internal/store TestClearWaitsForAReader
+fail sqlite clear_room ./internal/store TestClearNeedsRoom
+fail sqlite clear_hold ./internal/store TestClearStoppedAfterItsHold
+fail sqlite clear_by_hand ./internal/store TestClearStoppedAfterItsHold
+fail sqlite clear_wait ./internal/store TestWritersWaitForAClear

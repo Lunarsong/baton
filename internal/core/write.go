@@ -281,25 +281,37 @@ func (e *Engine) countBusy(op string, timedOut bool, waited time.Duration, detai
 // gate in front of the one writer connection), begins the transaction (SQLite:
 // BEGIN IMMEDIATE; PostgreSQL: READ COMMITTED), then runs the lock statement
 // on the instance row if asked and on each workspace in ascending id order.
-// One lock budget bounds the whole wait; past it the command gets 503 busy.
+// One lock budget bounds the whole wait, less the time a clear of the
+// database file took of it; past it the command gets 503 busy.
 // now is read after the locks.
 func (e *Engine) begin(ctx context.Context, op string, instance bool, workspaces ...int64) (*wtx, error) {
 	e.hook(e.hooks().BeforeLock, op)
 	t0 := time.Now()
-	acq := ctx
 	var budgetDL time.Time
 	if !store.BusyTimeout.Off() {
-		var cancel context.CancelFunc
 		budgetDL = t0.Add(e.cfg.LockTimeout)
-		acq, cancel = context.WithDeadline(ctx, budgetDL)
-		defer cancel()
 	}
 	// byWrite: the write time-out comes before the lock budget, so it is
 	// what bounds the lock wait.
 	writeDL, hasWriteDL := ctx.Deadline()
 	byWrite := hasWriteDL && (budgetDL.IsZero() || writeDL.Before(budgetDL))
 	busy := func() error { return lockBusy(op, "the write lock", t0, byWrite) }
-	release, err := e.st.AcquireWriter(acq)
+	acq := ctx
+	var release func()
+	var err error
+	if budgetDL.IsZero() {
+		release, err = e.st.AcquireWriter(ctx)
+	} else {
+		// The time in which the database file is cleared after a redaction
+		// (store.Clear) is outside the budget: a write that would have been
+		// served a moment later is served then, and not refused.
+		var cleared time.Duration
+		release, cleared, err = e.st.AcquireWriterWithin(ctx, e.cfg.LockTimeout)
+		var cancel context.CancelFunc
+		budgetDL = budgetDL.Add(cleared)
+		acq, cancel = context.WithDeadline(ctx, budgetDL)
+		defer cancel()
+	}
 	if err != nil {
 		if ctx.Err() == nil {
 			return nil, busy()

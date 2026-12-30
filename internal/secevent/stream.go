@@ -216,18 +216,20 @@ func (s *Stream) Flush(ctx context.Context) error {
 }
 
 // bookkeep runs fn in one short write transaction outside the write path:
-// it waits its turn for SQLite's writer like any write, under a 5 s limit.
+// it waits its turn for SQLite's writer like any write, at most 5 s, and
+// has 5 s from then.
 func bookkeep(ctx context.Context, st *store.Store, fn func(ctx context.Context, tx *store.Tx) error) error {
 	if st == nil {
 		return errors.New("secevent: no store")
 	}
-	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
-	defer cancel()
-	release, err := st.AcquireWriter(ctx)
+	ctx = context.WithoutCancel(ctx)
+	release, _, err := st.AcquireWriterWithin(ctx, 5*time.Second)
 	if err != nil {
 		return err
 	}
 	defer release()
+	ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
+	defer cancel()
 	tx, err := st.W.BeginTx(ctx, nil)
 	if err != nil {
 		return err
