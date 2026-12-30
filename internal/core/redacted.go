@@ -33,26 +33,26 @@ type Rewrite struct {
 	Old, New any
 }
 
-// overMarker is the marker the save writes over, or "": one of the old
-// value's that the new value no longer has, while it has words the old one
-// did not. A save that keeps the marker, or clears the text, puts no
-// redacted words back.
-func (r Rewrite) overMarker() string {
+// overMarkers are the markers the save writes over: those of the old value
+// that the new value no longer has, while it has words the old one did not.
+// A save that keeps the marker, or clears the text, puts no redacted words
+// back.
+func (r Rewrite) overMarkers() []string {
 	old := texts(r.Old, nil)
 	if !slices.ContainsFunc(old, IsRedactionMarker) {
-		return ""
+		return nil
 	}
 	left := texts(r.New, nil)
-	var lost string
+	var lost []string
 	for _, s := range old {
 		if i := slices.Index(left, s); i >= 0 {
 			left = slices.Delete(left, i, i+1)
-		} else if lost == "" && IsRedactionMarker(s) {
-			lost = s
+		} else if IsRedactionMarker(s) {
+			lost = append(lost, s)
 		}
 	}
 	if !slices.ContainsFunc(left, func(s string) bool { return strings.TrimSpace(s) != "" }) {
-		return ""
+		return nil
 	}
 	return lost
 }
@@ -89,10 +89,10 @@ type Rewrites struct {
 	In string
 	// Over is over_redacted as sent: its writer has seen the redaction.
 	Over bool
-	// Record says whether What was redacted: RedactedEvent, or a record of
-	// its own. It is read only when a text the save replaces reads as a
-	// marker.
-	Record func() (bool, error)
+	// Record says whether a redaction of What wrote this marker:
+	// RedactedEvent, or a record of its own. It is read only when a text the
+	// save replaces reads as a marker, once for each marker.
+	Record func(marker string) (bool, error)
 	Texts  []Rewrite
 }
 
@@ -107,35 +107,45 @@ func (c *Cmd) CheckRedacted(r Rewrites) error {
 	}
 	var fields []string
 	var marker string
+	known := map[string]bool{}
 	for _, t := range r.Texts {
-		if m := t.overMarker(); m != "" {
-			fields = append(fields, t.Field)
-			if marker == "" {
-				marker = m
+		for _, m := range t.overMarkers() {
+			ok, read := known[m]
+			if !read {
+				var err error
+				if ok, err = r.Record(m); err != nil {
+					return err
+				}
+				known[m] = ok
+			}
+			if ok {
+				fields = append(fields, t.Field)
+				if marker == "" {
+					marker = m
+				}
+				break
 			}
 		}
 	}
 	if len(fields) == 0 {
 		return nil
 	}
-	if ok, err := r.Record(); err != nil || !ok {
-		return err
-	}
 	return c.textRedacted(r, fields, marker)
 }
 
-// RedactedEvent is CheckRedacted's record of an object: whether any of the
-// events of the ids that carry its texts is redacted (a summary's are its
-// own and its ticket's).
-func (c *Cmd) RedactedEvent(objectIDs ...string) func() (bool, error) {
-	return func() (bool, error) {
-		args := []any{c.WS}
+// RedactedEvent is CheckRedacted's record of an object: whether the marker
+// is one a redaction of the workspace wrote, not a line typed like one, and
+// any of the events of the ids that carry the object's texts is redacted (a
+// summary's are its own and its ticket's), not a marker copied to it.
+func (c *Cmd) RedactedEvent(objectIDs ...string) func(string) (bool, error) {
+	return func(marker string) (bool, error) {
+		args := []any{c.WS, marker}
 		for _, id := range objectIDs {
 			args = append(args, id)
 		}
 		var n int
-		err := c.Q.QueryRowContext(c.Ctx, `SELECT COUNT(*) FROM (SELECT 1 FROM event WHERE workspace_id = ? AND object_id IN (?`+
-			strings.Repeat(", ?", len(objectIDs)-1)+`) AND redacted = 1 LIMIT 1) r`, args...).Scan(&n)
+		err := c.Q.QueryRowContext(c.Ctx, `SELECT COUNT(*) FROM (SELECT 1 FROM redaction r WHERE r.workspace_id = ? AND r.marker = ? AND EXISTS (
+			SELECT 1 FROM event e WHERE e.workspace_id = r.workspace_id AND e.object_id IN (?`+strings.Repeat(", ?", len(objectIDs)-1)+`) AND e.redacted = 1) LIMIT 1) m`, args...).Scan(&n)
 		return n > 0, err
 	}
 }

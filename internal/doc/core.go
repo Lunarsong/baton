@@ -189,7 +189,7 @@ func saveDoc() core.Write[api.DocSaveIn, target, api.DocAck] {
 // version's own hash is the record: a document's events carry no text.
 func checkRedacted(c *core.Cmd, in *api.DocSaveIn, v *versionRow, text string) error {
 	return c.CheckRedacted(core.Rewrites{What: fmt.Sprintf("%s version %d", in.Doc, v.Number), Over: in.Body.OverRedacted,
-		Record: func() (bool, error) { return v.Redacted, nil }, Texts: []core.Rewrite{{Field: "text", Old: v.Text, New: text}}})
+		Record: func(string) (bool, error) { return v.Redacted, nil }, Texts: []core.Rewrite{{Field: "text", Old: v.Text, New: text}}})
 }
 
 func restoreDoc() core.Write[api.DocRestoreIn, target, api.DocAck] {
