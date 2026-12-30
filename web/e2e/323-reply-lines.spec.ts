@@ -129,6 +129,16 @@ test('five replies: the newest three, the earlier ones in place, and what became
   expect(await shown()).toEqual(r.slice(2))
   await expect(more).toBeFocused()
   expect(await at(), 'and stays when they hide').toBe(was)
+  // Replies that a filter leaves out are read when they are asked for.
+  await page.getByTestId('filters-chips').getByText('Findings').click()
+  await expect(item(page, r[4]!)).toHaveCount(0)
+  expect(await shown()).toEqual(r.slice(2))
+  await more.click()
+  await expect(more).toHaveText('Hide 2 earlier replies')
+  expect(await shown()).toEqual(r)
+  await expect(line(page, r[0]!).locator('b')).toHaveText(LONG)
+  await page.getByTestId('filters-chips').getByText('All').click()
+  await expect(item(page, r[4]!)).toHaveCount(1)
 
   // Live, a withdrawn and a corrected reply say so, the first without a word of its own.
   await setState(long.session, t, r[3]!, 'withdrawn')
@@ -149,7 +159,6 @@ test('five replies: the newest three, the earlier ones in place, and what became
   await expect(line(page, r[3]!)).toContainText('Withdrawn')
   await expect(line(page, r[4]!)).toContainText('Redacted')
   await expect(line(page, r[4]!)).not.toContainText('Reply 5')
-  await expect(line(page, r[2]!).locator('[data-cut-words]'), 'beside “Corrected”, no part of a word').toHaveText(/^(Reply 3.*|Reply)?…$/)
   await line(page, r[2]!).click()
   await expect(item(page, r[2]!)).toBeFocused()
   await expect(item(page, r[2]!).getByTestId('expand')).toHaveAttribute('aria-expanded', 'true')
@@ -205,6 +214,21 @@ test('a line’s words end at a word at every width, and once the font lands @we
     }
     expect(cs.some((c) => c.says === 'Good catch.'), 'words that fit are whole').toBe(true)
     if (width <= 430) expect(cs.filter((c) => c.says.includes('…')).length).toBeGreaterThanOrEqual(5)
+  }
+})
+
+test('beside “Corrected” a line holds no part of a word @webkit', async ({ leadPage: page, lead }) => {
+  const long = await agentOn(lead.web, 'PA', LONG, 'box-a', 'implementer')
+  const t = await newTicket(lead.web, 'The October export leaves out refunds')
+  const f = await note(lead.web, t, 'The refund test fails.')
+  const r = await note(lead.web, t, 'Reproducibility is not the matter here: the sheet adds up every row of an order.', f)
+  await note(long.session, t, 'It is fixed.', f)
+  await append(lead.web, t, { type: 'correction', body: 'It is.', fields: { target: r } })
+  await openTicket(page, t)
+  for (const width of [430, 390, 320]) {
+    await page.setViewportSize({ width, height: 800 })
+    await page.waitForTimeout(150)
+    expect(await line(page, r).locator('[data-cut-words]').textContent(), `${width}`).toMatch(/^(Reproducibility.*)?…$/)
   }
 })
 
