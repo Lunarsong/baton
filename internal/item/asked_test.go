@@ -310,9 +310,9 @@ func TestApproveAsksRedacted(t *testing.T) {
 // lets an approved ticket close with items open, what its approver asked for
 // still stops Done, for its agent and for a person: the refusal names those
 // items alone, one that stood open before among them when it was asked for
-// again. An item open since before the approval, that nobody asked for, stops
-// nothing and is dropped with the close. Won't do is a way out, and so is
-// closing the ticket as won't fix.
+// again. An item that nobody asked for stops nothing, whoever added it or
+// worked on it since the approval, and is dropped with the close. Won't do is
+// a way out, and so is closing the ticket as won't fix.
 func TestAskedStopsDone(t *testing.T) {
 	testenv.ForEach(t, func(t *testing.T, engine store.Engine) {
 		w := newWorld(t, engine)
@@ -356,6 +356,9 @@ func TestAskedStopsDone(t *testing.T) {
 			t.Errorf("the item nobody asked for is %s after the close; want it dropped", it.State)
 		}
 		w.move(w.lead, left, "wont-fix", body{"reason": "The shop closes."})
+		mine := w.item(w.impl, quiet, body{"text": "Look at the refunds page too", "owner": "impl-1"}).Item.ID
+		w.settle(w.impl, quiet, body{"id": mine, "to": "keep"}).WantStatus(t, http.StatusOK)
+		w.item(w.rev, quiet, body{"text": "Another agent's own", "owner": "rev-1"})
 		w.move(w.impl, quiet, "done", nil)
 	})
 }

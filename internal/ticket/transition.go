@@ -137,11 +137,11 @@ func facts(ctx context.Context, q store.Queryer, ws int64, cfg *workflow.Config,
 	}
 	f.UnverifiedItems = all - f.OpenItems
 	if f.OpenItems > 0 && cfg.StaysApproved(tk.State) && tk.Type != cfg.ArcType() {
-		since, ok := items.(ItemsBlocking)
+		asked, ok := items.(ItemsBlocking)
 		if !ok {
 			return f, ef, errNoItemSource
 		}
-		if f.AskedItems, err = since.OpenSince(ctx, q, ws, tk.ID, tk.StateEnteredSeq); err != nil {
+		if f.AskedItems, err = asked.OpenAsked(ctx, q, ws, tk.ID, tk.StateEnteredSeq); err != nil {
 			return f, ef, err
 		}
 	}
@@ -263,11 +263,11 @@ func transitionWith(settled *int64, related bool) core.Write[api.TicketTransitio
 				if lister, ok := Items().(ItemsBlocking); ok {
 					unverified := t.res.Open[workflow.OpenItemsUnverified] > 0
 					// Where the edge names no items, only those asked for stop it.
-					var since int64
+					var approval int64
 					if on, _ := t.res.Edge.Guards.NoOpen.ItemsRule(); !on {
-						since = t.tk.StateEnteredSeq
+						approval = t.tk.StateEnteredSeq
 					}
-					if t.items, err = lister.Blocking(c.Ctx, c.Q, c.WS, t.tk.ID, since, unverified, maxBlockingItems); err != nil {
+					if t.items, err = lister.Blocking(c.Ctx, c.Q, c.WS, t.tk.ID, approval, unverified, maxBlockingItems); err != nil {
 						return nil, err
 					}
 				}
