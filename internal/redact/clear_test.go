@@ -321,6 +321,53 @@ func TestOldTextStates(t *testing.T) {
 	})
 }
 
+// A clear that fails is tried again, after a longer time at each failure, so
+// that one that can never succeed does not hold up saves each minute; and
+// what it leaves counts as not cleared until one succeeds.
+func TestClearThatFailsIsTriedLessOften(t *testing.T) {
+	t.Run(string(store.SQLite), func(t *testing.T) {
+		w := apitest.New(t, store.SQLite)
+		redacts(t, w, "x1", busyTicket(t, w, "Receipts")...)
+		var run func(context.Context) error
+		for _, m := range w.App.Modules {
+			if m.Name == "redact" {
+				run = m.Jobs(w.App.Deps)[0].Run
+			}
+		}
+		failures := func(d time.Duration) (n int) {
+			for range d / (10 * time.Second) {
+				w.Clock.Advance(10 * time.Second)
+				if run(context.Background()) != nil {
+					n++
+				}
+			}
+			return n
+		}
+		// SQLite writes no file anew inside a transaction, and the writer has
+		// one connection.
+		exec := func(q string) {
+			t.Helper()
+			if _, err := w.Store().W.ExecContext(context.Background(), q); err != nil {
+				t.Fatal(err)
+			}
+		}
+		exec("BEGIN")
+		if n := failures(3 * time.Hour); n < 5 || n > 12 {
+			t.Errorf("a clear that fails is tried %d times in three hours, want 5 to 12", n)
+		}
+		exec("ROLLBACK")
+		if n := one[int](t, w.Store().R, stillOwed); n != 1 {
+			t.Errorf("after the failures %d redactions are not cleared, want 1", n)
+		}
+		if n := failures(2 * time.Hour); n != 0 || one[int](t, w.Store().R, stillOwed) != 0 {
+			t.Errorf("once it can succeed: %d failures, %d not cleared", n, one[int](t, w.Store().R, stillOwed))
+		}
+		if in := onDisk(t, w.Store().DSN()); len(in) > 0 {
+			t.Errorf("once cleared, %v", in)
+		}
+	})
+}
+
 // Thirty people save, a reader reads page after page and another waits for
 // events while the database file is cleared, for longer than a save may wait
 // for the writer: each save is served once the clear is done, in the order

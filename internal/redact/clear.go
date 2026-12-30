@@ -28,12 +28,14 @@ var (
 // When a clear begins, in the engine's milliseconds: once nobody has
 // redacted for clearQuiet, or clearLatest after the first; and after one, not
 // before clearRest times as long as it took, so that saves wait a tenth of
-// the time at most. A clear that failed is tried again after clearAgain.
+// the time at most. A clear that failed is tried again after clearAgain, and
+// after twice as long at each failure that follows, up to clearFails times.
 const (
 	clearQuiet  = 2_000
 	clearLatest = 10_000
 	clearRest   = 10
 	clearAgain  = 60_000
+	clearFails  = 6
 )
 
 // clearer has the old text of redactions cleared from the SQLite database's
@@ -46,6 +48,8 @@ type clearer struct {
 	// written are the redactions whose old text is out of the file and may
 	// be in the log, which a reader kept.
 	written []string
+	// failed counts the clears that failed since one succeeded.
+	failed int
 	// said is what the log was last told stands in the way.
 	said string
 }
@@ -130,10 +134,11 @@ func (cl *clearer) clear(ctx context.Context, d deps.Deps) error {
 		cl.tell(d, store.ClearState{ByHand: true})
 		return nil
 	case err != nil:
-		cl.next = now + max(clearAgain, clearRest*took)
+		cl.next = now + max(clearAgain<<min(cl.failed, clearFails), clearRest*took)
+		cl.failed++
 		return err
 	}
-	cl.said = ""
+	cl.said, cl.failed = "", 0
 	cl.written = ids
 	if !empty && !guardClearOwed.Off() {
 		logOf(d).Info("the database file is written anew without the redacted text; its log still holds it for a reader of an earlier state", "redactions", len(ids), "ms", took)
