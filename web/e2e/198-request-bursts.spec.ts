@@ -62,7 +62,8 @@ const TICKET_LIST_FIVE_MAX = 5
  * the page's reads once each, its rows on three pages, the one entry whose
  * words went, the feed's next poll and the bar's 15 s count (measured 17),
  * and at most four at once. One on another ticket costs no entry's read
- * (measured 15). The feed's poll is not among those at once.
+ * (measured 15). The feed's poll and the bar's count, which
+ * wait for no other read, are not among those at once.
  */
 const REDACTION_MAX = 18
 const REDACTION_AT_ONCE_MAX = 4
@@ -217,7 +218,7 @@ test('a redaction has an open ticket read again only the entry it touched, a few
   const under = new Set<unknown>()
   let most = 0
   page.on('request', (r) => {
-    if (r.url().includes('/v1/') && !/[?&]wait=[1-9]/.test(r.url())) most = Math.max(most, under.add(r).size)
+    if (r.url().includes('/v1/') && !/[?&](wait=[1-9]|fields=counts)/.test(r.url())) most = Math.max(most, under.add(r).size)
   })
   page.on('requestfinished', (r) => void under.delete(r))
   page.on('requestfailed', (r) => void under.delete(r))

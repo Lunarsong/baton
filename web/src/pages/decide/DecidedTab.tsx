@@ -11,7 +11,7 @@ import { getDecision, useDecisionList, type DecisionListQuery } from '../../api/
 import type { DecisionRow, DecisionView } from '../../api/types'
 import { cutText } from '../../lib/decisions'
 import { actorLine, actorShort, ago, dateTime } from '../../lib/format'
-import { useRedactions } from '../../lib/redacted'
+import { afterRedaction, useRedactions } from '../../lib/redacted'
 import { EmptyState } from '../../ui/EmptyState'
 import { ErrorState } from '../../ui/ErrorState'
 import { Key } from '../../ui/Key'
@@ -131,7 +131,7 @@ function useCards(rows: DecisionRow[]): Record<string, DecisionView | null> {
     const one = async () => {
       while (next < todo.length) {
         const k = todo[next++].key
-        const d = await getDecision(k, true).then(
+        const d = await afterRedaction(() => getDecision(k, true)).then(
           (x) => x.decision,
           () => null,
         )

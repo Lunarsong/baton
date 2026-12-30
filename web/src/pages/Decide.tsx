@@ -99,7 +99,7 @@ import s from './decide/Decide.module.css'
 import { NextStep } from '../ui/NextStep'
 import { setTitle } from '../lib/title'
 import { decisionsHref } from '../lib/dashboard'
-import { useRedactions } from '../lib/redacted'
+import { afterRedaction, useRedactions } from '../lib/redacted'
 import { DashTabs } from './dashboard/DashTabs'
 
 type Tab = 'decide' | 'ratify' | 'approve' | 'decided'
@@ -1060,7 +1060,7 @@ function useWholeQuestions(rows: DecisionRow[]): Record<string, string> {
     const one = async () => {
       while (next < keys.length) {
         const k = keys[next++]
-        const q = await getDecision(k, true).then(
+        const q = await afterRedaction(() => getDecision(k, true)).then(
           (r) => r.decision.question,
           () => '',
         )
