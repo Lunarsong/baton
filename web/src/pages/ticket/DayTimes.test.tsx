@@ -141,7 +141,7 @@ describe('an entry’s names', () => {
   it('places an entry card’s code block by the entry’s day', async () => {
     wide()
     const note = { ...row('e_c', 4, 'impl-2', 'note', '```\nmake check\n```', wed), truncated: false } as EntryRow
-    const props: CardProps = { ticket: 'PA-7', row: note, answers: [], canWrite: false, focused: false, showAll: false, onShowAll: () => {}, onFocus: () => {}, onReply: () => {}, onMenu: () => {}, onGo: () => {}, nameOf: () => undefined, evidenceOf: () => undefined, listRefs: [] }
+    const props: CardProps = { ticket: 'PA-7', row: note, canWrite: false, focused: false, showAll: false, onShowAll: () => {}, onFocus: () => {}, onReply: () => {}, onMenu: () => {}, onGo: () => {}, nameOf: () => undefined, evidenceOf: () => undefined, listRefs: [] }
     const host = await mount(<EntryCard {...props} />)
     expect(host.querySelector('pre')?.getAttribute('aria-label')).toBe('note of Wed\u00a014:24, code block 1: make check')
   })

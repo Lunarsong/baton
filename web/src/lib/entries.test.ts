@@ -1,7 +1,8 @@
 import { AUTOMATIC } from '../ui/picker/types'
 import { describe, expect, it } from 'vitest'
 import type { EntryRow } from '../api/types'
-import { ACTIVITY_CHIPS, answeredBy, answeredQuestions, answerShown, appendBody, checkEntry, chipOf, drawnCollapsed, emptyDraft, filterQuery, groupStream, mayMake, moveCandidates, moveWhoText, NO_FILTERS, questionsAnswered, questionsToMe, runText, timeline, whyText } from './entries'
+import { ACTIVITY_CHIPS, answeredBy, answeredQuestions, appendBody, checkEntry, chipOf, drawnCollapsed, emptyDraft, filterQuery, groupStream, mayMake, moveCandidates, moveWhoText, NO_FILTERS, questionsAnswered, questionsToMe, runText, whyText } from './entries'
+import { lineOf } from './replies'
 import { clock } from './format'
 import { verifiedFix } from './summary'
 
@@ -98,7 +99,7 @@ describe('words', () => {
     expect(whyText({ why: { reason: 'reclassified', actor: 'lead', at: 1 } })).toBe('reclassified by lead: its answer is out of force')
   })
   it('reads all entries by default, 20 a page', () => {
-    expect(filterQuery(NO_FILTERS)).toEqual({ type: undefined, state: 'all', author_kind: undefined, confidence: undefined, cursor: undefined, limit: 20 })
+    expect(filterQuery(NO_FILTERS)).toEqual({ type: undefined, state: 'all', author_kind: undefined, confidence: undefined, cursor: undefined, limit: 20, replies: true })
     expect(filterQuery({ types: ['finding'], state: 'open', author_kind: 'agent', confidence: 'verified' }, 'c1')).toMatchObject({ type: ['finding'], state: 'open', author_kind: 'agent', confidence: 'verified', cursor: 'c1' })
   })
 })
@@ -117,25 +118,14 @@ describe('a reply (ui_reply_target)', () => {
   })
 })
 
-describe('timeline (ui_thread_answers; R121b)', () => {
-  it('is oldest first, each answer an item of its own at its time, which its question leads to', () => {
-    const q = row({ type: 'question', state: 'answered' })
-    const note = row()
-    const a1 = row({ type: 'answer', target: q.id, author: 'lead', author_kind: 'human', why: { reason: 'reply', by: 'x', at: 5 } })
-    const a2 = row({ type: 'answer', target: q.id })
-    q.why = { reason: 'answered', by: a2.id, at: 4 }
-    const orphan = row({ type: 'answer', target: 'e_not_loaded' })
-    // entry.list's order: newest first.
-    const t = timeline([orphan, a2, note, a1, q])
-    expect(t.rows.map((r) => r.id)).toEqual([q.id, a1.id, note.id, a2.id, orphan.id])
-    expect(t.replies.get(q.id)?.map((r) => r.id)).toEqual([a1.id, a2.id])
-    expect(t.replies.has('e_not_loaded')).toBe(false)
-    // "2 answers" leads to the one that closed the question, else the first.
-    expect(answerShown(q, t.replies.get(q.id)!)?.id).toBe(a2.id)
-    expect(answerShown(row({ type: 'question' }), t.replies.get(q.id)!)?.id).toBe(a1.id)
-    // The answered question with an answer in the timeline is drawn whole, not as a line.
-    expect(drawnCollapsed(q, t.replies)).toBe(false)
-    expect(drawnCollapsed(gone(), t.replies)).toBe(true)
+describe('drawnCollapsed (ui_thread_answers; R121b)', () => {
+  it('draws an answered question whole while its answer stands under it, and any other collapsed entry as a line', () => {
+    const q = row({ type: 'question', state: 'answered', why: { reason: 'answered', at: 4 } })
+    const under = (type: string) => new Map([[q.id, { total: 1, lines: [lineOf(row({ type, target: q.id }))] }]])
+    expect(drawnCollapsed(q, under('answer'))).toBe(false)
+    expect(drawnCollapsed(q, under('note'))).toBe(true)
+    expect(drawnCollapsed(q, new Map())).toBe(true)
+    expect(drawnCollapsed(gone(), new Map())).toBe(true)
   })
 })
 

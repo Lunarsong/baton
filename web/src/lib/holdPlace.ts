@@ -33,3 +33,18 @@ export function holdPlace(e: Element, change: () => void): void {
   const moved = read.getBoundingClientRect().top - was
   if (moved) scroller.scrollBy({ top: moved, behavior: 'instant' })
 }
+
+/** Where the first of items in view stands: the function given back scrolls it there again, once what is above it has changed. */
+export function rememberPlace(items: Iterable<Element>): () => void {
+  for (const e of items) {
+    const scroller = scrollerOf(e)
+    const top = scroller === document.scrollingElement ? 0 : scroller.getBoundingClientRect().top
+    const was = e.getBoundingClientRect()
+    if (!was.height || was.bottom <= top) continue
+    return () => {
+      const moved = e.isConnected ? e.getBoundingClientRect().top - was.top : 0
+      if (moved) scroller.scrollBy({ top: moved, behavior: 'instant' })
+    }
+  }
+  return () => undefined
+}

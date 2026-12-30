@@ -189,8 +189,11 @@ fail ui_move_summary_fields src/lib/workflow.test.ts missingFields (ui_move_summ
 # The owner's report F3 and R121b: the ticket's activity is a
 # timeline, oldest first, each answer an item of its own; an answered
 # question with its answer loaded stays whole and leads to it.
-fail ui_thread_answers src/lib/entries.test.ts timeline (ui_thread_answers; R121b)
+fail ui_thread_answers src/lib/entries.test.ts drawnCollapsed (ui_thread_answers; R121b)
 fail ui_reply_target src/lib/entries.test.ts a reply (ui_reply_target)
+fail ui_reply_lines_new src/lib/replies.test.ts repliesOf (ui_reply_lines_new)
+fail ui_reply_lines_say src/lib/replies.test.ts a line (ui_reply_lines_say)
+fail ui_cut_at_word src/lib/replies.test.ts a cut line (ui_cut_at_word)
 
 # R209 item 1: the composer starts as an answer only to an open question
 # that asks the writer, never to the writer's own.

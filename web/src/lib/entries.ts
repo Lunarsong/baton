@@ -6,6 +6,7 @@
 import type { Confidence, EntryAppendBody, EntryMove, EntryRow, EntryType, EntryView, EvidenceRef, MemberView, WhoCan } from '../api/types'
 import { dayClock } from './format'
 import { guard } from './guard'
+import type { Replies } from './replies'
 import { AUTOMATIC } from '../ui/picker/types'
 import { parseEvidence, verifiedFix, verifiedWithoutEvidence } from './summary'
 
@@ -15,7 +16,7 @@ const typeFields = guard('ui_entry_type_fields', "an entry is sent with every ty
 const candidatesGuard = guard('ui_entry_move_candidates', "an entry's move form offers entries the server refuses: an older or withdrawn entry as what resolved a finding, a note as what supersedes an open finding, the asker's own reply as the answer")
 const answerToMe = guard('ui_answer_to_me', "the composer starts as an answer to any open question: the writer's own, or one that asks someone else")
 const replyTarget = guard('ui_reply_target', 'a Reply does not say what it answers: its note is sent without the entry')
-const threadAnswers = guard('ui_thread_answers', 'an answered question collapses to a line though its answer is in the timeline, and nothing leads from the question to its answer')
+const threadAnswers = guard('ui_thread_answers', 'an answered question collapses to a line though its answer stands under it')
 
 /** An entry body's limit: 16,384 bytes of UTF-8 (slice 2a plan, ruling 10). */
 export const ENTRY_BODY_MAX = 16384
@@ -292,7 +293,7 @@ export function filtersOn(f: EntryFilters): number {
   return (f.types.length ? 1 : 0) + (f.state !== 'all' ? 1 : 0) + (f.author_kind ? 1 : 0) + (f.confidence ? 1 : 0)
 }
 
-/** entry.list's query for the filters. The stream shows collapsed entries too, so its default is all. */
+/** entry.list's query for the filters, with each entry's replies in brief. The stream shows collapsed entries too, so its default is all. */
 export function filterQuery(f: EntryFilters, cursor?: string) {
   return {
     type: f.types.length ? (f.types as EntryType[]) : undefined,
@@ -301,6 +302,7 @@ export function filterQuery(f: EntryFilters, cursor?: string) {
     confidence: f.confidence || undefined,
     cursor,
     limit: 20,
+    replies: true,
   }
 }
 
@@ -495,34 +497,10 @@ export function chipOf(types: readonly string[]): string {
 }
 
 /**
- * The stream as the timeline draws it (R121b): oldest first, so the newest
- * entry sits by the composer at the end, and each entry, an answer too, an
- * item of its own at its time. rows come as entry.list returns them,
- * newest first. replies holds, for each question, its answers the stream
- * has loaded, oldest first, which the question's "1 answer" leads to; a
- * question with an answer loaded is drawn whole, not as a collapsed line.
- */
-export function timeline(rows: readonly EntryRow[]): { rows: EntryRow[]; replies: Map<string, EntryRow[]> } {
-  const asc = [...rows].reverse()
-  const replies = new Map<string, EntryRow[]>()
-  if (threadAnswers.off()) return { rows: asc, replies }
-  const questions = new Set(asc.filter((r) => r.type === 'question').map((r) => r.id))
-  for (const r of asc) {
-    if (r.type === 'answer' && r.target && questions.has(r.target)) replies.set(r.target, [...(replies.get(r.target) ?? []), r])
-  }
-  return { rows: asc, replies }
-}
-
-/** The answer a question's "1 answer" leads to: the one that closed it, when loaded, else the first. */
-export function answerShown(q: Pick<EntryRow, 'why'>, answers: readonly EntryRow[]): EntryRow | undefined {
-  return answers.find((a) => q.why?.reason === 'answered' && a.id === q.why.by) ?? answers[0]
-}
-
-/**
  * Whether the timeline draws a row as a collapsed line: it collapsed, and
- * is not a question with an answer in the timeline, nor an answer that
+ * is not a question whose answer its replies name, nor an answer that
  * waits on the viewer (waiting, R277), which is drawn whole while it waits.
  */
-export function drawnCollapsed(r: EntryRow, replies: ReadonlyMap<string, readonly EntryRow[]>, waiting?: ReadonlySet<string>): boolean {
-  return collapsed(r) && !(r.type === 'question' && (replies.get(r.id)?.length ?? 0) > 0) && !waiting?.has(r.id)
+export function drawnCollapsed(r: EntryRow, replies: ReadonlyMap<string, Replies>, waiting?: ReadonlySet<string>): boolean {
+  return collapsed(r) && !(!threadAnswers.off() && r.type === 'question' && replies.get(r.id)?.lines.some((l) => l.type === 'answer')) && !waiting?.has(r.id)
 }

@@ -121,7 +121,7 @@ describe('the answers that wait on the viewer (R277)', () => {
   it('is never drawn collapsed: an aged answer that waits is an entry of its own, not a line in a run', () => {
     const aged = (id: string, type = 'note') => ({ id, type, author: 'impl-2', state: 'open', why: { reason: 'aged' } }) as unknown as EntryRow
     const rows = [aged('e_n1'), aged('e_a'), aged('e_n2')]
-    const none = new Map<string, EntryRow[]>()
+    const none = new Map()
     expect(drawnCollapsed(rows[1], none)).toBe(true)
     expect(drawnCollapsed(rows[1], none, new Set(['e_a']))).toBe(false)
     expect(groupStream(rows, (r) => drawnCollapsed(r, none)).map((it) => it.kind)).toEqual(['run'])
