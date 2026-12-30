@@ -229,12 +229,13 @@ func (fl *filter) where(ws, after, head int64, ticketID, ticketKey, self string,
 		if !feedFocusByTicket.Off() {
 			// A version of the focus names the projects it moves in its
 			// payload alone: a change's line opens with the key, and a
-			// version stored whole names the arcs in it. ticket_ids leaves
+			// version stored whole names the arcs in it, and in left those
+			// it takes out. ticket_ids leaves
 			// them out, since a ticket's updated_seq is the last event
 			// naming it there, and a place in the focus is no change of
 			// the ticket. A key holds none of LIKE's own characters.
-			b.WriteString(` OR (type = ? AND (payload LIKE ? OR payload LIKE ?))`)
-			args = append(args, evFocus, `%"`+ticketKey+`: %`, `%"arc":"`+ticketKey+`"%`)
+			b.WriteString(` OR (type = ? AND (payload LIKE ? OR payload LIKE ? OR payload LIKE ?))`)
+			args = append(args, evFocus, `%"`+ticketKey+`: %`, `%"arc":"`+ticketKey+`"%`, `%"left":[%"`+ticketKey+`"%`)
 		}
 		b.WriteString(")")
 	}

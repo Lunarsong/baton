@@ -58,6 +58,7 @@ func TestEventsByProject(t *testing.T) {
 		change(w.lead, 1, body{"paused": []body{{"arc": one}}}).WantStatus(t, http.StatusOK)
 		change(w.lead, 2, body{"paused": []body{{"arc": one}}, "next": []body{{"arc": ten}}}).WantStatus(t, http.StatusOK)
 		change(w.lead, 3, body{"next": many(one, ten, two)}).WantStatus(t, http.StatusOK)
+		change(w.lead, 4, body{"next": many(two, ten)}).WantStatus(t, http.StatusOK) // one leaves, and a version stored whole does not list it
 
 		read := func(key string, types ...string) []string {
 			t.Helper()
@@ -106,9 +107,9 @@ func TestEventsByProject(t *testing.T) {
 			key  string
 			want []string
 		}{
-			{one, []string{"v1 later to now #1 (at least 1)", "v2 now #1 (at least 1) to paused #1", "v4 whole"}},
-			{ten, []string{"v3 later to next #1", "v4 whole"}},
-			{two, []string{"v4 whole"}},
+			{one, []string{"v1 later to now #1 (at least 1)", "v2 now #1 (at least 1) to paused #1", "v4 whole", "v5 whole"}},
+			{ten, []string{"v3 later to next #1", "v4 whole", "v5 whole"}},
+			{two, []string{"v4 whole", "v5 whole"}},
 			{task, nil},
 		} {
 			for _, types := range [][]string{nil, {"focus.changed"}, {"ticket.*,focus.changed"}} {

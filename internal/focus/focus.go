@@ -64,6 +64,9 @@ const (
 // whole when the event carries it. The names scan's allowlist covers
 // each of its strings in both forms.
 //
+// Left names, beside Body, the projects the change takes out of the focus,
+// which Body no longer names: a read of one's events finds it by them.
+//
 // Told and ToldPeople are the holders the change tells to finish their
 // step and hand off (arcs plan, section 1's Hold row; R237): by each arc it
 // pauses, the sessions whose agents' claims count under it, and the
@@ -88,6 +91,7 @@ type ChangedPayload struct {
 	Version    int64               `json:"version"`
 	Changes    []string            `json:"changes,omitempty"`
 	Body       json.RawMessage     `json:"body,omitempty"`
+	Left       []string            `json:"left,omitempty"`
 	Proposal   string              `json:"proposal,omitempty"`
 	Told       map[string][]string `json:"told,omitempty"`
 	ToldPeople map[string][]string `json:"told_people,omitempty"`
