@@ -165,6 +165,7 @@ export async function readArcChildren(ws: string, key: string): Promise<ArcChild
     createdAt: r.child?.created_at,
     finishedAt: r.state_entered_at,
     finishedBy: r.state_entered_by && actorShort(r.state_entered_by),
+    mergedInto: r.duplicate_of,
     type: r.type,
     tickets: r.child?.tickets,
     assignees: r.assignees ?? undefined,

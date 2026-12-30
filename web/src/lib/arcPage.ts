@@ -25,6 +25,8 @@ export interface ArcChild {
   /** Once it is done or closed: when, and who moved it there. */
   finishedAt?: number
   finishedBy?: string
+  /** The ticket it was merged into, for one that was. */
+  mergedInto?: string
   /** Its ticket type: an arc inside the arc is a smaller arc. */
   type?: string
   /** A smaller arc's own tickets, from its rollup. */

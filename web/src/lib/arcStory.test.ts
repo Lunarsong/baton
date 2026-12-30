@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { arcTurns, cutSaid, RUN, RUN_SHOWN, weave, type Turn } from './arcStory'
+import { arcTurns, cutSaid, EARLIER, RUN, RUN_SHOWN, weave, type Turn } from './arcStory'
 
 type Args = Parameters<typeof arcTurns>
 const wf = {
@@ -20,6 +20,8 @@ const wf = {
     { from: ['plan-review'], to: 'building' },
     { from: ['plan-review'], to: 'shaping', guards: { requires_reason: true } },
     { from: ['plan-review', 'building'], to: 'dropped', guards: { requires_reason: true } },
+    { from: ['checking'], to: 'building', guards: { requires_reason: true } },
+    { from: ['building'], to: 'shaping', guards: { requires_reason: true } },
   ],
 } as unknown as Args[1]
 
@@ -30,7 +32,9 @@ const move = (from: string, to: string, when: number, handle: string, reason?: s
 const focus = (when: number, line: string, data: object = {}, handle = 'lead') => ev('focus.changed', when, handle, { version: 1, changes: [line], ...data }, 'PA')
 const kid = (n: number, more: object = {}) => ({ key: `PA-${n}`, title: `Part ${n}`, category: 'backlog', createdAt: at(4), createdBy: 'plan-1 on box-p', ...more }) as Args[3][number]
 const words = (t: Turn) => t.parts.map((x) => (typeof x === 'string' ? x : 'by' in x ? x.by : x.ticket)).join('') + (t.said ? `: “${t.said}”` : '')
-const told = (events: Args[2], kids: Args[3] = []) => arcTurns('PA-7', wf, events, kids).map(words)
+const told = (events: Args[2], kids: Args[3] = [], known: Args[4] = {}) => arcTurns('PA-7', wf, events, kids, known).map(words)
+/** An event as a redaction leaves it: who took its words out, when and why. */
+const redacted = <E extends object>(e: E): E => ({ ...e, data: { redacted_by: 'ann', at: at(20), reason: 'Names a customer' } })
 
 describe('a project’s turns (BAT-82)', () => {
   it('tells how it was added, planned, sent back with the reason, sent again and approved, in the workflow’s own shape', () => {
@@ -95,7 +99,52 @@ describe('a project’s turns (BAT-82)', () => {
   })
 })
 
+describe('a story whose words were redacted, or that is not read whole', () => {
+  it('tells a move whose words were redacted from the moves around it, and never the redaction’s reason as the mover’s', () => {
+    const events = [ev('ticket.created', at(1), 'lead'), move('idea', 'to-shape', at(1, 10), 'lead'), move('to-shape', 'shaping', at(2), 'plan-1'), move('shaping', 'plan-review', at(2, 11), 'plan-1'),
+      redacted(move('plan-review', 'shaping', at(3), 'lead', 'Ask Jo Doe.')), move('shaping', 'plan-review', at(3, 11), 'plan-1'), redacted(move('plan-review', 'dropped', at(4), 'lead', 'Jo Doe left.'))]
+    expect(told(events, [], { state: 'dropped' })).toEqual(['lead added the project', 'lead asked for a plan', 'plan-1 sent the plan for approval', 'lead sent the plan back (what it said was redacted)',
+      'plan-1 sent the plan again', 'lead dropped the project (what it said was redacted)'])
+    // Nor where it went, when nothing says that.
+    expect(told(events)).toContain('lead moved the project (what it said was redacted)')
+  })
+
+  it('names a step by its text as it stands: neither one it had before, nor one that was redacted', () => {
+    const add = (id: string) => ev('item.added', at(3), 'plan-1', { text: 'Ask Jo Doe' }, id)
+    const events = [move('plan-review', 'building', at(2), 'lead'), add('a'), ev('item.updated', at(4), 'plan-1', { set: { text: 'Ask the customer' } }, 'a'), ev('item.updated', at(5), 'lead', { set: { state: 'done' } }, 'a')]
+    expect(told(events, [], { steps: new Map([['a', 'Ask the customer']]) })).toEqual(['lead approved the plan', 'plan-1 added a step: Ask the customer', 'lead finished a step: Ask the customer'])
+    expect(told([events[0]!, redacted(add('b'))])).toEqual(['lead approved the plan', 'plan-1 added a step'])
+  })
+
+  it('begins a story that is not read whole where its history begins, and claims nothing of what came before', () => {
+    const events = [ev('ticket.updated', at(10), 'lead'), ev('item.updated', at(11), 'lead', { set: { state: 'done' } }, 'a'), ev('focus.changed', at(12), 'lead', { version: 9, body: { next: [{ arc: 'PA-7' }] } }, 'PA'),
+      focus(at(13), 'PA-7: next #1 to paused #1'), move('building', 'shaping', at(14), 'lead', 'Rethink it'), move('shaping', 'plan-review', at(15), 'plan-1')]
+    const kids = [kid(8, { category: 'done', finishedAt: at(9) }), kid(9, { category: 'done', finishedAt: at(12, 10) }), kid(10, { createdAt: at(12, 11) })]
+    const known = { cut: true, state: 'plan-review', steps: new Map([['a', 'Take a gift card']]) }
+    expect(told(events, kids, known)).toEqual(['lead finished a step: Take a gift card', 'PA-9 is finished: Part 9', 'plan-1 opened PA-10: Part 10', 'lead paused the project', 'lead moved it to shaping: “Rethink it”', 'plan-1 sent the plan for approval'])
+    // The steps before an approval are the plan's to tell: shaped again, none is told on its own.
+    expect(told([ev('item.updated', at(11), 'lead', { set: { state: 'done' } }, 'a')], [], { ...known, state: 'shaping' })).toEqual([])
+  })
+
+  it('keeps what the first approval opened and the steps done after it when the plan is shaped and approved again', () => {
+    const add = (id: string, when: number) => ev('item.added', when, 'plan-1', { text: `Step ${id}` }, id)
+    const events = [move('plan-review', 'building', at(2), 'lead'), add('a', at(3)), ev('item.updated', at(4), 'lead', { set: { state: 'done' } }, 'a'), move('building', 'shaping', at(5), 'lead', 'Rethink it'), add('b', at(6)),
+      move('shaping', 'plan-review', at(7), 'plan-1'), move('plan-review', 'building', at(8), 'lead')]
+    const by = (n: number, when: number) => kid(n, { createdBy: 'lead', createdAt: when })
+    expect(told(events, [by(8, at(2, 9, 5)), by(9, at(2, 9, 6)), by(10, at(8, 9, 5))])).toEqual(['lead approved the plan and opened its first 2 tickets', 'lead finished a step: Step a', 'lead moved it to shaping: “Rethink it”',
+      'plan-1 sent the plan for approval: 2 steps', 'lead approved the plan and opened a ticket'])
+  })
+
+  it('says of a ticket merged into another that it was, and of an outcome sent back that it was', () => {
+    expect(told([], [kid(8, { createdAt: undefined, category: 'closed', finishedAt: at(8), mergedInto: 'PA-9' })])).toEqual(['PA-8 was merged into PA-9: Part 8'])
+    expect(told([move('checking', 'building', at(5), 'lead', 'The total is wrong')])).toEqual(['lead sent the outcome back: “The total is wrong”'])
+  })
+})
+
 describe('the moves between the entries', () => {
+  it('leaves the line a cut story begins with out of a long run’s count', () => {
+    expect(drawn(weave([], () => 0, [{ id: EARLIER, at: 0 }, ...moves(RUN + 1)], () => false)).slice(0, 2)).toEqual([EARLIER, `more ${RUN + 1 - RUN_SHOWN}`])
+  })
   const moves = (n: number, from = 0) => Array.from({ length: n }, (_, i) => ({ id: `m${i}`, at: from + i }))
   const drawn = (w: ReturnType<typeof weave<{ at: number }, { id: string; at: number }>>) => w.map((x) => (x.kind === 'item' ? 'entry' : x.kind === 'more' ? `more ${x.n}` : x.move.id))
   it('puts each before the first entry later than it, one as old as an entry after it', () => {
