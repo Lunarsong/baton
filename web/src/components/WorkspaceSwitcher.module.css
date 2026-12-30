@@ -164,7 +164,7 @@
     display: block;
     flex: 0 1 auto;
     height: 28px;
-    padding-block: 2px;
+    padding: 2px 1px;
     line-height: 12px;
     text-align: center;
     overflow-wrap: anywhere;

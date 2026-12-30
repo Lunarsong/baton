@@ -144,7 +144,7 @@ test('on a phone the switcher is whole beside Search and the Dashboard, which sh
 })
 
 // Manage (R216; BAT-66): one menu for the places where a workspace and the server are kept.
-// A key has at most ten characters: ten of the widest beside a count of two
+// A key has at most ten characters: ten of the widest beside a count of three
 // digits. Search gives way first, into Menu, and at 320 the key takes two lines.
 test('On a phone the longest key a workspace has leaves every control of the bar whole, apart and named (BAT-88) @phone @webkit', async ({ leadPage: page, lead }) => {
   const key = 'WWWWWWWWWW'
@@ -163,8 +163,8 @@ test('On a phone the longest key a workspace has leaves every control of the bar
     await page.goto(`/w/${key}/board`)
     await expect(controls.switcher).toBeVisible()
     // Once the count is read, so that no draw takes the longer one back.
-    await dash.getByText(/^\d+$/).evaluate((c) => (c.textContent = '24'))
-    await expect(dash.getByText('24', { exact: true })).toBeVisible()
+    await dash.getByText(/^\d+$/).evaluate((c) => (c.textContent = '128'))
+    await expect(dash.getByText('128', { exact: true })).toBeVisible()
     let end = 0
     for (const [name, control] of Object.entries(controls)) {
       const box = (await control.boundingBox())!
