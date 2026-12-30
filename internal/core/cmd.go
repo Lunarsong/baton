@@ -78,6 +78,9 @@ type Cmd struct {
 	// forPeople is set when a site opened the act for people under the
 	// coordinators setting (ActsForPeople).
 	forPeople bool
+	// over are the types of the events that record a save over a
+	// redaction's marker (CheckRedacted).
+	over []string
 	// first is the seq of the command's first event in its workspace's
 	// stream, once emitted: the command's number there (stampCommand).
 	first int64
@@ -216,6 +219,13 @@ func (c *Cmd) Emit(in EventIn) (int64, error) {
 	// alone.
 	if c.proposal != nil && !guardProposalStamp.Off() {
 		p, err := stampProposal(in.Payload, c.proposal)
+		if err != nil {
+			return 0, fmt.Errorf("%s: event %s: %w", c.Spec.Name, in.Type, err)
+		}
+		in.Payload = p
+	}
+	if stream == c.WS && slices.Contains(c.over, in.Type) {
+		p, err := stampOver(in.Payload)
 		if err != nil {
 			return 0, fmt.Errorf("%s: event %s: %w", c.Spec.Name, in.Type, err)
 		}

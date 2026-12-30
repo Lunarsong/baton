@@ -72,6 +72,7 @@ func bind(r *registry.Registry, _ deps.Deps) {
 	core.BindWrite(r, "decision.reopen", reopenHandler())
 	core.BindWrite(r, "decision.answer", answerHandler())
 	core.BindWrite(r, "decision.record", recordHandler())
+	core.BindWrite(r, "decision.record_own", recordOwnHandler())
 	core.BindWrite(r, "decision.reclassify", reclassifyHandler())
 	core.BindWrite(r, "decision.take", takeHandler())
 	core.BindWrite(r, "decision.share", shareHandler())

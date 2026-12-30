@@ -573,8 +573,12 @@ func answersAsAddressed(a authority, addressee, raisedBy string, mems []*member)
 // selfAnswer is 403 self_answer, recorded in the security-event stream.
 func (j *judge) selfAnswer() error {
 	who := j.whoCan()
-	return j.c.Refuse(problem.SelfAnswer(fmt.Sprintf("%s raised %s; no session of the agent that raised a request answers it.",
-		j.c.Actor.Handle, j.d.Key()), who))
+	p := problem.SelfAnswer(fmt.Sprintf("%s raised %s; no session of the agent that raised a request answers it.",
+		j.c.Actor.Handle, j.d.Key()), who)
+	if j.d.State == api.DecisionOpen && j.auth.agentMay(j.role()) {
+		p.Fix += " If it was yours to decide, withdraw it and record what you decided with decision.record_own."
+	}
+	return j.c.Refuse(p)
 }
 
 // notAddressee is 403 not_addressee, naming the parties addressed (or the

@@ -14,6 +14,7 @@
 // until read again); already answered (the answer verbatim, Override where
 // allowed); refused by the lint, each match marked in the words as sent
 // with its fix, the draft kept to edit; or refused, saying who can.
+import { agentsOwn, changeNote, ownDecision } from '../../lib/ownRecords'
 import { Fragment, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode, type RefObject } from 'react'
 import { Link } from 'react-router'
 import type { DecisionAnswerOut, DecisionKind, DecisionOption, DecisionView } from '../../api/types'
@@ -249,6 +250,7 @@ export function DecisionCard(p: DecisionCardProps) {
   // its first line is one, else "Why this is asked".
   const why = contextHeading(d.context ?? '')
   // The decision's pictures, its viewer and Compare (slice 4; R133).
+  const own = ownDecision(d)
   const pics = useDecisionPictures(d, { answering: purpose !== 'ratify' && !(state.ack !== undefined && !state.outcome) })
   // An answer's pictures upload to a ticket the decision blocks or is about
   // (rulings 18 and 22); Send waits for them, and leaving unsent withdraws them.
@@ -397,7 +399,7 @@ export function DecisionCard(p: DecisionCardProps) {
         </Badge>
       )}
       {/* Waiting on the viewer is the accent's meaning, not the warning's (round 2, R2-50). */}
-      {purpose === 'ratify' && !p.hideRatifyBadge && <Badge tone="accent">to ratify</Badge>}
+      {purpose === 'ratify' && !own && !p.hideRatifyBadge && <Badge tone="accent">to ratify</Badge>}
       {purpose === 'final' && <Badge tone="accent">handed to you: decide on evidence</Badge>}
       {d.state !== 'open' && purpose === 'answer' && !p.badges && !p.detail && <Badge>{d.state}</Badge>}
       {p.badges}
@@ -429,7 +431,7 @@ export function DecisionCard(p: DecisionCardProps) {
         <p ref={resultRef} className={s.done} role="status" tabIndex={-1} data-testid="card-result" data-outcome="sent">
           <Check size={14} />
           <span>
-            {doneText(state.sent ?? dr, opts, state.ack, purpose === 'ratify' ? { by: eff?.by?.handle ?? undefined, option: eff?.option ?? undefined } : undefined, p.here, false, p.hereStill)}
+            {doneText(state.sent ?? dr, opts, state.ack, purpose === 'ratify' ? { by: eff?.by?.handle ?? undefined, option: eff?.option ?? undefined, own } : undefined, p.here, false, p.hereStill)}
             {/* The tickets that no longer wait on it are the next step's way there (round 2, R2-38; round 3, R3-03). */}
             {unblockedLinks(state.ack, p.here)}
             {/* The tickets it is about carry the answer, and wait on nothing (R105). */}
@@ -489,7 +491,7 @@ export function DecisionCard(p: DecisionCardProps) {
           <span className={s.raiserName} data-testid="card-raiser" title={actorLine(d.raised.by)}>
             {d.raised.by.handle || d.raised.by.kind}
           </span>{' '}
-          asked {askedWhom(asks, { handle: me?.person.handle ?? '', roles: membership(wsOfDecision(d.key))?.roles ?? [] }, holders)} · {ago(d.raised.at, p.now)}
+          {agentsOwn(d) ? 'decided this without asking' : `asked ${askedWhom(asks, { handle: me?.person.handle ?? '', roles: membership(wsOfDecision(d.key))?.roles ?? [] }, holders)}`} · {ago(d.raised.at, p.now)}
           {d.taken_by && d.taken_until && d.taken_until > p.now ? <> · being answered by {d.taken_by}</> : null}
         </span>
       </p>
@@ -528,7 +530,7 @@ export function DecisionCard(p: DecisionCardProps) {
       {state.mark && state.outcome?.kind !== 'amended' && state.outcome?.kind !== 'closed' && (
         <div className={s.markNote} role="status" data-testid="card-mark">
           <Warning size={14} />
-          <span>{state.mark === 'amended' ? `${d.key} was amended since you read it.` : state.mark === 'answered' ? `${d.key} was answered since you read it.` : `${d.key} was closed since you read it.`} Read it again before sending.</span>
+          <span>{state.mark === 'amended' ? `${d.key} was amended since you read it.` : state.mark === 'answered' ? `${d.key} was ${agentsOwn(d) ? 'confirmed or changed' : 'answered'} since you read it.` : `${d.key} was closed since you read it.`} Read it again before sending.</span>
           <Button size="sm" onClick={p.onReread}>
             Read it again
           </Button>
@@ -537,7 +539,7 @@ export function DecisionCard(p: DecisionCardProps) {
 
       {purpose === 'ratify' && d.effective_answer && (
         <div className={s.toRatify}>
-          <AnswerQuote a={d.effective_answer} options={opts} testid="ratify-answer" refs={d.refs} />
+          <AnswerQuote a={d.effective_answer} options={opts} testid="ratify-answer" refs={d.refs} said={own && d.effective_answer.text === d.question} />
         </div>
       )}
 
@@ -590,8 +592,8 @@ export function DecisionCard(p: DecisionCardProps) {
       />
 
       {dr.mode === 'override' && d.effective_answer && (
-        <section className={s.toRatify} aria-label="The answer you override">
-          <p className={s.muted}>Overriding replaces this answer; its entries collapse as overridden and holders are told.</p>
+        <section className={s.toRatify} aria-label={own ? 'What you change' : 'The answer you override'}>
+          <p className={s.muted}>{own ? changeNote({ ticket: (d.about ?? [])[0], raised_by: d.raised.by.handle ?? 'its agent' }) : 'Overriding replaces this answer; its entries collapse as overridden and holders are told.'}</p>
           <AnswerQuote a={d.effective_answer} options={opts} testid="overridden-answer" refs={d.refs} />
         </section>
       )}
@@ -636,7 +638,7 @@ export function DecisionCard(p: DecisionCardProps) {
         />
       )}
       {dr.mode === 'override' && (
-        <WordsBox boxRef={textRef} label="Your words (optional)" value={dr.text} onChange={(text) => set({ ...dr, text })} locked={p.locked} testid="override-text" hint="Kept exactly as you write them." />
+        <WordsBox boxRef={textRef} label={opts.length ? 'Your words (optional)' : 'What you decide instead'} value={dr.text} onChange={(text) => set({ ...dr, text })} locked={p.locked} testid="override-text" hint="Kept exactly as you write them." />
       )}
       {dr.mode === 'other' && (
         <WordsBox
@@ -1032,9 +1034,10 @@ function WordsBox({ boxRef, label, value, onChange, locked, testid, hint, rows =
 }
 
 /** "the answer is written on each; neither waits": what being about a ticket means (R105). */
-export function aboutWords(n: number): string {
-  if (n === 1) return 'the answer is written on it; it does not wait'
-  return `the answer is written on each; ${n === 2 ? 'neither waits' : 'none of them waits'}`
+export function aboutWords(n: number, own = false): string {
+  const what = own ? 'this' : 'the answer'
+  if (n === 1) return `${what} is written on it; it does not wait`
+  return `${what} is written on each; ${n === 2 ? 'neither waits' : 'none of them waits'}`
 }
 
 /** "PA-19 and PA-26", "PA-1, PA-2 and PA-3". */
@@ -1129,7 +1132,7 @@ export function Facts({ d, now, here }: { d: DecisionView; now: number; here?: s
                 )}
               </span>
             ))}{' '}
-            · {aboutWords(about.length)}
+            · {aboutWords(about.length, agentsOwn(d))}
           </dd>
         </div>
       )}

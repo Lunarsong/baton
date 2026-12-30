@@ -138,6 +138,20 @@ test('a redaction elsewhere disturbs nobody who is typing, and an entry unfolded
   expect(await Promise.all(open.map(at))).toEqual(was)
 })
 
+test('a ticket being edited as its title is redacted: told as the page hears of it, and the save is the person’s', async ({ leadPage: page, lead }) => {
+  const { ticket } = want(await lead.web.call('POST', '/v1/workspaces/PA/tickets', { title: 'Pay Marblewren by post' }), 201, 'ticket')
+  await page.goto(`/t/${ticket.key}`)
+  await page.getByTestId('edit-ticket').click()
+  const form = page.getByTestId('edit-form')
+  await form.locator('[name=title]').fill('Pay the desk by post')
+  await redact(lead.web, [{ object: 'ticket', id: ticket.key, field: 'title' }])
+  await expect(form.getByTestId('redacted-under')).toContainText(TOLD, { timeout: 18_000 })
+  await expect(form.locator('[name=title]')).toHaveValue('Pay the desk by post')
+  await form.getByRole('button', { name: 'Save' }).click()
+  await expect(form).toHaveCount(0)
+  expect(want(await lead.web.call('GET', `/v1/tickets/${ticket.key}`), 200, 'ticket').ticket.title).toBe('Pay the desk by post')
+})
+
 const REFUSED = { status: 500, contentType: 'application/problem+json', body: '{"type":"urn:baton:problem:internal","title":"Internal","status":500,"code":"internal","detail":"No.","fix":"","retryable":true}' }
 
 test('a document’s read again after a redaction is refused: what is typed in a section and in the whole text stays, and is saved', async ({ leadPage: page, lead }) => {

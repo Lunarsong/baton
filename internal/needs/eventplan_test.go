@@ -354,10 +354,11 @@ func TestDashboardReadsNoWorkspaceWhole(t *testing.T) {
 // TestAgentReadsByIndex (BAT-293): when an asker last wrote on a ticket
 // where someone answered them is read by entry_ticket_author, its first
 // row, never from the ticket's every entry, which is a third of an agent's
-// needs.get where its tickets have hundreds; and the workspaces of the
+// needs.get where its tickets have hundreds; whether the session that asked
+// marked the answer itself, by event_object; and the workspaces of the
 // notices, asked with every reply to an agent, by its session's claims and
-// claim_parked, never from every claim. Both hold on PostgreSQL once a
-// whole table's walk is ruled out. On SQLite a lost ticket's last word of
+// claim_parked, never from every claim. The first and the last hold on
+// PostgreSQL once a whole table's walk is ruled out. On SQLite a lost ticket's last word of
 // its agent is found by entry_ticket_author too.
 func TestAgentReadsByIndex(t *testing.T) {
 	testenv.ForEach(t, func(t *testing.T, engine store.Engine) {
@@ -369,21 +370,28 @@ func TestAgentReadsByIndex(t *testing.T) {
 			"fields": body{"target": asked}}).WantStatus(t, http.StatusCreated)
 		impl := api.Party{Kind: "actor", Actor: w.ActorID("impl-1"), Handle: "impl-1", Workspaces: []int64{w.WS(apitest.PA)}}
 		pr := &planReads{Queryer: w.Store().R}
+		var unnamed api.EntryAppendOut
 		if rows, err := entry.Asked(ctx, pr, impl, 0); err != nil || len(rows) != 1 {
 			t.Fatalf("the asker's rows: %d, %v; want its answered question", len(rows), err)
 		}
 		if _, err := ticket.Lost(ctx, pr, impl.Actor, nil, "", w.Clock.NowMs()); err != nil {
 			t.Fatal(err)
 		}
-		var session string
-		if err := w.Store().R.QueryRowContext(ctx, "SELECT id FROM session WHERE actor_id = ? AND ended_at IS NULL", impl.Actor).Scan(&session); err != nil {
-			t.Fatal(err)
+		session := w.impl.SessionID
+		w.impl.Call("entry.append", apitest.P{"key": key}, body{"idempotency_key": w.key("ask"), "type": "question", "body": "And the date?"}).
+			WantStatus(t, http.StatusCreated).JSON(t, &unnamed)
+		w.impl.SecondSession(t, "implementer").Call("entry.append", apitest.P{"key": key}, body{"idempotency_key": w.key("answer"), "type": "answer",
+			"body": "The sale's.", "fields": body{"target": unnamed.Entry.ID}}).WantStatus(t, http.StatusCreated)
+		impl.Session = session
+		if rows, err := entry.Asked(ctx, pr, impl, 0); err != nil || len(rows) != 2 {
+			t.Fatalf("the asking session's rows: %d, %v; want both its answered questions", len(rows), err)
 		}
 		if _, err := notice.For(ctx, pr, identity.SessionRef{SessionID: session, ActorID: impl.Actor}, 1000); err != nil {
 			t.Fatal(err)
 		}
 		want := map[string]*regexp.Regexp{
 			"asker":               regexp.MustCompile(`(?s)CORRELATED SCALAR SUBQUERY .*SEARCH e USING INDEX entry_ticket_author \(workspace_id=\? AND ticket_id=\? AND author_id=\?\)`),
+			"session's own mark":  regexp.MustCompile(`SEARCH v USING INDEX event_object \(workspace_id=\? AND object_id=\?\)`),
 			"lost":                regexp.MustCompile(`SEARCH n USING COVERING INDEX entry_ticket_author \(workspace_id=\? AND ticket_id=\? AND author_id=\?\)`),
 			"notices' workspaces": regexp.MustCompile(`(?s)SEARCH c USING COVERING INDEX claim_session_state \(workspace_id=\? AND session_id=\?\).*SEARCH c USING COVERING INDEX claim_parked \(actor_id=\? AND workspace_id=\?\)`),
 		}
@@ -394,6 +402,8 @@ func TestAgentReadsByIndex(t *testing.T) {
 			switch {
 			case strings.Contains(s, "e.author_id = ? AND e.state <> ?"):
 				of = "asker"
+			case strings.Contains(s, "v.actor_session_id IN (e.author_session_id, ?)"):
+				of = "session's own mark"
 			case strings.Contains(s, "FROM entry n") && strings.Contains(s, "n.author_id = c.actor_id"):
 				of = "lost"
 			case strings.Contains(s, "c.end_reason = 'parked'"):

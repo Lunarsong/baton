@@ -2030,6 +2030,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/workspaces/{ws}/decisions/record-own": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Record a decision the calling agent made without asking, of a kind agents may answer: it waits for a person to confirm or change it, holds nothing up, and stands after the kind's days unless the kind's ratification blocks; agents only */
+        post: operations["decision.record_own"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/workspaces/{ws}/doc-refs": {
         parameters: {
             query?: never;
@@ -5526,6 +5543,8 @@ export interface components {
             kind?: string;
             /** @description Replaces the options */
             options?: components["schemas"]["DecisionOption"][] | null;
+            /** @description Says its writer has seen that a text it replaces was redacted, and that the new text holds none of the redacted words (409 text_redacted without it) */
+            over_redacted?: boolean;
             /** @description Replaces the question: one line under 300 characters, ending with "?"; the background and pictures go in fields.context */
             question?: string;
             recommendation?: components["schemas"]["DecisionRecommendation"];
@@ -5649,7 +5668,7 @@ export interface components {
              */
             kind: "option" | "change" | "other" | "delegate" | "final" | "ratify" | "override";
             /**
-             * @description The option picked: option, change, final, override
+             * @description The option picked: option, change, final, override; an override of a decision without options gives text instead
              * @example A
              */
             option?: string;
@@ -5657,7 +5676,7 @@ export interface components {
             reasoning?: string;
             /** @description The answerer asks for ratification */
             requests_ratification?: boolean;
-            /** @description change and other: the answer's words, stored byte for byte; at most 4,096 bytes */
+            /** @description change and other, and an override of a decision without options: the answer's words, stored byte for byte; at most 4,096 bytes */
             text?: string;
         };
         DecisionAnswerBrief: {
@@ -5713,7 +5732,7 @@ export interface components {
              */
             kind: "option" | "change" | "other" | "delegate" | "final" | "ratify" | "override";
             /**
-             * @description The option picked: option, change, final, override
+             * @description The option picked: option, change, final, override; an override of a decision without options gives text instead
              * @example A
              */
             option?: string;
@@ -5721,7 +5740,7 @@ export interface components {
             reasoning?: string;
             /** @description The answerer asks for ratification */
             requests_ratification?: boolean;
-            /** @description change and other: the answer's words, stored byte for byte; at most 4,096 bytes */
+            /** @description change and other, and an override of a decision without options: the answer's words, stored byte for byte; at most 4,096 bytes */
             text?: string;
         };
         DecisionAnswerOut: {
@@ -5843,6 +5862,16 @@ export interface components {
             kind: string;
             /** @description Cut to 160 characters, marked truncated */
             question: string;
+            /**
+             * @description On such a decision: pending until a person confirms or changes it, or it stands
+             * @enum {string}
+             */
+            ratification?: "pending";
+            /**
+             * @description On a decision an agent made without asking and recorded: where it can be seen, cut at 60 characters
+             * @example pull request 47
+             */
+            source?: string;
             /** @enum {string} */
             state: "open" | "delegated" | "answered" | "defaulted" | "withdrawn" | "moot";
             /** @example PA-D3 */
@@ -5895,6 +5924,8 @@ export interface components {
             kind: string;
             /** @example A */
             option?: string;
+            /** @description The decision is one an agent made without asking and recorded */
+            own?: boolean;
             /** @description Byte for byte */
             reasoning?: string;
             /**
@@ -6163,6 +6194,21 @@ export interface components {
             /** @description Cut in a card; decision.get without view returns it whole */
             truncated?: boolean;
         };
+        DecisionOwnRecord: {
+            /** @description The caller may change it, with decision.answer's override, which takes its kind's authority; who confirms it is ratified_by, and may be someone without it */
+            may_change?: boolean;
+            /**
+             * @description Where it can be seen; cut at 100 characters
+             * @example pull request 47
+             */
+            source: string;
+            /**
+             * Format: int64
+             * @description When it stands if nobody confirms or changes it, UTC milliseconds; absent when it does not stand by itself and waits for a person: agents may no longer answer its kind, or the kind's ratification blocks, or did when it was recorded
+             * @example 1791806400000
+             */
+            stands_at?: number;
+        };
         DecisionRaiseBody: {
             /**
              * @description A member's handle, role:<label>, or any_human; the first of addressees when both are sent
@@ -6389,8 +6435,59 @@ export interface components {
             entries_created_count: number;
             /** Format: int64 */
             event_seq: number;
+            /**
+             * @description decision.record_own: who may confirm it, a handle or role:<label>
+             * @example lead
+             */
+            ratified_by?: string;
+            /**
+             * Format: int64
+             * @description decision.record_own: when it stands if nobody confirms or changes it, UTC milliseconds; absent when its kind's ratification blocks, so it waits for a person
+             * @example 1791806400000
+             */
+            stands_at?: number;
             /** @description What was kept but is worth a look: pictures_missing and captions_out_of_order say where the options' pictures do not line up; pictures_linked names the tickets its pictures live on that joined about; bare_attachment, one for each field that writes attachment ids bare, under that field (options by key, as options[B].explanation), says how to show the picture: in the context the line that cites it; in an option, whose text is plain, the entry for that option's images; an id that is no file of the workspace stays text, and a picture withdrawn or redacted cannot be shown */
             warnings?: components["schemas"]["Violation"][] | null;
+        };
+        DecisionRecordOwnBody: {
+            /**
+             * @description What you decided, in one sentence a person can confirm; at most 300 characters. It is the decision's title and its answer, byte for byte
+             * @example Receipts older than two years open as PDF only
+             */
+            decided: string;
+            /** @description Makes a retry take effect once */
+            idempotency_key?: string;
+            /**
+             * @description A kind agents may answer in the workspace
+             * @example technical
+             */
+            kind: string;
+            /**
+             * @description Where it can be seen, such as the pull request; at most 300 characters
+             * @example pull request 47
+             */
+            source: string;
+            /**
+             * @description The tickets or projects it concerns: it is written on each, and none waits
+             * @example [
+             *       "PA-9"
+             *     ]
+             */
+            tickets: string[] | null;
+            /**
+             * @description The decisions on its tickets that a person answered or is asked, or that you asked a person and withdrew, each of which this is not about
+             * @example [
+             *       "PA-D3"
+             *     ]
+             */
+            unrelated_to?: string[] | null;
+            /** @description It is about none of the decisions on its tickets that unrelated_to would name; its unrelated_to then names each */
+            unrelated_to_all?: boolean;
+            /**
+             * @description Why, and what it would take to change it; stored byte for byte, at most 4,096 bytes
+             * @example The old template is gone; the PDFs were kept.
+             */
+            why: string;
         };
         DecisionRef: {
             /** @example PA-D7 */
@@ -6499,6 +6596,8 @@ export interface components {
             /** @enum {string} */
             on_deadline?: "apply_default" | "escalate" | "keep_waiting";
             overdue?: boolean;
+            /** @description Of a decision an agent made without asking and recorded: where it can be seen, and when it stands */
+            own_record?: components["schemas"]["DecisionOwnRecord"];
             /**
              * Format: int64
              * @description How many pictures its options, looks and context hold
@@ -6744,6 +6843,8 @@ export interface components {
             options: components["schemas"]["DecisionOptionView"][] | null;
             /** @description Its deadline has passed */
             overdue?: boolean;
+            /** @description Of a decision an agent made without asking and recorded, until it is confirmed, changed or stands: where it can be seen, and when it stands */
+            own_record?: components["schemas"]["DecisionOwnRecord"];
             question: string;
             raised: components["schemas"]["Changed"];
             /** @enum {string} */
@@ -7478,6 +7579,8 @@ export interface components {
             idempotency_key?: string;
             /** @description What changed; an approval without one takes the proposal's reason, which doc.propose checks */
             note?: string;
+            /** @description Says its writer has seen that a text it replaces was redacted, and that the new text holds none of the redacted words (409 text_redacted without it) */
+            over_redacted?: boolean;
             /**
              * @description Approves this proposed edit: the body must be the one proposed (422 proposal_mismatch), unless a person sends edited
              * @example PA-P14
@@ -9626,6 +9729,8 @@ export interface components {
             fields?: components["schemas"]["ItemUpdateFields"];
             /** @description Makes a retry take effect once */
             idempotency_key?: string;
+            /** @description Says its writer has seen that a text it replaces was redacted, and that the new text holds none of the redacted words (409 text_redacted without it) */
+            over_redacted?: boolean;
             /**
              * @description Approves this proposal: the body must be the one proposed (422 proposal_mismatch)
              * @example PA-P7
@@ -11248,7 +11353,7 @@ export interface components {
         };
         ProblemDocument: {
             /** @enum {string} */
-            code: "access_required" | "agent_exists" | "already_asked" | "answer_as_note" | "approval_no_exit" | "arcs_permission_required" | "ask_as_question" | "attachment_in_use" | "blocked" | "busy" | "children_open" | "choices_as_question" | "claim_changed" | "claim_expired" | "claim_held" | "claim_lost" | "claim_required" | "client_too_old" | "config_invalid" | "confirm_adds_no_one" | "confirmation_required" | "connection_mismatch" | "content_redacted" | "csrf_failed" | "deadline_too_soon" | "decision_closed" | "dependency_cycle" | "doc_changed" | "doc_invalid" | "doc_not_claimable" | "doc_not_marked" | "doc_section_unknown" | "done_when_pull_request" | "duplicate_of_closed" | "duplicate_state_missing" | "enrolment_denied" | "evidence_required" | "field_immutable" | "focus_invalid" | "gone" | "grant_exceeded" | "grants_disabled" | "handoff_required" | "human_only" | "human_only_decision" | "idempotency_key_required" | "idempotency_key_reused" | "idle" | "install_id_in_use" | "internal" | "invalid_reference" | "items_unsettled" | "last_admin" | "lint_pattern_invalid" | "lint_rules_changed" | "merge_kind" | "merge_not_allowed" | "merged_since" | "no_eligible_answerer" | "not_addressee" | "not_an_agent" | "not_author" | "not_delegable" | "not_found" | "not_holder" | "not_item_owner" | "not_member" | "not_narrowing" | "not_proposable" | "not_raiser" | "not_wait_party" | "open_question_to_person" | "outcome_unknown" | "outside_tracker" | "own_proposal" | "own_work" | "pages_need_https" | "park_needs_wait" | "pictures_not_in_decision" | "possible_duplicate" | "proposal_mismatch" | "quota_exceeded" | "rate_limited" | "reasoning_required" | "redaction_lint" | "redaction_too_large" | "request_closed" | "required_fields_missing" | "reserved_entry_type" | "reserved_wait_kind" | "review_required" | "role_not_held" | "scope_missing" | "self_answer" | "session_ended" | "storage_full" | "storage_unavailable" | "summary_edit_required" | "supersedes_or_unrelated_required" | "supersession_conflict" | "template_invalid" | "ticket_closed" | "token_revoked" | "too_large" | "too_many_items" | "too_many_links" | "too_many_sessions" | "too_many_views" | "too_many_waits" | "transition_not_allowed" | "unauthenticated" | "unsupported_media_type" | "use_mark_duplicate" | "validation_failed" | "version_conflict" | "version_required" | "weigh_in_only" | "wip_limit_reached" | "withdraw_window_closed" | "workspace_archived" | "workspace_not_in_session";
+            code: "access_required" | "agent_exists" | "already_asked" | "answer_as_note" | "approval_no_exit" | "arcs_permission_required" | "ask_as_question" | "attachment_in_use" | "blocked" | "busy" | "children_open" | "choices_as_question" | "claim_changed" | "claim_expired" | "claim_held" | "claim_lost" | "claim_required" | "client_too_old" | "config_invalid" | "confirm_adds_no_one" | "confirmation_required" | "connection_mismatch" | "content_redacted" | "csrf_failed" | "deadline_too_soon" | "decision_closed" | "dependency_cycle" | "doc_changed" | "doc_invalid" | "doc_not_claimable" | "doc_not_marked" | "doc_section_unknown" | "done_when_pull_request" | "duplicate_of_closed" | "duplicate_state_missing" | "enrolment_denied" | "evidence_required" | "field_immutable" | "focus_invalid" | "gone" | "grant_exceeded" | "grants_disabled" | "handoff_required" | "human_only" | "human_only_decision" | "idempotency_key_required" | "idempotency_key_reused" | "idle" | "install_id_in_use" | "internal" | "invalid_reference" | "items_unsettled" | "last_admin" | "lint_pattern_invalid" | "lint_rules_changed" | "merge_kind" | "merge_not_allowed" | "merged_since" | "no_eligible_answerer" | "not_addressee" | "not_an_agent" | "not_author" | "not_delegable" | "not_found" | "not_holder" | "not_item_owner" | "not_member" | "not_narrowing" | "not_proposable" | "not_raiser" | "not_wait_party" | "open_question_to_person" | "outcome_unknown" | "outside_tracker" | "own_proposal" | "own_work" | "pages_need_https" | "park_needs_wait" | "pictures_not_in_decision" | "possible_duplicate" | "proposal_mismatch" | "quota_exceeded" | "rate_limited" | "reasoning_required" | "redaction_lint" | "redaction_too_large" | "request_closed" | "required_fields_missing" | "reserved_entry_type" | "reserved_wait_kind" | "review_required" | "role_not_held" | "scope_missing" | "self_answer" | "session_ended" | "storage_full" | "storage_unavailable" | "summary_edit_required" | "supersedes_or_unrelated_required" | "supersession_conflict" | "template_invalid" | "text_redacted" | "ticket_closed" | "token_revoked" | "too_large" | "too_many_items" | "too_many_links" | "too_many_sessions" | "too_many_views" | "too_many_waits" | "transition_not_allowed" | "unauthenticated" | "unsupported_media_type" | "use_mark_duplicate" | "validation_failed" | "version_conflict" | "version_required" | "weigh_in_only" | "wip_limit_reached" | "withdraw_window_closed" | "workspace_archived" | "workspace_not_in_session";
             /** @description The object as it stands, in compact form (version_conflict) */
             current?: unknown;
             detail: string;
@@ -13368,6 +13473,8 @@ export interface components {
              * @description Notes, as markdown; at most 2,000 characters
              */
             notes?: string;
+            /** @description Says its writer has seen that a text it replaces was redacted, and that the new text holds none of the redacted words (409 text_redacted without it) */
+            over_redacted?: boolean;
             /**
              * Format: markdown
              * @description Where the work stands, as markdown; at most 600 characters
@@ -13462,6 +13569,8 @@ export interface components {
              * @description Notes, as markdown; at most 2,000 characters
              */
             notes?: string;
+            /** @description Says its writer has seen that a text it replaces was redacted, and that the new text holds none of the redacted words (409 text_redacted without it) */
+            over_redacted?: boolean;
             /**
              * Format: markdown
              * @description Where the work stands, as markdown; at most 600 characters
@@ -14393,6 +14502,8 @@ export interface components {
              *     ]
              */
             labels?: string[];
+            /** @description Says its writer has seen that a text it replaces was redacted, and that the new text holds none of the redacted words (409 text_redacted without it) */
+            over_redacted?: boolean;
             /** @description Human-only after creation in the Basic workflow */
             priority?: string;
             /** @description Replaces the signals, inside the version; signals need no claim */
@@ -17060,6 +17171,8 @@ export interface operations {
                 waiting_on?: string;
                 /** @description With waiting_on: instead, what they may still answer that is asked of someone else, never counted (the Dashboard's quiet line; R406) */
                 others?: boolean;
+                /** @description With waiting_on: instead, the decisions agents made without asking and recorded, which they may confirm or change; no ticket waits on them, so waiting_on alone leaves them out */
+                own_records?: boolean;
                 /** @description Only this workspace (project) */
                 workspace?: string;
                 /** @description Only this urgency */
@@ -17403,7 +17516,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["ProblemDocument"];
                 };
             };
-            /** @description Conflict: decision_closed, version_conflict, workspace_archived */
+            /** @description Conflict: decision_closed, text_redacted, version_conflict, workspace_archived */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -23798,7 +23911,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["ProblemDocument"];
                 };
             };
-            /** @description Conflict: claim_expired, claim_lost, claim_required, not_holder, version_conflict, workspace_archived */
+            /** @description Conflict: claim_expired, claim_lost, claim_required, not_holder, text_redacted, version_conflict, workspace_archived */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -26204,7 +26317,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["ProblemDocument"];
                 };
             };
-            /** @description Conflict: blocked, claim_expired, claim_lost, claim_required, not_holder, version_conflict, wip_limit_reached, workspace_archived */
+            /** @description Conflict: blocked, claim_expired, claim_lost, claim_required, not_holder, text_redacted, version_conflict, wip_limit_reached, workspace_archived */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -27015,7 +27128,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["ProblemDocument"];
                 };
             };
-            /** @description Conflict: request_closed, version_conflict, workspace_archived */
+            /** @description Conflict: request_closed, text_redacted, version_conflict, workspace_archived */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -28154,7 +28267,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["ProblemDocument"];
                 };
             };
-            /** @description Conflict: claim_expired, claim_lost, claim_required, not_holder, version_conflict, workspace_archived */
+            /** @description Conflict: claim_expired, claim_lost, claim_required, not_holder, text_redacted, version_conflict, workspace_archived */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -28289,7 +28402,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["ProblemDocument"];
                 };
             };
-            /** @description Conflict: blocked, children_open, claim_expired, claim_lost, claim_required, merged_since, not_holder, request_closed, version_conflict, wip_limit_reached, workspace_archived */
+            /** @description Conflict: blocked, children_open, claim_expired, claim_lost, claim_required, merged_since, not_holder, request_closed, text_redacted, version_conflict, wip_limit_reached, workspace_archived */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -30572,6 +30685,132 @@ export interface operations {
             };
         };
     };
+    "decision.record_own": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The workspace key */
+                ws: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DecisionRecordOwnBody"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DecisionRecordOut"];
+                };
+            };
+            /** @description Bad Request: validation_failed */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDocument"];
+                };
+            };
+            /** @description Unauthorized: session_ended, token_revoked, unauthenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDocument"];
+                };
+            };
+            /** @description Forbidden: access_required, connection_mismatch, csrf_failed, human_only_decision, role_not_held, scope_missing, workspace_not_in_session */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDocument"];
+                };
+            };
+            /** @description Not Found: not_found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDocument"];
+                };
+            };
+            /** @description Conflict: workspace_archived */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDocument"];
+                };
+            };
+            /** @description Request Entity Too Large: too_large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDocument"];
+                };
+            };
+            /** @description Unsupported Media Type: unsupported_media_type */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDocument"];
+                };
+            };
+            /** @description Unprocessable Entity: idempotency_key_reused, invalid_reference, redaction_lint, supersedes_or_unrelated_required, transition_not_allowed */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDocument"];
+                };
+            };
+            /** @description Too Many Requests: rate_limited */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDocument"];
+                };
+            };
+            /** @description Internal Server Error: internal, outcome_unknown */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDocument"];
+                };
+            };
+            /** @description Service Unavailable: busy */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDocument"];
+                };
+            };
+        };
+    };
     "doc.refs": {
         parameters: {
             query?: {
@@ -31304,7 +31543,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["ProblemDocument"];
                 };
             };
-            /** @description Conflict: doc_changed, request_closed, version_conflict, workspace_archived */
+            /** @description Conflict: doc_changed, request_closed, text_redacted, version_conflict, workspace_archived */
             409: {
                 headers: {
                     [name: string]: unknown;

@@ -24,11 +24,11 @@ import (
 // (confirm_adds_no_one), ruling R408 2 (done_when_pull_request,
 // outside_tracker) and the find step 8 (find-step plan, appendix G;
 // merged_since, R437) BAT-227 1 (choices_as_question) and the coordinator
-// powers 1 (own_work), none of them
+// powers 1 (own_work) and BAT-318 1 (text_redacted), none of them
 // retryable.
 func TestEveryCodeHasStatusFixAndRetryRule(t *testing.T) {
 	codes := Codes()
-	if len(codes) != 121 {
+	if len(codes) != 122 {
 		t.Fatalf("%d codes: %v", len(codes), codes)
 	}
 	retryable := map[string]bool{CodeBusy: true, CodeRateLimited: true, CodeOutcomeUnknown: true, CodeLintRulesChanged: true}

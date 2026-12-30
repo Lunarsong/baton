@@ -8,6 +8,7 @@ import { Link } from 'react-router'
 import type { EntryView } from '../../api/types'
 import { Badge } from '../../ui/Badge'
 import { ANSWER_WORDS } from '../../lib/decisions'
+import { OWN_ANSWERS } from '../../lib/ownRecords'
 import s from '../decide/Decide.module.css'
 import { QuotedPictures } from '../decide/AnswerPictures'
 
@@ -19,7 +20,7 @@ export function DecisionEntry({ entry: e }: { entry: EntryView }) {
         <p className={s.answerHead}>
           <Link to={`/d/${f.decision}`} className={s.keyLink}>
             {f.decision}
-          </Link> {ANSWER_WORDS[f.answer_kind] ?? f.answer_kind}
+          </Link> {(f.own && OWN_ANSWERS[f.answer_kind]) || (ANSWER_WORDS[f.answer_kind] ?? f.answer_kind)}
           {f.option ? <strong> {f.option}</strong> : null}
           <Badge className={s.inlineBadge}>{f.kind}</Badge>
           {/* A human confirming an agent's answer is the case the mark is
@@ -40,7 +41,7 @@ export function DecisionEntry({ entry: e }: { entry: EntryView }) {
       )}
       {f?.reasoning && (
         <div className={s.answerPart}>
-          <span className={s.partLabel}>Reasoning</span>
+          <span className={s.partLabel}>{f.own ? 'Why' : 'Reasoning'}</span>
           <p className={s.verbatim} data-testid="decision-entry-reasoning">
             {f.reasoning}
           </p>

@@ -175,7 +175,7 @@ function DecisionLines({
             {r.urgency && r.urgency !== 'normal' && <Badge tone={urgent ? 'warning' : 'neutral'}>{r.urgency}</Badge>}
           </>
         ) : (
-          <StateBadge state={r.state} />
+          <StateBadge state={r.state} pending={r.ratification === 'pending'} own={!!r.source} />
         )}
       </div>
       {/* The question in at most 3 lines while it waits, 2 once answered,
@@ -215,7 +215,8 @@ function DecisionLines({
           {/* The answer as given, the option chosen in bold, and its
               comment under it, each in at most 2 lines (C4), in one quote
               (.quote, .quote .c). */}
-          {(a.text || a.option || a.comment) && (
+          {/* What an agent decided without asking is its title too: said once. */}
+          {(a.text || a.option || a.comment) && !(r.source && a.text === r.question) && (
             <blockquote className={s.quote}>
               {(a.text || a.option) && (
                 <p className={cx(s.answer, s.clamp2)} data-testid="block-quote">
@@ -231,7 +232,7 @@ function DecisionLines({
           )}
           <div className={s.meta} data-testid="block-answer-line">
             {a.text && a.option ? `${optionText(a.option, undefined, a.label)} · ` : ''}
-            <span title={actorLine(a.by)}>{actorShort(a.by)}</span> · {ago(a.at, now)}
+            <span title={actorLine(a.by)}>{actorShort(a.by)}</span>{r.source ? (a.by?.kind === 'agent' ? ` decided it without asking · ${r.source}` : ' changed it') : ''} · {ago(a.at, now)}
             {a.via_token ? ' · via token' : ''}
             {r.supersedes ? ` · supersedes ${r.supersedes}` : ''}
           </div>

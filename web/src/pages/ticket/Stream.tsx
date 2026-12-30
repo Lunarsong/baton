@@ -38,7 +38,7 @@ import { cx } from '../../lib/cx'
 import { askedAutomatically } from '../../lib/autoAssign'
 import { ACTIVITY_CHIPS, answeredBy, answeredQuestions, authorOf, chipOf, drawnCollapsed, entryName, entryTitle, evidenceName, filterQuery, filtersOn, groupStream, NO_FILTERS, repliesTo, runText, STATE_CHOICES, TYPE_LABELS, whyText, writerOf, type EntryFilters, type StreamItem } from '../../lib/entries'
 import { ago, agoTight, dateTime, dayClock, plural, shortId } from '../../lib/format'
-import { rememberPlace } from '../../lib/holdPlace'
+import { rememberFocus, rememberPlace } from '../../lib/holdPlace'
 import { useOverflow } from '../../lib/hooks'
 import { plainText } from '../../lib/markdown'
 import { allPages } from '../../lib/pages'
@@ -246,6 +246,8 @@ export function Stream(p: StreamProps) {
         rowsRef.current = after ? [...xs, ...got.filter((x) => !xs.some((y) => y.id === x.id))] : (joined ?? got)
         if (!joined) older.current = r.next_cursor || undefined
         readWith.current = f
+        // Somebody may write in the composer before the first entries come in above it.
+        if (!after && xs.length === 0) place.current = rememberFocus(list.current)
         setRows(rowsRef.current)
         if (!afresh) setKnown((k) => learn(after || joined ? k : NO_REPLIES, r))
         setListRefs((had) => (after || joined ? mergeRefs(had, refs) : refs))

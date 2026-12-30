@@ -6,6 +6,7 @@
 // redaction by its id, so one learnt both ways is read for once. What is
 // read again goes four at a time, since every open page does it at once.
 import { useEffect, useRef, useSyncExternalStore } from 'react'
+import { ApiError } from '../api/client'
 import { forgetKept, forgetOnClear, invalidate } from '../api/useApi'
 import { guard } from './guard'
 import { limiter } from './queue'
@@ -15,6 +16,8 @@ const counted = guard('ui_redaction_counted', 'a page no feed tells of a redacti
 const under = guard('ui_redacted_editor', 'an editor open as its text is redacted keeps the words where nothing was typed, and does not say that what was typed may hold them')
 const once = guard('ui_redaction_once', 'a redaction both the feed and the counts tell of has the page read everything twice')
 const few = guard('ui_redaction_few', 'a redaction has the page send everything it reads again at once')
+
+const seen = guard('ui_over_redacted', 'a save over a text shown as redacted does not say so, and is refused each time')
 
 export const REDACTED = 'redaction.applied'
 
@@ -89,6 +92,67 @@ export function redactedUnder<T extends object>(was: T, now: T, draft: T): { dra
   }
   return { draft: out, told }
 }
+
+/** Gives f each text of a value with the member it is in, a list's texts with the list's. */
+function eachText(v: unknown, f: (text: string, at: string) => void, at = ''): void {
+  if (typeof v === 'string') f(v, at)
+  else if (typeof v === 'object' && v !== null) for (const [k, x] of Object.entries(v)) eachText(x, f, Array.isArray(v) ? at : k)
+}
+
+/**
+ * redactedUnder for a draft of lists, whose rows the person moves, adds and
+ * takes out: each text they left as it was read takes the text as redacted,
+ * wherever its row is by now. told says that a redacted text is no longer
+ * there as it was, while the draft holds one of their own.
+ */
+export function redactedWithin<T>(was: T, now: T, draft: T): { draft: T; told: boolean } {
+  const read: [text: string, at: string][] = []
+  const mark = new Map<string, string>()
+  const name = (text: string, at: string) => `${at} ${text}`
+  eachText(was, (text, at) => void read.push([text, at]))
+  let i = 0
+  eachText(now, (text) => {
+    const [old, at] = read[i++] ?? [text, '']
+    if (old !== text) mark.set(name(old, at), text)
+  })
+  if (mark.size === 0 || under.off()) return { draft, told: false }
+  const known = new Set(read.map(([text, at]) => name(text, at)))
+  const left = new Set(mark.keys())
+  let typed = false
+  const swap = (v: unknown, at = ''): unknown => {
+    if (typeof v === 'string') {
+      const n = name(v, at)
+      left.delete(n)
+      typed ||= v.trim() !== '' && !known.has(n)
+      return mark.get(n) ?? v
+    }
+    if (typeof v !== 'object' || v === null) return v
+    if (Array.isArray(v)) return v.map((x) => swap(x, at))
+    return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, swap(x, k)]))
+  }
+  const out = swap(draft) as T
+  return { draft: out, told: typed && left.size > 0 }
+}
+
+/** Whether a value is a redaction's marker, or has a text that is one, as the server tests it (core.IsRedactionMarker). */
+export function marked(v: unknown): boolean {
+  if (typeof v === 'string') return v.startsWith('redacted by ') && new TextEncoder().encode(v).length <= 120
+  return typeof v === 'object' && v !== null && Object.values(v).some(marked)
+}
+
+/**
+ * What a save says of the texts it writes over, as its editor holds them:
+ * over_redacted once one is a redaction's marker, which the writer then has
+ * before them. An editor that still holds the words says nothing, and its
+ * save is refused (saidRedacted): the text is read again, the writer told,
+ * and the next save says it.
+ */
+export function overRedacted(...held: unknown[]): { over_redacted?: true } {
+  return !seen.off() && held.some(marked) ? { over_redacted: true } : {}
+}
+
+/** A save refused because a redaction took out words of the text it writes over. */
+export const saidRedacted = (e: unknown): boolean => e instanceof ApiError && e.code === 'text_redacted'
 
 /**
  * How many times this page has learnt of a redaction: a dependency of each

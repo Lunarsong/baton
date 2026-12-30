@@ -36,6 +36,6 @@ describe('sendProposal (BAT-231)', () => {
   it('sends the moves a person unticked on a projects move card in the batch, as its own page does', async () => {
     const p = { key: 'PA-P4', operation: 'arcs.move' } as ProposalView
     await sendProposal(p, { ...newProposalDraft('approve'), skip: ['PA-5'] }, 'k:0')
-    expect(vi.mocked(approveProposal)).toHaveBeenCalledWith(p, 'k:0', undefined, undefined, ['PA-5'])
+    expect(vi.mocked(approveProposal)).toHaveBeenCalledWith(p, 'k:0', undefined, undefined, ['PA-5'], false)
   })
 })

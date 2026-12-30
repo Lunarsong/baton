@@ -5,7 +5,8 @@
 // the tickets it blocks; and Ratify, Override, Reclassify, Withdraw, Amend,
 // Reopen and "Raise a later decision", each offered only to those allowed.
 // It stays live: another's change marks the card and reads it again.
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { agentsOwn, OWN_ENDS, ownConfirms, ownDecision, ownLead } from '../lib/ownRecords'
+import { Fragment, useCallback, useEffect, useRef, useState } from 'react'
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router'
 import { decisionKeys, useConfig, useDecision, useDecisionList, useMembers } from '../api/queries'
 import type { DecisionView, FeedEvent } from '../api/types'
@@ -74,6 +75,9 @@ function DecisionPageFor({ decisionKey: key }: { decisionKey: string }) {
   if (d && (d.blocks ?? []).length) lastBlock.current = (d.blocks ?? [])[0]
   const actions = d ? decisionActions(d, viewer, kinds) : undefined
   const purpose = cardPurpose(d, viewer.handle, viewer.roles, actions?.ratify ?? false)
+  // An agent decided it without asking (BAT-185): confirmed or changed, and
+  // nothing waits on it.
+  const own = !!d && ownDecision(d)
   // Asked only to weigh in: the card is a leaning (pair-2-weigh).
   const weighIn = d ? decisionWeighIn(d, viewer) : undefined
   const shareMembers = useMembers(d && mayShareDecision(d, viewer) ? wsOfDecision(d.key) : undefined)
@@ -174,14 +178,14 @@ function DecisionPageFor({ decisionKey: key }: { decisionKey: string }) {
       <Key>{d.key}</Key>
       {/* An answer still waiting for its ratification is not drawn as done
           (round 2, R2-36): "answered · waiting for ratification". */}
-      <StateBadge state={d.state} testid="decision-state" pending={d.ratification === 'pending'} />
+      <StateBadge state={d.state} testid="decision-state" pending={d.ratification === 'pending'} own={agentsOwn(d)} />
       {d.in_force && (
-        <Badge outline title={d.ratification === 'pending' && d.ratification_due ? `It applies now and stands unless overridden by ${whenText(d.ratification_due, now)}.` : 'It applies now.'}>
+        <Badge outline title={own ? (d.own_record?.stands_at ? `It applies now and stands unless changed by ${whenText(d.own_record.stands_at, now)}.` : 'It applies now.') : d.ratification === 'pending' && d.ratification_due ? `It applies now and stands unless overridden by ${whenText(d.ratification_due, now)}.` : 'It applies now.'}>
           in force
         </Badge>
       )}
       {/* The ratify card's own "to ratify" already says it is pending. */}
-      {d.ratification && d.ratification !== 'pending' && <Badge tone="neutral">ratification {d.ratification}</Badge>}
+      {d.ratification && d.ratification !== 'pending' && <Badge tone="neutral">{agentsOwn(d) ? (OWN_ENDS[d.ratification] ?? d.ratification) : `ratification ${d.ratification}`}</Badge>}
       {d.reclassified_to && <Badge tone="warning">reclassified to {d.reclassified_to}</Badge>}
       {d.superseded_by && <Badge>superseded by {d.superseded_by}</Badge>}
     </>
@@ -208,11 +212,11 @@ function DecisionPageFor({ decisionKey: key }: { decisionKey: string }) {
   const overrideInBar = showCard && purpose === 'ratify'
   const overrideButton = overriding ? (
     <Button key="override" variant="ghost" onClick={() => setOverriding(false)}>
-      Cancel the override
+      {own ? 'Cancel the change' : 'Cancel the override'}
     </Button>
   ) : actions.override ? (
     <Button key="override" onClick={() => setOverriding(true)} data-testid="action-override">
-      Override…
+      {own ? 'Change…' : 'Override…'}
     </Button>
   ) : null
   // A button that opens a dialog asking for more ends in "…" (ui/Button's
@@ -226,7 +230,7 @@ function DecisionPageFor({ decisionKey: key }: { decisionKey: string }) {
     ) : null,
     actions.ratify && purpose !== 'ratify' ? (
       <Button key="ratify" onClick={() => leaveThen(() => navigate(decisionsHref('?tab=ratify')))} data-testid="action-ratify">
-        Ratify
+        {own ? 'Confirm' : 'Ratify'}
       </Button>
     ) : null,
     !overrideInBar ? overrideButton : null,
@@ -247,7 +251,7 @@ function DecisionPageFor({ decisionKey: key }: { decisionKey: string }) {
     ) : null,
     actions.raiseLater && ws ? (
       <ButtonLink key="raise" to={`/w/${ws}/decide/new?supersedes=${d.key}`} data-testid="action-raise-later">
-        Ask again (replaces this)…
+        {agentsOwn(d) ? 'Ask instead (replaces this)…' : 'Ask again (replaces this)…'}
       </ButtonLink>
     ) : null,
     actions.withdraw ? (
@@ -283,6 +287,11 @@ function DecisionPageFor({ decisionKey: key }: { decisionKey: string }) {
       </div>
       {/* What you choose between, and who recommends which (R466). */}
       {showCard && d.state === 'open' && (overriding || purpose !== 'ratify') && <ChoiceLine d={d} weighIn={!!weighIn} />}
+      {own && !cardSent && (
+        <p className={s.newsLine} data-testid="own-lead">
+          {ownLead(d, !!actions.ratify, showCard)}
+        </p>
+      )}
       {viewer.access === 'viewer' && <p className={s.muted} data-testid="viewer-line">You can view {ws}. Viewers can’t move, edit or answer.</p>}
       {d.state === 'moot' && (
         // Why it stopped, and that nobody owes an answer now (audit F20).
@@ -368,14 +377,14 @@ function DecisionPageFor({ decisionKey: key }: { decisionKey: string }) {
       {showCard && !cardSent && !weighIn && (
         <SendBar
           docked
-          summary={draftSummary(card.state.draft, d.options ?? [])}
+          summary={own && card.state.draft.mode === 'ratify' ? `Confirm what ${d.raised.by.handle ?? 'the agent'} decided.` : draftSummary(card.state.draft, d.options ?? [])}
           sending={sendingWhat(card.state.draft, d.options ?? [])}
           problem={card.problem}
           canSend={card.canSend}
           waiting={card.waiting}
           msLeft={card.msLeft}
           busy={card.busy}
-          label={overriding ? 'Override' : purpose === 'ratify' ? 'Ratify' : 'Send'}
+          label={overriding ? (own ? 'Send the change' : 'Override') : purpose === 'ratify' ? (own ? 'Confirm' : 'Ratify') : 'Send'}
           secondary={overrideInBar ? overrideButton : undefined}
           onSend={card.send}
           onUndo={card.undo}
@@ -386,7 +395,7 @@ function DecisionPageFor({ decisionKey: key }: { decisionKey: string }) {
       {/* No answer yet, or the card already quotes the one answer: no
           section that says nothing or says it twice (round 2, R2-59). */}
       {!((d.answers ?? []).length === 0 && (d.state === 'open' || d.state === 'delegated')) && !(showCard && purpose === 'ratify' && (d.answers ?? []).length <= 1) && <Answers d={d} mayOverride={!!actions?.override} />}
-      {!showCard && <Request d={d} now={now} />}
+      {!showCard && !agentsOwn(d) && <Request d={d} now={now} />}
       <Chain d={d} />
       <Facts d={d} now={now} kinds={kinds} />
 
@@ -412,7 +421,7 @@ function Answers({ d, mayOverride }: { d: DecisionView; mayOverride: boolean }) 
   return (
     <section className={s.section} data-testid="decision-answers">
       <h2 className={s.sectionTitle}>
-        Answers
+        {agentsOwn(d) ? 'What was decided' : 'Answers'}
       </h2>
       {answers.length === 0 ? (
         <p className={s.muted}>{d.state === 'moot' ? 'Not answered; it became moot.' : 'No answer yet.'}</p>
@@ -421,7 +430,7 @@ function Answers({ d, mayOverride }: { d: DecisionView; mayOverride: boolean }) 
           <div key={a.id} data-answer={a.id} data-effective={d.effective_answer?.id === a.id ? '' : undefined}>
             {/* The header's badge says it is in force; only its end is said here (R1-72). */}
             {d.effective_answer?.id === a.id && !d.in_force && <p className={s.partLabel}>No longer in force</p>}
-            <AnswerQuote a={a} options={d.options} testid="answer" refs={d.refs} />
+            <AnswerQuote a={a} options={d.options} testid="answer" refs={d.refs} record={agentsOwn(d)} />
             {a.coordinator && mayOverride && d.effective_answer?.id === a.id && d.in_force && (
               <p className={s.muted} data-testid="answer-coord-line">
                 A coordinator answered in your place. You can still override it, with a reason.
@@ -557,11 +566,16 @@ function Request({ d, now }: { d: DecisionView; now: number }) {
 }
 
 function Chain({ d }: { d: DecisionView }) {
-  const items: { key: string; what: string }[] = []
+  const items: { key: string; what: string; also?: string[] }[] = []
   if (d.supersedes) items.push({ key: d.supersedes, what: 'supersedes' })
   if (d.superseded_by) items.push({ key: d.superseded_by, what: 'superseded by' })
   if (d.reclassified_to) items.push({ key: d.reclassified_to, what: 'reclassified to' })
-  for (const u of d.unrelated_to ?? []) items.push({ key: u, what: 'leaves in force' })
+  // An agent's record says no more than that it is not about them, which a
+  // person who was asked one may check: one line however many, since an
+  // agent that decides often names each on its ticket.
+  const [first, ...also] = d.unrelated_to ?? []
+  if (first && agentsOwn(d)) items.push({ key: first, what: `${d.raised.by.handle ?? 'Its agent'} says it is not about`, also })
+  else for (const u of d.unrelated_to ?? []) items.push({ key: u, what: 'leaves in force' })
   // Only when another decision is related; what it blocks is the card's
   // (round 2, R2-59; audit F23).
   if (items.length === 0) return null
@@ -573,8 +587,13 @@ function Chain({ d }: { d: DecisionView }) {
       </h2>
       <ul className={s.chain}>
         {items.map((x) => (
-          <li key={x.what + x.key}>
+          <li key={x.what + x.key} className={x.also?.length ? s.chainMany : undefined}>
             {x.what === 'supersedes' ? 'replaces' : x.what === 'superseded by' ? 'replaced by' : x.what} <Link to={`/d/${x.key}`}>{x.key}</Link>
+            {x.also?.map((k) => (
+              <Fragment key={k}>
+                , <Link to={`/d/${k}`}>{k}</Link>
+              </Fragment>
+            ))}
           </li>
         ))}
       </ul>
@@ -584,6 +603,7 @@ function Chain({ d }: { d: DecisionView }) {
 
 function Facts({ d, now, kinds }: { d: DecisionView; now: number; kinds: ReturnType<typeof kindsOf> }) {
   const k = kinds.find((x) => x.name === d.kind)
+  const own = agentsOwn(d)
   return (
     <section className={s.section} data-testid="decision-facts">
       <h2 className={s.sectionTitle}>
@@ -591,20 +611,23 @@ function Facts({ d, now, kinds }: { d: DecisionView; now: number; kinds: ReturnT
       </h2>
       <dl className={s.facts}>
         <div>
-          <dt>Asked</dt>
+          <dt>{own ? 'Decided' : 'Asked'}</dt>
           {/* The session id only in the title (audit F23). */}
           <dd data-testid="decision-raiser" title={actorLine(d.raised.by)}>
             {actorLine(d.raised.by, false)}, <span className={s.nowrap}>{dateTime(d.raised.at)}</span>
           </dd>
         </div>
-        <div>
-          <dt>Addressed to</dt>
-          <dd>{addresseeText(d.addressee)}</dd>
-        </div>
+        {!own && (
+          <div>
+            <dt>Addressed to</dt>
+            <dd>{addresseeText(d.addressee)}</dd>
+          </div>
+        )}
         <div>
           <dt>Kind</dt>
           <dd>
-            {d.kind}: {whoAnswersText(k, d.human_only && !humanOnlyKind(k) ? d.addressee : false)}.
+            {/* An agent's record was addressed to nobody: whether agents may decide its kind is what counts. */}
+            {d.kind}: {own && k && !humanOnlyKind(k) ? 'agents may decide it' : whoAnswersText(k, !own && d.human_only && !humanOnlyKind(k) ? d.addressee : false)}.
           </dd>
         </div>
         <div>
@@ -633,10 +656,10 @@ function Facts({ d, now, kinds }: { d: DecisionView; now: number; kinds: ReturnT
         )}
         {d.ratified_by && (
           <div>
-            <dt>Ratifier</dt>
+            <dt>{own ? 'Who confirms it' : 'Ratifier'}</dt>
             <dd>
-              {addresseeText(d.ratified_by)}.
-              {d.ratification_due && d.ratification === 'pending' ? ` If not ratified by ${whenText(d.ratification_due, now)}, the answer stands.` : ''}
+              {own ? ownConfirms(d, (at) => whenText(at, now)) : `${addresseeText(d.ratified_by)}.`}
+              {!own && d.ratification_due && d.ratification === 'pending' ? ` If not ratified by ${whenText(d.ratification_due, now)}, the answer stands.` : ''}
             </dd>
           </div>
         )}
@@ -648,7 +671,7 @@ function Facts({ d, now, kinds }: { d: DecisionView; now: number; kinds: ReturnT
         ) : null}
         {d.source && (
           <div>
-            <dt>Decided elsewhere</dt>
+            <dt>{own ? 'Source' : 'Decided elsewhere'}</dt>
             <dd>{d.source}</dd>
           </div>
         )}

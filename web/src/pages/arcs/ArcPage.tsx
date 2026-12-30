@@ -23,6 +23,7 @@ import { kindWords } from '../../lib/where'
 import { stateLook } from '../../ui/Badge'
 import { Disclosure } from '../../ui/Disclosure'
 import { type Asks, addedWords, arcSteps, beforeWords, childWait, decisionAsks, decisionCall, decisionKeys, dropWords, evidenceWords, hasNone, hillReason, owedWords, owesViewer, planCounts, planGroups, planSteps, planTally, planTitle, pausedSince, positionWords, readyHeldWords, rowWho, settledWords, shapePressed, smallerPausedWords, stepMark, touchesArc, waitsForAnyone, waitsOnMe, type ArcChild, type ArcPhase, type PlanGroup, type RowHolder } from '../../lib/arcPage'
+import { StateBadge as DecisionState } from '../decide/Answer'
 import { useViewer } from '../decide/live'
 import { OutsideLink } from '../../components/OutsideLink'
 import { cx } from '../../lib/cx'
@@ -32,6 +33,7 @@ import { useSession } from '../../session'
 import { arcAskBadge } from '../../lib/arcApproval'
 import { arcHint, arcsLevel, arcWorkflowOf, changedWords, dayDate, dueWords, heldForWords, lastChangeAt, placeOf, placeWords, quietWords, releaseLine, sinceWords, type ArcInfo, type Rollup, type SinceSeen } from '../../lib/arcs'
 import { actorShort, plural } from '../../lib/format'
+import { agentsOwn } from '../../lib/ownRecords'
 import { Badge } from '../../ui/Badge'
 import { Key } from '../../ui/Key'
 import { LiveMark } from '../../ui/LiveMark'
@@ -1296,7 +1298,7 @@ function useSettled(key: string | undefined) {
   return useApi(key ? `arc.settled:${key}` : null, async () => {
     const list = (await call(() => api.GET('/v1/decisions', { params: { query: { ticket: key!, state: 'answered', limit: 50 } } }))).decisions ?? []
     const got = await inBatches(list, 6, (d) => getDecision(d.key, true).catch(() => undefined))
-    return list.map((d, i) => ({ ...d, answer: got[i]?.decision.effective_answer }))
+    return list.map((d, i) => ({ ...d, answer: got[i]?.decision.effective_answer, own: !!got[i] && agentsOwn(got[i].decision) }))
   })
 }
 
@@ -1309,17 +1311,19 @@ function ArcSettled({ t, now }: { t: T; now: number }) {
       <ul className={s.settled}>
         {rows.map((d) => {
           const a = d.answer
-          const words = a && (a.text || a.option)
+          // What an agent decided without asking is its title too: said once.
+          const words = a && !(d.own && a.text === d.question) && (a.text || a.option)
           return (
             <li key={d.key}>
               <span className={s.settledHead}>
-                <Key>{d.key}</Key> <Badge>{kindWords(d.kind)}</Badge> <Badge {...stateLook('answered')}>answered</Badge>
+                <Key>{d.key}</Key> <Badge>{kindWords(d.kind)}</Badge> {d.own ? <DecisionState state="answered" pending={d.ratification === 'pending'} own /> : <Badge {...stateLook('answered')}>answered</Badge>}
               </span>
               <b><KeyText text={d.question} /></b>
               {words && <span className={s.settledAnswer}>{words}</span>}
               {a && (
                 <span className={s.muted}>
-                  {a.by?.handle ?? actorShort(a.by)} · {dayDate(a.at, now)}
+                  {a.by?.handle ?? actorShort(a.by)}
+                  {d.own && (a.by?.kind === 'agent' ? ' decided it without asking' : ' changed it')} · {dayDate(a.at, now)}
                 </span>
               )}
             </li>

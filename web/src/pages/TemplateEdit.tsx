@@ -7,15 +7,17 @@
 // changes is the kit's Diff of the draft against the active version, live.
 // Save version is the one primary, with Activate it now ticked by default; a
 // version is never edited once saved, and Save makes the next one.
-import { useMemo, useState, type KeyboardEvent } from 'react'
+import { useEffect, useMemo, useState, type KeyboardEvent } from 'react'
 import { useNavigate, useParams } from 'react-router'
 import { api, ApiError, call } from '../api/client'
 import { useConfig } from '../api/queries'
 import { invalidate, useApi } from '../api/useApi'
 import { Page } from '../components/Page'
 import { ProblemNotice } from '../components/ProblemNotice'
+import { RedactedUnder } from '../components/RedactedUnder'
 import { Plus, Trash } from '../icons'
 import { COMPOSER_TYPES } from '../lib/entries'
+import { redactedWithin } from '../lib/redacted'
 import { editBody, FIELD_TYPES, mayEdit, newField, versionChanges, versionText, type TargetKind, type TemplateField, type TemplateSection } from '../lib/templates'
 import { useIdemKey, useSubmit } from '../lib/useSubmit'
 import { leaveThen, useDraft } from '../lib/drafts'
@@ -72,6 +74,19 @@ function Editor({ ws, active, types }: { ws: string; active?: import('../lib/tem
   const [fields, setFields] = useState(() => (active?.fields ?? []).map((f) => keyed<TemplateField>({ ...f, items: f.items ? [...f.items] : f.items })))
   const [sections, setSections] = useState(() => (active?.sections ?? []).map((x) => keyed<TemplateSection>({ ...x })))
   const [activate, setActivate] = useState(true)
+  // The version it began from, read again as a redaction left it: what nobody typed over lets go of the words.
+  const [was, setWas] = useState(active)
+  const [redacted, setRedacted] = useState(false)
+  useEffect(() => {
+    if (!active || !was || active === was || active.version !== was.version) return
+    const texts = (t: Pick<typeof active, 'fields' | 'sections'>) => ({ fields: t.fields ?? [], sections: t.sections ?? [] })
+    const r = redactedWithin(texts(was), texts(active), { fields: fields.map((f) => f.x), sections: sections.map((x) => x.x) })
+    setWas(active)
+    setFields(fields.map((f, i) => ({ ...f, x: r.draft.fields[i]! })))
+    setSections(sections.map((x, i) => ({ ...x, x: r.draft.sections[i]! })))
+    if (r.told) setRedacted(true)
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- only a read that arrives does this, never what is typed
+  }, [active])
   const body = editBody(
     kind,
     target,
@@ -217,6 +232,7 @@ function Editor({ ws, active, types }: { ws: string; active?: import('../lib/tem
           </div>
         </Panel>
 
+        <RedactedUnder told={redacted} />
         <div className={s.foot}>
           <Button onClick={() => leaveThen(() => navigate(active ? `/w/${ws}/templates/${active.key}` : `/w/${ws}/templates`))}>Cancel</Button>
           <Checkbox label="Activate it now" checked={activate} onChange={(e) => setActivate(e.target.checked)} />

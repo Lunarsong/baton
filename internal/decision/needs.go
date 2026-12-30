@@ -132,7 +132,9 @@ func Owes(ctx context.Context, q store.Queryer, ws int64, cfg *workflow.Config, 
 				out[d.ID] = ticket.OwesAsAnyone
 			}
 		case "ratify":
-			out[d.ID] = ticket.OwesWait
+			if !d.own() || guardOwnQuiet.Off() {
+				out[d.ID] = ticket.OwesWait
+			}
 		}
 	}
 	return out, nil
@@ -172,6 +174,9 @@ func Owed(ctx context.Context, q store.Queryer, p api.Party, dir api.OwedDir, af
 				continue
 			}
 			w := owes(&sp.Config, d, who, mems)
+			if w == "ratify" && d.own() && !guardOwnQuiet.Off() {
+				continue // nothing waits on them: it stands by itself, and is found under Ratify
+			}
 			section := api.SectionDecide
 			switch {
 			case w == "" || (w == "may") != (dir == api.OwedDirMay):
@@ -476,7 +481,7 @@ func Check(ctx context.Context, q store.Queryer, human string, workspaces []int6
 					source = "overridden"
 				}
 			case EventStood:
-				if d.RaisedBy == human || name(d.RatifiedBy) {
+				if (d.RaisedBy == human || name(d.RatifiedBy)) && (!d.own() || guardOwnQuiet.Off()) {
 					source = "stood"
 				}
 			}
@@ -514,7 +519,7 @@ func checkEvents(ctx context.Context, q store.Queryer, ws int64, since *store.Si
 	}
 	// +e.seq keeps SQLite, which has no statistics, on event_type: ORDER BY e.seq would walk the workspace's every event by seq to skip a sort.
 	rows, err := q.QueryContext(ctx, `SELECT e.seq, e.at, e.type, e.actor, e.payload, w.key, d.number, d.question, d.options,
-		COALESCE(d.ratified_by, ''), d.raised_by, d.addressee, d.addressees FROM event e
+		COALESCE(d.ratified_by, ''), d.raised_by, d.raised_by_kind, COALESCE(d.source, ''), d.addressee, d.addressees FROM event e
 		JOIN decision d ON d.workspace_id = e.workspace_id AND d.id = e.object_id JOIN workspace w ON w.id = d.workspace_id
 		WHERE e.workspace_id = ? AND e.object_type = ? AND e.seq > ? AND e.at >= ? AND e.type IN (?, ?, ?, ?, ?, ?) ORDER BY +e.seq`,
 		ws, ObjectType, from, since.At, EventDefaulted, EventAnswered, EventMoot, EventSuperseded, EventOverridden, EventStood)
@@ -527,7 +532,7 @@ func checkEvents(ctx context.Context, q store.Queryer, ws int64, since *store.Si
 		var addrs string
 		e := checkEvent{d: &row{WS: ws}}
 		if err := rows.Scan(&e.seq, &e.at, &e.typ, &e.actor, &e.data, &e.d.WSKey, &e.d.Number, &e.d.Question, &e.options,
-			&e.d.RatifiedBy, &e.d.RaisedBy, &e.d.Addressee, &addrs); err != nil {
+			&e.d.RatifiedBy, &e.d.RaisedBy, &e.d.RaisedByKind, &e.d.Source, &e.d.Addressee, &addrs); err != nil {
 			return nil, err
 		}
 		if err := json.Unmarshal([]byte(addrs), &e.d.Addressees); err != nil {

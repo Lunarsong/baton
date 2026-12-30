@@ -11,6 +11,7 @@ import type { FeedEvent } from '../../api/types'
 import { invalidate } from '../../api/useApi'
 import { ProblemNotice } from '../../components/ProblemNotice'
 import { decisionActions, draftSummary, draftUntouched, kindsOf, liveMark, newDraft, sendingWhat, wsOfDecision } from '../../lib/decisions'
+import { ownDecision } from '../../lib/ownRecords'
 import { actorShort } from '../../lib/format'
 import { useShortcuts } from '../../lib/shortcuts'
 import { useSession } from '../../session'
@@ -39,6 +40,7 @@ export function QueueCard({ decisionKey: key, onRatifyTab, now, after, queueNext
   const cardFor = overriding ? 'answer' : purpose
   const card = useSingleCard(d, cardFor, () => setOverriding(false))
 
+  const own = !!d && ownDecision(d)
   // Override puts the card into override mode, as on the decision's page.
   useEffect(() => {
     if (overriding && d && card.state.draft.mode !== 'override') card.setState({ draft: { ...newDraft(d), mode: 'override' } })
@@ -92,11 +94,11 @@ export function QueueCard({ decisionKey: key, onRatifyTab, now, after, queueNext
 
   const overrideButton = overriding ? (
     <Button variant="ghost" onClick={() => setOverriding(false)}>
-      Cancel the override
+      {own ? 'Cancel the change' : 'Cancel the override'}
     </Button>
   ) : actions.override ? (
     <Button onClick={() => setOverriding(true)} data-testid="action-override">
-      Override…
+      {own ? 'Change…' : 'Override…'}
     </Button>
   ) : null
 
@@ -140,7 +142,7 @@ export function QueueCard({ decisionKey: key, onRatifyTab, now, after, queueNext
           waiting={card.waiting}
           msLeft={card.msLeft}
           busy={card.busy}
-          label={overriding ? 'Override' : purpose === 'ratify' ? 'Ratify' : 'Send'}
+          label={overriding ? (own ? 'Send the change' : 'Override') : purpose === 'ratify' ? (own ? 'Confirm' : 'Ratify') : 'Send'}
           secondary={purpose === 'ratify' ? overrideButton : undefined}
           onSend={card.send}
           onUndo={card.undo}

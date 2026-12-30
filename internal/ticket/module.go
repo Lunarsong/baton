@@ -75,6 +75,6 @@ func bind(r *registry.Registry, _ deps.Deps) {
 	core.BindRead(r, "snapshot.get", getSnapshot)
 	core.BindRead(r, "ticket.list", listTickets)
 	core.BindRead(r, "board.get", getBoard)
-	core.BindWrite(r, "summary.update", summaryUpdateHandler())
+	core.BindWrite(r, "summary.update", summaryUpdateHandler(""))
 	core.BindRead(r, "summary.get", getSummary)
 }

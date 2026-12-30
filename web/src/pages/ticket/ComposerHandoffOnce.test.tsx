@@ -7,6 +7,7 @@ import { createRoot } from 'react-dom/client'
 import { MemoryRouter } from 'react-router'
 import { afterEach, expect, it, vi } from 'vitest'
 import { ApiError, networkProblem } from '../../api/client'
+import type { HandoffWriteBody } from '../../api/types'
 import { InlineComposer } from './Composer'
 
 const post = vi.fn(async (..._a: unknown[]) => ({ data: { handoff: 'e_1', event_seq: 9 } }))
@@ -26,9 +27,13 @@ vi.mock('../../session', async (orig) => {
 })
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
 let done = () => {}
-afterEach(() => done())
+afterEach(() => {
+  done()
+  post.mockClear()
+})
 
-it('hands off again with the key and versions of the first try, and anew once its words change', async () => {
+/** A hand-off written in the composer, with a summary edit; what draws, types and sends it. */
+async function written() {
   const host = document.createElement('div')
   document.body.append(host)
   const root = createRoot(host)
@@ -57,6 +62,12 @@ it('hands off again with the key and versions of the first try, and anew once it
   act(() => host.querySelector<HTMLInputElement>('[data-testid="handoff-summary-on"]')!.click())
   set('[name="ho-status"]', 'Export running.')
   const send = () => act(async () => host.querySelector<HTMLFormElement>('form')!.requestSubmit())
+  return { draw, set, send }
+}
+const bodies = () => post.mock.calls.map((c) => (c[1] as { body: HandoffWriteBody }).body)
+
+it('hands off again with the key and versions of the first try, and anew once its words change', async () => {
+  const { draw, set, send } = await written()
   post.mockRejectedValue(new ApiError(networkProblem(new Error('offline'))))
   await send()
   version = 4
@@ -64,9 +75,23 @@ it('hands off again with the key and versions of the first try, and anew once it
   await send()
   set('[name="stopped_at"]', 'The export runs; refunds are done.')
   await send()
-  const bodies = post.mock.calls.map((c) => (c[1] as { body: { idempotency_key: string } }).body)
   expect(post.mock.calls[0][0]).toBe('/v1/tickets/{key}/handoff')
-  expect(bodies).toHaveLength(3)
-  expect(bodies[1]).toEqual(bodies[0])
-  expect(bodies[2].idempotency_key).not.toBe(bodies[0].idempotency_key)
+  expect(bodies()).toHaveLength(3)
+  expect(bodies()[1]).toEqual(bodies()[0])
+  expect(bodies()[2].idempotency_key).not.toBe(bodies()[0].idempotency_key)
+})
+
+// BAT-318: handed off once told that the summary was redacted, and the reply lost.
+it('says again that its writer has seen a redaction, in the same request, after a lost reply', async () => {
+  const { draw, send } = await written()
+  post.mockRejectedValueOnce(new ApiError({ ...networkProblem(new Error('')), code: 'text_redacted', status: 409 }))
+  await send()
+  post.mockRejectedValueOnce(new ApiError(networkProblem(new Error('offline'))))
+  await send()
+  version = 5
+  await draw()
+  await send()
+  expect(bodies().map((b) => b.summary?.over_redacted)).toEqual([undefined, true, true])
+  expect(bodies()[2]).toEqual(bodies()[1])
+  expect(bodies()[1].idempotency_key).not.toBe(bodies()[0].idempotency_key)
 })

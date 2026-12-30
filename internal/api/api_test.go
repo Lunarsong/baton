@@ -127,6 +127,7 @@ var plan = map[string]planOp{
 	"decision.answer_batch":  {"POST", "/v1/decisions/answers", writeCreds, registry.Writer, nil},
 	"ticket.transition_many": {"POST", "/v1/tickets/transitions", writeCreds, registry.Writer, nil},
 	"decision.record":        {"POST", "/v1/workspaces/{ws}/decisions/record", registry.Web, registry.Writer, []string{"decision.recorded", "entry.appended"}},
+	"decision.record_own":    {"POST", "/v1/workspaces/{ws}/decisions/record-own", writeCreds, registry.Writer, []string{"decision.recorded", "entry.appended"}},
 	"decision.reclassify":    {"POST", "/v1/decisions/{key}/reclassify", registry.Web, registry.Writer, []string{"decision.reclassified", "decision.raised", "wait.added", "entry.state_set"}},
 	"decision.take":          {"POST", "/v1/decisions/{key}/take", writeCreds, registry.Writer, []string{"decision.taken"}},
 	"decision.share":         {"POST", "/v1/decisions/{key}/share", writeCreds, registry.Writer, []string{"decision.shared"}},
@@ -277,7 +278,7 @@ var plan = map[string]planOp{
 var (
 	keyed = []string{"person.create", "agent.create", "workspace.create", "member.add", "connection.add", "ticket.create", "token.create",
 		"entry.append", "decision.raise", "decision.amend", "decision.withdraw", "decision.reopen", "decision.answer",
-		"decision.answer_batch", "connection.update_batch", "ticket.transition_many", "decision.record", "decision.reclassify", "decision.take",
+		"decision.answer_batch", "connection.update_batch", "ticket.transition_many", "decision.record", "decision.record_own", "decision.reclassify", "decision.take",
 		"enrolment.approve", "proposal.create", "provision.connection_add", "provision.member_add",
 		"wait.add", "wait.close", "wait.withdraw", "wait.cancel", "item.add", "item.update", "link.add", "link.remove",
 		"attachment.upload", "attachment.withdraw", "lint_rule.add", "lint_rule.update", "lint_rule.remove", "lint_allow.add",
@@ -308,7 +309,7 @@ var (
 
 	// decide are the operations that need the decide scope, which write
 	// does not imply (slice 2b plan, ruling 5).
-	decide = []string{"decision.answer", "decision.answer_batch", "decision.take", "decision.lean", "approval.lean"}
+	decide = []string{"decision.record_own", "decision.answer", "decision.answer_batch", "decision.take", "decision.lean", "approval.lean"}
 
 	// propose and provision are the operations that need those scopes,
 	// which no other scope implies (follow-up plan, ruling 9).
@@ -340,7 +341,7 @@ var (
 	// creates201 are the writes that answer 201 besides the .create and
 	// .add operations: an appended entry (F5), a raised decision (F9), an
 	// answer (F10) and a recorded decision.
-	creates201 = []string{"entry.append", "decision.raise", "decision.answer", "decision.record", "enrolment.request", "proposal.collect",
+	creates201 = []string{"entry.append", "decision.raise", "decision.answer", "decision.record", "decision.record_own", "enrolment.request", "proposal.collect",
 		"attachment.upload", "redaction.apply", "template.propose", "doc.propose", "doc.comment", "doc.ask", "doc.import"}
 
 	versioned = []string{"claim.take", "view.save", "view.delete", "ticket.update", "ticket.transition", "ticket.mark_duplicate", "config.change", "member.update", "member.remove",

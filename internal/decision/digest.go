@@ -24,7 +24,8 @@ import (
 //     someone else raised whose answer in force was given in the window
 //     and that are about such a ticket (R105), once each.
 func DigestAnswers(ctx context.Context, q store.Queryer, ws int64, wsKey string, a *core.Actor, since int64) (answered, waiting, superseded []api.DigestRow, err error) {
-	rows, err := q.QueryContext(ctx, `SELECT d.number, COALESCE(x.option_key, ''), COALESCE(x.text, ''), x.seq FROM decision d
+	rows, err := q.QueryContext(ctx, `SELECT d.number, COALESCE(x.option_key, ''), COALESCE(x.text, ''), x.seq,
+		COALESCE(d.source, '') <> '' AND x.answered_by = d.raised_by AND x.answered_by_kind = 'agent' FROM decision d
 		JOIN decision_answer x ON x.workspace_id = d.workspace_id AND x.id = d.effective_answer_id
 		WHERE d.workspace_id = ? AND d.raised_by = ? AND x.seq > ? ORDER BY x.seq`, ws, a.ID, since)
 	if err != nil {
@@ -33,9 +34,13 @@ func DigestAnswers(ctx context.Context, q store.Queryer, ws int64, wsKey string,
 	for rows.Next() {
 		var n, seq int64
 		var option, text string
-		if err := rows.Scan(&n, &option, &text, &seq); err != nil {
+		var own bool // what the caller, an agent, recorded itself answers no request (BAT-185)
+		if err := rows.Scan(&n, &option, &text, &seq, &own); err != nil {
 			rows.Close()
 			return nil, nil, nil, err
+		}
+		if own && !guardOwnDigest.Off() {
+			continue
 		}
 		answered = append(answered, api.DigestRow{Decision: keyOf(wsKey, n), Text: answerText(option, text), Seq: seq})
 	}

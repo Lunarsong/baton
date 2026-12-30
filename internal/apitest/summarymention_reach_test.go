@@ -123,8 +123,9 @@ func TestSummaryMentionReach(t *testing.T) {
 		if rows := mentions(pat); len(rows) != 1 || strings.Contains(rows[0].What, "Zebrasecret") || rows[0].Section != "notes" {
 			t.Errorf("pat's FYI mentions after the description's redaction %+v; want one, quoting the redaction", rows)
 		}
-		// The redacted summary is changed again (BAT-146's replays).
-		update(w.lead, docBody{"notes": "@pat, the client is named in the contract."})
+		// The redacted summary is changed again (BAT-146's replays), by a
+		// writer who says that they saw the redaction (BAT-318).
+		update(w.lead, docBody{"notes": "@pat, the client is named in the contract.", "over_redacted": true})
 		if rows := mentions(pat); len(rows) != 2 || strings.Contains(rows[0].What+rows[1].What, "Zebrasecret") {
 			t.Errorf("pat's FYI mentions after the redacted description changed %+v; want two, neither quoting the secret", rows)
 		}

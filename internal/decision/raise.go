@@ -799,14 +799,14 @@ func insertRow(c *core.Cmd, d *row) error {
 		default_option, deadline, on_deadline, on_deadline_sent, addressee, urgency, evidence, requires_ratification, state, ratification,
 		ratified_by, effective_answer_id, supersedes_id, supersedes_version, unrelated_to, source, raised_by, raised_by_kind,
 		raised_credential, raised_session_id, raised_connection_id, created_seq, search_text, version, created_at, created_by,
-		updated_at, updated_by, looks, addressees)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		updated_at, updated_by, looks, addressees, ratification_due)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 		d.ID, d.WS, d.Number, d.Kind, d.Question, d.Context, string(opts), rec, nullable(d.DefaultOption), nullableInt(d.Deadline),
 		nullable(d.OnDeadline), nullable(d.OnDeadlineSent), d.Addressee, d.Urgency, ev, boolInt(d.RequiresRatification), d.State,
 		nullable(d.Ratification), nullable(d.RatifiedBy), nullable(d.EffectiveAnswerID), nullable(d.SupersedesID),
 		nullableInt(d.SupersedesVersion), unrelated, nullable(d.Source), d.RaisedBy, d.RaisedByKind, d.RaisedCredential,
 		d.RaisedSession, d.RaisedConnection, d.CreatedSeq, d.SearchText, d.Version, d.CreatedAt, d.RaisedBy, d.UpdatedAt, d.UpdatedBy, looks,
-		string(canon.MustMarshal(stringValues(d.to()))))
+		string(canon.MustMarshal(stringValues(d.to()))), nullableInt(d.RatificationDue))
 	return err
 }
 

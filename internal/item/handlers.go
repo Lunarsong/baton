@@ -380,6 +380,25 @@ func newUpdate(ref *ticket.Ref, it *item, in *api.ItemUpdateIn) *updateTarget {
 	return t
 }
 
+// checkRedacted refuses text_redacted an update that writes over a text of
+// the item a redaction replaced, unless it says over_redacted. A drop's
+// reason is never written over: only an item not dropped takes one.
+func (t *updateTarget) checkRedacted(c *core.Cmd, over bool) error {
+	var rs []core.Rewrite
+	add := func(field, old string, to *string) {
+		if to != nil {
+			rs = append(rs, core.Rewrite{Field: "fields." + field, Old: old, New: *to})
+		}
+	}
+	add("text", t.it.Text, t.f.Text)
+	add("done_when", t.it.DoneWhen, t.f.DoneWhen)
+	add("detail", t.it.Detail, t.f.Detail)
+	if t.f.Evidence != nil {
+		rs = append(rs, core.Rewrite{Field: "fields.evidence", Old: t.it.Evidence, New: *t.f.Evidence})
+	}
+	return c.CheckRedacted(core.Rewrites{What: "Item " + t.it.ID + " of " + t.ref.Key, Over: over, Event: EventUpdated, Record: c.RedactedEvent(t.it.ID), Texts: rs})
+}
+
 // tag is the evidence and confidence the item holds once t applies.
 func (t *updateTarget) tag() ([]api.EvidenceRef, string) {
 	evidence, conf := t.it.Evidence, t.it.Confidence
@@ -551,7 +570,10 @@ func updateHandler() core.Write[api.ItemUpdateIn, updateTarget, api.ItemUpdateOu
 			return c.Refuse(p)
 		},
 		Version: func(c *core.Cmd, in *api.ItemUpdateIn, t *updateTarget) error {
-			return c.CheckVersion(in.Body.ExpectedVersion, t.it.Version, ack(t.it))
+			if err := c.CheckVersion(in.Body.ExpectedVersion, t.it.Version, ack(t.it)); err != nil {
+				return err
+			}
+			return t.checkRedacted(c, in.Body.OverRedacted)
 		},
 		// updateChecks, which Load ran.
 		Rules: func(c *core.Cmd, in *api.ItemUpdateIn, t *updateTarget, v *core.Violations) {

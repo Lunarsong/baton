@@ -43,6 +43,7 @@ decision/share.go shareRules problem.HumanOnlyDecision 1 closed
 decision/authority.go judge.humanOnly problem.HumanOnly 1 power:decisions
 decision/authority.go judge.humanOnlyDecision problem.HumanOnlyDecision 1 power:decisions
 decision/lifecycle.go recordHandler problem.HumanOnlyDecision 1 closed
+decision/record_own.go recordOwnHandler problem.HumanOnlyDecision 1 closed
 
 # Proposals and docs.
 proposal/hook.go floorRefusal problem.HumanOnly 2 power:proposals+power:proposals
@@ -242,6 +243,8 @@ needs/finished.go finishedRows KindHuman 1 na
 ticket/byreview.go approvalView KindHuman 1 na
 decision/coordinator.go PersonMayOverride CredWebSession 1 na
 decision/coordinator.go PersonMayOverride KindHuman 1 na
+decision/record_own.go row.mayChange CredWebSession 1 na
+decision/record_own.go row.mayChange KindHuman 1 na
 # The words of a loop's warning: whom wait.cancel admits, a person on the web
 # or a coordinator under cancel_wait, is told to cancel the wait, anyone else
 # whom to ask; wait.cancel itself is unchanged.

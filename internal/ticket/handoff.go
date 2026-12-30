@@ -90,9 +90,9 @@ func handoffHandler() core.Write[api.HandoffWriteIn, handoffTarget, api.HandoffW
 			if b.Summary != nil && b.Transition == nil {
 				// Without a move, the summary edit is summary.update's; with
 				// one, the move carries it, as ticket.transition's does.
-				sin := &api.SummaryUpdateIn{Key: ref.Key, Body: api.SummaryUpdateBody{ExpectedVersion: b.Summary.ExpectedVersion,
+				sin := &api.SummaryUpdateIn{Key: ref.Key, Body: api.SummaryUpdateBody{ExpectedVersion: b.Summary.ExpectedVersion, OverRedacted: b.Summary.OverRedacted,
 					SummaryFields: b.Summary.SummaryFields}}
-				if t.sum, err = core.LoadPart(c, summaryUpdateHandler(), sin); err != nil {
+				if t.sum, err = core.LoadPart(c, summaryUpdateHandler("summary"), sin); err != nil {
 					return nil, err
 				}
 				t.sum.Fields(summaryField)

@@ -682,5 +682,14 @@ fail ui_text_viewer_keys src/components/TextViewer.test.tsx a text file named in
 fail ui_redaction_counted src/lib/redacted.test.ts a redaction reaches the page (ui_redaction_counted, ui_redaction_heard) > reads the page again when the counts say one more
 fail ui_redaction_heard src/lib/redacted.test.ts a redaction reaches the page (ui_redaction_counted, ui_redaction_heard) > reads the page again at once
 fail ui_redacted_editor src/lib/redacted.test.ts an editor that is open as its text is redacted (ui_redacted_editor) > lets go of what nobody typed over, keeps what was typed, and tells of it only where it began from words taken out
+fail ui_over_redacted src/lib/redacted.test.ts a save over a text shown as redacted (ui_over_redacted) > says so once its editor holds the marker, and nothing while it holds the words
 fail ui_redaction_once src/lib/redacted.test.ts a redaction told of twice is read for once (ui_redaction_once) > whichever of the feed and the counts tells first
 fail ui_redaction_few src/lib/redacted.test.ts what is read again goes four at a time (ui_redaction_few)
+fail ui_approve_over_redacted src/lib/approvals.test.ts an approval refused because of a redaction (ui_approve_over_redacted) > says so when its approver, told, approves it again
+fail ui_move_form_redacted src/components/MoveFlow.conflict.test.tsx a move whose summary is redacted as its form is open (ui_move_form_redacted) > a field nobody typed over reads as redacted, a typed one stays, and the move says its writer has seen it
+fail ui_move_form_redacted src/components/MoveFlow.conflict.test.tsx a move whose summary is redacted as its form is open (ui_move_form_redacted) > refused before the page heard of it, the form stays with what was typed and says so; the next press moves it
+
+# BAT-185: an agent's record whose kind agents may no longer decide waits
+# for a person, and its card says so.
+fail ui_own_waits src/lib/ownRecords.test.ts what agents decided without the viewer (BAT-185) > says what waits for the viewer, its kind closed to agents since, and lists it first (ui_own_waits)
+fail ui_own_lasts src/lib/ownRecords.test.ts what agents decided without the viewer (BAT-185) > is the agent’s own for good, not only until it is settled; a person’s record and a question are not (ui_own_lasts)

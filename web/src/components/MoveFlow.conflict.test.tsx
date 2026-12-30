@@ -11,9 +11,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ApiError, type ProblemDoc } from '../api/client'
 import type { Config, Target } from '../api/types'
 import { ToastProvider } from '../ui/Toast'
+import { redactionHeard } from '../lib/redacted'
 import { useMoveFlow, type MoveSubject } from './MoveFlow'
 
 const post = vi.fn(async (..._a: unknown[]): Promise<{ data: unknown }> => ({ data: { event_seq: 9, ticket: { key: 'PA-7', version: 6 } } }))
+const summary = vi.hoisted(() => ({ now: { version: 2, goal: '', status: 'Built.', next_step: 'Test it.' } }))
 vi.mock('../api/client', async (orig) => {
   const real = (await orig()) as Record<string, unknown>
   return { ...real, call: async (f: () => Promise<{ data: unknown }>) => (await f()).data, api: { POST: (...a: unknown[]) => post(...a), GET: vi.fn(async () => ({ data: {} })) } }
@@ -21,7 +23,7 @@ vi.mock('../api/client', async (orig) => {
 vi.mock('../api/queries', async (orig) => ({
   ...((await orig()) as Record<string, unknown>),
   useDecisionQueue: () => ({ data: undefined }),
-  getSummary: async () => ({ version: 2, goal: '', status: 'Built.', next_step: 'Test it.' }),
+  getSummary: async () => summary.now,
 }))
 vi.mock('../session', async (orig) => ({
   ...((await orig()) as Record<string, unknown>),
@@ -56,7 +58,10 @@ const refuse = (e: unknown) => post.mockImplementationOnce(async () => Promise.r
 const body = (n: number) => (post.mock.calls[n] as unknown as [string, { body: Record<string, unknown> }])[1].body
 
 let cleanup: (() => void)[] = []
-beforeEach(() => post.mockClear())
+beforeEach(() => {
+  post.mockClear()
+  summary.now = { version: 2, goal: '', status: 'Built.', next_step: 'Test it.' }
+})
 afterEach(() => {
   for (const c of cleanup) c()
   cleanup = []
@@ -224,5 +229,59 @@ describe('a move refused because the ticket changed (ui_move_conflict_kept, ui_m
     await act(async () => flow.current!.move(at, 'ready'))
     expect(document.querySelector('dialog')).toBeNull()
     expect(onConflict).toHaveBeenCalledWith(expect.objectContaining({ key: 'PA-7' }), expect.anything(), false)
+  })
+})
+
+describe('a move whose summary is redacted as its form is open (ui_move_form_redacted)', () => {
+  const MARKER = 'redacted by lead, 30 Dec: a token'
+  const told = () => document.querySelector('[data-testid="redacted-under"]')
+  const refused = () => problem('text_redacted', { field: 'summary.status', detail: 'PA-7’s summary: status was redacted.' })
+
+  it('a field nobody typed over reads as redacted, a typed one stays, and the move says its writer has seen it', async () => {
+    const { flow, onMoved } = mount()
+    refuse(problem('summary_edit_required', { status: 422 }))
+    await act(async () => flow.current!.move(at, 'ready'))
+    await type(box(/status/i), 'Built. Marblewren pays.')
+    summary.now = { ...summary.now, status: MARKER, next_step: MARKER }
+    await act(async () => redactionHeard(['r1']))
+    expect(box(/next step/i).value).toBe(MARKER)
+    expect(box(/status/i).value).toBe('Built. Marblewren pays.')
+    expect(told()).not.toBeNull()
+    await type(box(/status/i), 'Built. The desk pays.')
+    await press(button(/^Move to Ready/))
+    expect(body(1).summary).toEqual({ expected_version: 2, status: 'Built. The desk pays.', next_step: MARKER, over_redacted: true })
+    expect(onMoved).toHaveBeenCalledOnce()
+  })
+
+  it('refused before the page heard of it, the form stays with what was typed and says so; the next press moves it', async () => {
+    const { flow, onMoved } = mount()
+    refuse(problem('summary_edit_required', { status: 422 }))
+    await act(async () => flow.current!.move(at, 'ready'))
+    await type(box(/status/i), 'Built and tried.')
+    summary.now = { ...summary.now, status: MARKER }
+    refuse(refused())
+    await press(button(/^Move to Ready/))
+    expect(body(1).summary).toEqual({ expected_version: 2, status: 'Built and tried.', next_step: 'Test it.' })
+    expect(told()).not.toBeNull()
+    expect(box(/status/i).value).toBe('Built and tried.')
+    await press(button(/^Move to Ready/))
+    expect(body(2).summary).toMatchObject({ status: 'Built and tried.', over_redacted: true })
+    expect(onMoved).toHaveBeenCalledOnce()
+  })
+
+  it('from a dialog that confirms past a guard, the summary’s fields come back with what was typed', async () => {
+    const { flow } = mount()
+    refuse(missing('summary.goal'))
+    await act(async () => flow.current!.move(at, 'ready'))
+    await type(box(/goal/i), 'Marblewren pays once.')
+    refuse(problem('wip_limit_reached', {}))
+    await press(button(/^Move to Ready/))
+    summary.now = { ...summary.now, goal: MARKER }
+    refuse(refused())
+    await press(button(/anyway/i))
+    expect(box(/goal/i).value).toBe('Marblewren pays once.')
+    expect(told()).not.toBeNull()
+    await press(button(/^Move to Ready/))
+    expect(body(3)).toMatchObject({ confirm_wip: true, summary: { goal: 'Marblewren pays once.', over_redacted: true } })
   })
 })

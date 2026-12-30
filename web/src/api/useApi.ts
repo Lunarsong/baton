@@ -178,6 +178,17 @@ export function invalidate(match: string | ((key: string) => boolean), heard?: H
   }
 }
 
+/** Reads again what is on screen under the keys that match, and waits for it: a form's Save stays busy till what it writes over is what is there now. */
+export async function reread(match: string | ((key: string) => boolean)): Promise<void> {
+  const reads: Promise<void>[] = []
+  invalidate(match, undefined, (read) => {
+    const p = read()
+    reads.push(p)
+    return p
+  })
+  await Promise.all(reads)
+}
+
 /** Replaces a cached read's data, as when a write's reply says what changed. */
 export function mutate<T>(key: string, update: (data: T | undefined) => T | undefined): void {
   const e = entries.get(key)

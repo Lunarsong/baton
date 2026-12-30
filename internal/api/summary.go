@@ -32,6 +32,7 @@ type SummaryFields struct {
 // the same command as the move.
 type SummaryEdit struct {
 	ExpectedVersion *int64 `json:"expected_version,omitempty" minimum:"1" doc:"The summary's version as last read; required (428 without it)" example:"9"`
+	OverRedacted    bool   `json:"over_redacted,omitempty" doc:"Says its writer has seen that a text it replaces was redacted, and that the new text holds none of the redacted words (409 text_redacted without it)"`
 	SummaryFields
 }
 
@@ -97,6 +98,7 @@ type SummaryUpdateIn struct {
 type SummaryUpdateBody struct {
 	IdempotencyKey  string `json:"idempotency_key,omitempty" lint:"identifier" maxLength:"128" pattern:"^[A-Za-z0-9._:-]{1,128}$" doc:"Makes a retry take effect once" example:"PA-7:summary:f3-fixed"`
 	ExpectedVersion *int64 `json:"expected_version,omitempty" minimum:"1" doc:"The summary's version as last read; required (428 without it)" example:"9"`
+	OverRedacted    bool   `json:"over_redacted,omitempty" doc:"Says its writer has seen that a text it replaces was redacted, and that the new text holds none of the redacted words (409 text_redacted without it)"`
 	SummaryFields
 }
 

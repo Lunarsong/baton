@@ -299,7 +299,10 @@ func amendHandler() core.Write[api.DecisionAmendIn, lifeTarget, api.DecisionAmen
 			if n > 0 {
 				return problem.DecisionClosed(fmt.Sprintf("%s has an answer; a request is amended only before its first.", t.d.Key()), nil)
 			}
-			return c.CheckVersion(in.Body.ExpectedVersion, t.d.Version, compactDecision(t.d))
+			if err := c.CheckVersion(in.Body.ExpectedVersion, t.d.Version, compactDecision(t.d)); err != nil {
+				return err
+			}
+			return checkAmendRedacted(c, &in.Body, t.d)
 		},
 		Rules: func(c *core.Cmd, in *api.DecisionAmendIn, t *lifeTarget, v *core.Violations) {
 			amendRules(c, in, t, v)
@@ -508,6 +511,33 @@ func amendRules(c *core.Cmd, in *api.DecisionAmendIn, t *lifeTarget, v *core.Vio
 	for _, p := range extra {
 		v.Add(p)
 	}
+}
+
+// checkAmendRedacted refuses text_redacted an amendment that writes over a
+// text of the request a redaction replaced, unless it says over_redacted.
+func checkAmendRedacted(c *core.Cmd, b *api.DecisionAmendBody, d *row) error {
+	var rs []core.Rewrite
+	if b.Question != nil {
+		rs = append(rs, core.Rewrite{Field: "question", Old: d.Question, New: *b.Question})
+	}
+	if b.Options != nil {
+		rs = append(rs, core.Rewrite{Field: "options", Old: d.Options, New: b.Options})
+	}
+	if b.Recommendation != nil && d.Rec != nil {
+		rs = append(rs, core.Rewrite{Field: "recommendation", Old: d.Rec, New: b.Recommendation})
+	}
+	if f := b.Fields; f != nil {
+		if f.Context != nil {
+			rs = append(rs, core.Rewrite{Field: "fields.context", Old: d.Context, New: *f.Context})
+		}
+		if f.Evidence != nil {
+			rs = append(rs, core.Rewrite{Field: "fields.evidence", Old: d.Evidence, New: *f.Evidence})
+		}
+		if f.Looks != nil {
+			rs = append(rs, core.Rewrite{Field: "fields.looks", Old: d.Looks, New: *f.Looks})
+		}
+	}
+	return c.CheckRedacted(core.Rewrites{What: d.Key(), Over: b.OverRedacted, Event: EventAmended, Record: c.RedactedEvent(d.ID), Texts: rs})
 }
 
 func amendApply(c *core.Cmd, in *api.DecisionAmendIn, t *lifeTarget) (*api.DecisionAmendOut, error) {
@@ -1222,6 +1252,9 @@ type recordTarget struct {
 	unrelated []string
 	// linked is the pictures_linked warning (R223.3).
 	linked *problem.Violation
+	// own is an agent's record of its own decision (record_own.go), nil for
+	// a person's.
+	own *ownRecord
 }
 
 func recordHandler() core.Write[api.DecisionRecordIn, recordTarget, api.DecisionRecordOut] {
@@ -1422,6 +1455,9 @@ func recordApply(c *core.Cmd, in *api.DecisionRecordIn, t *recordTarget) (*api.D
 		Evidence: f.Evidence})
 	a.Source = b.Source
 	d.EffectiveAnswerID = a.ID
+	if t.own != nil {
+		t.own.put(c, d, a)
+	}
 	pl := recordedPayload{raisedPayload: raisedPayload{Key: d.Key(), Number: d.Number, Kind: d.Kind, Question: d.Question, Context: d.Context,
 		Options: d.Options, Addressee: d.Addressee, Addressees: d.to(), Urgency: d.Urgency, Evidence: d.Evidence, UnrelatedTo: d.UnrelatedTo, UnrelatedToAll: f.UnrelatedToAll,
 		Changed: t.changed, Source: d.Source, About: refKeys(t.about)}}
@@ -1433,6 +1469,7 @@ func recordApply(c *core.Cmd, in *api.DecisionRecordIn, t *recordTarget) (*api.D
 	}
 	ap := payloadOf(d, a)
 	ap.State, ap.Effective = api.DecisionAnswered, true
+	ap.Ratification, ap.RatifiedBy, ap.RatificationDue = d.Ratification, d.RatifiedBy, d.RatificationDue
 	if t.sup != nil {
 		ap.Superseded = t.sup.Key()
 	}
@@ -1470,7 +1507,8 @@ func recordApply(c *core.Cmd, in *api.DecisionRecordIn, t *recordTarget) (*api.D
 	if err := resolveDecision(c, d, storedOf(nil), true, true); err != nil {
 		return nil, err
 	}
-	out := &api.DecisionRecordOut{Answer: a.ID, EntriesCreated: []api.EntryCreated{}, EventSeq: seq}
+	out := &api.DecisionRecordOut{Answer: a.ID, EntriesCreated: []api.EntryCreated{}, EventSeq: seq, RatifiedBy: d.RatifiedBy,
+		StandsAt: d.RatificationDue}
 	if t.sup != nil {
 		res, err := c.Q.ExecContext(c.Ctx, `UPDATE decision SET superseded_by_id = ?, version = version + 1, updated_at = ?, updated_by = ?
 			WHERE workspace_id = ? AND id = ? AND superseded_by_id IS NULL AND reclassified_to_id IS NULL AND state IN ('answered', 'defaulted')`,
@@ -1493,7 +1531,7 @@ func recordApply(c *core.Cmd, in *api.DecisionRecordIn, t *recordTarget) (*api.D
 	byTicket := map[string]string{}
 	if !guardRecordEntries.Off() {
 		fields := api.DecisionEntryFields{Decision: d.Key(), Answer: a.ID, Kind: d.Kind, AnswerKind: a.Kind, Option: a.Option, Comment: a.Comment,
-			Images: a.Images, HumanBacked: a.HumanBacked, Text: a.Text}
+			Reasoning: a.Reasoning, Images: a.Images, HumanBacked: a.HumanBacked, Own: d.ownEntry(), Text: a.Text}
 		if t.sup != nil {
 			fields.Supersedes = t.sup.Key()
 		}
