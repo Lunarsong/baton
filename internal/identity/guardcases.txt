@@ -496,6 +496,8 @@ fail sqlite workspace_grant_recheck ./internal/identity TestProvisionWorkspaceRe
 fail postgres workspace_grant_recheck ./internal/identity TestProvisionWorkspaceRefused
 fail sqlite workspace_grant_pinned ./internal/identity TestProvisionWorkspaceRefused
 fail postgres workspace_grant_pinned ./internal/identity TestProvisionWorkspaceRefused
+fail sqlite workspace_join_roles ./internal/identity TestProvisionWorkspaceRefused
+fail postgres workspace_join_roles ./internal/identity TestProvisionWorkspaceRefused
 fail sqlite workspace_grant_count ./internal/identity TestProvisionWorkspace
 fail postgres workspace_grant_count ./internal/identity TestProvisionWorkspace
 fail sqlite workspace_grant_count ./internal/identity TestProvisionWorkspaceRaces

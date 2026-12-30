@@ -81,6 +81,10 @@ func (g *workspaceGrant) limits(now int64, key string) []problem.Violation {
 		out = append(out, limit("grant", fmt.Sprintf("The grant lets %s into each workspace with %s, and its connection holds %s by now.", g.Agent,
 			strings.Join(g.JoinScopes, ", "), strings.Join(g.held, ", "))))
 	}
+	// The roles again (guard workspace_join_roles): Basic may give one a power it had not when the grant was given.
+	if p := core.Workspaces().JoinRoles("grant", g.JoinRoles); p != nil {
+		out = append(out, limit("grant", p.Detail))
+	}
 	return out
 }
 

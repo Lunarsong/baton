@@ -153,6 +153,11 @@ func TestProvisionWorkspaceRefused(t *testing.T) {
 		}
 		exec(t, w, "UPDATE connection SET scopes = ? WHERE host_label = 'box-c'", held)
 
+		// A role that is a power by the time of the use (guard workspace_join_roles).
+		exec(t, w, `UPDATE workspace_grant SET join_roles = '["coordinator"]' WHERE id = ?`, g)
+		exceeded(t, makeWS(coord, g, "XA", nil), "grant", "as coordinator")
+		exec(t, w, `UPDATE workspace_grant SET join_roles = '["implementer"]' WHERE id = ?`, g)
+
 		// As a program that knows no workspace grants would record it.
 		for _, set := range []string{"operator = 0", "disabled_at = 1"} {
 			exec(t, w, "UPDATE actor SET "+set+" WHERE handle = 'lead'")
