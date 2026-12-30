@@ -297,9 +297,9 @@ type EntryAppendOut struct {
 	// RelatedOpen lists, for a hand-off, the open tickets the work may
 	// also resolve (find-step plan, section 6).
 	RelatedOpen *RelatedOpen `json:"related_open,omitempty" doc:"For a hand-off: open tickets this work may also resolve, at most 3 and a count; link one fixed-by or relates-to, or dismiss it with similar.dismiss"`
-	// Assigned is a question's assign auto: whom it went to and why.
 	// WentTo says whom an agent's question that names no one went to.
-	WentTo   string        `json:"went_to,omitempty" doc:"For an agent's question with no addressee, in a sentence: whom it went to (those it mentions, else the workspace's coordinators, else the ticket's assigned person or the person responsible for the agent), and how to ask a person" example:"It names no one in fields.addressee, so it went to coord-1, as coordinator. To ask a person, name them there, or any_human."`
+	WentTo string `json:"went_to,omitempty" doc:"For an agent's question with no addressee, in a sentence: whom it went to (those it mentions, else the workspace's coordinators, else the ticket's assigned person, the person responsible for the agent or any person), and how to ask a person" example:"It names no one in fields.addressee, so it went to coord-1, as coordinator. To ask a person, name them there, or any_human."`
+	// Assigned is a question's assign auto: whom it went to and why.
 	Assigned *AssignedView `json:"assigned,omitempty" doc:"For a question sent with assign auto: whom it was addressed to and why, or why it is unaddressed"`
 }
 

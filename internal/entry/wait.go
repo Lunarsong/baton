@@ -149,7 +149,7 @@ func reopenedAudience(c *core.Cmd, e *entry, pl *stateSetPayload) ([]string, err
 		return nil, nil
 	}
 	if e.Addressee == "" {
-		x := &openQuestion{ws: c.WS, id: e.ID, ticketID: e.TicketID, author: e.AuthorID, authorKind: e.AuthorKind}
+		x := &openQuestion{ws: c.WS, id: e.ID, ticketID: e.TicketID, author: e.AuthorID, authorKind: e.AuthorKind, createdAt: e.CreatedAt}
 		if err := unnamed(c.Ctx, c.Q, []*openQuestion{x}); err != nil {
 			return nil, err
 		}

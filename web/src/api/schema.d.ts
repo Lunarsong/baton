@@ -8004,7 +8004,7 @@ export interface components {
             /** @description What was kept but is worth a look: question_open, for an agent's note where a question to it is open, names the question and how to answer it; wait_open, for an agent's entry sent without satisfies on a ticket with an open wait on it or on the role it acts as, names those waits and why, the satisfies to send with the result, and the wait.close that closes each now; bare_attachment names the attachment ids the body writes bare, each file of the workspace shown as a small chip and an id of no file as text, with the line that cites the first picture; unknown_mention names the body's @handles that name no member of the workspace, which stay text; choices_as_question, on body, for an agent's question that offers a person choices, gives the decision.raise that asks it in Decide and the call that withdraws the question; working_unheld, for an agent's note or hand-off on a backlog or ready ticket it holds no claim on, says to claim it if it is working on it (none for a reply to others: an answer, a correction, a note that mentions or asks someone or sits under another's open question, or an entry of someone a wait on the ticket is on or that satisfies one; none for the agent's lone first write in the ticket's first hour, nor on a ticket it filed that no one has claimed); done_unmoved, for an agent's note or hand-off that says the work is done on a ticket not yet in review, names the move to review. These two ride outside the reply budget */
             warnings?: components["schemas"]["Violation"][] | null;
             /**
-             * @description For an agent's question with no addressee, in a sentence: whom it went to (those it mentions, else the workspace's coordinators, else the ticket's assigned person or the person responsible for the agent), and how to ask a person
+             * @description For an agent's question with no addressee, in a sentence: whom it went to (those it mentions, else the workspace's coordinators, else the ticket's assigned person, the person responsible for the agent or any person), and how to ask a person
              * @example It names no one in fields.addressee, so it went to coord-1, as coordinator. To ask a person, name them there, or any_human.
              */
             went_to?: string;
@@ -10982,7 +10982,7 @@ export interface components {
              */
             what: string;
             /**
-             * @description On a question row whose question names no addressee: why it is in this list. An agent's goes to the members it mentions, else to the workspace's coordinators that have had a session in the last 7 days, else to the ticket's assigned people or the person responsible for the agent; a person's to the assigned people, else to any person
+             * @description On a question row whose question names no addressee: why it is in this list. An agent's goes to the members it mentions, else to the workspace's coordinators, else to the ticket's assigned people, the person responsible for the agent or any person; it waits on no agent that has not been there since it was asked for pickup.question_s (30 minutes when absent). A person's goes to the assigned people, else to any person
              * @example coordinator
              * @enum {string}
              */

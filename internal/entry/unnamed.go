@@ -1,7 +1,6 @@
 package entry
 
 import (
-	"cmp"
 	"context"
 	"database/sql"
 	"encoding/json"
@@ -24,14 +23,20 @@ import (
 // goes to
 //
 //   - the members its text mentions who can answer: a person among them
-//     alone, never for being assigned;
-//   - with none, the workspace's coordinators that can be reached: each
-//     agent the coordinators setting names, or that acts in the role the
-//     board asks when it is not sure of an assignee (assign.unsure_to,
-//     coordinator when absent), with a session there that is live, or
-//     started no more than ticket.RecentSessionMs ago;
+//     alone, never for being assigned, and an agent that reads it (below);
+//   - with none, the workspace's coordinators that read it: each agent the
+//     coordinators setting names, or that acts in the role the board asks
+//     when it is not sure of an assignee (assign.unsure_to, coordinator
+//     when absent);
 //   - with none, the ticket's assigned people, else the asking agent's
-//     responsible person.
+//     responsible person, else, when that one may no longer write there,
+//     any person.
+//
+// An agent reads it while a session of its there is live. One with none
+// has the time pick-up gives a question to an agent (pickup.question_s) to
+// come back, when it started a session no more than ticket.RecentSessionMs
+// ago; after that it reads only one it was there for since it was asked. So
+// none waits on an agent that is away, and one that comes back has it again.
 //
 // Never to its asker. unnamed works it out for every reader: the owed
 // lists, needs.get, the board, the digest, the question's event and
@@ -44,7 +49,13 @@ var (
 	guardUnnamedCoordinator = guard.Declare("unnamed_coordinator",
 		"a question an agent asks that names and mentions no one waits on the ticket's assigned person, though a coordinator could answer it")
 	guardUnnamedReach = guard.Declare("unnamed_reach",
-		"a question that names no one waits on a coordinator that is away, so nobody reads it")
+		"a question that names no one waits on an agent with no session in seven days, so nobody reads it")
+	guardUnnamedUnread = guard.Declare("unnamed_unread",
+		"a question that names no one waits for days on an agent that has not been there since it was asked, so nobody reads it")
+	guardUnnamedOtherRole = guard.Declare("unnamed_other_role",
+		"a question that waits on a coordinator is on no list of its while its session acts in another role")
+	guardUnnamedPerson = guard.Declare("unnamed_person",
+		"a question whose asker's responsible person may no longer write there waits on that person, so nobody has it")
 	guardUnnamedMarked = guard.Declare("unnamed_marked",
 		"a question that names no one is marked answered by its asker alone, so whoever it waits on cannot take it off their list")
 	guardUnnamedAudience = guard.Declare("unnamed_audience",
@@ -69,28 +80,21 @@ func (x *openQuestion) goesTo(me questionParty) bool {
 	return slices.ContainsFunc(x.to, func(r recipient) bool { return r.id == me.id && (r.role == "" || slices.Contains(me.roles, r.role)) })
 }
 
-// unnamed sets, on each of list that names no one and has no one yet, whom
-// it goes to and why.
-// It reads at most five statements, however many there are: one for the
-// members the agents' own mention; two or three for the coordinators of the
-// workspaces of those that mention nobody; and one for the assigned people
-// of the rest.
+// unnamed sets, on each of list that names no one, whom it goes to and why.
+// It reads at most five statements, however many there are: four when an
+// agent asked any (toAgents), and one for the assigned people of the rest.
 func unnamed(ctx context.Context, q store.Queryer, list []*openQuestion) error {
-	left := func(x *openQuestion) bool { return x.why != "" }
-	list = slices.DeleteFunc(slices.Clone(list), func(x *openQuestion) bool { return x.addressee != "" || left(x) })
+	list = slices.DeleteFunc(slices.Clone(list), func(x *openQuestion) bool { return x.addressee != "" })
 	var asked []*openQuestion
 	for _, x := range list {
 		if x.authorKind == core.KindAgent {
 			asked = append(asked, x)
 		}
 	}
-	if err := toMentioned(ctx, q, asked); err != nil {
+	if err := toAgents(ctx, q, asked); err != nil {
 		return err
 	}
-	if err := toCoordinators(ctx, q, slices.DeleteFunc(asked, left)); err != nil {
-		return err
-	}
-	return toAssigned(ctx, q, slices.DeleteFunc(list, left))
+	return toAssigned(ctx, q, slices.DeleteFunc(list, func(x *openQuestion) bool { return x.why != "" }))
 }
 
 // toPerson reports whether x, which names no one, goes to a person.
@@ -107,11 +111,41 @@ func (x *openQuestion) send(why string, rs ...recipient) {
 	}
 }
 
-// toMentioned sends each of list to the members it mentions who can write.
-func toMentioned(ctx context.Context, q store.Queryer, list []*openQuestion) error {
-	if len(list) == 0 || guardUnnamedMentioned.Off() {
+// toAgents sends each of list, which agents asked, to those it mentions,
+// else to the coordinators of its workspace: of either, each person and
+// each agent that reads it.
+func toAgents(ctx context.Context, q store.Queryer, list []*openQuestion) error {
+	if len(list) == 0 {
 		return nil
 	}
+	if err := readMentioned(ctx, q, list); err != nil {
+		return err
+	}
+	d, err := readDesk(ctx, q, list)
+	if err != nil {
+		return err
+	}
+	for _, x := range list {
+		for _, r := range x.mentions {
+			if !guardUnnamedMentioned.Off() && (r.human || d.reads(r.id, x)) {
+				x.send(api.AskedMentioned, r)
+			}
+		}
+		if x.why != "" || guardUnnamedCoordinator.Off() {
+			continue
+		}
+		for _, r := range d.coordinators[x.ws] {
+			if d.reads(r.id, x) {
+				x.send(api.AskedCoordinator, r)
+			}
+		}
+	}
+	return nil
+}
+
+// readMentioned sets on each of list the members it mentions who can
+// write. One that is being asked is not there yet, and has them already.
+func readMentioned(ctx context.Context, q store.Queryer, list []*openQuestion) error {
 	byID := map[string]*openQuestion{}
 	var ids []string
 	for _, x := range list {
@@ -126,43 +160,60 @@ func toMentioned(ctx context.Context, q store.Queryer, list []*openQuestion) err
 		if err := rows.Scan(&id, &r.id, &r.handle, &r.human); err != nil {
 			return err
 		}
-		byID[id].send(api.AskedMentioned, r)
+		byID[id].mentions = append(byID[id].mentions, r)
 		return nil
 	})
 }
 
-// toCoordinators sends each of list to its workspace's coordinators.
-func toCoordinators(ctx context.Context, q store.Queryer, list []*openQuestion) error {
-	if len(list) == 0 || guardUnnamedCoordinator.Off() {
-		return nil
-	}
-	var spaces []int64
-	for _, x := range list {
-		if !slices.Contains(spaces, x.ws) {
-			spaces = append(spaces, x.ws)
-		}
-	}
-	there, err := coordinators(ctx, q, spaces)
-	if err != nil {
-		return err
-	}
-	for _, x := range list {
-		x.send(api.AskedCoordinator, there[x.ws]...)
-	}
-	return nil
+// desk is which agents read the questions that name no one, by workspace.
+type desk struct {
+	now int64
+	// back is how long a question waits for an agent to come back.
+	back map[int64]int64
+	// there is each agent asked after, by workspace.
+	there        map[string]map[int64]*presence
+	coordinators map[int64][]recipient
 }
 
-// coordinators are the coordinators of each of the workspaces that can be
-// reached, by handle. The members who may coordinate are found first, so
-// that only their sessions are read.
-func coordinators(ctx context.Context, q store.Queryer, spaces []int64) (map[int64][]recipient, error) {
-	args := make([]any, len(spaces))
-	for i, ws := range spaces {
-		args[i] = ws
+// presence is an agent's sessions in one workspace that are live or were
+// started no more than ticket.RecentSessionMs ago.
+type presence struct {
+	live bool
+	seen int64 // when one was last there
+	// acts are the roles its live sessions act in, acted those of any.
+	acts, acted []string
+}
+
+// reads reports whether agent id reads question x: a session of its there
+// is live, or was there since x was asked, or x is not older than the time
+// the agent has to come back.
+func (d *desk) reads(id string, x *openQuestion) bool {
+	p := d.there[id][x.ws]
+	return p != nil && (p.live || p.seen >= x.createdAt || d.now-x.createdAt < d.back[x.ws] || guardUnnamedUnread.Off())
+}
+
+// readDesk reads the workspaces of list, which agents asked: its
+// coordinators, and the sessions of those and of the agents list mentions.
+// The members who may coordinate are found first, so that only their
+// sessions are read.
+func readDesk(ctx context.Context, q store.Queryer, list []*openQuestion) (*desk, error) {
+	now, _ := core.NowOf(ctx)
+	d := &desk{now: now, back: map[int64]int64{}, there: map[string]map[int64]*presence{}, coordinators: map[int64][]recipient{}}
+	var spaces []any
+	var ids []string
+	for _, x := range list {
+		if !slices.Contains(spaces, any(x.ws)) {
+			spaces = append(spaces, x.ws)
+		}
+		for _, r := range x.mentions {
+			if !r.human && !slices.Contains(ids, r.id) {
+				ids = append(ids, r.id)
+			}
+		}
 	}
 	in := store.Marks(len(spaces))
 	cfgs := map[int64]*workflow.Config{}
-	err := eachRow(ctx, q, "SELECT id, config FROM workspace WHERE id IN "+in, args, func(rows *sql.Rows) error {
+	err := eachRow(ctx, q, "SELECT id, config FROM workspace WHERE id IN "+in, spaces, func(rows *sql.Rows) error {
 		var ws int64
 		var raw string
 		if err := rows.Scan(&ws, &raw); err != nil {
@@ -172,85 +223,127 @@ func coordinators(ctx context.Context, q store.Queryer, spaces []int64) (map[int
 		if err := json.Unmarshal([]byte(raw), cfgs[ws]); err != nil {
 			return fmt.Errorf("workspace %d: config: %w", ws, err)
 		}
+		s, _ := cfgs[ws].PickupSettings()
+		d.back[ws] = s.QuestionS * 1000
 		return nil
 	})
 	if err != nil {
 		return nil, err
 	}
-	// may is each member that coordinates, by workspace, once for each role
-	// it does so in, or once with no role for one the setting names.
-	may := map[string]map[int64][]recipient{}
-	var ids []string
+	// may is each member that coordinates, with the roles it does so in, or
+	// with none for one the setting names.
+	type coordinator struct {
+		recipient
+		ws    int64
+		roles []string
+	}
+	var may []coordinator
 	err = eachRow(ctx, q, `SELECT m.workspace_id, p.id, p.handle, m.role_labels FROM membership m JOIN actor p ON p.id = m.actor_id
-		WHERE m.workspace_id IN `+in+` AND p.kind = 'agent' AND p.disabled_at IS NULL AND m.access <> 'viewer' ORDER BY p.handle`, args,
+		WHERE m.workspace_id IN `+in+` AND p.kind = 'agent' AND p.disabled_at IS NULL AND m.access <> 'viewer' ORDER BY p.handle`, spaces,
 		func(rows *sql.Rows) error {
-			var ws int64
-			var r recipient
+			var c coordinator
 			var labels string
-			if err := rows.Scan(&ws, &r.id, &r.handle, &labels); err != nil {
+			if err := rows.Scan(&c.ws, &c.id, &c.handle, &labels); err != nil {
 				return err
 			}
-			var held []string
-			if err := json.Unmarshal([]byte(labels), &held); err != nil {
+			if err := json.Unmarshal([]byte(labels), &c.roles); err != nil {
 				return fmt.Errorf("membership role_labels: %w", err)
 			}
-			var as []recipient
-			if cfgs[ws].Coordinator(r.handle, "") {
-				as = append(as, r)
-			} else {
-				for _, role := range held {
-					if cfgs[ws].Coordinator(r.handle, role) || cfgs[ws].AssignSettings().UnsureTo == core.AudienceRole+role {
-						as = append(as, recipient{id: r.id, handle: r.handle, role: role})
-					}
-				}
-			}
-			if len(as) == 0 {
+			if named := cfgs[c.ws].Coordinator(c.handle, ""); named {
+				c.roles = nil
+			} else if c.roles = slices.DeleteFunc(c.roles, func(role string) bool {
+				return !cfgs[c.ws].Coordinator(c.handle, role) && cfgs[c.ws].AssignSettings().UnsureTo != core.AudienceRole+role
+			}); len(c.roles) == 0 {
 				return nil
 			}
-			if may[r.id] == nil {
-				may[r.id], ids = map[int64][]recipient{}, append(ids, r.id)
+			if may = append(may, c); !slices.Contains(ids, c.id) {
+				ids = append(ids, c.id)
 			}
-			may[r.id][ws] = as
 			return nil
 		})
 	if err != nil {
 		return nil, err
 	}
-	now, _ := core.NowOf(ctx)
-	since := now - ticket.RecentSessionMs
+	if err := d.readSessions(ctx, q, ids); err != nil {
+		return nil, err
+	}
+	for _, c := range may {
+		p := d.there[c.id][c.ws]
+		if p == nil {
+			continue
+		}
+		in := func(roles []string) (out []string) {
+			for _, role := range c.roles {
+				if slices.Contains(roles, role) {
+					out = append(out, role)
+				}
+			}
+			return out
+		}
+		// By its role, it is a coordinator in the sessions that act in it;
+		// while none does, in whichever it has.
+		acts := in(p.acts)
+		for _, role := range acts {
+			d.coordinators[c.ws] = append(d.coordinators[c.ws], recipient{id: c.id, handle: c.handle, role: role})
+		}
+		if acted := in(p.acted); len(acts) == 0 && (len(c.roles) == 0 || len(acted) > 0) {
+			r := recipient{id: c.id, handle: c.handle}
+			if len(acted) > 0 && guardUnnamedOtherRole.Off() {
+				r.role = acted[0]
+			}
+			d.coordinators[c.ws] = append(d.coordinators[c.ws], r)
+		}
+	}
+	return d, nil
+}
+
+// readSessions reads the sessions of the agents ids: those live, and those
+// started no more than ticket.RecentSessionMs ago. A session ended before
+// then started before then, which session_actor finds without its row.
+func (d *desk) readSessions(ctx context.Context, q store.Queryer, ids []string) error {
+	since := d.now - ticket.RecentSessionMs
 	if guardUnnamedReach.Off() {
 		since = 0
 	}
-	out := map[int64][]recipient{}
-	err = store.EachIn(ctx, q, `SELECT DISTINCT s.actor_id, s.acting_roles FROM session s
-		WHERE (s.started_at >= ? OR (s.ended_at IS NULL AND s.expires_at > ?)) AND s.actor_id IN (?...)`, []any{since, now}, ids, func(rows *sql.Rows) error {
+	return store.EachIn(ctx, q, `SELECT s.actor_id, s.acting_roles, MAX(CASE WHEN s.ended_at IS NULL AND s.expires_at > ? THEN 1 ELSE 0 END),
+		MAX(COALESCE(v.last_seen_at, s.started_at)) FROM session s LEFT JOIN session_seen v ON v.session_id = s.id
+		WHERE (s.ended_at IS NULL OR s.ended_at >= ?) AND (s.started_at >= ? OR (s.ended_at IS NULL AND s.expires_at > ?))
+		AND s.actor_id IN (?...) GROUP BY s.actor_id, s.acting_roles ORDER BY s.actor_id, s.acting_roles`, []any{d.now, since, since, d.now}, ids, func(rows *sql.Rows) error {
 		var id, text string
-		if err := rows.Scan(&id, &text); err != nil {
+		var live bool
+		var seen int64
+		if err := rows.Scan(&id, &text, &live, &seen); err != nil {
 			return err
 		}
 		var acting map[string]string
 		if err := json.Unmarshal([]byte(text), &acting); err != nil {
 			return fmt.Errorf("session acting_roles: %w", err)
 		}
-		for ws, as := range may[id] {
-			role, in := acting[strconv.FormatInt(ws, 10)]
-			for _, r := range as {
-				if in && (r.role == "" || r.role == role) && !slices.Contains(out[ws], r) {
-					out[ws] = append(out[ws], r)
-				}
+		if d.there[id] == nil {
+			d.there[id] = map[int64]*presence{}
+		}
+		for key, role := range acting {
+			ws, err := strconv.ParseInt(key, 10, 64)
+			if err != nil {
+				return fmt.Errorf("session acting_roles: %w", err)
+			}
+			p := d.there[id][ws]
+			if p == nil {
+				p = &presence{}
+				d.there[id][ws] = p
+			}
+			p.live, p.seen, p.acted = p.live || live, max(p.seen, seen), append(p.acted, role)
+			if live {
+				p.acts = append(p.acts, role)
 			}
 		}
 		return nil
 	})
-	for _, rs := range out {
-		slices.SortFunc(rs, func(a, b recipient) int { return cmp.Or(cmp.Compare(a.handle, b.handle), cmp.Compare(a.role, b.role)) })
-	}
-	return out, err
 }
 
 // toAssigned sends each of list to its ticket's assigned people, and one
 // with none to the asking agent's responsible person, or to any person
-// where a person asked it.
+// where that one may not write there or a person asked it.
 func toAssigned(ctx context.Context, q store.Queryer, list []*openQuestion) error {
 	byTicket := map[string][]*openQuestion{}
 	var tickets []string
@@ -288,6 +381,26 @@ func toAssigned(ctx context.Context, q store.Queryer, list []*openQuestion) erro
 		}
 	}
 	return nil
+}
+
+// ableThere is the SQL condition that person p may write in workspace ws.
+func ableThere(ws string) string {
+	if guardUnnamedPerson.Off() {
+		return "CAST(" + ws + " AS BIGINT) IS NOT NULL"
+	}
+	return "p.disabled_at IS NULL AND EXISTS (SELECT 1 FROM membership pm WHERE pm.workspace_id = " + ws + " AND pm.actor_id = p.id AND pm.access <> 'viewer')"
+}
+
+// asking is the question the command's actor is asking, id on ticket, to no
+// one and mentioning the members named, as openIn would read it.
+func asking(c *core.Cmd, id, ticket string, mentions []recipient) (*openQuestion, error) {
+	x := &openQuestion{ws: c.WS, id: id, ticketID: ticket, author: c.Actor.ID, authorKind: c.Actor.Kind, createdAt: c.Now, mentions: mentions}
+	err := c.Q.QueryRowContext(c.Ctx, `SELECT p.id, p.handle FROM connection k JOIN actor p ON p.id = k.responsible_human
+		WHERE k.id = ? AND `+ableThere("?"), c.Actor.ConnectionID, c.WS).Scan(&x.responsible, &x.responsibleHandle)
+	if err != nil && !store.IsNoRows(err) {
+		return nil, err
+	}
+	return x, unnamed(c.Ctx, c.Q, []*openQuestion{x})
 }
 
 // eachRow runs query and scan for each row.

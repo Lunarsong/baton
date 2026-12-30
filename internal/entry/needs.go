@@ -46,9 +46,10 @@ type openQuestion struct {
 	passedAt                                 int64
 	createdAt, createdSeq                    int64
 	// to and why are, of one that names no one alone, whom it goes to and
-	// why, an api.Asked* reason (unnamed); responsibleHandle names
-	// responsible.
-	to                []recipient
+	// why, an api.Asked* reason (unnamed), and mentions the members it
+	// mentions who can write; responsible, whom responsibleHandle names, is
+	// "" when that person may no longer write in the workspace.
+	to, mentions      []recipient
 	why               string
 	responsibleHandle string
 }
@@ -305,13 +306,13 @@ func openIn(ctx context.Context, q store.Queryer, spaces []int64, only []string)
 		}
 	}
 	rows, err := q.QueryContext(ctx, `SELECT e.workspace_id, e.id, e.ticket_id, w.key, t.number, e.body, COALESCE(e.addressee, ''), e.author_id, e.author_kind,
-		COALESCE(a.handle, ''), COALESCE(rp.id, ''), COALESCE(rp.handle, ''), e.created_at, e.created_seq, COALESCE(pk.person_id, ''),
+		COALESCE(a.handle, ''), COALESCE(p.id, ''), COALESCE(p.handle, ''), e.created_at, e.created_seq, COALESCE(pk.person_id, ''),
 		COALESCE(pk.passed_at, 0)
 		FROM entry e JOIN ticket t ON t.workspace_id = e.workspace_id AND t.id = e.ticket_id
 		JOIN workspace w ON w.id = e.workspace_id
 		LEFT JOIN actor a ON a.id = e.author_id
 		LEFT JOIN connection c ON c.id = e.author_connection_id
-		LEFT JOIN actor rp ON rp.id = c.responsible_human
+		LEFT JOIN actor p ON p.id = c.responsible_human AND `+ableThere("e.workspace_id")+`
 		LEFT JOIN pickup pk ON pk.workspace_id = e.workspace_id AND pk.item_kind = 'question' AND pk.object_id = e.id AND pk.state = 'passed'
 		WHERE e.type = ? AND e.state = ? AND `+which+` ORDER BY e.created_seq`, args...)
 	if err != nil {

@@ -52,9 +52,10 @@ func needsOf(to string) []string {
 // any writer; decline, the finding's author, a human, or a role
 // grants.finding_decline names; withdraw, the author; supersede, the author
 // or a human; answered, the asker or the one asked (D60 B): the addressee,
-// a holder of its role, or a human for any_human, and any writer for a
-// question that names no one, as any writer's answer closes it.
-func whoCanMove(to, author, addressee string, cfg *workflow.Config) problem.WhoCan {
+// the person it was also sent on to (sentTo), a holder of its role, or a
+// human for any_human, and any writer for a question that names no one, as
+// any writer's answer closes it.
+func whoCanMove(to, author, addressee, person string, cfg *workflow.Config) problem.WhoCan {
 	switch to {
 	case api.EntryAnswered:
 		w := problem.WhoCan{Actors: []string{author}}
@@ -68,6 +69,9 @@ func whoCanMove(to, author, addressee string, cfg *workflow.Config) problem.WhoC
 			w.Roles = []string{strings.TrimPrefix(addressee, "role:")}
 		case addressee != author:
 			w.Actors = append(w.Actors, addressee)
+			if person != "" && person != author {
+				w.Actors = append(w.Actors, person)
+			}
 		}
 		return w
 	case api.EntryResolved:
@@ -85,11 +89,12 @@ func whoCanMove(to, author, addressee string, cfg *workflow.Config) problem.WhoC
 }
 
 // askedOf says whether a is the one a question asks (D60 B): its addressee
-// by handle, a holder of its role, or any human for any_human, which a
+// by handle, or its person once it was sent on to them (sentToPerson), a
+// holder of its role, or any human for any_human, which a
 // coordinator answers for people while the questions power is on; one that
 // names no one asks whoever may answer it (mayAnswerUnnamed), whoever it
 // goes to.
-func askedOf(c *core.Cmd, a *core.Actor, author, addressee string, cfg *workflow.Config) (bool, error) {
+func askedOf(c *core.Cmd, a *core.Actor, id, author, addressee string, cfg *workflow.Config) (bool, error) {
 	switch {
 	case addressee == "":
 		return mayAnswerUnnamed(a, author) && !guardUnnamedMarked.Off(), nil
@@ -102,7 +107,10 @@ func askedOf(c *core.Cmd, a *core.Actor, author, addressee string, cfg *workflow
 		}
 		return contains(held, strings.TrimPrefix(addressee, "role:")), nil
 	}
-	return a.Handle == addressee, nil
+	if a.Handle == addressee {
+		return true, nil
+	}
+	return sentToPerson(c.Ctx, c.Q, c.WS, id, a.ID)
 }
 
 // askedName is a question's addressee as a refusal names it.
@@ -268,7 +276,7 @@ func setStateHandler() core.Write[api.EntrySetStateIn, setTarget, api.EntrySetSt
 				ok = mine
 				if !ok && !guardAnsweredByAsked.Off() {
 					var err error
-					if ok, err = askedOf(c, a, t.e.AuthorID, t.e.Addressee, t.cfg); err != nil {
+					if ok, err = askedOf(c, a, t.e.ID, t.e.AuthorID, t.e.Addressee, t.cfg); err != nil {
 						return err
 					}
 				}
@@ -291,7 +299,11 @@ func setStateHandler() core.Write[api.EntrySetStateIn, setTarget, api.EntrySetSt
 			if to == api.EntryAnswered {
 				detail = fmt.Sprintf("Marking a question answered is for its asker (%s) or the one asked (%s); %s is not one.", author, askedName(t.e.Addressee), a.Handle)
 			}
-			return problem.NotAuthor(detail, whoCanMove(to, t.author, t.e.Addressee, t.cfg))
+			_, person, err := sentTo(c.Ctx, c.Q, c.WS, t.e.ID)
+			if err != nil {
+				return err
+			}
+			return problem.NotAuthor(detail, whoCanMove(to, t.author, t.e.Addressee, person, t.cfg))
 		},
 		Version: func(c *core.Cmd, in *api.EntrySetStateIn, t *setTarget) error {
 			return c.CheckVersion(in.Body.ExpectedVersion, t.e.Version,
