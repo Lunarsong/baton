@@ -11,8 +11,8 @@ if (typeof window !== 'undefined') {
  * the press puts focus on what around the button takes any, the page's main
  * at the last. A menu or a form that closed for that would be gone, or have
  * moved, before the press ends on the button, and the press would be lost.
- * From the keyboard it is left for: Shift+Tab goes from the first menu of
- * the board's columns to the columns' own region.
+ * From the keyboard it is left for: Shift+Tab can go from a menu to a region
+ * around it that scrolls.
  */
 export function focusLeft(el: Element | null | undefined, to: EventTarget | null): boolean {
   return to instanceof Node && !!el && !el.contains(to) && (byKey || !to.contains(el))
