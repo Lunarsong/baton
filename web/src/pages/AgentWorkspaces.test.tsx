@@ -120,7 +120,10 @@ describe('letting an agent make workspaces', () => {
     await filled()
     post.mockResolvedValueOnce(refused('validation_failed', 'join.scopes'))
     conns = [conn({ scopes: ['read', 'write', 'provision', 'arcs_propose'] })]
+    const seen: (string | null)[] = []
+    vi.spyOn(Element.prototype, 'scrollIntoView').mockImplementation(function (this: Element) { seen.push(this.getAttribute('role')) })
     await press('Allow')
+    expect(seen).toEqual(['alert'])
     expect(formText()).toContain('Nothing was allowed.What coord-1 on box-k can do has changed since you opened this: it can now propose changes to the focus, and it can no longer answer the decisions its roles cover.')
     expect(formText()).not.toMatch(/grant|scope|provision/)
     expect([field('How many').value, field('Its roles there').value]).toEqual(['3', 'implementer'])
@@ -204,6 +207,14 @@ describe('the agents that make workspaces', () => {
     expect(ask).not.toContain('left now')
   })
 
+  it('from a server that has no such list, says that the server may be older', async () => {
+    get.mockResolvedValue({ error: { type: 'about:blank', title: 'Not Found', status: 404, code: 'not_found', detail: 'No such address.', fix: '', retryable: false }, response: new Response(null, { status: 404 }) })
+    await draw(<AgentWorkspaces />)
+    expect(host.textContent).toContain('This server may be older than this page')
+    await press('Allow an agent')
+    expect(document.querySelector('dialog')!.textContent).toContain('This server may be older than this page')
+  })
+
   it('says who allowed another person’s, and why one can make none for now', async () => {
     grants = [grant({ giver: 'pat', join_changed: true, join_roles: ['implementer'], join_scopes: ['read'] })]
     await draw(<AgentWorkspaces />)
@@ -221,6 +232,24 @@ describe('Check’s row of a workspace an agent made', () => {
   it('offers Open and the end while the agent can make more', async () => {
     grants = [grant()]
     expect(await text()).toBe('Open XAStop it making more… coord-1')
+  })
+
+  it('once stopped, leaves the keyboard on the row, or on the page where the row opens nothing', async () => {
+    const frame = () => act(() => new Promise<void>((done) => requestAnimationFrame(() => requestAnimationFrame(() => done()))))
+    const main = document.body.appendChild(Object.assign(document.createElement('main'), { id: 'main', tabIndex: -1 }))
+    for (const href of ['/w/XA', undefined]) {
+      clearCache()
+      grants = [grant()]
+      await draw(<ul key={String(href)}><li>{href && <a href={href}>XA</a>}<MadeActions r={row} rest="rest" /></li></ul>)
+      button('Stop it making more…').focus()
+      await press('Stop it making more…')
+      grants = [grant({ state: 'ended', end_reason: 'ended', ended_by: 'lead' })]
+      await press('Stop now')
+      await frame()
+      expect(host.textContent).not.toContain('Stop it')
+      expect(document.activeElement).toBe(href ? host.querySelector('li > a') : main)
+    }
+    main.remove()
   })
 
   it('offers no end of what is over (ui_let_agent_end_live)', async () => {
