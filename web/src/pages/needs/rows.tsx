@@ -884,7 +884,7 @@ export function ItemTick({ ticket, it, onDone }: { ticket: string; it: ItemRow; 
  */
 /** member: a ticket's row under its line's Show, indented under the line, with no tile of its own. */
 export function CheckRowView({ r, now, fresh, testid = 'needs-check-row', member, onChanged }: { r: CheckRow; now: number; fresh?: boolean; testid?: string; member?: boolean; onChanged?: (said?: string) => void }) {
-  const reply = r.source === 'reply' || r.source === 'mention'
+  const reply = r.source === 'reply' || r.source === 'mention' || r.source === 'replied'
   const steps = isArcLine(r) && !!r.group && !!r.ticket
   const group = !!r.group && !!groupWords(r)
   // A claim's row names its ticket's state by its label, read from its
@@ -1462,7 +1462,7 @@ function ReplyRowView({ r, now, fresh, testid, onChanged }: { r: CheckRow; now: 
           {r.ticket && <span className={s.key}>{r.ticket}</span>}
           <span className={s.txt}>{r.title ?? plainText(r.what, { cut: r.truncated })}</span>
         </Link>
-        <Meta>{[type.meta, ...(r.source === 'mention' ? [`mentioned you ${atDayClock(r.at, now)}`] : ['you filed it', `${byBaton ? 'a note' : 'a reply'} ${atDayClock(r.at, now)}`])]}</Meta>
+        <Meta>{[type.meta, ...(r.source === 'mention' ? [`mentioned you ${atDayClock(r.at, now)}`] : r.source === 'replied' ? [`replied to you ${atDayClock(r.at, now)}`] : ['you filed it', `${byBaton ? 'a note' : 'a reply'} ${atDayClock(r.at, now)}`])]}</Meta>
         <span className={s.latest} data-testid="needs-reply-words">
           <Note size={14} className={s.latestIcon} />
           <span className={s.latestWho}>

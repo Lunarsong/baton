@@ -8001,7 +8001,7 @@ export interface components {
             related_open?: components["schemas"]["RelatedOpen"];
             /** @description The waits it closed, named in satisfies: their count, and as many ids as the reply has room for, at most 5 */
             waits?: components["schemas"]["Effects"];
-            /** @description What was kept but is worth a look: question_open, for an agent's note where a question to it is open, names the question and how to answer it; wait_open, for an agent's entry sent without satisfies on a ticket with an open wait on it or on the role it acts as, names those waits and why, the satisfies to send with the result, and the wait.close that closes each now; bare_attachment names the attachment ids the body writes bare, each file of the workspace shown as a small chip and an id of no file as text, with the line that cites the first picture; unknown_mention names the body's @handles that name no member of the workspace, which stay text; choices_as_question, on body, for an agent's question that offers a person choices, gives the decision.raise that asks it in Decide and the call that withdraws the question; working_unheld, for an agent's note or hand-off on a backlog or ready ticket it holds no claim on, says to claim it if it is working on it (none for a reply to others: an answer, a correction, a note that mentions or asks someone or sits under another's open question, or an entry of someone a wait on the ticket is on or that satisfies one; none for the agent's lone first write in the ticket's first hour, nor on a ticket it filed that no one has claimed); done_unmoved, for an agent's note or hand-off that says the work is done on a ticket not yet in review, names the move to review. These two ride outside the reply budget */
+            /** @description What was kept but is worth a look: question_open, for an agent's note where a question to it is open, names the question and how to answer it; wait_open, for an agent's entry sent without satisfies on a ticket with an open wait on it or on the role it acts as, names those waits and why, the satisfies to send with the result, and the wait.close that closes each now; bare_attachment names the attachment ids the body writes bare, each file of the workspace shown as a small chip and an id of no file as text, with the line that cites the first picture; unknown_mention names the body's @handles that name no member of the workspace, which stay text; choices_as_question, on body, for an agent's question that offers a person choices, gives the decision.raise that asks it in Decide and the call that withdraws the question; working_unheld, for an agent's note or hand-off on a backlog or ready ticket it holds no claim on, says to claim it if it is working on it (none for a reply to others: an answer, a correction, a note that replies to, mentions or asks someone or sits under another's open question, or an entry of someone a wait on the ticket is on or that satisfies one; none for the agent's lone first write in the ticket's first hour, nor on a ticket it filed that no one has claimed); done_unmoved, for an agent's note or hand-off that says the work is done on a ticket not yet in review, names the move to review. These two ride outside the reply budget */
             warnings?: components["schemas"]["Violation"][] | null;
             /**
              * @description For an agent's question with no addressee, in a sentence: whom it went to (those it mentions, else the workspace's coordinators, else the ticket's assigned person, the person responsible for the agent or any person), and how to ask a person
@@ -8078,7 +8078,7 @@ export interface components {
              */
             stopped_at?: string;
             /**
-             * @description Correction and answer: the entry corrected, or the question answered
+             * @description Correction and answer: the entry corrected, or the question answered. Note: the entry it replies to, any of the ticket, whose writer is told; send it whenever a note answers what someone wrote
              * @example e_01JA6Z3E4M7Q8R2S5T6V7W8X9Y
              */
             target?: string;
@@ -8212,7 +8212,7 @@ export interface components {
             sort_steps?: boolean;
             /** @example open */
             state: string;
-            /** @description The entry a correction or answer points at */
+            /** @description The entry a correction or answer points at, or a note replies to */
             target?: string;
             /** @description Something was cut; entry.get returns the entry whole */
             truncated?: boolean;
@@ -8340,7 +8340,7 @@ export interface components {
              */
             version?: number;
             /**
-             * @description With addressed_to=me, why the event concerns the caller: a question to you, a question to any person, which you may answer (a coordinator that answers for people), an answer (to your question), a mention, an assignment, a review for you (a ticket that entered review and waits on you), passed to you (an item an agent did not pick up in time, sent on to you, its person), not picked up (your item, or one you asked, that its agent did not pick up in time), your claim on a ticket lapsed (with where the ticket is and what to do); else your ticket, a decision, a wait, an item or a proposal
+             * @description With addressed_to=me, why the event concerns the caller: a question to you, a question to any person, which you may answer (a coordinator that answers for people), an answer (to your question), a reply to you (a note that replies to your entry), a mention, an assignment, a review for you (a ticket that entered review and waits on you), passed to you (an item an agent did not pick up in time, sent on to you, its person), not picked up (your item, or one you asked, that its agent did not pick up in time), your claim on a ticket lapsed (with where the ticket is and what to do); else your ticket, a decision, a wait, an item or a proposal
              * @example a mention
              */
             why?: string;

@@ -87,6 +87,9 @@ func TestWaitSaysWhy(t *testing.T) {
 
 		appendAs(lead, key, map[string]any{"type": "note", "body": "@impl-1, the export runs tonight."})
 		want("a mention", woke("a mention"), "entry.appended: a mention")
+		mine := appendAs(impl, key, map[string]any{"type": "note", "body": "Both files are in."})
+		appendAs(lead, key, map[string]any{"type": "note", "body": "@impl-1 thanks.", "fields": map[string]any{"target": mine}})
+		want("a reply", woke("a reply"), "entry.appended: a reply to you")
 
 		create([]string{"impl-1"})
 		want("an assignment", woke("an assignment"), "ticket.created: an assignment")

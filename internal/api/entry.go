@@ -90,8 +90,9 @@ type EntryFields struct {
 	// HandoffFields are a hand-off's.
 	HandoffFields
 	// Target is the entry a correction corrects (any of the ticket's but a
-	// decision) or an answer answers (a question of the ticket).
-	Target string `json:"target,omitempty" lint:"identifier" pattern:"^e_[0-9A-HJKMNP-TV-Z]{26}$" doc:"Correction and answer: the entry corrected, or the question answered" example:"e_01JA6Z3E4M7Q8R2S5T6V7W8X9Y"`
+	// decision), an answer answers (a question of the ticket) or a note
+	// replies to (any of the ticket's, BAT-78).
+	Target string `json:"target,omitempty" lint:"identifier" pattern:"^e_[0-9A-HJKMNP-TV-Z]{26}$" doc:"Correction and answer: the entry corrected, or the question answered. Note: the entry it replies to, any of the ticket, whose writer is told; send it whenever a note answers what someone wrote" example:"e_01JA6Z3E4M7Q8R2S5T6V7W8X9Y"`
 	// Addressee is whom a question asks: a member's handle, role:<label>,
 	// or any_human.
 	Addressee string `json:"addressee,omitempty" lint:"text" pattern:"^([a-z0-9][a-z0-9._-]{0,39}|role:[A-Za-z0-9][A-Za-z0-9._-]{0,39}|any_human)$" doc:"Question: a member's handle, role:<label>, or any_human" example:"lead"`
@@ -176,7 +177,7 @@ type EntryRow struct {
 	Severity    string `json:"severity,omitempty" doc:"A finding's severity" example:"blocker"`
 	At          string `json:"at,omitempty" doc:"Where a finding is, cut to 40 bytes" example:"checkout/totals.go:88"`
 	EvidenceKey string `json:"evidence_key,omitempty" doc:"An evidence entry's key, cut to 40 bytes" example:"checkout-runs"`
-	Target      string `json:"target,omitempty" doc:"The entry a correction or answer points at"`
+	Target      string `json:"target,omitempty" doc:"The entry a correction or answer points at, or a note replies to"`
 	Addressee   string `json:"addressee,omitempty" doc:"A question's addressee, cut to 20 bytes" example:"lead"`
 	SortSteps   bool   `json:"sort_steps,omitempty" doc:"A question asking an agent to put the project's tickets that are on no step where they belong"`
 	// Decision is a decision entry's decision key (slice 2b).
@@ -293,7 +294,7 @@ type EntryAppendOut struct {
 	// question and how to answer it (R209); bare_attachment names the
 	// attachment ids its body writes bare, with the line that cites the
 	// first (R223.2).
-	Warnings []problem.Violation `json:"warnings,omitempty" doc:"What was kept but is worth a look: question_open, for an agent's note where a question to it is open, names the question and how to answer it; wait_open, for an agent's entry sent without satisfies on a ticket with an open wait on it or on the role it acts as, names those waits and why, the satisfies to send with the result, and the wait.close that closes each now; bare_attachment names the attachment ids the body writes bare, each file of the workspace shown as a small chip and an id of no file as text, with the line that cites the first picture; unknown_mention names the body's @handles that name no member of the workspace, which stay text; choices_as_question, on body, for an agent's question that offers a person choices, gives the decision.raise that asks it in Decide and the call that withdraws the question; working_unheld, for an agent's note or hand-off on a backlog or ready ticket it holds no claim on, says to claim it if it is working on it (none for a reply to others: an answer, a correction, a note that mentions or asks someone or sits under another's open question, or an entry of someone a wait on the ticket is on or that satisfies one; none for the agent's lone first write in the ticket's first hour, nor on a ticket it filed that no one has claimed); done_unmoved, for an agent's note or hand-off that says the work is done on a ticket not yet in review, names the move to review. These two ride outside the reply budget"`
+	Warnings []problem.Violation `json:"warnings,omitempty" doc:"What was kept but is worth a look: question_open, for an agent's note where a question to it is open, names the question and how to answer it; wait_open, for an agent's entry sent without satisfies on a ticket with an open wait on it or on the role it acts as, names those waits and why, the satisfies to send with the result, and the wait.close that closes each now; bare_attachment names the attachment ids the body writes bare, each file of the workspace shown as a small chip and an id of no file as text, with the line that cites the first picture; unknown_mention names the body's @handles that name no member of the workspace, which stay text; choices_as_question, on body, for an agent's question that offers a person choices, gives the decision.raise that asks it in Decide and the call that withdraws the question; working_unheld, for an agent's note or hand-off on a backlog or ready ticket it holds no claim on, says to claim it if it is working on it (none for a reply to others: an answer, a correction, a note that replies to, mentions or asks someone or sits under another's open question, or an entry of someone a wait on the ticket is on or that satisfies one; none for the agent's lone first write in the ticket's first hour, nor on a ticket it filed that no one has claimed); done_unmoved, for an agent's note or hand-off that says the work is done on a ticket not yet in review, names the move to review. These two ride outside the reply budget"`
 	// RelatedOpen lists, for a hand-off, the open tickets the work may
 	// also resolve (find-step plan, section 6).
 	RelatedOpen *RelatedOpen `json:"related_open,omitempty" doc:"For a hand-off: open tickets this work may also resolve, at most 3 and a count; link one fixed-by or relates-to, or dismiss it with similar.dismiss"`

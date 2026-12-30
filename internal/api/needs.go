@@ -298,6 +298,10 @@ const CheckReply = "reply"
 // mentions the person (BAT-67), shown for ReplyDays (R254).
 const CheckMention = "mention"
 
+// CheckReplied is an FYI row's source for a note by someone else that
+// replies to an entry the person wrote (BAT-78), shown for ReplyDays.
+const CheckReplied = "replied"
+
 // FinishedByReview and FinishedByCoordinator are a Finished row's by
 // (BAT-D54 C): a ticket an independent review approved, or an act a
 // coordinator did in the caller's place, shown to the workspace's admins

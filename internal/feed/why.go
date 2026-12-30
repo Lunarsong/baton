@@ -8,6 +8,7 @@ import (
 
 	"baton/internal/api"
 	"baton/internal/core"
+	"baton/internal/guard"
 	"baton/internal/store"
 )
 
@@ -32,6 +33,9 @@ var lostNow LostNow
 // UseLostNow sets the read that why names a lost ticket by.
 func UseLostNow(f LostNow) { lostNow = f }
 
+var guardReplyWhy = guard.Declare("reply_why",
+	"a reply to an entry of the caller's says no more than that it is on a ticket, or that it mentions them")
+
 // unnamedWhy is why a question that names no one wakes a coordinator it
 // goes to (its event's goes_to).
 const unnamedWhy = "a question that names no one, yours as a coordinator"
@@ -39,7 +43,8 @@ const unnamedWhy = "a question that names no one, yours as a coordinator"
 // why says why an event addressed to the caller (me, whose audience
 // in the event's workspace is to) concerns it, in a word or
 // a short phrase that baton wait prints: a question addressed to it or one
-// of its parties, an answer to its question, a mention of it, its
+// of its parties, an answer to its question, a reply to its entry, a
+// mention of it, its
 // assignment to a ticket, a ticket that enters review and waits on it, an
 // item passed to it or not picked up in time; else what the event is
 // about. It reads the recorded payload, an answer's question for its
@@ -73,6 +78,16 @@ func why(ctx context.Context, db store.Queryer, ws int64, me *core.Actor, to add
 			}
 			if asker == me.ID {
 				return "an answer", nil
+			}
+		}
+		if p.Type == api.EntryNote && p.Fields.Target != "" && !guardReplyWhy.Off() {
+			var writer string
+			err := db.QueryRowContext(ctx, "SELECT author_id FROM entry WHERE workspace_id = ? AND id = ?", ws, p.Fields.Target).Scan(&writer)
+			if err != nil && !store.IsNoRows(err) {
+				return "", err
+			}
+			if writer == me.ID {
+				return "a reply to you", nil
 			}
 		}
 		if slices.Contains(p.Mentions, me.Handle) {

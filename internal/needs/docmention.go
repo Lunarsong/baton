@@ -88,7 +88,7 @@ func Mentions(ctx context.Context, q store.Queryer, actor, handle string, ws []i
 		return nil, err
 	}
 	if !guardFyiAgentEntry.Off() {
-		ents, err := entry.MentionRows(ctx, q, actor, handle, ws, since, words)
+		ents, err := entry.MentionRows(ctx, q, actor, handle, ws, store.NewSince(since), since, words)
 		if err != nil {
 			return nil, err
 		}

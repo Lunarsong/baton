@@ -520,7 +520,7 @@ var replyKinds = []any{api.EntryNote, api.EntryAnswer, api.EntryStatus, api.Entr
 // not the system's), not withdrawn, when it is by anyone but the asker, as
 // marking it answered may name it (setRules); none when the asker wrote
 // last, which acts on the reply as theirs. An answer to another question is
-// passed over. Its at and written are when it was written: the time a
+// passed over, and so is a note that replies to another entry. Its at and written are when it was written: the time a
 // question read marker sets it aside at (Reopen).
 func repliesTo(ctx context.Context, q store.Queryer, list []askedQuestion, out []api.OwedRow) error {
 	at := map[string]int{}
@@ -534,12 +534,16 @@ func repliesTo(ctx context.Context, q store.Queryer, list []askedQuestion, out [
 	// Which entry is each one's reply, then each such entry once: a
 	// ticket's newest is the reply to many of its questions.
 	args := append([]any{api.EntryWithdrawn, core.KindSystem}, replyKinds...)
+	aimed := api.EntryNote
+	if guardReplyAimed.Off() {
+		aimed = api.EntryAnswer
+	}
 	of := map[string][]int{}
 	var replies []string
 	if err := store.EachIn(ctx, q, `SELECT x.id, (SELECT e.id FROM entry e
 			WHERE e.workspace_id = x.workspace_id AND e.ticket_id = x.ticket_id AND e.created_seq > x.created_seq AND e.state <> ? AND e.author_kind <> ?
-			AND e.type IN (?, ?, ?, ?, ?, ?) AND (e.type <> ? OR e.target_entry_id IS NULL OR e.target_entry_id = x.id)
-			ORDER BY e.created_seq DESC LIMIT 1) FROM entry x WHERE x.id IN (?...)`, append(args, api.EntryAnswer), ids, func(rows *sql.Rows) error {
+			AND e.type IN (?, ?, ?, ?, ?, ?) AND (e.type NOT IN (?, ?) OR e.target_entry_id IS NULL OR e.target_entry_id = x.id)
+			ORDER BY e.created_seq DESC LIMIT 1) FROM entry x WHERE x.id IN (?...)`, append(args, api.EntryAnswer, aimed), ids, func(rows *sql.Rows) error {
 		var question string
 		var reply sql.NullString
 		if err := rows.Scan(&question, &reply); err != nil || !reply.Valid {

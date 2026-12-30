@@ -304,3 +304,17 @@ fail sqlite unnamed_other_role ./internal/entry TestUnnamedQuestionOtherRole
 fail postgres unnamed_other_role ./internal/entry TestUnnamedQuestionOtherRole
 fail sqlite unnamed_person ./internal/entry TestUnnamedQuestionPersonGone
 fail postgres unnamed_person ./internal/entry TestUnnamedQuestionPersonGone
+
+# BAT-78: a note may name the entry it replies to (fields.target), any of its
+# ticket. Whoever wrote that entry is told, their needs.get lists it, and it
+# is no reply to an open question it does not name.
+fail sqlite reply_target ./internal/entry TestReplyTarget
+fail postgres reply_target ./internal/entry TestReplyTarget
+fail sqlite reply_quiet ./internal/entry TestReplyTarget
+fail postgres reply_quiet ./internal/entry TestReplyTarget
+fail sqlite reply_audience ./internal/cli TestWaitSaysWhy
+fail postgres reply_audience ./internal/cli TestWaitSaysWhy
+fail sqlite fyi_replied ./internal/needs TestReplied
+fail postgres fyi_replied ./internal/needs TestReplied
+fail sqlite asked_reply_aimed ./internal/needs TestYouAskedReply
+fail postgres asked_reply_aimed ./internal/needs TestYouAskedReply
