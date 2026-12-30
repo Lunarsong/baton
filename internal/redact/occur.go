@@ -33,6 +33,9 @@ import (
 var guardOccurrenceNeeds = guard.Declare("redact_occurrence_needs",
 	"redaction.apply takes a ticked event of another object whose row still holds the words without that row among the targets, so the event becomes the marker while the row keeps the text")
 
+var guardRedactItemsMade = guard.Declare("redact_items_made",
+	"redaction.plan of an entry leaves out the items made of it, so its words stay on the ticket and nobody is told")
+
 var guardOccurrenceHold = guard.Declare("redact_occurrence_hold",
 	"redaction.apply takes a ticked event of an object no redaction changes (an active lint rule or allow entry, the config, a member) while the object still holds the words, so the event becomes the marker while the object keeps them")
 

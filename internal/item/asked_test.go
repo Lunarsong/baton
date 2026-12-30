@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/url"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -177,7 +178,8 @@ func TestApproveAsksOwner(t *testing.T) {
 
 // TestApproveAsksRefused (BAT-187; guards asks_approval, ask_own_entry): an
 // ask is refused, and the ticket not moved, on a reject, a close and a move
-// onward, naming another author's entry or one of another ticket, with both
+// onward, naming another author's entry, one of another ticket or one its
+// author took back or replaced, with both
 // or neither of text and entry, and past the open items a ticket may have.
 // A move of many tickets takes none.
 func TestApproveAsksRefused(t *testing.T) {
@@ -204,6 +206,12 @@ func TestApproveAsksRefused(t *testing.T) {
 		theirs, elsewhere := w.wrote(w.impl, key, "The totals round half up."), w.wrote(w.lead, other, "Round the total down.")
 		refused("approved", "asks[1].entry", http.StatusUnprocessableEntity, problem.CodeInvalidReference, line, body{"entry": theirs})
 		refused("approved", "asks[0].entry", http.StatusUnprocessableEntity, problem.CodeInvalidReference, body{"entry": elsewhere})
+		back, replaced := w.wrote(w.lead, key, "Print the totals twice."), w.wrote(w.lead, key, "Print the totals in red.")
+		w.lead.Call("entry.set_state", apitest.P{"key": key, "id": back}, body{"expected_version": 1, "state": "withdrawn"}).WantStatus(t, http.StatusOK)
+		w.lead.Call("entry.set_state", apitest.P{"key": key, "id": replaced}, body{"expected_version": 1, "state": "superseded", "superseded_by": w.wrote(w.lead, key, "Print the totals in bold.")}).
+			WantStatus(t, http.StatusOK)
+		refused("approved", "asks[0].entry", http.StatusUnprocessableEntity, problem.CodeInvalidReference, body{"entry": back})
+		refused("approved", "asks[0].entry", http.StatusUnprocessableEntity, problem.CodeInvalidReference, body{"entry": replaced})
 		refused("approved", "asks[0]", http.StatusBadRequest, problem.CodeValidationFailed, body{"entry": elsewhere, "text": "Round it"})
 		refused("approved", "asks[0]", http.StatusBadRequest, problem.CodeValidationFailed, body{})
 		refused("approved", "asks[0].text", http.StatusBadRequest, problem.CodeValidationFailed, body{"text": "  "})
@@ -245,6 +253,49 @@ func TestApproveAsksOnProposal(t *testing.T) {
 		w.move(w.lead, key, "approved", body{"proposal": p.Proposal.Key, "asks": []any{body{"text": "Name the sender"}}})
 		if items := w.openItems(key); len(items) != 1 || items[0].Owner != "impl-1" || items[0].Text != "Name the sender" {
 			t.Errorf("the approver's ask is %+v; want one item of impl-1's", items)
+		}
+	})
+}
+
+// TestApproveAsksRedacted (BAT-187; guard redact_items_made): an item made of
+// an entry holds the entry's words, on one line and cut to an item's length,
+// so the plan of a redaction of the entry offers the item's text and its
+// detail, each once; redacted with the entry, the words are nowhere.
+func TestApproveAsksRedacted(t *testing.T) {
+	testenv.ForEach(t, func(t *testing.T, engine store.Engine) {
+		w := newWorld(t, engine)
+		for name, c := range map[string]struct {
+			words string
+			want  []string
+		}{
+			"a short note":            {"Code 0123", []string{"text"}},
+			"a note that quotes":      {"> It masks the code.\n\nThe code is\nzephyrquartz-0123456789.", []string{"text"}},
+			"a note longer than that": {"The code is zephyrquartz-0123456789." + strings.Repeat(" Mask it\nin the plain-text email.", 8), []string{"text", "detail"}},
+		} {
+			key := w.ticket(w.lead, nil)
+			w.walk(key, "awaiting-approval")
+			note := w.wrote(w.lead, key, c.words)
+			w.move(w.lead, key, "approved", asks(body{"entry": note}))
+			it := w.openItems(key)[0]
+			targets := []any{body{"object": "entry", "id": note, "field": "body"}}
+			var plan api.RedactionPlanOut
+			w.lead.Call("redaction.plan", apitest.P{"ws": apitest.PA}, body{"targets": targets}).WantStatus(t, http.StatusOK).JSON(t, &plan)
+			var offered []string
+			for _, o := range plan.Occurrences {
+				if o.Object == "item" && o.ID == it.ID && o.Seq == 0 {
+					offered = append(offered, o.Field)
+					targets = append(targets, body{"object": "item", "id": it.ID, "field": o.Field})
+				}
+			}
+			if !slices.Equal(offered, c.want) {
+				t.Errorf("%s: the plan offers the item's %v; want %v: %+v", name, offered, c.want, plan.Occurrences)
+			}
+			w.lead.Call("redaction.plan", apitest.P{"ws": apitest.PA}, body{"targets": targets}).WantStatus(t, http.StatusOK).JSON(t, &plan)
+			w.lead.Call("redaction.apply", apitest.P{"ws": apitest.PA}, body{"idempotency_key": w.key("redact"), "targets": targets, "as_of_seq": plan.AsOfSeq,
+				"reason": "The code is a customer's."}).WantStatus(t, http.StatusCreated)
+			if got := w.getItem(key, it.ID); strings.Contains(got.Text+got.Detail, "0123") {
+				t.Errorf("%s: redacted, the item still says %q, %q", name, got.Text, got.Detail)
+			}
 		}
 	})
 }

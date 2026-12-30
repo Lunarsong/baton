@@ -164,9 +164,13 @@ func planRedaction(ctx context.Context, c *core.ReadCmd, in *api.RedactionPlanIn
 			}
 			out.Places = append(out.Places, p)
 		}
-		// Other places holding 16 or more of the same characters.
+		// Other places holding 16 or more of the same characters, after the
+		// items made of a target entry.
 		occ, err := occurrences(ctx, q, c.WS, c.WSKey, texts)
 		if err != nil {
+			return err
+		}
+		if occ, err = withItemsMade(ctx, q, c.WS, c.WSKey, texts, occ); err != nil {
 			return err
 		}
 		out.OccurrencesCount += len(occ)
@@ -213,6 +217,66 @@ func planRedaction(ctx context.Context, c *core.ReadCmd, in *api.RedactionPlanIn
 		return nil
 	})
 	return out, err
+}
+
+// withItemsMade puts before occ the text and detail of the items made of a
+// target entry, or of an entry a target answer wrote: an approver's ask that
+// named it (BAT-187). They hold the entry's words on fewer lines, its own
+// before those it quotes, and cut at an item's length, so a search for the
+// entry's text whole passes over them.
+func withItemsMade(ctx context.Context, q store.Queryer, ws int64, wsKey string, texts []*spot, occ []api.RedactionOccurrence) ([]api.RedactionOccurrence, error) {
+	if guardRedactItemsMade.Off() {
+		return occ, nil
+	}
+	of := func(o api.RedactionOccurrence) string { return o.Object + " " + o.ID + " " + o.Field }
+	has := map[string]bool{}
+	for _, s := range texts {
+		has[s.t.Object+" "+s.rowID+" "+canonicalField(s.t.Field)] = true
+	}
+	var made []api.RedactionOccurrence
+	places := placeKeys{}
+	for _, s := range texts {
+		if s.t.Object != "entry" && s.t.Object != "decision_answer" {
+			continue
+		}
+		type item struct{ id, text, detail string }
+		var items []item
+		rows, err := q.QueryContext(ctx, `SELECT id, text, COALESCE(detail, '') FROM item WHERE workspace_id = ? AND source_entry_id IN
+			(SELECT id FROM entry WHERE workspace_id = ? AND (id = ? OR decision_answer_id = ?)) ORDER BY id`, ws, ws, s.rowID, s.rowID)
+		if err != nil {
+			return nil, err
+		}
+		for rows.Next() {
+			var it item
+			if err := rows.Scan(&it.id, &it.text, &it.detail); err != nil {
+				rows.Close()
+				return nil, err
+			}
+			items = append(items, it)
+		}
+		if err := rows.Close(); err != nil {
+			return nil, err
+		}
+		for _, it := range items {
+			for _, f := range []struct{ field, text string }{{"text", it.text}, {"detail", it.detail}} {
+				o := api.RedactionOccurrence{Object: "item", ID: it.id, Field: f.field, Span: []int{0, utf8.RuneCountInString(f.text)}}
+				if f.text == "" || has[of(o)] {
+					continue
+				}
+				has[of(o)] = true
+				if o.Ticket, err = places.of(ctx, q, ws, wsKey, "item", it.id); err != nil {
+					return nil, err
+				}
+				made = append(made, o)
+			}
+		}
+	}
+	for _, o := range occ {
+		if o.Object != "item" || !has[of(o)] {
+			made = append(made, o)
+		}
+	}
+	return made, nil
 }
 
 // occurrences finds, for each target of 16 or more characters, the

@@ -24,7 +24,7 @@ var (
 	guardAsksApproval = guard.Declare("asks_approval",
 		"ticket.transition takes asks on a move that is no approval, or on one that closes the ticket")
 	guardAskOwnEntry = guard.Declare("ask_own_entry",
-		"an ask of ticket.transition may name another author's entry, or one of another ticket")
+		"an ask of ticket.transition may name another author's entry, one of another ticket, or one its author took back or replaced")
 )
 
 // Asked is one ask as the item source is given it: the words, and the entry
@@ -90,7 +90,7 @@ func loadAsks(c *core.Cmd, t *target, b *api.TicketTransitionBody) (*asksPlan, e
 				return nil, err
 			}
 			if own == nil {
-				p := problem.InvalidReference(fmt.Sprintf("%s is no entry with words of yours on %s.", a.Entry, key),
+				p := problem.InvalidReference(fmt.Sprintf("%s is no entry with words of yours on %s, or you took it back or replaced it.", a.Entry, key),
 					"Name an entry of your own on this ticket, or write what is still to do in text.")
 				p.Field = at + ".entry"
 				refuse(p)
@@ -120,13 +120,13 @@ func loadAsks(c *core.Cmd, t *target, b *api.TicketTransitionBody) (*asksPlan, e
 }
 
 // ownEntry is the caller's own entry id of the ticket, nil when it is not
-// theirs, not this ticket's, or has no words. An answer to a decision that
-// took one of its options has them in its comment.
+// theirs, not this ticket's, taken back or replaced, or has no words. An
+// answer to a decision that took one of its options has them in its comment.
 func ownEntry(c *core.Cmd, ticketID, id string) (*Asked, error) {
 	a := &Asked{Entry: id}
-	var author, on, fields string
-	err := c.Q.QueryRowContext(c.Ctx, `SELECT body, fields, COALESCE(decision_id, ''), author_id, ticket_id FROM entry WHERE workspace_id = ? AND id = ?`, c.WS, id).
-		Scan(&a.Words, &fields, &a.Decision, &author, &on)
+	var author, on, state, fields string
+	err := c.Q.QueryRowContext(c.Ctx, `SELECT body, fields, COALESCE(decision_id, ''), author_id, ticket_id, state FROM entry WHERE workspace_id = ? AND id = ?`, c.WS, id).
+		Scan(&a.Words, &fields, &a.Decision, &author, &on, &state)
 	switch {
 	case errors.Is(err, sql.ErrNoRows):
 		return nil, nil
@@ -140,7 +140,8 @@ func ownEntry(c *core.Cmd, ticketID, id string) (*Asked, error) {
 		}
 		a.Words = f.Comment
 	}
-	if (author != c.Actor.ID || on != ticketID) && !guardAskOwnEntry.Off() || workflow.Blank(a.Words) {
+	gone := slices.Contains([]string{api.EntryWithdrawn, api.EntrySuperseded, api.EntryOverridden, api.EntryReclassified}, state)
+	if (author != c.Actor.ID || on != ticketID || gone) && !guardAskOwnEntry.Off() || workflow.Blank(a.Words) {
 		return nil, nil
 	}
 	return a, nil
