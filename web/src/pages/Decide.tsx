@@ -595,7 +595,7 @@ export function DecidePage() {
       />
     </Fragment>
   )
-  const why = tabWhy(tab, split.decide, { records: ownRows.length, ratify: split.ratify.length })
+  const why = tabWhy(tab, split.decide, { records: ownRows.length, ratify: split.ratify.length, waits: ownRows.some(ownWaits) })
   const rowsLabel = q ? 'Search results' : tab === 'ratify' ? 'Waiting for your ratification' : 'Waiting for your answer'
 
   // The tab strip sits right under the heading on every tab, so it never

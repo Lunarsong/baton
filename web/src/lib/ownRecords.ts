@@ -84,13 +84,19 @@ export function ownLead(d: Pick<DecisionView, 'own_record' | 'raised' | 'ratifie
   return `${by}Nothing waits on ${whom}: it stands by itself on ${standsOn(d)}.`
 }
 
+/** What a person reads when one was answered since they read it, on Confirm or, their words kept, on a change; '' for any other refusal, whose own words say it. */
+export function changedSince(code: string | undefined, change = false): string {
+  if (code === 'version_conflict') return `It changed since you read it. ${change ? 'Your words are kept: open it to see what stands now.' : 'Look again, then confirm it.'}`
+  return code === 'decision_closed' ? 'It was settled since you read it.' : ''
+}
+
 /** What confirming several did not do, by decision, from the replies in the order sent. */
 export function notConfirmed(keys: readonly string[], results: readonly (DecisionAnswerBatchResult | undefined)[]): Record<string, string> {
   const out: Record<string, string> = {}
   keys.forEach((k, i) => {
     const r = results[i]
     if (r && r.status >= 200 && r.status < 300) return
-    out[k] = r?.problem?.code === 'version_conflict' ? 'It changed since you read it. Look again, then confirm it.' : r?.problem?.code === 'decision_closed' ? 'It was settled since you read it.' : [r?.problem?.detail, r?.problem?.fix].filter(Boolean).join(' ') || 'The server gave no answer for it.'
+    out[k] = changedSince(r?.problem?.code) || [r?.problem?.detail, r?.problem?.fix].filter(Boolean).join(' ') || 'The server gave no answer for it.'
   })
   return out
 }

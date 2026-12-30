@@ -232,7 +232,7 @@ function DecisionLines({
           )}
           <div className={s.meta} data-testid="block-answer-line">
             {a.text && a.option ? `${optionText(a.option, undefined, a.label)} · ` : ''}
-            <span title={actorLine(a.by)}>{actorShort(a.by)}</span>{r.source && a.by?.kind === 'agent' ? ` decided it without asking · ${r.source}` : ''} · {ago(a.at, now)}
+            <span title={actorLine(a.by)}>{actorShort(a.by)}</span>{r.source ? (a.by?.kind === 'agent' ? ` decided it without asking · ${r.source}` : ' changed it') : ''} · {ago(a.at, now)}
             {a.via_token ? ' · via token' : ''}
             {r.supersedes ? ` · supersedes ${r.supersedes}` : ''}
           </div>

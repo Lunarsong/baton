@@ -845,6 +845,8 @@ describe('the Ratify tab says what it holds (BAT-185)', () => {
   it('never calls what agents decided a sign-off that is needed', () => {
     expect(tabWhy('ratify', [], { records: 0, ratify: 1 })).toBe(TAB_WHY.ratify)
     expect(tabWhy('ratify', [], { records: 3, ratify: 0 })).toBe('Decisions agents made without asking you. Each stands by itself: confirm it, or change it.')
+    // One whose kind is closed to agents stands by no day of its own.
+    expect(tabWhy('ratify', [], { records: 3, ratify: 0, waits: true })).toBe('Decisions agents made without asking you: confirm each, or change it.')
     expect(tabWhy('ratify', [], { records: 3, ratify: 1 })).toBe(`${TAB_WHY.ratify} Under them, what agents decided without asking.`)
   })
 })

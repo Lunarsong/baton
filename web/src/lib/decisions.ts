@@ -724,9 +724,9 @@ const DECIDE_LEAN_WHY = {
  * A tab's line (TAB_WHY), true for what it holds: the Decide tab's says an answer, a lean, or both, as its
  * rows ask; one the viewer asked of someone else (You asked) asks them neither.
  */
-export function tabWhy(tab: DecideTab | 'decided', rows: readonly Pick<DecisionRow, 'waiting_for' | 'asked'>[], own?: { records: number; ratify: number }): string {
+export function tabWhy(tab: DecideTab | 'decided', rows: readonly Pick<DecisionRow, 'waiting_for' | 'asked'>[], own?: { records: number; ratify: number; waits?: boolean }): string {
   // What agents decided without asking needs no sign-off (BAT-185).
-  if (tab === 'ratify' && own?.records) return own.ratify ? `${TAB_WHY.ratify} Under them, what agents decided without asking.` : 'Decisions agents made without asking you. Each stands by itself: confirm it, or change it.'
+  if (tab === 'ratify' && own?.records) return own.ratify ? `${TAB_WHY.ratify} Under them, what agents decided without asking.` : own.waits ? 'Decisions agents made without asking you: confirm each, or change it.' : 'Decisions agents made without asking you. Each stands by itself: confirm it, or change it.'
   if (tab !== 'decide') return TAB_WHY[tab]
   const theirs = rows.filter((r) => !r.asked)
   if (!theirs.some((r) => !asksAnswer(r))) return TAB_WHY.decide

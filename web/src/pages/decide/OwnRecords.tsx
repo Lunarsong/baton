@@ -18,7 +18,7 @@ import { answerBody, BATCH_MAX, batchBody, cutText, draftProblem, newDraft, resu
 import { useDraft } from '../../lib/drafts'
 import { plural } from '../../lib/format'
 import { heldDraft, holdOf, keeps, liveHolds, sendHeld, tookDraft, undoHold, watchHolds } from '../../lib/heldSend'
-import { changeNote, notConfirmed, ownGroups, ownLine, ownWaits, ownWords, OWN_OPEN, type OwnGroup } from '../../lib/ownRecords'
+import { changedSince, changeNote, notConfirmed, ownGroups, ownLine, ownWaits, ownWords, OWN_OPEN, type OwnGroup } from '../../lib/ownRecords'
 import { failureText } from '../../lib/problem'
 import { useShortcuts } from '../../lib/shortcuts'
 import { newKey } from '../../lib/useSubmit'
@@ -253,7 +253,14 @@ function Line({ r, locked, failed, onWrite, index, focused, onFocus }: { r: Deci
       onWrite(r, false)
       toast(changed ? `Changed ${r.key}. ${r.raised_by} is told.` : `Confirmed ${r.key}.`, 'success')
     },
-    refused: (h) => setError(failureText(h.error)),
+    refused: (h) => {
+      const changed = (h.held.kept as KeptCard).draft.mode === 'override'
+      const since = changedSince(problemDocOf(h.error).code, changed)
+      if (since) invalidate((k) => k.startsWith('decision.list:'))
+      // Read again, its line is gone or says what it is now; a change keeps its line, for its words.
+      if (since && !changed) toast(`${r.key} is not confirmed: it changed since you read it.`, 'error')
+      else setError(since || failureText(h.error))
+    },
   })
   const busy = hold.waiting || hold.busy
   const undoRef = useFocusOn(hold.waiting)

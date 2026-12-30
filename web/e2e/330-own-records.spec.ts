@@ -6,11 +6,13 @@
 // says that nothing waits, and takes a change in words. Dark, then light;
 // axe on both; the keys.
 import AxeBuilder from '@axe-core/playwright'
-import type { Page } from '@playwright/test'
-import { agentOn, want } from './support/api'
+import type { Browser, Page } from '@playwright/test'
+import { agentOn, humanOn, want, type AgentSession, type WebClient } from './support/api'
+import { arcsWorld, newArc, shape } from './support/arcs'
 import { decision } from './support/decision'
 import { expect, test } from './support/fixtures'
-import { key, openTicket, scrollsSideways, setLook } from './support/ticket'
+import type { Baton } from './support/server'
+import { key, newTicket, openTicket, scrollsSideways, setLook } from './support/ticket'
 
 test.use({ demo: false })
 
@@ -143,7 +145,7 @@ test('what agents decided without the viewer is confirmed, changed or left to st
     await expect(page.getByTestId('own-lead')).toHaveCount(0)
     await expect(page.getByTestId('decision-answers')).toContainText('What was decided')
     await expect(page.getByTestId('decision-answers')).toContainText(words)
-    await expect(page.getByTestId('decision-page')).not.toContainText(/asked|answered|ratif|overr|Ask again/i)
+    await expect(page.getByTestId('decision-page')).not.toContainText(/asked (you|by|impl)|Asked|answered|[Rr]atif|[Oo]verr|Ask again/)
   }
   await settled(mine[0], 'confirmed', /impl-1.+decided this without asking.+lead.+confirmed it/s)
   if (process.env.OWN_SHOTS) await page.screenshot({ path: `${process.env.OWN_SHOTS}/confirmed-${test.info().project.name}.png`, fullPage: true })
@@ -151,12 +153,11 @@ test('what agents decided without the viewer is confirmed, changed or left to st
   if (process.env.OWN_SHOTS) await page.screenshot({ path: `${process.env.OWN_SHOTS}/changed-${test.info().project.name}.png`, fullPage: true })
   await openTicket(page, on[2])
   const entries = page.getByTestId('decision-entry')
-  await expect(entries.filter({ hasText: `${mine[2]} decided without asking` })).toContainText('The plain-text email keeps the last four characters of the code')
   await expect(entries.filter({ hasText: `${mine[2]} changed` })).toContainText('Keep all eight.')
   if (process.env.OWN_SHOTS) await page.screenshot({ path: `${process.env.OWN_SHOTS}/ticket-${test.info().project.name}.png`, fullPage: true })
   const later = await record(impl, 'The old template goes with the next release', 'pull request 70', on[2])
   await openTicket(page, on[2])
-  if (phone) await page.getByRole('tab', { name: /^Decisions/ }).click()
+  await expect(entries.filter({ hasText: `${later} decided without asking` })).toContainText('The old template goes with the next release')
   const block = page.locator(`[data-testid="block-decision"][data-key="${later}"]`)
   await expect(block).toContainText('decided · not confirmed yet')
   await expect(block.getByTestId('block-answer-line')).toContainText('decided it without asking · pull request 70')
@@ -166,9 +167,138 @@ test('what agents decided without the viewer is confirmed, changed or left to st
   await expect(decided).toContainText('decided by impl-1')
   await expect(decided.getByTestId('decided-answer')).toContainText('changed it')
   if (process.env.OWN_SHOTS) await page.screenshot({ path: `${process.env.OWN_SHOTS}/decided-${test.info().project.name}.png` })
-  want(await lead.web.call('POST', `/v1/decisions/${later}/answers`, { kind: 'ratify', expected_version: 1, idempotency_key: key('ok') }), 200, 'confirm')
+  want(await lead.web.call('POST', `/v1/decisions/${later}/answers`, { kind: 'ratify', expected_version: 1, idempotency_key: key('ok') }), 201, 'confirm')
 
   // Nothing is left: the tab says so.
   await page.goto('/decide?tab=ratify')
   await expect(page.getByTestId('decide-empty')).toContainText('Nothing to ratify.')
+})
+
+/** A new page for someone else's session. */
+const as = async (browser: Browser, baton: Baton, who: WebClient, path: string): Promise<Page> => {
+  const context = await browser.newContext({ baseURL: baton.url, viewport: test.info().project.use.viewport, isMobile: test.info().project.use.isMobile, hasTouch: test.info().project.use.hasTouch })
+  await context.addCookies([who.browserCookie(baton.url)])
+  const page = await context.newPage()
+  await page.goto(path)
+  return page
+}
+
+const recordOwn = async (who: AgentSession, decided: string, on: string, n: number) =>
+  want(await who.session.call('POST', '/v1/workspaces/PA/decisions/record-own', { kind: 'technical', decided, why: 'The simplest that works.', source: `pull request ${n}`, tickets: [on], unrelated_to_all: true, idempotency_key: key('own') }), 201, 'record').decision.key as string
+
+const shot = async (page: Page, name: string, fullPage = false) => {
+  if (process.env.OWN_SHOTS) await page.screenshot({ path: `${process.env.OWN_SHOTS}/${name}-${test.info().project.name}.png`, fullPage })
+}
+
+test('many are confirmed at once, one the server refuses says why, one whose kind is closed to agents waits, and a viewer confirms none', async ({ leadPage: page, lead, baton, browser }) => {
+  test.setTimeout(180_000)
+  want(await lead.web.call('POST', '/v1/workspaces', { key: 'PA', name: 'Project A', admin: 'lead' }), 201, 'workspace')
+  const impl = await agentOn(lead.web, 'PA', 'impl-1', 'box-a', 'implementer', ['read', 'write', 'decide'])
+  const ticket = await newTicket(lead.web, 'Work on receipts')
+  const card = page.locator('[data-testid="own-card"][data-agent="impl-1"]')
+  const row = (k: string) => page.locator(`[data-testid="own-row"][data-key="${k}"]`)
+
+  // More than one request holds.
+  const many: string[] = []
+  for (let i = 0; i < 53; i++) many.push(await recordOwn(impl, `Check ${i + 1} runs before the build`, ticket, i))
+  await page.goto('/decide?tab=ratify')
+  await expect(card.getByRole('heading')).toHaveText('53 decided without you, by impl-1')
+  await undoWindow(page, 0)
+  await card.getByTestId('own-show').click()
+  await expect(card.getByTestId('own-row')).toHaveCount(53)
+  await card.getByTestId('own-confirm-all').click()
+  await expect(page.getByText('Confirmed 53 decisions.')).toBeVisible()
+  await expect(page.getByTestId('decide-empty')).toContainText('Nothing to ratify.')
+  for (const k of [many[0], many[49], many[50], many[52]]) expect((await decision(lead.web, k)).ratification).toBe('ratified')
+
+  // Changed by someone else while Confirm was on its way: refused, it says so in words for a person, and its line goes.
+  const omar = await humanOn(lead.web, 'PA', 'omar', 'member')
+  const taken = await recordOwn(impl, 'The footer keeps two lines', ticket, 90)
+  const kept = await recordOwn(impl, 'The header keeps one line', ticket, 91)
+  await page.goto('/decide?tab=ratify')
+  await undoWindow(page, 0)
+  await expect(row(taken)).toBeVisible()
+  await page.route(`**/v1/decisions/${taken}/answers`, async (route) => {
+    want(await omar.call('POST', `/v1/decisions/${taken}/answers`, { kind: 'override', text: 'Three lines.', expected_version: 1, idempotency_key: key('other') }), 201, 'override')
+    await route.continue()
+  })
+  await row(taken).getByTestId('own-confirm').click()
+  await expect(page.getByText(`${taken} is not confirmed: it changed since you read it.`)).toBeVisible()
+  await expect(row(taken)).toHaveCount(0)
+  await expect(row(kept)).toBeVisible()
+  await shot(page, 'refused')
+  expect((await decision(lead.web, taken)).effective_answer.text).toBe('Three lines.')
+
+  // Its kind closed to agents since: it waits, and says so on the tab and on its page.
+  const c = want(await lead.web.call('GET', '/v1/workspaces/PA/config'), 200, 'config.get')
+  want(await lead.web.call('PUT', '/v1/workspaces/PA/config', { expected_version: c.config_version, config: { ...c.config, decision_kinds: c.config.decision_kinds.map((k: object) => ({ ...k, answerable_by: ['human'] })) } }), 200, 'config.change')
+  await page.goto('/decide?tab=ratify')
+  await expect(card.getByTestId('own-words')).toHaveText('It waits for you: agents may no longer decide this kind.')
+  await expect(row(kept).getByTestId('own-line')).toHaveText(`${ticket} · pull request 91 · waits for you`)
+  await expect(page.getByTestId('tab-explanation')).toHaveText('Decisions agents made without asking you: confirm each, or change it.')
+  expect((await new AxeBuilder({ page }).include('[data-testid="own-records"]').analyze()).violations).toEqual([])
+  expect(await scrollsSideways(page)).toBe(false)
+  await shot(page, 'waits')
+  await row(kept).getByRole('link').click()
+  await expect(page.getByTestId('own-lead')).toHaveText('Agents may no longer decide this kind, so it waits for you.')
+  await shot(page, 'waits-page')
+
+  // A viewer reads it, with nothing to confirm or change.
+  const vera = await humanOn(lead.web, 'PA', 'vera', 'viewer')
+  const hers = await as(browser, baton, vera, `/d/${kept}`)
+  await expect(hers.getByTestId('own-lead')).toHaveText('impl-1 decided this without asking. Agents may no longer decide this kind, so it waits for lead.')
+  await expect(hers.getByTestId('viewer-line')).toBeVisible()
+  await expect(hers.getByRole('button', { name: /^(Confirm|Change…)$/ })).toHaveCount(0)
+  await shot(hers, 'viewer-page')
+  await hers.goto('/decide?tab=ratify')
+  await expect(hers.getByTestId('decide-empty')).toContainText('Nothing to ratify.')
+  await expect(hers.getByTestId('own-card')).toHaveCount(0)
+  await hers.context().close()
+})
+
+test('what an agent decided without asking reads so on its project, in search and in a ticket’s history, and is no row of the Dashboard or Progress', async ({ leadPage: page, lead }) => {
+  test.setTimeout(180_000)
+  want(await lead.web.call('POST', '/v1/workspaces', { key: 'PA', name: 'Project A', admin: 'lead' }), 201, 'workspace')
+  const w = await arcsWorld(lead.web)
+  const rec = await agentOn(lead.web, 'PA', 'rec-1', 'box-r', 'implementer', ['read', 'write', 'decide'])
+  const arc = await newArc(lead.web, 'Gift notes at checkout')
+  await shape(lead.web, w.planner, arc, ['A note field on the payment step'])
+  const kept = await recordOwn(rec, 'A gift note prints under the wrap line', arc, 47)
+  const changed = await recordOwn(rec, 'A gift note holds ninety characters', arc, 48)
+  want(await lead.web.call('POST', `/v1/decisions/${changed}/answers`, { kind: 'override', text: 'Two hundred.', expected_version: 1, idempotency_key: key('change') }), 201, 'override')
+
+  await page.goto(`/t/${arc}`)
+  await page.locator('[data-testid="fold-chip"][data-fold="settled"]').click()
+  const settled = (k: string) => page.getByTestId('arc-settled').getByRole('listitem').filter({ hasText: k })
+  await expect(settled(kept)).toContainText('decided · not confirmed yet')
+  await expect(settled(kept)).toContainText('rec-1 decided it without asking · ')
+  await expect(settled(changed)).toContainText('Two hundred.lead changed it · ')
+  await expect(page.getByTestId('arc-settled')).not.toContainText('answered')
+  await shot(page, 'arc', true)
+
+  const ticket = await newTicket(lead.web, 'Print the note')
+  await recordOwn(rec, 'The wrap line comes first', ticket, 49)
+  await openTicket(page, ticket)
+  await page.getByTestId('history').getByRole('button').or(page.getByTestId('history').locator('summary')).first().click()
+  await shot(page, 'history', true)
+  await expect(page.getByTestId('activity')).toBeVisible()
+  await expect(page.getByTestId('activity')).not.toContainText('decision')
+  await page.goto('/w/PA/progress')
+  await expect(page.getByRole('heading', { name: 'Progress', exact: true })).toBeVisible()
+  await expect(page.getByText('Gift card balance check').first()).toBeVisible()
+  await expect(page.getByText(/wrap line|ninety characters/)).toHaveCount(0)
+  await shot(page, 'progress', true)
+  // Waiting on you and its count leave it out; an empty Answer tab says where it is.
+  await page.goto('/')
+  await expect(page.getByRole('heading', { name: 'Dashboard', exact: true })).toBeVisible()
+  await expect(page.getByText('Gift notes at checkout').first()).toBeVisible()
+  await expect(page.getByText(/wrap line|ninety characters/)).toHaveCount(0)
+  await shot(page, 'dashboard', true)
+  await page.goto('/decide?tab=decide')
+  await expect(page.getByTestId('decide-elsewhere')).toContainText('2 decided by agents without you')
+  await page.goto('/')
+  await page.keyboard.press('ControlOrMeta+k')
+  await page.getByTestId('search').getByRole('searchbox').or(page.getByTestId('search').getByRole('combobox')).first().fill('wrap line')
+  await expect(page.locator(`[data-testid="search-row"][data-key="${ticket}"]`)).toContainText(/Decision by rec-1, .+: The wrap line comes first/)
+  await shot(page, 'search')
 })

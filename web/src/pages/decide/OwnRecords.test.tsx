@@ -126,6 +126,21 @@ describe('OwnRecords', () => {
     expect(all('own-change-text')).toHaveLength(0)
   })
 
+  it('keeps the words of a change to one that was answered meanwhile, and says so for a person', async () => {
+    post.mockResolvedValue({ error: { type: 'about:blank', title: 'Conflict', status: 409, code: 'version_conflict', detail: 'PA-D1 is at version 2; you sent 1.', fix: 'Merge into current.', retryable: false }, response: new Response(null, { status: 409 }) })
+    draw([rec(1), rec(2)])
+    press(all('own-change')[0])
+    act(() => {
+      const box = all('own-change-text')[0] as HTMLTextAreaElement
+      Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')!.set!.call(box, 'Keep both.')
+      box.dispatchEvent(new Event('input', { bubbles: true }))
+    })
+    press(all('own-change-send')[0])
+    await wait(11_000)
+    expect(all('own-failed').map((f) => f.textContent)).toEqual(['It changed since you read it. Your words are kept: open it to see what stands now.'])
+    expect((all('own-change-text')[0] as HTMLTextAreaElement).value).toBe('Keep both.')
+  })
+
   it('says how many it shows when there are more than were read', () => {
     draw([rec(1), rec(2)], 230)
     expect(all('own-more')[0].textContent).toContain('Showing 2 of 230.')
