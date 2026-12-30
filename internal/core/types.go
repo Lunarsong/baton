@@ -342,7 +342,8 @@ func (c *Config) defaults() {
 // interleaving. Each receives the operation's name.
 type Hooks struct {
 	// WriteTimeout gives an operation its own write time-out in place of
-	// Config.WriteTimeout; zero keeps the configured one. The soak gives its
+	// Config.WriteTimeout; zero keeps the configured one, and with one below
+	// zero the time is over before the write starts. The soak gives its
 	// timed remap at the cap a longer one than its other writes (R189).
 	WriteTimeout func(op string) time.Duration
 

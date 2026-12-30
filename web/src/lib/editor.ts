@@ -72,6 +72,11 @@ export function applyEdit(text: string, e: Edit): string {
   return text.slice(0, e.from) + e.insert + text.slice(e.to)
 }
 
+/** Whether an action pressed now takes back its own last insertion. */
+export function takesBack(action: ActionId, s: TextState, last?: Applied): boolean {
+  return !!last && last.action === action && same(last.after, s)
+}
+
 /**
  * The edit an action makes. With last, the editor's record of the action
  * applied just before: pressing the same action again on exactly the text
@@ -80,7 +85,7 @@ export function applyEdit(text: string, e: Edit): string {
  * keep for the next press.
  */
 export function runAction(action: ActionId, s: TextState, last?: Applied): { edit: Edit; applied?: Applied } {
-  if (last && last.action === action && same(last.after, s)) return { edit: last.inverse }
+  if (takesBack(action, s, last)) return { edit: last!.inverse }
   if (insertOnly.off()) {
     // The toggle the guard stands for: marks found around the selection
     // are taken away, though the user typed them.

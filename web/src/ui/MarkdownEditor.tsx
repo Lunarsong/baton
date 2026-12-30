@@ -91,7 +91,7 @@ import { Markdown } from '../components/Markdown'
 import { Bold, Code, CodeBlock, Dots, Heading, ImageIcon, Italic, LinkIcon, ListBullet, ListNumber, ListTask, Quote } from '../icons'
 import { imageMarkdown, mergeRefs, type AttachmentInfo, type LocalRef } from '../lib/attachments'
 import { cx } from '../lib/cx'
-import { ACTIONS, actionForKey, applyEdit, BLOCK_ACTIONS, INLINE_ACTIONS, runAction, type ActionId, type Applied, type Edit } from '../lib/editor'
+import { ACTIONS, actionForKey, applyEdit, BLOCK_ACTIONS, INLINE_ACTIONS, runAction, takesBack, type ActionId, type Applied, type Edit } from '../lib/editor'
 import { guard } from '../lib/guard'
 import { usePhone } from '../lib/hooks'
 import { saveModifier } from '../lib/keys'
@@ -354,7 +354,13 @@ export function MarkdownEditor(p: MarkdownEditorProps) {
     }
     const a = actionForKey(e.key)
     if (a && actions.includes(a)) {
-      e.preventDefault()
+      // A key held down is one press: its repeats would take back and make again.
+      if (e.repeat) return e.preventDefault()
+      // Link's key is Search's too: pressed again at once it takes the link
+      // back, and goes on to open Search (BAT-296).
+      const el = e.currentTarget
+      const back = a === 'link' && takesBack(a, { text: el.value, start: el.selectionStart, end: el.selectionEnd }, last.current)
+      if (!back) e.preventDefault()
       run(a)
     }
   }

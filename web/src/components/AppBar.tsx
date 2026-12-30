@@ -3,12 +3,13 @@ import { Link, NavLink, useLocation, useNavigate } from 'react-router'
 import { needsKeys, useNeedsCounts, useWorkspaces } from '../api/queries'
 import type { FeedEvent, WorkspaceSummary } from '../api/types'
 import { heardOf, invalidate, type Heard } from '../api/useApi'
-import { ChevronDown, Help, Inbox, Lanes, Logo } from '../icons'
+import { ChevronDown, Help, Inbox, Lanes, Logo, Search } from '../icons'
 import { wsOfTicket } from '../lib/current'
 import { cx } from '../lib/cx'
 import { leaveThen } from '../lib/drafts'
 import { hearEvents } from '../lib/feed'
 import { breakdown, changesCount, countText, needsName, partialCount } from '../lib/needs'
+import { saveModifier } from '../lib/keys'
 import { useSingleKeys } from '../lib/shortcuts'
 import { setTitleCount } from '../lib/title'
 import { useMenuClosing } from '../lib/useMenuClosing'
@@ -16,6 +17,7 @@ import { onArcPage } from './arcPage'
 import { Bell } from './Bell'
 import { useMe, useSession } from '../session'
 import { Count } from '../ui/Count'
+import { Shortcut } from '../ui/Shortcut'
 import { Avatar } from '../ui/Who'
 import s from './AppBar.module.css'
 import { WorkspaceSwitcher } from './WorkspaceSwitcher'
@@ -48,7 +50,8 @@ const SCOPED = ['/', '/decide', '/team', '/owed']
  * workspace and the server are kept (R216; BAT-66): Team, Templates, an
  * admin's Config, Grants and Lint, the operator's Server admin, each for
  * those who may see it. For a viewer with one of them it is that link. At
- * the right are Keyboard shortcuts and the account's menu, its face and
+ * the right are Search, a box that opens the search over the page (D136 A),
+ * Keyboard shortcuts and the account's menu, its face and
  * handle. The Dashboard's count is the screen's one filled count (slice 2c
  * plan, section 0; R63). No theme toggle (R121b): the look is chosen on the
  * account page.
@@ -60,8 +63,8 @@ const SCOPED = ['/', '/decide', '/team', '/owed']
  * 0. The page's title carries it too (lib/title).
  *
  * Below 1,100 pixels the nav folds behind Menu, so the bar never widens the
- * page: the mark, the switcher, the Dashboard's count as its own 44-pixel control
- * with the inbox mark, which never folds into Menu, and Menu, each a
+ * page: the mark, the switcher, Search's magnifier, the Dashboard's count as its own 44-pixel control
+ * with the inbox mark (its word too, but on a phone), which never folds into Menu, and Menu, each a
  * 44-pixel target (needs-phone.html, screen 6). Menu hangs its list under
  * itself: Projects, Board, Progress and Docs, the heading Manage over the same places
  * in the same order, Keyboard shortcuts where there is a keyboard, a rule,
@@ -116,14 +119,17 @@ function fits(bar: HTMLElement, cut: boolean): boolean {
 /**
  * From 1,100 pixels the bar measures what fits as it lays out, its width or
  * its words changing (R372): the whole bar with the switcher's name
- * (data-fit "full"); else the links tightened (BAT-144's step, "tight"),
- * then the switcher's name cut short with an ellipsis too; else the nav
- * folds behind Menu as below 1,100 ("fold"). In each the switcher's tile and
+ * (data-fit "full"); else the links tightened (BAT-144's step, "tight");
+ * else Search's box shrinks to its magnifier (data-search "icon"), with the
+ * links whole or tightened, then the switcher's name cut short with an
+ * ellipsis too; else the nav folds behind Menu as below 1,100 ("fold"). In each the switcher's tile and
  * arrow are whole and its name shows, never hidden. Below 1,100 the bar's
  * media rule folds it; where the switcher's tile and arrow would then not
  * fit, as on a phone 320 wide or beside a long key, the Dashboard's word
- * gives way to its mark and count ("short"), its name still said, and only
- * then may the tile's key be cut short (WorkspaceSwitcher.module.css).
+ * gives way to its mark and count and the gaps between the controls close
+ * ("short"); then Search goes into Menu, as its first row (data-search
+ * "menu"); and only then does the tile's key take two lines ("lines",
+ * WorkspaceSwitcher.module.css). Nothing in the bar is ever cut there.
  * onFold hears each measure that leaves the nav behind Menu.
  */
 function useFit(bar: RefObject<HTMLElement | null>, onFold: () => void) {
@@ -138,13 +144,18 @@ function useFit(bar: RefObject<HTMLElement | null>, onFold: () => void) {
     const measure = () => {
       if (!wide.matches) {
         delete el.dataset.fit
+        delete el.dataset.search
         const sw = el.querySelector('[data-testid="workspace-switcher-name"]')?.closest('button')
-        if (sw && sw.scrollWidth > sw.clientWidth) el.dataset.fit = 'short'
+        const over = () => !!sw && sw.scrollWidth > sw.clientWidth
+        if (over()) el.dataset.fit = 'short'
+        if (over()) el.dataset.search = 'menu'
+        if (over()) el.dataset.fit = 'lines'
         fold.current()
         return
       }
-      for (const [fit, cut] of [['full', false], ['tight', false], ['tight', true]] as const) {
+      for (const [fit, search, cut] of [['full', 'box', false], ['tight', 'box', false], ['full', 'icon', false], ['tight', 'icon', false], ['tight', 'icon', true]] as const) {
         el.dataset.fit = fit
+        el.dataset.search = search
         if (fits(el, cut)) return
       }
       el.dataset.fit = 'fold'
@@ -152,7 +163,7 @@ function useFit(bar: RefObject<HTMLElement | null>, onFold: () => void) {
     }
     measure()
     // Its width (the header's own box), its words (a count, a handle, a
-    // name, a link), and its font, once loaded. Only data-fit changes the
+    // name, a link), and its font, once loaded. Only data-fit and data-search change the
     // header's attributes, and its box keeps its size, so neither observer
     // hears its own change.
     const sized = typeof ResizeObserver === 'undefined' ? undefined : new ResizeObserver(measure)
@@ -180,7 +191,7 @@ function useFit(bar: RefObject<HTMLElement | null>, onFold: () => void) {
   }, [bar])
 }
 
-export function AppBar({ ws, arcPage, archived, onHelp }: { ws: string | undefined; arcPage?: string; /** The archived workspace the page shows (R397), which the switcher names. */ archived?: WorkspaceSummary; onHelp: () => void }) {
+export function AppBar({ ws, arcPage, archived, onHelp, onSearch }: { ws: string | undefined; arcPage?: string; /** The archived workspace the page shows (R397), which the switcher names. */ archived?: WorkspaceSummary; onHelp: () => void; /** Opens Search; undefined for a viewer with nothing to search. */ onSearch?: () => void }) {
   const me = useMe()
   const { isAdmin, signOut } = useSession()
   const workspaces = useWorkspaces()
@@ -440,6 +451,18 @@ export function AppBar({ ws, arcPage, archived, onHelp }: { ws: string | undefin
       </nav>
       <span className={s.spacer} data-spare="" />
 
+      {/* Search: a box with its keys, or its magnifier where the bar is
+          narrow. It is a button: the field is the search's own. */}
+      {onSearch && (
+        <button type="button" className={s.search} onClick={onSearch} aria-label="Search" title={`Search (${saveModifier() === '⌘' ? '⌘K' : 'Ctrl+K'})`} data-testid="bar-search">
+          <Search size={14} className={s.searchMark} />
+          <span className={s.searchWord}>Search</span>
+          <span className={s.searchKeys} aria-hidden="true">
+            <Shortcut keys={['Mod+K']} />
+          </span>
+        </button>
+      )}
+
       {/* Below 1,100 pixels the count keeps its own place in the bar, before
           Menu, and never folds into it (needs-phone.html, screen 6). */}
       <Link to="/" className={cx(s.needsShort, inNeeds && s.active)} aria-current={inNeeds ? 'page' : undefined} aria-label={needsName(known)} aria-describedby={`${switchId}-needs-why`} title={why} data-testid="phone-needs" data-known={counted} data-partial={partial}>
@@ -504,6 +527,20 @@ export function AppBar({ ws, arcPage, archived, onHelp }: { ws: string | undefin
         </button>
         {open && (
           <nav id="appbar-nav" className={s.navmenu} aria-label="Main">
+            {/* Shown where the bar has no room for Search's magnifier. */}
+            {onSearch && (
+              <button
+                type="button"
+                className={cx(s.navmenuItem, s.navmenuSearch)}
+                onClick={() => {
+                  setOpen(false)
+                  onSearch()
+                }}
+                data-testid="menu-search"
+              >
+                Search
+              </button>
+            )}
             {here && (
               <Link to={arcsBase} className={cx(s.navmenuItem, inArcs && s.active)} aria-current={inArcs ? 'page' : undefined}>
                 Projects

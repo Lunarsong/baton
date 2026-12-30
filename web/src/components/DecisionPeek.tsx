@@ -44,6 +44,9 @@ export function DecisionPeek({ peek, onClose }: { peek: Peek; onClose: () => voi
     // Escape closes the peek alone, not the dialog under it too.
     const key = (e: KeyboardEvent) => {
       if (e.key !== 'Escape') return
+      // A dialog opened over the peek, as Search is, has its own.
+      const at = e.target instanceof Element && e.target.closest('dialog[open]')
+      if (at && at !== peek.over) return
       e.preventDefault()
       e.stopPropagation()
       onClose()
@@ -57,7 +60,7 @@ export function DecisionPeek({ peek, onClose }: { peek: Peek; onClose: () => voi
       window.removeEventListener('keydown', key, true)
       window.removeEventListener('mousedown', down)
     }
-  }, [onClose])
+  }, [onClose, peek.over])
 
   // Below the key, kept on screen; above it when there is no room below.
   const width = Math.min(420, window.innerWidth - 16)

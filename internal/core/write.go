@@ -156,7 +156,7 @@ func (e *Engine) runWrite(ctx context.Context, op string, keyed func() bool, fn 
 	wctx := ctx
 	limit := e.cfg.WriteTimeout
 	if h := e.hooks().WriteTimeout; h != nil {
-		if d := h(op); d > 0 {
+		if d := h(op); d != 0 {
 			limit = d
 		}
 	}

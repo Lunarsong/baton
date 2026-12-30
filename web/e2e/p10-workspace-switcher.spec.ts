@@ -6,8 +6,8 @@
 // (decide.html, needs.html) and filters such a page in place, falls back to
 // the one used last on a page of none, and says "Workspace" when there is
 // none. All workspaces chosen on a board opens the workspace list. On a
-// phone it is the tile and its arrow, its list keeping the full names, and
-// The Dashboard keeps its word and its count.
+// phone it is the tile and its arrow, its list keeping the full names.
+// The Dashboard is its mark and its count, its word still said.
 import AxeBuilder from '@axe-core/playwright'
 import { agentOn } from './support/api'
 import { raise } from './support/decision'
@@ -108,7 +108,7 @@ test('the switcher is a listbox with the workspace tile: keys open, move and cho
   await expect(page).toHaveURL(/\/workspaces$/)
 })
 
-test('on a phone the switcher is the tile and its arrow, and the Dashboard keeps its word @phone', async ({ leadPage: page }) => {
+test('on a phone the switcher is the tile and its arrow, and the Dashboard its mark and count, its word still said @phone', async ({ leadPage: page }) => {
   await page.goto('/w/PA/board')
   const sw = switcher(page)
   await expectWorkspace(page, 'PA')
@@ -121,8 +121,8 @@ test('on a phone the switcher is the tile and its arrow, and the Dashboard keeps
   // The name is the button's name, for screen readers, not drawn.
   expect((await page.getByTestId('workspace-switcher-name').boundingBox())!.width).toBeLessThanOrEqual(1)
   await expect(sw).toHaveAccessibleName('Switch workspace: PA · Project A')
-  await expect(page.getByTestId('phone-needs')).toContainText('Dashboard')
-  await expect(page.getByTestId('phone-needs').getByText('Dashboard')).toBeVisible()
+  await expect(page.getByTestId('phone-needs')).toHaveAccessibleName(/^Dashboard, /)
+  await expect(page.getByTestId('phone-needs').getByText('Dashboard')).toBeHidden()
   // The bar stays one row.
   const bar = (await page.locator('header').first().boundingBox())!
   expect(bar.height).toBeLessThanOrEqual(64)
