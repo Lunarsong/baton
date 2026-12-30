@@ -351,7 +351,7 @@ test('a reader further down a project’s page stays where they are when what is
   const answer = entry('Wait for them.').last()
   await expect(answer).toBeVisible()
   await expect(rows(page)).toHaveCount(TOLD.length)
-  // Browsers without scroll anchoring move what is read; these have it.
+  // With the browser's own scroll anchoring off, only the page keeps the reader's place.
   await page.evaluate(() => [document.documentElement, document.body].forEach((e) => e.style.setProperty('overflow-anchor', 'none')))
   // The question's top is just out of view, so what is read is the answer below it.
   await entry('Do we wait').first().evaluate((e) => window.scrollBy(0, e.getBoundingClientRect().top + 5))
