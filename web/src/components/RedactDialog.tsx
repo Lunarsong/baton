@@ -233,7 +233,7 @@ export function RedactDialog({ ws, targets: first, subject, about, onClose, onDo
       title={`Redact ${file ? subject : `from ${subject}`}?`}
       onClose={onClose}
       wide
-      dirty={!!reason || !!typed}
+      dirty={(!!reason || !!typed) && !apply.busy}
       testid="redact-dialog"
       footer={
         <>

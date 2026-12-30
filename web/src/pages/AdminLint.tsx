@@ -688,7 +688,7 @@ function RuleDialog({ ws, rule, onClose, onDone }: { ws: string; rule?: Rule; on
     <Dialog
       title={rule ? `Edit rule ${rule.rule}` : 'Add a rule'}
       onClose={onClose}
-      dirty={!!pattern || !!reason}
+      dirty={(!!pattern || !!reason) && !save.busy}
       testid="lint-rule-dialog"
       footer={
         <>
@@ -748,7 +748,7 @@ function AllowDialog({ ws, rules, onClose, onDone }: { ws: string; rules: Rule[]
     <Dialog
       title="Allow a text"
       onClose={onClose}
-      dirty={!!pattern || !!reason}
+      dirty={(!!pattern || !!reason) && !save.busy}
       testid="lint-allow-dialog"
       footer={
         <>

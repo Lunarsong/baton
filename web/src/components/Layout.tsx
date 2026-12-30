@@ -99,6 +99,14 @@ export function Layout() {
     if (ticketShown) rememberTicket(decodeURIComponent(ticketShown), account)
   }, [ticketShown, account])
 
+  // The shell stays over a change of page: a dialog of its own whose text
+  // the person discarded to leave goes with the page (BAT-314).
+  useLeft(() => {
+    setHelp(false)
+    setAsking(undefined)
+    setChoosing(false)
+  })
+
   // A link to another page opens it at its top, as a browser's own page
   // load does: the ticket's page opened from a board scrolled down starts
   // at its title (the owner's report F2). Back and Forward keep the places
@@ -113,14 +121,6 @@ export function Layout() {
 
   useEffect(() => installShortcuts(), [])
   useEffect(() => installInputMode(), [])
-
-  // The shell stays over a change of page: a dialog of its own whose text
-  // the person discarded to leave goes with the page (BAT-314).
-  useLeft(() => {
-    setHelp(false)
-    setAsking(undefined)
-    setChoosing(false)
-  })
 
   const shownTicket = ticketShown ? decodeURIComponent(ticketShown) : undefined
   const starts = useMemo(
