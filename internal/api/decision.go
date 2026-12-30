@@ -690,8 +690,8 @@ type DecisionRecordOwnBody struct {
 	Why            string   `json:"why" lint:"text" minLength:"1" maxLength:"4096" doc:"Why, and what it would take to change it; stored byte for byte, at most 4,096 bytes" example:"The old template is gone; the PDFs were kept."`
 	Source         string   `json:"source" lint:"text" minLength:"1" maxLength:"300" doc:"Where it can be seen, such as the pull request; at most 300 characters" example:"pull request 47"`
 	Tickets        []string `json:"tickets" lint:"identifier" minItems:"1" maxItems:"20" uniqueItems:"true" pattern:"^[A-Z][A-Z0-9]{1,9}-[1-9][0-9]{0,17}$" doc:"The tickets or projects it concerns: it is written on each, and none waits" example:"[\"PA-9\"]"`
-	UnrelatedTo    []string `json:"unrelated_to,omitempty" lint:"identifier" maxItems:"20" uniqueItems:"true" pattern:"^[A-Z][A-Z0-9]{1,9}-D[1-9][0-9]{0,17}$" doc:"The decisions on its tickets that a person answered or is asked, each of which this is not about" example:"[\"PA-D3\"]"`
-	UnrelatedToAll bool     `json:"unrelated_to_all,omitempty" doc:"It is about none of the decisions on its tickets that a person answered or is asked; its unrelated_to then names each"`
+	UnrelatedTo    []string `json:"unrelated_to,omitempty" lint:"identifier" maxItems:"20" uniqueItems:"true" pattern:"^[A-Z][A-Z0-9]{1,9}-D[1-9][0-9]{0,17}$" doc:"The decisions on its tickets that a person answered or is asked, or that you asked a person and withdrew, each of which this is not about" example:"[\"PA-D3\"]"`
+	UnrelatedToAll bool     `json:"unrelated_to_all,omitempty" doc:"It is about none of the decisions on its tickets that unrelated_to would name; its unrelated_to then names each"`
 }
 
 // decision.reclassify

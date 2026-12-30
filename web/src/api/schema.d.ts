@@ -6473,13 +6473,13 @@ export interface components {
              */
             tickets: string[] | null;
             /**
-             * @description The decisions on its tickets that a person answered or is asked, each of which this is not about
+             * @description The decisions on its tickets that a person answered or is asked, or that you asked a person and withdrew, each of which this is not about
              * @example [
              *       "PA-D3"
              *     ]
              */
             unrelated_to?: string[] | null;
-            /** @description It is about none of the decisions on its tickets that a person answered or is asked; its unrelated_to then names each */
+            /** @description It is about none of the decisions on its tickets that unrelated_to would name; its unrelated_to then names each */
             unrelated_to_all?: boolean;
             /**
              * @description Why, and what it would take to change it; stored byte for byte, at most 4,096 bytes

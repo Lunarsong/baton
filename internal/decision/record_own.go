@@ -20,7 +20,8 @@ import (
 // nothing up, and stands after the kind's days. It names where it can be
 // seen and the tickets it concerns. And it is the recording agent's, never
 // a person's: it replaces no decision, and names each one on its tickets
-// that a person answered or is asked as one it is not about.
+// that a person answered, is asked, or was asked by the agent before it
+// withdrew the question, as one it is not about.
 
 var (
 	guardOwnKind = guard.Declare("record_own_kind",
@@ -167,13 +168,15 @@ func (d *row) ratifier(mems []*member) string {
 
 // personsPendingOn lists the open decisions about the tickets, or that
 // they wait on, which are a person's to settle: only people may answer
-// them, a person raised them, or a person delegated them.
+// them, a person raised them, or a person delegated them. So is what the
+// caller asked a person there and withdrew: withdrawing leaves it unanswered,
+// not the caller's to decide.
 func personsPendingOn(c *core.Cmd, cfg *workflow.Config, mems []*member, ticketIDs []string) ([]*row, error) {
 	if len(ticketIDs) == 0 {
 		return nil, nil
 	}
 	in := placeholders(len(ticketIDs))
-	args := []any{c.WS, c.WS}
+	args := []any{c.WS, c.Actor.ID, c.WS}
 	for _, id := range ticketIDs {
 		args = append(args, id)
 	}
@@ -181,9 +184,9 @@ func personsPendingOn(c *core.Cmd, cfg *workflow.Config, mems []*member, ticketI
 	for _, id := range ticketIDs {
 		args = append(args, id)
 	}
-	list, err := rowsIn(c.Ctx, c.Q, c.WS, `d.workspace_id = ? AND d.state IN ('open', 'delegated') AND (
+	list, err := rowsIn(c.Ctx, c.Q, c.WS, `d.workspace_id = ? AND (d.state IN ('open', 'delegated') OR d.state = 'withdrawn' AND d.raised_by = ?) AND (
 		d.id IN (SELECT da.decision_id FROM decision_about da WHERE da.workspace_id = ? AND da.ticket_id IN (`+in+`))
-		OR d.id IN (SELECT w2.target FROM wait w2 WHERE w2.workspace_id = ? AND w2.kind = 'decision' AND w2.state = 'open' AND w2.ticket_id IN (`+in+`)))`, args...)
+		OR d.id IN (SELECT w2.target FROM wait w2 WHERE w2.workspace_id = ? AND w2.kind = 'decision' AND (w2.state = 'open' OR d.state = 'withdrawn') AND w2.ticket_id IN (`+in+`)))`, args...)
 	if err != nil {
 		return nil, err
 	}
@@ -260,7 +263,7 @@ func recordOwnHandler() core.Write[api.DecisionRecordOwnIn, recordTarget, api.De
 				t.unrelated = withCovered(b.UnrelatedTo, theirs, "")
 			}
 			if keys := unnamedBacked(theirs, "", t.unrelated); len(keys) > 0 && !guardOwnUnrelated.Off() {
-				p := problem.SupersedesOrUnrelatedRequired(fmt.Sprintf("Its tickets carry %s, which a person answered or is asked. An agent's record replaces none of them.",
+				p := problem.SupersedesOrUnrelatedRequired(fmt.Sprintf("Its tickets carry %s, which a person answered, is asked, or was asked by a request withdrawn since. An agent's record replaces none of them.",
 					strings.Join(keys, ", ")), keys)
 				p.Field = "unrelated_to"
 				p.Fix = "If yours is about one of them, record nothing: that is the person's, so ask with decision.raise. If not, resend with each in unrelated_to."

@@ -226,6 +226,20 @@ func TestRecordOwnLeavesPersonsAlone(t *testing.T) {
 		if n := w.count("SELECT COUNT(*) FROM wait WHERE state = 'open' AND kind = 'decision'"); n != 2 {
 			t.Errorf("%d waits are open, want the 2 of the questions", n)
 		}
+		// Withdrawing what it asked a person, on its ticket or about it, makes
+		// it no more the agent's to decide; what it asked an agent is.
+		tk2 := w.ticket()
+		asked := w.raise(w.impl, w.request("technical", "lead", []string{tk2}, nil)).Decision.Key
+		aboutIt := w.raise(w.impl, w.request("technical", "lead", nil, body{"about": []string{tk2}})).Decision.Key
+		agents := w.raise(w.impl, w.request("technical", "rev-1", []string{tk2}, nil)).Decision.Key
+		for _, k := range []string{asked, aboutIt, agents} {
+			w.impl.Call("decision.withdraw", apitest.P{"key": k}, body{"idempotency_key": w.key("withdraw"), "expected_version": 1, "reason": "Mine to decide."}).WantStatus(t, http.StatusOK)
+		}
+		if p := w.recordOwn(w.impl, w.own("technical", []string{tk2}, nil)).
+			WantProblem(t, http.StatusUnprocessableEntity, problem.CodeSupersedesOrUnrelatedRequired); !strings.Contains(p.Detail, asked) || !strings.Contains(p.Detail, aboutIt) || strings.Contains(p.Detail, agents) {
+			t.Errorf("the refusal names %q; want %s and %s, withdrawn, and not %s", p.Detail, asked, aboutIt, agents)
+		}
+		w.recordedOwn(w.impl, w.own("technical", []string{tk2}, body{"unrelated_to": []string{asked, aboutIt}}))
 		w.Check(t)
 	})
 }
