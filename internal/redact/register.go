@@ -118,6 +118,7 @@ var Exempt = map[string]string{
 	"provisioning_grant.*":       "access, of the instance",
 	"session.*":                  "identity: a session's reported client",
 	"session_seen.*":             "bookkeeping",
+	"workspace_grant.*":          "access, of the instance",
 	"security_event.*":           "the security stream: rule ids and addresses, never text",
 	"instance.*":                 "the instance's hashes and versions",
 	"read_marker.*":              "bookkeeping of what a person has read",

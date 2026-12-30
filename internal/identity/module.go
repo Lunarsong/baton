@@ -90,5 +90,6 @@ func (s *svc) bind(r *registry.Registry) {
 	s.bindToken(r)
 	s.bindEnrolment(r)
 	s.bindGrant(r)
+	s.bindWorkspaceGrant(r)
 	s.bindArchive(r)
 }

@@ -267,3 +267,15 @@ func (c *Cmd) approveProposal() error {
 	}
 	return h.Approved(c, c.proposal)
 }
+
+var guardWorkspaceGrantStamp = guard.Declare("workspace_grant_stamp",
+	"the events of a workspace an agent made under a grant do not name the grant, so nothing says who allowed it")
+
+// UnderWorkspaceGrant has every event c emits from here on name the grant,
+// by id, that an agent makes a workspace under (BAT-4), as an approval's
+// events name their proposal.
+func (c *Cmd) UnderWorkspaceGrant(id string) {
+	if !guardWorkspaceGrantStamp.Off() {
+		c.workspaceGrant = id
+	}
+}

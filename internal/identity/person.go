@@ -307,6 +307,21 @@ func (s *svc) applyUpdate(c *core.Cmd, t *actorUpdate, display string, operator,
 	if err != nil {
 		return 0, 0, err
 	}
+	reason := ""
+	switch {
+	case p.Kind == core.KindAgent && p.DisabledAt.Valid && disabled != nil:
+		reason = grantAgent
+	case p.Kind == core.KindHuman && (disabled != nil && p.DisabledAt.Valid || operator != nil && !p.Operator):
+		reason = grantGiver
+	}
+	if reason != "" {
+		column := map[string]string{grantAgent: "agent_id", grantGiver: "giver"}[reason]
+		last, err := endWorkspaceGrants(c, column, p.ID, reason)
+		if err != nil {
+			return 0, 0, err
+		}
+		seq = max(seq, last)
+	}
 	ended := 0
 	if t.disabling && !guardDisableCascade.Off() {
 		n, last, err := endSessions(c, t.sessions, auth.EndActorDisabled)

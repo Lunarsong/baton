@@ -932,6 +932,9 @@ func (s *svc) pickExtension(c *core.Cmd, in *api.ConnectionEnrollIn, t *enrollTa
 	}
 	out := &api.ConnectionEnrollOut{Extended: true}
 	if in.Body.Replace {
+		if _, err := endWorkspaceGrants(c, "connection_id", m.ID, grantConnectionReplaced); err != nil {
+			return nil, err
+		}
 		// The old token first: a connection has one live token.
 		if _, _, err := revokeCreds(c, "replaced", "connection_id = ? AND kind = 'connection_token'", m.ID); err != nil {
 			return nil, err
@@ -1081,6 +1084,9 @@ func (s *svc) revokeConnection(c *core.Cmd, t *revokeTarget, reason string) (*ap
 		return nil, err
 	}
 	m.Version++
+	if _, err := endWorkspaceGrants(c, "connection_id", m.ID, grantConnectionRevoked); err != nil {
+		return nil, err
+	}
 	out := &api.ConnectionRevokeOut{Connection: api.ConnectionRevoked{ID: m.ID, Version: m.Version, Revoked: true, WorkspacesRemoved: len(m.Workspaces)}}
 	if !guardRevokeCascade.Off() {
 		n, _, err := endSessions(c, t.sessions, auth.EndConnectionRevoked)
