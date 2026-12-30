@@ -607,6 +607,7 @@
   /* The controls, 44 pixels each, stand side by side before one gives way. */
   .bar:is([data-fit='short'], [data-fit='lines']) {
     gap: 0;
+    padding: 0 var(--space-1) 0 6px;
   }
 
   .navmenu {
