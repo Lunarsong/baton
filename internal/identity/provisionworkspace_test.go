@@ -350,16 +350,17 @@ func TestProvisionWorkspaceChecked(t *testing.T) {
 }
 
 // TestAuditVerifyWorkspaceGrants: audit verify finds a workspace an agent
-// made under no grant, and a grant whose count is not what it made (guard
-// workspace_grant_audit), and passes what uses made and what an approved
-// proposal did.
+// made under no grant, and a grant whose count, limits or end are not what
+// its events say (guard workspace_grant_audit), and passes what uses made
+// and what an approved proposal did.
 func TestAuditVerifyWorkspaceGrants(t *testing.T) {
 	testenv.ForEach(t, func(t *testing.T, engine store.Engine) {
 		w, coord, g := granted(t, engine, nil)
 		makeWS(coord, g, "XA", nil).WantStatus(t, http.StatusCreated)
 		makeWS(coord, g, "XC", nil).WantStatus(t, http.StatusCreated)
 		w.Audit(t)
-		names := []string{"a workspace an agent made without its workspace_grant.used", "a workspace grant whose used_count is not its workspace_grant.used events"}
+		names := []string{"a workspace an agent made without its workspace_grant.used", "a workspace grant whose used_count is not its workspace_grant.used events",
+			"a workspace grant that allows other than its workspace_grant.created", "a workspace grant that ended without its workspace_grant.ended, or stands after it"}
 		failing := func() []string {
 			var out []string
 			for _, m := range w.App.Modules {
@@ -377,8 +378,26 @@ func TestAuditVerifyWorkspaceGrants(t *testing.T) {
 		}
 		exec(t, w, "UPDATE workspace SET created_by = 'system' WHERE key = ?", apitest.PA)
 		exec(t, w, "UPDATE workspace_grant SET used_count = 3 WHERE id = ?", g)
-		if got := failing(); !slices.Equal(got, names[1:]) {
-			t.Errorf("a wrong count fails %q, want %q", got, names[1:])
+		if got := failing(); !slices.Equal(got, names[1:2]) {
+			t.Errorf("a wrong count fails %q, want %q", got, names[1:2])
+		}
+		exec(t, w, "UPDATE workspace_grant SET used_count = 2 WHERE id = ?", g)
+		// Each limit the giver set, and the end, edited in the database.
+		w.Lead().Call("workspace_grant.end", apitest.P{"id": g}, body{}).WantStatus(t, http.StatusOK)
+		giveWG(t, w.Lead(), wgBody(connectionOf(t, w, "coord-1", "box-c"), body{"join": nil, "key_prefix": "X"}))
+		if got := failing(); len(got) != 0 {
+			t.Errorf("grants as given, one ended, fail %q", got)
+		}
+		for _, e := range []struct{ set, back, name string }{
+			{"max_count = 5", "max_count = 3", names[2]}, {"expires_at = expires_at + 1", "expires_at = expires_at - 1", names[2]},
+			{"key_prefix = 'X'", "key_prefix = ''", names[2]}, {`join_roles = '["reviewer"]'`, `join_roles = '["implementer"]'`, names[2]},
+			{"giver = agent_id", "giver = created_by", names[2]}, {"ended_at = NULL", "ended_at = 1", names[3]},
+		} {
+			exec(t, w, "UPDATE workspace_grant SET "+e.set+" WHERE id = ?", g)
+			if got := failing(); !slices.Equal(got, []string{e.name}) {
+				t.Errorf("%s fails %q, want %q", e.set, got, e.name)
+			}
+			exec(t, w, "UPDATE workspace_grant SET "+e.back+" WHERE id = ?", g)
 		}
 	})
 }

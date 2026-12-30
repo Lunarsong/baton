@@ -74,7 +74,7 @@ var (
 	guardWGCheck = guard.Declare("workspace_grant_check",
 		"Check says nothing of a workspace an agent made under the person's grant, so they may not learn that it exists")
 	guardWGAudit = guard.Declare("workspace_grant_audit",
-		"audit verify passes a workspace an agent made under no grant, and a grant whose count is not what it made")
+		"audit verify passes a workspace an agent made under no grant, and a grant that counts, allows or ended other than its events say")
 )
 
 // workspaceGrant is a workspace_grant row, with what stands of the giver,
@@ -604,5 +604,14 @@ func workspaceGrantAudit() []check.Check {
 			WHERE e.workspace_id = 0 AND e.type || '' = 'workspace_grant.used' AND e.payload LIKE '%"workspace":"' || w.key || '"%')`),
 		check.CountZero("a workspace grant whose used_count is not its workspace_grant.used events", Group, `SELECT COUNT(*) FROM workspace_grant g
 			WHERE g.used_count <> (SELECT COUNT(*) FROM event e WHERE e.workspace_id = 0 AND e.type || '' = 'workspace_grant.used' AND e.object_id = g.id)`),
+		// The payload from its connection on, as createWorkspaceGrant writes it, its names in order.
+		check.CountZero("a workspace grant that allows other than its workspace_grant.created", Group, `SELECT COUNT(*) FROM workspace_grant g
+			WHERE NOT EXISTS (SELECT 1 FROM event e WHERE e.workspace_id = 0 AND e.type || '' = 'workspace_grant.created' AND e.object_id = g.id
+			AND e.actor_id = g.giver AND e.payload LIKE '%"connection":"' || g.connection_id || '","expires_at":' || g.expires_at || ',"grant":"' || g.id || '"'
+			|| CASE WHEN g.join_roles IS NULL THEN '' ELSE ',"join_roles":' || g.join_roles || ',"join_scopes":' || g.join_scopes END
+			|| CASE WHEN g.key_prefix = '' THEN '' ELSE ',"key_prefix":"' || g.key_prefix || '"' END || ',"max_count":' || g.max_count || '}')`),
+		check.CountZero("a workspace grant that ended without its workspace_grant.ended, or stands after it", Group, `SELECT COUNT(*) FROM workspace_grant g
+			WHERE (g.ended_at IS NOT NULL) <> EXISTS (SELECT 1 FROM event e WHERE e.workspace_id = 0 AND e.type || '' = 'workspace_grant.ended'
+			AND e.object_id = g.id)`),
 	}
 }
