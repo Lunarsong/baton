@@ -6810,6 +6810,20 @@
             "description": "Cut to 160 characters, marked truncated",
             "type": "string"
           },
+          "ratification": {
+            "description": "On such a decision: pending until a person confirms or changes it, or it stands",
+            "enum": [
+              "pending"
+            ],
+            "type": "string"
+          },
+          "source": {
+            "description": "On a decision an agent made without asking and recorded: where it can be seen, cut at 60 characters",
+            "examples": [
+              "pull request 47"
+            ],
+            "type": "string"
+          },
           "state": {
             "enum": [
               "open",
@@ -7524,6 +7538,10 @@
       "DecisionOwnRecord": {
         "additionalProperties": false,
         "properties": {
+          "may_change": {
+            "description": "The caller may change it, with decision.answer's override, which takes its kind's authority; who confirms it is ratified_by, and may be someone without it",
+            "type": "boolean"
+          },
           "source": {
             "description": "Where it can be seen; cut at 100 characters",
             "examples": [

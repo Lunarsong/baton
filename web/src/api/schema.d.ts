@@ -5860,6 +5860,16 @@ export interface components {
             kind: string;
             /** @description Cut to 160 characters, marked truncated */
             question: string;
+            /**
+             * @description On such a decision: pending until a person confirms or changes it, or it stands
+             * @enum {string}
+             */
+            ratification?: "pending";
+            /**
+             * @description On a decision an agent made without asking and recorded: where it can be seen, cut at 60 characters
+             * @example pull request 47
+             */
+            source?: string;
             /** @enum {string} */
             state: "open" | "delegated" | "answered" | "defaulted" | "withdrawn" | "moot";
             /** @example PA-D3 */
@@ -6181,6 +6191,8 @@ export interface components {
             truncated?: boolean;
         };
         DecisionOwnRecord: {
+            /** @description The caller may change it, with decision.answer's override, which takes its kind's authority; who confirms it is ratified_by, and may be someone without it */
+            may_change?: boolean;
             /**
              * @description Where it can be seen; cut at 100 characters
              * @example pull request 47

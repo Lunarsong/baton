@@ -317,3 +317,114 @@ func TestRecordOwnListedApart(t *testing.T) {
 		w.Check(t)
 	})
 }
+
+// TestRecordOwnSaysWhatItIs (BAT-185): an agent's record asked nobody. Its
+// kind alone says who may answer one, though the agent it names is the one
+// that made it; its ticket's decisions say where it can be seen, and that
+// nobody has confirmed it until a person has; and it is no answer to a
+// request in the agent's own digest, until a person changes it. Guards
+// record_own_human_only, record_own_brief and record_own_digest.
+func TestRecordOwnSaysWhatItIs(t *testing.T) {
+	testenv.ForEach(t, func(t *testing.T, engine store.Engine) {
+		w := newWorld(t, engine)
+		tk := w.ticket()
+		key := w.recordedOwn(w.impl, w.own("technical", []string{tk}, nil)).Decision.Key
+		says := func(when, ratification, answer string, answers int) {
+			t.Helper()
+			if v := w.get(w.lead, key); v.HumanOnly {
+				t.Errorf("%s: %s, of a kind open to agents, is said to be for humans only", when, key)
+			}
+			var tg api.TicketGetOut
+			w.impl.Call("ticket.get", apitest.P{"key": tk, "view": "current"}, nil).WantStatus(t, http.StatusOK).JSON(t, &tg)
+			if ds := tg.Current.Decisions.Decisions; len(ds) != 1 || ds[0].Source != "pull request 47" || ds[0].Ratification != ratification || ds[0].Answer.Text != answer {
+				t.Errorf("%s: the ticket's decisions say %+v, want pull request 47, ratification %q and %q", when, ds, ratification, answer)
+			}
+			var d api.Digest
+			w.impl.Call("digest.get", nil, nil).WantStatus(t, http.StatusOK).JSON(t, &d)
+			if len(d.Answers.Answered.Rows) != answers {
+				t.Errorf("%s: %d answers to impl-1's requests in its digest, want %d: %+v", when, len(d.Answers.Answered.Rows), answers, d.Answers.Answered.Rows)
+			}
+		}
+		says("recorded", "pending", "Receipts older than two years open as PDF only", 0)
+		w.answered(w.lead, key, body{"kind": "override", "text": "Keep the old template."})
+		says("changed", "", "Keep the old template.", 1)
+		w.Check(t)
+	})
+}
+
+// TestRecordOwnMayChange (BAT-185): who may confirm a record and who may
+// change it are two questions. What the list and the decision say of each
+// caller is what the server then does: a change is offered to nobody it
+// refuses, and to everyone it lets through; nor is a viewer shown a record
+// to confirm. Guards record_own_may_change and record_own_viewer.
+func TestRecordOwnMayChange(t *testing.T) {
+	testenv.ForEach(t, func(t *testing.T, engine store.Engine) {
+		w := newWorld(t, engine)
+		people := map[string]*apitest.Client{
+			"lead": w.lead, // an owner
+			"pat":  w.Human("pat", apitest.Member, "PA"),
+			"dee":  w.HumanWithRoles("dee", apitest.Member, []string{"designer"}, "PA"),
+			"vic":  w.HumanWithRoles("vic", apitest.Viewer, []string{"designer"}, "PA"),
+		}
+		for _, c := range []struct {
+			what             string
+			roles            []string
+			ratifier         string
+			leaves           bool
+			confirms, change []string
+		}{
+			{"a kind that names no role, confirmed by pat", nil, "pat", false, []string{"pat"}, []string{"dee", "lead", "pat"}},
+			{"a designer's kind, confirmed by pat", []string{"designer"}, "pat", false, []string{"pat"}, []string{"dee"}},
+			{"a designer's kind, confirmed by the designers", []string{"designer"}, "role:designer", false, []string{"dee"}, []string{"dee"}},
+			{"a designer's kind, once pat has left", []string{"designer"}, "pat", true, []string{"lead"}, []string{"dee"}},
+		} {
+			w.setKinds(func(k *workflow.DecisionKind) {
+				// Every kind's roles alike: a kind listed before another is no looser.
+				if k.Roles = c.roles; k.Name == "technical" {
+					k.RatifiedBy = c.ratifier
+				}
+			})
+			record := func() string {
+				return w.recordedOwn(w.impl, w.own("technical", []string{w.ticket()}, nil)).Decision.Key
+			}
+			first := record()
+			keys := map[string][2]string{}
+			for name := range people {
+				keys[name] = [2]string{record(), record()}
+			}
+			if c.leaves {
+				w.lead.Call("member.remove", apitest.P{"ws": "PA", "handle": "pat"}, body{"idempotency_key": w.key("remove"),
+					"expected_version": w.count("SELECT m.version FROM membership m JOIN actor a ON a.id = m.actor_id WHERE a.handle = 'pat'")}).WantStatus(t, http.StatusOK)
+				delete(people, "pat")
+			}
+			for name, p := range people {
+				confirms, change := slices.Contains(c.confirms, name), slices.Contains(c.change, name)
+				if got := slices.Contains(w.ratifies(p), first); got != confirms {
+					t.Errorf("%s: under %s's Ratify %v, want %v", c.what, name, got, confirms)
+				}
+				if v := w.get(p, first); v.OwnRecord == nil || v.OwnRecord.MayChange != change {
+					t.Errorf("%s: the decision tells %s %+v, want may_change %v", c.what, name, v.OwnRecord, change)
+				}
+				for _, q := range []url.Values{{"waiting_on": {"me"}, "own_records": {"true"}, "limit": {"50"}}, {"workspace": {"PA"}, "limit": {"50"}}} {
+					for _, r := range w.list(p, q).Decisions {
+						if r.OwnRecord != nil && r.Ratification == "pending" && r.OwnRecord.MayChange != change {
+							t.Errorf("%s: %s's row in the list %v says may_change %v, want %v", c.what, r.Key, q, r.OwnRecord.MayChange, change)
+						}
+					}
+				}
+				// What the server does with it, each on a record of its own.
+				if r := w.answer(p, keys[name][0], body{"kind": "ratify"}); (r.Status == http.StatusCreated) != confirms {
+					t.Errorf("%s: %s confirming is %d, want let through %v", c.what, name, r.Status, confirms)
+				}
+				if r := w.answer(p, keys[name][1], body{"kind": "override", "text": "Not this."}); (r.Status == http.StatusCreated) != change {
+					t.Errorf("%s: %s changing it is %d, want let through %v", c.what, name, r.Status, change)
+				}
+			}
+			w.answered(people["dee"], first, body{"kind": "override", "text": "Not this either."})
+			if v := w.get(people["dee"], first); v.OwnRecord != nil {
+				t.Errorf("%s: once changed, the decision still says %+v", c.what, v.OwnRecord)
+			}
+		}
+		w.Check(t)
+	})
+}

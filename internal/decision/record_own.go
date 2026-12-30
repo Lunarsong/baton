@@ -37,6 +37,16 @@ var (
 		"a decision recorded without options can't be overridden: an override names an option, and it has none")
 	guardOwnListed = guard.Declare("record_own_listed",
 		"agents' records fill the page of what waits on a person, and a question asked of them is not on it")
+	guardOwnHumanOnly = guard.Declare("record_own_human_only",
+		"an agent's record of a kind open to agents is said to be for humans only, since the agent it is addressed to made it")
+	guardOwnMayChange = guard.Declare("record_own_may_change",
+		"a person who may confirm an agent's record, and not change it, is told that they may change it")
+	guardOwnViewer = guard.Declare("record_own_viewer",
+		"a viewer who holds the role that confirms agents' records is shown them to confirm, and is refused")
+	guardOwnBrief = guard.Declare("record_own_brief",
+		"a ticket's decisions say that an agent's record is answered, and not that nobody has confirmed it")
+	guardOwnDigest = guard.Declare("record_own_digest",
+		"an agent's digest lists what it recorded itself as an answer to its requests")
 	guardOwnQuiet = guard.Declare("record_own_quiet",
 		"each decision an agent recorded is a row of its own in what waits on a person, counted, and another once it stands")
 )
@@ -49,16 +59,38 @@ func (d *row) own() bool { return d.Source != "" && d.RaisedByKind == core.KindA
 // can be seen, in bytes.
 const ownSourceCut = 100
 
-// ownRecordOf is what is said of an agent's record under cfg: where it can
-// be seen, and when it stands by itself, if agents may still answer its
-// kind.
-func (d *row) ownRecordOf(cfg *workflow.Config) *api.DecisionOwnRecord {
-	o := &api.DecisionOwnRecord{}
+// ownRecordOf is what is said to a caller of an agent's record under cfg:
+// where it can be seen, when it stands by itself, if agents may still
+// answer its kind, and whether the caller may change it.
+func (d *row) ownRecordOf(cfg *workflow.Config, a *core.Actor, mems []*member) *api.DecisionOwnRecord {
+	o := &api.DecisionOwnRecord{MayChange: d.mayChange(cfg, a, mems)}
 	o.Source, _ = core.CutText(d.Source, ownSourceCut)
 	if openToAgents(cfg, d.Kind) {
 		o.StandsAt = d.RatificationDue
 	}
 	return o
+}
+
+// mayChange reports whether an override of the agent's record by a is let
+// through while the record waits: checkHumanAnswer's rule for an override,
+// the kind's authority from a web session. Who confirms it is another
+// matter (ratifier), and may be someone the kind doesn't name.
+func (d *row) mayChange(cfg *workflow.Config, a *core.Actor, mems []*member) bool {
+	if d.Ratification != api.RatificationPending || !inForce(d) {
+		return false
+	}
+	if guardOwnMayChange.Off() {
+		return true
+	}
+	if a.Kind != core.KindHuman || a.Cred != core.CredWebSession {
+		return false
+	}
+	for _, m := range mems {
+		if m.ID == a.ID {
+			return effective(cfg, d.Kind, d.to(), mems).humanMay(m, d.EscalatedAt > 0)
+		}
+	}
+	return false
 }
 
 // ownRecord is what an agent's record adds to a recorded decision: why,

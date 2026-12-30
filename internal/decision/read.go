@@ -80,12 +80,13 @@ func viewOf(ctx context.Context, c *core.ReadCmd, q store.Queryer, sp *space, d 
 	}
 	v.RatifiedBy = d.ratifier(mems) // who confirms it now
 	if d.own() && d.Ratification == api.RatificationPending {
-		v.OwnRecord = d.ownRecordOf(&sp.Config)
+		v.OwnRecord = d.ownRecordOf(&sp.Config, c.Actor, mems)
 	}
 	auth := effective(&sp.Config, d.Kind, d.to(), mems)
 	// Only humans may answer it where its authority says so, or where no
-	// agent could answer it as addressed (A6).
-	v.HumanOnly = auth.HumanOnly || !agentsCan(auth, d.to(), d.RaisedBy, mems)
+	// agent could answer it as addressed (A6). An agent's own record asked
+	// nobody: its kind alone says it (BAT-185).
+	v.HumanOnly = auth.HumanOnly || (!d.own() || guardOwnHumanOnly.Off()) && !agentsCan(auth, d.to(), d.RaisedBy, mems)
 	v.WhoCan = readWhoCan(ctx, c, q, auth, d, mems)
 	opens, err := wait.OpenOn(ctx, q, d.WS, wait.KindDecision, d.ID)
 	if err != nil {
@@ -672,6 +673,7 @@ func listDecisions(ctx context.Context, c *core.ReadCmd, in *api.DecisionListIn)
 			sharedBy string // who asks the caller's view, on a lean (R406 part 4)
 		}
 		var hits []hit
+		memsOf := map[int64][]*member{}
 		terms := strings.Fields(fold(in.Q))
 		for _, sp := range spaces {
 			list, err := candidates(ctx, q, sp, in, terms)
@@ -689,6 +691,7 @@ func listDecisions(ctx context.Context, c *core.ReadCmd, in *api.DecisionListIn)
 				if mems, err = members(ctx, q, sp.ID); err != nil {
 					return err
 				}
+				memsOf[sp.ID] = mems
 			}
 			for _, d := range list {
 				h := hit{d: d, sp: sp}
@@ -777,7 +780,6 @@ func listDecisions(ctx context.Context, c *core.ReadCmd, in *api.DecisionListIn)
 		if err != nil {
 			return err
 		}
-		mems := map[int64][]*member{}
 		// What the rows are about (R469): each names its ticket before its
 		// fit, and the page lists those tickets and their arcs once.
 		ds := make([]*row, len(page))
@@ -795,18 +797,21 @@ func listDecisions(ctx context.Context, c *core.ReadCmd, in *api.DecisionListIn)
 			}
 			about.name(&r, h.d)
 			r.WaitingFor, r.SharedBy = h.wait, h.sharedBy
-			if h.d.own() {
-				r.OwnRecord = h.d.ownRecordOf(&h.sp.Config)
-			}
 			r.Asked = asked(h.d, me)
-			if who == nil && len(h.d.to()) > 1 {
-				// With no waiting_on the row's fit keeps the caller's part (R406).
-				if _, ok := mems[h.sp.ID]; !ok {
-					if mems[h.sp.ID], err = members(ctx, q, h.sp.ID); err != nil {
+			many := who == nil && len(h.d.to()) > 1
+			if many || h.d.own() {
+				if _, ok := memsOf[h.sp.ID]; !ok {
+					if memsOf[h.sp.ID], err = members(ctx, q, h.sp.ID); err != nil {
 						return err
 					}
 				}
-				_, h.part = forOf(h.d, me, mems[h.sp.ID])
+			}
+			if h.d.own() {
+				r.OwnRecord = h.d.ownRecordOf(&h.sp.Config, c.Actor, memsOf[h.sp.ID])
+			}
+			if many {
+				// With no waiting_on the row's fit keeps the caller's part (R406).
+				_, h.part = forOf(h.d, me, memsOf[h.sp.ID])
 			}
 			fitRow(&r, in.Q != "", h.part)
 			rows = append(rows, r)

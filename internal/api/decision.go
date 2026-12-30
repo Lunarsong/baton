@@ -667,6 +667,9 @@ type DecisionRecordOut struct {
 type DecisionOwnRecord struct {
 	Source   string `json:"source" doc:"Where it can be seen; cut at 100 characters" example:"pull request 47"`
 	StandsAt int64  `json:"stands_at,omitempty" doc:"When it stands if nobody confirms or changes it, UTC milliseconds; absent when agents may no longer answer its kind, so it waits for a person" example:"1791806400000"`
+	// MayChange is the caller's: who may confirm a record may not always
+	// change it.
+	MayChange bool `json:"may_change,omitempty" doc:"The caller may change it, with decision.answer's override, which takes its kind's authority; who confirms it is ratified_by, and may be someone without it"`
 }
 
 // DecisionRecordOwnIn records a decision the calling agent made without
@@ -1106,7 +1109,10 @@ type DecisionBrief struct {
 	Addressees []string             `json:"addressees,omitempty" doc:"On an open request that asks more than one: everyone it asks, addressee first" example:"[\"lead\",\"role:designer\"]"`
 	Answer     *DecisionAnswerBrief `json:"answer,omitempty" doc:"The answer in force: text and comment cut to 200 characters each, never reworded"`
 	Supersedes string               `json:"supersedes,omitempty" example:"PA-D3"`
-	Truncated  bool                 `json:"truncated,omitempty"`
+	// Source and Ratification are of an agent's own record alone (BAT-185).
+	Source       string `json:"source,omitempty" doc:"On a decision an agent made without asking and recorded: where it can be seen, cut at 60 characters" example:"pull request 47"`
+	Ratification string `json:"ratification,omitempty" enum:"pending" doc:"On such a decision: pending until a person confirms or changes it, or it stands"`
+	Truncated    bool   `json:"truncated,omitempty"`
 }
 
 // DecisionEntryFields are a decision entry's own fields (slice 2b plan,

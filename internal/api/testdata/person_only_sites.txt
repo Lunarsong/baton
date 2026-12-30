@@ -243,6 +243,8 @@ needs/finished.go finishedRows KindHuman 1 na
 ticket/byreview.go approvalView KindHuman 1 na
 decision/coordinator.go PersonMayOverride CredWebSession 1 na
 decision/coordinator.go PersonMayOverride KindHuman 1 na
+decision/record_own.go row.mayChange CredWebSession 1 na
+decision/record_own.go row.mayChange KindHuman 1 na
 # The words of a loop's warning: whom wait.cancel admits, a person on the web
 # or a coordinator under cancel_wait, is told to cancel the wait, anyone else
 # whom to ask; wait.cancel itself is unchanged.

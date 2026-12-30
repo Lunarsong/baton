@@ -421,3 +421,13 @@ fail sqlite own_record_quiet ./internal/decision TestRecordOwn
 fail postgres own_record_quiet ./internal/decision TestRecordOwn
 fail sqlite record_own_listed ./internal/decision TestRecordOwnListedApart
 fail postgres record_own_listed ./internal/decision TestRecordOwnListedApart
+fail sqlite record_own_human_only ./internal/decision TestRecordOwnSaysWhatItIs
+fail postgres record_own_human_only ./internal/decision TestRecordOwnSaysWhatItIs
+fail sqlite record_own_brief ./internal/decision TestRecordOwnSaysWhatItIs
+fail postgres record_own_brief ./internal/decision TestRecordOwnSaysWhatItIs
+fail sqlite record_own_digest ./internal/decision TestRecordOwnSaysWhatItIs
+fail postgres record_own_digest ./internal/decision TestRecordOwnSaysWhatItIs
+fail sqlite record_own_may_change ./internal/decision TestRecordOwnMayChange
+fail postgres record_own_may_change ./internal/decision TestRecordOwnMayChange
+fail sqlite record_own_viewer ./internal/decision TestRecordOwnMayChange
+fail postgres record_own_viewer ./internal/decision TestRecordOwnMayChange
