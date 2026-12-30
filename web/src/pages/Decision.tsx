@@ -5,7 +5,7 @@
 // the tickets it blocks; and Ratify, Override, Reclassify, Withdraw, Amend,
 // Reopen and "Raise a later decision", each offered only to those allowed.
 // It stays live: another's change marks the card and reads it again.
-import { ownDecision, ownLead } from '../lib/ownRecords'
+import { agentsOwn, OWN_ENDS, ownConfirms, ownDecision, ownLead } from '../lib/ownRecords'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router'
 import { decisionKeys, useConfig, useDecision, useDecisionList, useMembers } from '../api/queries'
@@ -180,12 +180,12 @@ function DecisionPageFor({ decisionKey: key }: { decisionKey: string }) {
           (round 2, R2-36): "answered · waiting for ratification". */}
       <StateBadge state={d.state} testid="decision-state" pending={d.ratification === 'pending'} own={own} />
       {d.in_force && (
-        <Badge outline title={d.ratification === 'pending' && d.ratification_due ? `It applies now and stands unless overridden by ${whenText(d.ratification_due, now)}.` : 'It applies now.'}>
+        <Badge outline title={own ? (d.own_record?.stands_at ? `It applies now and stands unless changed by ${whenText(d.own_record.stands_at, now)}.` : 'It applies now.') : d.ratification === 'pending' && d.ratification_due ? `It applies now and stands unless overridden by ${whenText(d.ratification_due, now)}.` : 'It applies now.'}>
           in force
         </Badge>
       )}
       {/* The ratify card's own "to ratify" already says it is pending. */}
-      {d.ratification && d.ratification !== 'pending' && <Badge tone="neutral">ratification {d.ratification}</Badge>}
+      {d.ratification && d.ratification !== 'pending' && <Badge tone="neutral">{agentsOwn(d) ? (OWN_ENDS[d.ratification] ?? d.ratification) : `ratification ${d.ratification}`}</Badge>}
       {d.reclassified_to && <Badge tone="warning">reclassified to {d.reclassified_to}</Badge>}
       {d.superseded_by && <Badge>superseded by {d.superseded_by}</Badge>}
     </>
@@ -395,7 +395,7 @@ function DecisionPageFor({ decisionKey: key }: { decisionKey: string }) {
       {/* No answer yet, or the card already quotes the one answer: no
           section that says nothing or says it twice (round 2, R2-59). */}
       {!((d.answers ?? []).length === 0 && (d.state === 'open' || d.state === 'delegated')) && !(showCard && purpose === 'ratify' && (d.answers ?? []).length <= 1) && <Answers d={d} mayOverride={!!actions?.override} />}
-      {!showCard && <Request d={d} now={now} />}
+      {!showCard && !agentsOwn(d) && <Request d={d} now={now} />}
       <Chain d={d} />
       <Facts d={d} now={now} kinds={kinds} />
 
@@ -421,7 +421,7 @@ function Answers({ d, mayOverride }: { d: DecisionView; mayOverride: boolean }) 
   return (
     <section className={s.section} data-testid="decision-answers">
       <h2 className={s.sectionTitle}>
-        Answers
+        {agentsOwn(d) ? 'What was decided' : 'Answers'}
       </h2>
       {answers.length === 0 ? (
         <p className={s.muted}>{d.state === 'moot' ? 'Not answered; it became moot.' : 'No answer yet.'}</p>
@@ -593,6 +593,7 @@ function Chain({ d }: { d: DecisionView }) {
 
 function Facts({ d, now, kinds }: { d: DecisionView; now: number; kinds: ReturnType<typeof kindsOf> }) {
   const k = kinds.find((x) => x.name === d.kind)
+  const own = agentsOwn(d)
   return (
     <section className={s.section} data-testid="decision-facts">
       <h2 className={s.sectionTitle}>
@@ -600,16 +601,18 @@ function Facts({ d, now, kinds }: { d: DecisionView; now: number; kinds: ReturnT
       </h2>
       <dl className={s.facts}>
         <div>
-          <dt>Asked</dt>
+          <dt>{own ? 'Decided' : 'Asked'}</dt>
           {/* The session id only in the title (audit F23). */}
           <dd data-testid="decision-raiser" title={actorLine(d.raised.by)}>
             {actorLine(d.raised.by, false)}, <span className={s.nowrap}>{dateTime(d.raised.at)}</span>
           </dd>
         </div>
-        <div>
-          <dt>Addressed to</dt>
-          <dd>{addresseeText(d.addressee)}</dd>
-        </div>
+        {!own && (
+          <div>
+            <dt>Addressed to</dt>
+            <dd>{addresseeText(d.addressee)}</dd>
+          </div>
+        )}
         <div>
           <dt>Kind</dt>
           <dd>
@@ -642,10 +645,10 @@ function Facts({ d, now, kinds }: { d: DecisionView; now: number; kinds: ReturnT
         )}
         {d.ratified_by && (
           <div>
-            <dt>Ratifier</dt>
+            <dt>{own ? 'Who confirms it' : 'Ratifier'}</dt>
             <dd>
-              {addresseeText(d.ratified_by)}.
-              {d.ratification_due && d.ratification === 'pending' ? ` If not ratified by ${whenText(d.ratification_due, now)}, the answer stands.` : ''}
+              {own ? ownConfirms(d, (at) => whenText(at, now)) : `${addresseeText(d.ratified_by)}.`}
+              {!own && d.ratification_due && d.ratification === 'pending' ? ` If not ratified by ${whenText(d.ratification_due, now)}, the answer stands.` : ''}
             </dd>
           </div>
         )}
@@ -657,7 +660,7 @@ function Facts({ d, now, kinds }: { d: DecisionView; now: number; kinds: ReturnT
         ) : null}
         {d.source && (
           <div>
-            <dt>Decided elsewhere</dt>
+            <dt>{own ? 'Source' : 'Decided elsewhere'}</dt>
             <dd>{d.source}</dd>
           </div>
         )}

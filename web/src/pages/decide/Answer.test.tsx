@@ -40,3 +40,15 @@ describe('AnswerQuote, the coordinator chip', () => {
     expect(render({}).querySelector('[data-testid="answer-coord"]')).toBeNull()
   })
 })
+
+describe('an agent’s record of what it decided (BAT-185)', () => {
+  it('reads as decided without asking, with why and its source, and never as an answer to a question', () => {
+    const el = render({ kind: 'other', option: undefined, text: 'Keep the last four.', reasoning: 'The simplest.', source: 'pull request 52' })
+    expect(el.textContent).toContain('decided this without asking')
+    expect(el.textContent).toContain('WhyThe simplest.')
+    expect(el.textContent).toContain('Source: pull request 52')
+    expect(el.textContent).not.toMatch(/answered otherwise|Decided elsewhere|Reasoning/)
+    // The person who changed it answered it as anyone does.
+    expect(render({ kind: 'override', option: undefined, text: 'All eight.', by: { id: 'a_2', handle: 'lead', kind: 'human' } }).textContent).toContain('overrode')
+  })
+})

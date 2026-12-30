@@ -62,6 +62,8 @@ export function AnswerQuote({ a, options, compact, testid = 'answer', refs }: { 
   const label = 'label' in a ? a.label : undefined
   const choice = optionText(a.option, options, label)
   const view = a as DecisionAnswerView
+  // An agent's record of what it decided (BAT-185): only a record has a source.
+  const own = !!view.source && actor?.kind === 'agent'
   return (
     <div className={s.answer} data-testid={testid} data-kind={kind}>
       <p className={s.answerHead}>
@@ -86,7 +88,7 @@ export function AnswerQuote({ a, options, compact, testid = 'answer', refs }: { 
                 <CoordChip testid={`${testid}-coord`} />{' '}
               </>
             )}
-            {ANSWER_WORDS[kind] ?? kind}
+            {own ? 'decided this without asking' : (ANSWER_WORDS[kind] ?? kind)}
             {choice && (
               <>
                 {' '}
@@ -121,7 +123,7 @@ export function AnswerQuote({ a, options, compact, testid = 'answer', refs }: { 
       {a.text ? <Verbatim text={a.text} testid={`${testid}-text`} /> : null}
       {view.reasoning ? (
         <div className={s.answerPart}>
-          <span className={s.partLabel}>Reasoning</span>
+          <span className={s.partLabel}>{own ? 'Why' : 'Reasoning'}</span>
           <Verbatim text={view.reasoning} testid={`${testid}-reasoning`} />
         </div>
       ) : null}
@@ -134,7 +136,7 @@ export function AnswerQuote({ a, options, compact, testid = 'answer', refs }: { 
       {/* The answer's pictures under its comment (ruling 22). */}
       {!compact && <QuotedPictures images={view.images} refs={refs} who={actor ? actorShort(actor) : 'the'} testid={`${testid}-pictures`} />}
       {!compact && <DecisionEvidence refs={view.evidence ?? []} files={refs} testid={`${testid}-evidence`} />}
-      {!compact && view.source && <p className={s.muted}>Decided elsewhere: {view.source}</p>}
+      {!compact && view.source && <p className={s.muted}>{own ? 'Source' : 'Decided elsewhere'}: {view.source}</p>}
       {a.truncated && <p className={s.muted}>Cut to fit; the decision's page shows it whole.</p>}
     </div>
   )

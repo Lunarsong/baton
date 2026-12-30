@@ -80,13 +80,13 @@ function DecidedRow({ r, d, now }: { r: DecisionRow; d: DecisionView | null | un
         {d?.question ?? cutText(r.question, r.truncated)}
       </Link>
       <div>
-        <StateBadge state={r.state} pending={r.ratification === 'pending'} />
+        <StateBadge state={r.state} pending={r.ratification === 'pending'} own={!!r.own_record} />
       </div>
       <MetaLine className={s.decMeta}>
         {r.workspace}
         {r.kind}
         <span>
-          asked by {r.raised_by}, {ago(r.raised_at, now)}
+          {r.own_record ? 'decided by' : 'asked by'} {r.raised_by}, {ago(r.raised_at, now)}
         </span>
       </MetaLine>
       {d === undefined ? (

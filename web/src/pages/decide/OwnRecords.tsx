@@ -303,9 +303,12 @@ function Line({ r, locked, failed, onWrite, index, focused, onFocus }: { r: Deci
           ) : (
             !draft && (
               <>
-                <Button size="sm" onClick={change} disabled={locked} data-testid="own-change">
-                  Change…<span className="sr-only"> {q}</span>
-                </Button>
+                {/* Only to who may: confirming takes less than changing. */}
+                {r.own_record?.may_change && (
+                  <Button size="sm" onClick={change} disabled={locked} data-testid="own-change">
+                    Change…<span className="sr-only"> {q}</span>
+                  </Button>
+                )}
                 <Button size="sm" onClick={() => send(newDraft({}, 'ratify'))} disabled={locked} data-testid="own-confirm">
                   Confirm<span className="sr-only"> {q}</span>
                 </Button>

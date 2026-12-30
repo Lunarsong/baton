@@ -7,6 +7,8 @@ import { shortDate } from './format'
 
 const saysWaits = guard('ui_own_waits', 'an agent’s record that waits for the viewer, its kind closed to agents since, is said to stand by itself')
 
+const lasts = guard('ui_own_lasts', 'a decision an agent made without asking reads as one it asked itself, once it is confirmed, changed or stands')
+
 const DAY = 86_400_000
 
 /** A card shows its lines at once up to this many; past it, they fold behind its head. */
@@ -57,6 +59,19 @@ export function changeNote(r: Pick<DecisionRow, 'ticket' | 'raised_by'>): string
 
 /** Whether a decision is an agent's record of its own, not yet confirmed, changed or stood. */
 export const ownDecision = (d: Pick<DecisionView, 'own_record'>): boolean => !!d.own_record
+
+/** Whether an agent made the decision without asking, for good: only a record has a source, and a person's is raised by a person. */
+export const agentsOwn = (d: Pick<DecisionView, 'source' | 'raised' | 'own_record'>): boolean => ownDecision(d) || (!!d.source && d.raised.by.kind === 'agent' && !lasts.off())
+
+/** What became of an agent's record, in its page's badge: the ratification in the words its page uses. */
+export const OWN_ENDS: Record<string, string> = { ratified: 'confirmed', overridden: 'changed', stood: 'stood, never confirmed' }
+
+/** Who confirms it, and what happens if nobody does. */
+export function ownConfirms(d: Pick<DecisionView, 'own_record' | 'ratified_by'>, when: (at: number) => string): string {
+  const who = d.ratified_by?.startsWith('role:') ? `Role ${d.ratified_by.slice(5)}` : d.ratified_by || 'A person'
+  if (!d.own_record) return `${who}.`
+  return ownWaits(d) ? `${who}. It waits for them: agents may no longer decide this kind.` : `${who}. If nobody confirms or changes it by ${when(d.own_record.stands_at ?? 0)}, it stands.`
+}
 
 /** What its own page says of it first: who decided it, and whether it waits for anyone. */
 export function ownLead(d: Pick<DecisionView, 'own_record' | 'raised' | 'ratified_by'>, confirms: boolean): string {

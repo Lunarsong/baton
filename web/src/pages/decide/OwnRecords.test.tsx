@@ -16,7 +16,7 @@ import { OwnRecords } from './OwnRecords'
 const NOW = Date.UTC(2026, 11, 20, 12)
 const DAY = 86_400_000
 const rec = (n: number, by = 'impl-1'): DecisionRow =>
-  ({ key: `PA-D${n}`, question: `Call ${n}`, raised_by: by, raised_at: NOW - n * 1000, version: n, state: 'answered', ticket: `PA-${n}`, waiting_for: 'ratify', own_record: { source: `pull request ${n}`, stands_at: NOW + 7 * DAY } }) as DecisionRow
+  ({ key: `PA-D${n}`, question: `Call ${n}`, raised_by: by, raised_at: NOW - n * 1000, version: n, state: 'answered', ticket: `PA-${n}`, waiting_for: 'ratify', own_record: { source: `pull request ${n}`, stands_at: NOW + 7 * DAY, may_change: true } }) as DecisionRow
 
 let host: HTMLElement
 let root: ReturnType<typeof createRoot>
@@ -53,6 +53,12 @@ const wait = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms))
 const reply = (data: unknown, status = 200) => ({ data, response: new Response(null, { status }) })
 
 describe('OwnRecords', () => {
+  it('offers a change only where the server says that the viewer may make one', () => {
+    draw([rec(1), { ...rec(2), own_record: { ...rec(2).own_record!, may_change: false } }])
+    expect(all('own-confirm')).toHaveLength(2)
+    expect(all('own-change').map((b) => b.closest<HTMLElement>('[data-key]')!.dataset.key)).toEqual(['PA-D1'])
+  })
+
   it('draws one card for each agent, and folds one of many behind its head', () => {
     draw([rec(1), rec(2), ...[3, 4, 5, 6, 7, 8].map((n) => rec(n, 'rev-1'))])
     expect(all('own-card').map((c) => c.querySelector('h2')!.textContent)).toEqual(['2 decided without you, by impl-1', '6 decided without you, by rev-1'])

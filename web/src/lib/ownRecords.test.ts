@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { DecisionRow } from '../api/types'
-import { changeNote, notConfirmed, ownGroups, ownLead, ownLine, ownWords } from './ownRecords'
+import { agentsOwn, changeNote, notConfirmed, ownConfirms, ownGroups, ownLead, ownLine, ownWords } from './ownRecords'
 
 const DAY = 86_400_000
 const NOW = Date.UTC(2026, 11, 28, 12)
@@ -37,6 +37,21 @@ describe('what agents decided without the viewer (BAT-185)', () => {
     expect(ownLead(d({ stands_at: NOW + 2 * DAY }), true)).toBe('impl-1 decided this without asking. Nothing waits on you: it stands by itself on 30 Dec.')
     expect(ownLead(d({}), true)).toBe('impl-1 decided this without asking. Agents may no longer decide this kind, so it waits for you.')
     expect(ownLead(d({}), false)).toContain('so it waits for role owner.')
+  })
+
+  it('is the agent’s own for good, not only until it is settled; a person’s record and a question are not (ui_own_lasts)', () => {
+    const d = (kind: string, over: object) => ({ raised: { by: { kind, handle: 'x' } }, ...over }) as never
+    expect(agentsOwn(d('agent', { source: 'pull request 5', own_record: { source: 'pull request 5' } }))).toBe(true)
+    expect(agentsOwn(d('agent', { source: 'pull request 5' }))).toBe(true)
+    expect(agentsOwn(d('human', { source: 'the stand-up' }))).toBe(false)
+    expect(agentsOwn(d('agent', {}))).toBe(false)
+  })
+
+  it('says who confirms it, and promises a day only while it stands by itself', () => {
+    const d = (own_record?: object) => ({ ratified_by: 'role:owner', own_record }) as never
+    expect(ownConfirms(d({ stands_at: NOW }), () => 'Monday')).toBe('Role owner. If nobody confirms or changes it by Monday, it stands.')
+    expect(ownConfirms(d({}), () => 'Monday')).toBe('Role owner. It waits for them: agents may no longer decide this kind.')
+    expect(ownConfirms(d(), () => 'Monday')).toBe('Role owner.')
   })
 
   it('says what a change does and does not do, and who is told', () => {

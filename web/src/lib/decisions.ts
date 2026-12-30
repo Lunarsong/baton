@@ -1110,7 +1110,8 @@ export function decisionActions(d: DecisionView, v: Viewer, kinds: DecisionKind[
     answer,
     delegate: answer && d.state === 'open' && !!k?.delegable,
     ratify: human && d.ratification === 'pending' && ratifies(d, v),
-    override: human && settled && d.in_force && !d.human_backed && holds,
+    // Of an agent's own record the server says who may change it (BAT-185).
+    override: human && settled && d.in_force && !d.human_backed && (d.own_record ? !!d.own_record.may_change : holds),
     reclassify: human && (d.state === 'open' || (settled && d.in_force && !d.human_backed)) && stricterKinds(kinds, d.kind).some((x) => holdsKind(x, v)),
     withdraw: writes(v) && waiting && (raiser || (v.human && d.addressee === v.handle)),
     amend: writes(v) && d.state === 'open' && raiser && (d.answers ?? []).length === 0,

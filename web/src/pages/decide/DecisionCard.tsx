@@ -14,7 +14,7 @@
 // until read again); already answered (the answer verbatim, Override where
 // allowed); refused by the lint, each match marked in the words as sent
 // with its fix, the draft kept to edit; or refused, saying who can.
-import { changeNote, ownDecision } from '../../lib/ownRecords'
+import { agentsOwn, changeNote, ownDecision } from '../../lib/ownRecords'
 import { Fragment, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode, type RefObject } from 'react'
 import { Link } from 'react-router'
 import type { DecisionAnswerOut, DecisionKind, DecisionOption, DecisionView } from '../../api/types'
@@ -399,7 +399,7 @@ export function DecisionCard(p: DecisionCardProps) {
         </Badge>
       )}
       {/* Waiting on the viewer is the accent's meaning, not the warning's (round 2, R2-50). */}
-      {purpose === 'ratify' && !p.hideRatifyBadge && <Badge tone="accent">to ratify</Badge>}
+      {purpose === 'ratify' && !own && !p.hideRatifyBadge && <Badge tone="accent">to ratify</Badge>}
       {purpose === 'final' && <Badge tone="accent">handed to you: decide on evidence</Badge>}
       {d.state !== 'open' && purpose === 'answer' && !p.badges && !p.detail && <Badge>{d.state}</Badge>}
       {p.badges}
@@ -491,7 +491,7 @@ export function DecisionCard(p: DecisionCardProps) {
           <span className={s.raiserName} data-testid="card-raiser" title={actorLine(d.raised.by)}>
             {d.raised.by.handle || d.raised.by.kind}
           </span>{' '}
-          asked {askedWhom(asks, { handle: me?.person.handle ?? '', roles: membership(wsOfDecision(d.key))?.roles ?? [] }, holders)} · {ago(d.raised.at, p.now)}
+          {agentsOwn(d) ? 'decided this without asking' : `asked ${askedWhom(asks, { handle: me?.person.handle ?? '', roles: membership(wsOfDecision(d.key))?.roles ?? [] }, holders)}`} · {ago(d.raised.at, p.now)}
           {d.taken_by && d.taken_until && d.taken_until > p.now ? <> · being answered by {d.taken_by}</> : null}
         </span>
       </p>
@@ -592,7 +592,7 @@ export function DecisionCard(p: DecisionCardProps) {
       />
 
       {dr.mode === 'override' && d.effective_answer && (
-        <section className={s.toRatify} aria-label="The answer you override">
+        <section className={s.toRatify} aria-label={own ? 'What you change' : 'The answer you override'}>
           <p className={s.muted}>{own ? changeNote({ ticket: (d.about ?? [])[0], raised_by: d.raised.by.handle ?? 'its agent' }) : 'Overriding replaces this answer; its entries collapse as overridden and holders are told.'}</p>
           <AnswerQuote a={d.effective_answer} options={opts} testid="overridden-answer" refs={d.refs} />
         </section>

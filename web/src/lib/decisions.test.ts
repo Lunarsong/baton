@@ -817,6 +817,15 @@ describe('leavesAllInForce (BAT-39, R198)', () => {
   })
 })
 
+describe('who is offered a change of an agent’s own record (BAT-185)', () => {
+  it('is whom the server says may change it, whatever the page makes of the kind', () => {
+    const d = (may_change: boolean) => ({ key: 'PA-D1', kind: 'technical', state: 'answered', in_force: true, ratification: 'pending', ratified_by: 'lead', raised: { by: { handle: 'impl-1', kind: 'agent' } }, addressee: 'impl-1', own_record: { source: 'pull request 5', may_change } }) as never
+    const v = { handle: 'lead', roles: [], human: true, access: 'member' } as never
+    expect([decisionActions(d(true), v, []).override, decisionActions(d(false), v, []).override]).toEqual([true, false])
+    expect(decisionActions(d(false), v, []).ratify).toBe(true)
+  })
+})
+
 describe('an override of a decision recorded without options (BAT-185)', () => {
   const dr = { ...newDraft({}), mode: 'override' as const, text: 'Keep both.' }
   it('is the words alone, and names no option', () => {
