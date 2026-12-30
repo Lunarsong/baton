@@ -178,7 +178,7 @@ function DecisionPageFor({ decisionKey: key }: { decisionKey: string }) {
       <Key>{d.key}</Key>
       {/* An answer still waiting for its ratification is not drawn as done
           (round 2, R2-36): "answered · waiting for ratification". */}
-      <StateBadge state={d.state} testid="decision-state" pending={d.ratification === 'pending'} own={own} />
+      <StateBadge state={d.state} testid="decision-state" pending={d.ratification === 'pending'} own={agentsOwn(d)} />
       {d.in_force && (
         <Badge outline title={own ? (d.own_record?.stands_at ? `It applies now and stands unless changed by ${whenText(d.own_record.stands_at, now)}.` : 'It applies now.') : d.ratification === 'pending' && d.ratification_due ? `It applies now and stands unless overridden by ${whenText(d.ratification_due, now)}.` : 'It applies now.'}>
           in force
@@ -251,7 +251,7 @@ function DecisionPageFor({ decisionKey: key }: { decisionKey: string }) {
     ) : null,
     actions.raiseLater && ws ? (
       <ButtonLink key="raise" to={`/w/${ws}/decide/new?supersedes=${d.key}`} data-testid="action-raise-later">
-        Ask again (replaces this)…
+        {agentsOwn(d) ? 'Ask instead (replaces this)…' : 'Ask again (replaces this)…'}
       </ButtonLink>
     ) : null,
     actions.withdraw ? (
@@ -289,7 +289,7 @@ function DecisionPageFor({ decisionKey: key }: { decisionKey: string }) {
       {showCard && d.state === 'open' && (overriding || purpose !== 'ratify') && <ChoiceLine d={d} weighIn={!!weighIn} />}
       {own && !cardSent && (
         <p className={s.newsLine} data-testid="own-lead">
-          {ownLead(d, !!actions.ratify)}
+          {ownLead(d, !!actions.ratify, showCard)}
         </p>
       )}
       {viewer.access === 'viewer' && <p className={s.muted} data-testid="viewer-line">You can view {ws}. Viewers can’t move, edit or answer.</p>}
@@ -430,7 +430,7 @@ function Answers({ d, mayOverride }: { d: DecisionView; mayOverride: boolean }) 
           <div key={a.id} data-answer={a.id} data-effective={d.effective_answer?.id === a.id ? '' : undefined}>
             {/* The header's badge says it is in force; only its end is said here (R1-72). */}
             {d.effective_answer?.id === a.id && !d.in_force && <p className={s.partLabel}>No longer in force</p>}
-            <AnswerQuote a={a} options={d.options} testid="answer" refs={d.refs} />
+            <AnswerQuote a={a} options={d.options} testid="answer" refs={d.refs} record={agentsOwn(d)} />
             {a.coordinator && mayOverride && d.effective_answer?.id === a.id && d.in_force && (
               <p className={s.muted} data-testid="answer-coord-line">
                 A coordinator answered in your place. You can still override it, with a reason.
@@ -616,7 +616,8 @@ function Facts({ d, now, kinds }: { d: DecisionView; now: number; kinds: ReturnT
         <div>
           <dt>Kind</dt>
           <dd>
-            {d.kind}: {whoAnswersText(k, d.human_only && !humanOnlyKind(k) ? d.addressee : false)}.
+            {/* An agent's record was addressed to nobody: whether agents may decide its kind is what counts. */}
+            {d.kind}: {own && k && !humanOnlyKind(k) ? 'agents may decide it' : whoAnswersText(k, !own && d.human_only && !humanOnlyKind(k) ? d.addressee : false)}.
           </dd>
         </div>
         <div>

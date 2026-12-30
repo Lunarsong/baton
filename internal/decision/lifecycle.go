@@ -1501,7 +1501,7 @@ func recordApply(c *core.Cmd, in *api.DecisionRecordIn, t *recordTarget) (*api.D
 	byTicket := map[string]string{}
 	if !guardRecordEntries.Off() {
 		fields := api.DecisionEntryFields{Decision: d.Key(), Answer: a.ID, Kind: d.Kind, AnswerKind: a.Kind, Option: a.Option, Comment: a.Comment,
-			Reasoning: a.Reasoning, Images: a.Images, HumanBacked: a.HumanBacked, Text: a.Text}
+			Reasoning: a.Reasoning, Images: a.Images, HumanBacked: a.HumanBacked, Own: d.ownEntry(), Text: a.Text}
 		if t.sup != nil {
 			fields.Supersedes = t.sup.Key()
 		}

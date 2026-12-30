@@ -10,7 +10,7 @@ import type { Page } from '@playwright/test'
 import { agentOn, want } from './support/api'
 import { decision } from './support/decision'
 import { expect, test } from './support/fixtures'
-import { key, scrollsSideways, setLook } from './support/ticket'
+import { key, openTicket, scrollsSideways, setLook } from './support/ticket'
 
 test.use({ demo: false })
 
@@ -114,7 +114,16 @@ test('what agents decided without the viewer is confirmed, changed or left to st
 
   // The decision's own page: what it is, and a change in words.
   await row(mine[2]).getByRole('link').click()
-  await expect(page.getByTestId('own-lead')).toHaveText(/^impl-1 decided this without asking\. Nothing waits on you: it stands by itself on \d{1,2} [A-Z][a-z]{2}\.$/)
+  // Who decided it is said once, in its card; its title is what was decided.
+  await expect(page.getByTestId('own-lead')).toHaveText(/^Nothing waits on you: it stands by itself on \d{1,2} [A-Z][a-z]{2}\.$/)
+  await expect(page.getByTestId('decision-sub')).toContainText('decided · not confirmed yet')
+  await expect(page.getByTestId('card-asked')).toHaveText(/impl-1 decided this without asking · /)
+  await expect(page.getByTestId('ratify-answer')).toHaveText('WhyThe simplest that keeps what was asked.Source: pull request 52')
+  await expect(page.getByTestId('decision-page')).toContainText('this is written on it; it does not wait')
+  const facts = page.getByTestId('decision-facts')
+  await expect(facts).toContainText('technical: agents may decide it.')
+  await expect(facts).toContainText(/Who confirms itlead\. If nobody confirms or changes it by .+, it stands\./)
+  await expect(facts).not.toContainText(/Asked|Addressed/)
   await expect(page.getByTestId('decision-page').getByRole('button', { name: 'Confirm', exact: true })).toBeVisible()
   expect((await new AxeBuilder({ page }).include('[data-testid="decision-page"]').analyze()).violations).toEqual([])
   if (process.env.OWN_SHOTS) await page.screenshot({ path: `${process.env.OWN_SHOTS}/own-page-${test.info().project.name}.png`, fullPage: true })
@@ -126,6 +135,38 @@ test('what agents decided without the viewer is confirmed, changed or left to st
   await send.click()
   await expect(page.getByTestId('card-result').or(page.getByText('Changed · your words stand instead')).first()).toBeVisible()
   expect((await decision(lead.web, mine[2])).effective_answer.text).toBe('Keep all eight.')
+
+  // Settled, it stays the agent's own: on its page, on its ticket and under Decided.
+  const settled = async (k: string, end: string, words: RegExp) => {
+    await page.goto(`/d/${k}`)
+    await expect(page.getByTestId('decision-sub')).toHaveText(new RegExp(`${k}decided.*${end}`))
+    await expect(page.getByTestId('own-lead')).toHaveCount(0)
+    await expect(page.getByTestId('decision-answers')).toContainText('What was decided')
+    await expect(page.getByTestId('decision-answers')).toContainText(words)
+    await expect(page.getByTestId('decision-page')).not.toContainText(/asked|answered|ratif|overr|Ask again/i)
+  }
+  await settled(mine[0], 'confirmed', /impl-1.+decided this without asking.+lead.+confirmed it/s)
+  if (process.env.OWN_SHOTS) await page.screenshot({ path: `${process.env.OWN_SHOTS}/confirmed-${test.info().project.name}.png`, fullPage: true })
+  await settled(mine[2], 'changed', /impl-1.+decided this without asking.+lead.+changed it.+Keep all eight\./s)
+  if (process.env.OWN_SHOTS) await page.screenshot({ path: `${process.env.OWN_SHOTS}/changed-${test.info().project.name}.png`, fullPage: true })
+  await openTicket(page, on[2])
+  const entries = page.getByTestId('decision-entry')
+  await expect(entries.filter({ hasText: `${mine[2]} decided without asking` })).toContainText('The plain-text email keeps the last four characters of the code')
+  await expect(entries.filter({ hasText: `${mine[2]} changed` })).toContainText('Keep all eight.')
+  if (process.env.OWN_SHOTS) await page.screenshot({ path: `${process.env.OWN_SHOTS}/ticket-${test.info().project.name}.png`, fullPage: true })
+  const later = await record(impl, 'The old template goes with the next release', 'pull request 70', on[2])
+  await openTicket(page, on[2])
+  if (phone) await page.getByRole('tab', { name: /^Decisions/ }).click()
+  const block = page.locator(`[data-testid="block-decision"][data-key="${later}"]`)
+  await expect(block).toContainText('decided · not confirmed yet')
+  await expect(block.getByTestId('block-answer-line')).toContainText('decided it without asking · pull request 70')
+  if (process.env.OWN_SHOTS) await page.screenshot({ path: `${process.env.OWN_SHOTS}/block-${test.info().project.name}.png` })
+  await page.goto('/decide?tab=decided')
+  const decided = page.locator(`[data-testid="decided-row"][data-key="${mine[2]}"]`)
+  await expect(decided).toContainText('decided by impl-1')
+  await expect(decided.getByTestId('decided-answer')).toContainText('changed it')
+  if (process.env.OWN_SHOTS) await page.screenshot({ path: `${process.env.OWN_SHOTS}/decided-${test.info().project.name}.png` })
+  want(await lead.web.call('POST', `/v1/decisions/${later}/answers`, { kind: 'ratify', expected_version: 1, idempotency_key: key('ok') }), 200, 'confirm')
 
   // Nothing is left: the tab says so.
   await page.goto('/decide?tab=ratify')

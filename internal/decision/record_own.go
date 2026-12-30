@@ -45,6 +45,8 @@ var (
 		"a viewer who holds the role that confirms agents' records is shown them to confirm, and is refused")
 	guardOwnBrief = guard.Declare("record_own_brief",
 		"a ticket's decisions say that an agent's record is answered, and not that nobody has confirmed it")
+	guardOwnEntry = guard.Declare("record_own_entry",
+		"a ticket's entries of an agent's record say that a question was answered, not that the agent decided without asking")
 	guardOwnDigest = guard.Declare("record_own_digest",
 		"an agent's digest lists what it recorded itself as an answer to its requests")
 	guardOwnQuiet = guard.Declare("record_own_quiet",
@@ -54,6 +56,9 @@ var (
 // own reports whether an agent recorded the decision as its own. Only the
 // two record operations write a source, and decision.record is a person's.
 func (d *row) own() bool { return d.Source != "" && d.RaisedByKind == core.KindAgent }
+
+// ownEntry is own, for the decision's entries on its tickets.
+func (d *row) ownEntry() bool { return d.own() && !guardOwnEntry.Off() }
 
 // ownSourceCut is what a row or a card keeps of where an agent's record
 // can be seen, in bytes.

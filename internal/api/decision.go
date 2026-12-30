@@ -1118,7 +1118,8 @@ type DecisionBrief struct {
 // DecisionEntryFields are a decision entry's own fields (slice 2b plan,
 // section 3): the decision's key, the answer's id, the decision's kind,
 // the answer's kind and option, its comment and reasoning byte for byte,
-// the decision it superseded, and whether it is human-backed. The entry's
+// the decision it superseded, whether it is human-backed, and whether it is
+// of an agent's own record. The entry's
 // body is the answer's text (Text), byte for byte; its author is the
 // answerer, or the system for a default. Only answers write them (I13).
 type DecisionEntryFields struct {
@@ -1133,6 +1134,8 @@ type DecisionEntryFields struct {
 	Images      []DecisionImage `json:"images,omitempty" doc:"The answer's pictures, byte for byte"`
 	Supersedes  string          `json:"supersedes,omitempty" doc:"The decision it superseded" example:"PA-D3"`
 	HumanBacked bool            `json:"human_backed,omitempty"`
+	// Own is of an agent's own record (BAT-185), on each of its entries.
+	Own bool `json:"own,omitempty" doc:"The decision is one an agent made without asking and recorded"`
 	// Text is the entry's body, the answer's text, kept out of fields.
 	Text string `json:"-"`
 }

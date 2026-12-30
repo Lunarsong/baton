@@ -956,7 +956,7 @@ func settle(c *core.Cmd, t *answerTarget, a *answer, o settleOpts) (*settled, er
 	// A decision entry on each ticket concerned, byte for byte (I13).
 	byTicket := map[string]string{}
 	fields := api.DecisionEntryFields{Decision: d.Key(), Answer: a.ID, Kind: d.Kind, AnswerKind: a.Kind, Option: a.Option,
-		Comment: a.Comment, Reasoning: a.Reasoning, Images: a.Images, HumanBacked: a.HumanBacked, Text: a.Text}
+		Comment: a.Comment, Reasoning: a.Reasoning, Images: a.Images, HumanBacked: a.HumanBacked, Own: d.ownEntry(), Text: a.Text}
 	if t.sup != nil {
 		fields.Supersedes = t.sup.Key()
 	}

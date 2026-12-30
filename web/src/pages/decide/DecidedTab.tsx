@@ -11,6 +11,7 @@ import { getDecision, useDecisionList, type DecisionListQuery } from '../../api/
 import type { DecisionRow, DecisionView } from '../../api/types'
 import { cutText } from '../../lib/decisions'
 import { actorLine, actorShort, ago, dateTime } from '../../lib/format'
+import { agentsOwn } from '../../lib/ownRecords'
 import { afterRedaction, useRedactions } from '../../lib/redacted'
 import { EmptyState } from '../../ui/EmptyState'
 import { ErrorState } from '../../ui/ErrorState'
@@ -73,6 +74,8 @@ export function DecidedTab({ filters, now }: { filters: Pick<DecisionListQuery, 
  */
 function DecidedRow({ r, d, now }: { r: DecisionRow; d: DecisionView | null | undefined; now: number }) {
   const eff = d?.effective_answer
+  // The row says so only until it is settled; the decision, for good.
+  const own = !!r.own_record || (!!d && agentsOwn(d))
   return (
     <li className={s.ditem} data-testid="decided-row" data-key={r.key} data-state={r.state}>
       <Link to={`/d/${r.key}`} className={s.ditemQ}>
@@ -80,13 +83,13 @@ function DecidedRow({ r, d, now }: { r: DecisionRow; d: DecisionView | null | un
         {d?.question ?? cutText(r.question, r.truncated)}
       </Link>
       <div>
-        <StateBadge state={r.state} pending={r.ratification === 'pending'} own={!!r.own_record} />
+        <StateBadge state={r.state} pending={r.ratification === 'pending'} own={own} />
       </div>
       <MetaLine className={s.decMeta}>
         {r.workspace}
         {r.kind}
         <span>
-          {r.own_record ? 'decided by' : 'asked by'} {r.raised_by}, {ago(r.raised_at, now)}
+          {own ? 'decided by' : 'asked by'} {r.raised_by}, {ago(r.raised_at, now)}
         </span>
       </MetaLine>
       {d === undefined ? (
@@ -98,7 +101,7 @@ function DecidedRow({ r, d, now }: { r: DecisionRow; d: DecisionView | null | un
           Withdrawn by {actorShort(d.changed.by)} · <span className={s.nowrap}>{dateTime(d.changed.at)}</span>
         </span>
       ) : eff ? (
-        <AnswerQuote a={eff} options={d.options} compact testid="decided-answer" />
+        <AnswerQuote a={eff} options={d.options} compact testid="decided-answer" record={own} />
       ) : null}
     </li>
   )

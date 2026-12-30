@@ -5922,6 +5922,8 @@ export interface components {
             kind: string;
             /** @example A */
             option?: string;
+            /** @description The decision is one an agent made without asking and recorded */
+            own?: boolean;
             /** @description Byte for byte */
             reasoning?: string;
             /**

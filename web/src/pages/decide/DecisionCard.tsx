@@ -539,7 +539,7 @@ export function DecisionCard(p: DecisionCardProps) {
 
       {purpose === 'ratify' && d.effective_answer && (
         <div className={s.toRatify}>
-          <AnswerQuote a={d.effective_answer} options={opts} testid="ratify-answer" refs={d.refs} />
+          <AnswerQuote a={d.effective_answer} options={opts} testid="ratify-answer" refs={d.refs} said={own && d.effective_answer.text === d.question} />
         </div>
       )}
 
@@ -1034,9 +1034,10 @@ function WordsBox({ boxRef, label, value, onChange, locked, testid, hint, rows =
 }
 
 /** "the answer is written on each; neither waits": what being about a ticket means (R105). */
-export function aboutWords(n: number): string {
-  if (n === 1) return 'the answer is written on it; it does not wait'
-  return `the answer is written on each; ${n === 2 ? 'neither waits' : 'none of them waits'}`
+export function aboutWords(n: number, own = false): string {
+  const what = own ? 'this' : 'the answer'
+  if (n === 1) return `${what} is written on it; it does not wait`
+  return `${what} is written on each; ${n === 2 ? 'neither waits' : 'none of them waits'}`
 }
 
 /** "PA-19 and PA-26", "PA-1, PA-2 and PA-3". */
@@ -1131,7 +1132,7 @@ export function Facts({ d, now, here }: { d: DecisionView; now: number; here?: s
                 )}
               </span>
             ))}{' '}
-            · {aboutWords(about.length)}
+            · {aboutWords(about.length, agentsOwn(d))}
           </dd>
         </div>
       )}

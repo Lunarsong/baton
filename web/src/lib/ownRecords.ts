@@ -66,6 +66,9 @@ export const agentsOwn = (d: Pick<DecisionView, 'source' | 'raised' | 'own_recor
 /** What became of an agent's record, in its page's badge: the ratification in the words its page uses. */
 export const OWN_ENDS: Record<string, string> = { ratified: 'confirmed', overridden: 'changed', stood: 'stood, never confirmed' }
 
+/** What an answer to an agent's record did, in the words of its page's buttons: the agent's own, then a person's. */
+export const OWN_ANSWERS: Record<string, string> = { other: 'decided without asking', ratify: 'confirmed', override: 'changed' }
+
 /** Who confirms it, and what happens if nobody does. */
 export function ownConfirms(d: Pick<DecisionView, 'own_record' | 'ratified_by'>, when: (at: number) => string): string {
   const who = d.ratified_by?.startsWith('role:') ? `Role ${d.ratified_by.slice(5)}` : d.ratified_by || 'A person'
@@ -73,12 +76,12 @@ export function ownConfirms(d: Pick<DecisionView, 'own_record' | 'ratified_by'>,
   return ownWaits(d) ? `${who}. It waits for them: agents may no longer decide this kind.` : `${who}. If nobody confirms or changes it by ${when(d.own_record.stands_at ?? 0)}, it stands.`
 }
 
-/** What its own page says of it first: who decided it, and whether it waits for anyone. */
-export function ownLead(d: Pick<DecisionView, 'own_record' | 'raised' | 'ratified_by'>, confirms: boolean): string {
-  const by = d.raised.by.handle ?? 'An agent'
+/** What its own page says of it first: who decided it, unless its card is there to say so, and whether it waits for anyone. */
+export function ownLead(d: Pick<DecisionView, 'own_record' | 'raised' | 'ratified_by'>, confirms: boolean, card: boolean): string {
+  const by = card ? '' : `${d.raised.by.handle ?? 'An agent'} decided this without asking. `
   const whom = confirms ? 'you' : d.ratified_by?.startsWith('role:') ? `role ${d.ratified_by.slice(5)}` : d.ratified_by || 'a person'
-  if (ownWaits(d)) return `${by} decided this without asking. Agents may no longer decide this kind, so it waits for ${whom}.`
-  return `${by} decided this without asking. Nothing waits on ${whom}: it stands by itself on ${standsOn(d)}.`
+  if (ownWaits(d)) return `${by}Agents may no longer decide this kind, so it waits for ${whom}.`
+  return `${by}Nothing waits on ${whom}: it stands by itself on ${standsOn(d)}.`
 }
 
 /** What confirming several did not do, by decision, from the replies in the order sent. */

@@ -431,3 +431,5 @@ fail sqlite record_own_may_change ./internal/decision TestRecordOwnMayChange
 fail postgres record_own_may_change ./internal/decision TestRecordOwnMayChange
 fail sqlite record_own_viewer ./internal/decision TestRecordOwnMayChange
 fail postgres record_own_viewer ./internal/decision TestRecordOwnMayChange
+fail sqlite record_own_entry ./internal/decision TestRecordOwnSaysWhatItIs
+fail postgres record_own_entry ./internal/decision TestRecordOwnSaysWhatItIs

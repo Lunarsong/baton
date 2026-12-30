@@ -6962,6 +6962,10 @@
             ],
             "type": "string"
           },
+          "own": {
+            "description": "The decision is one an agent made without asking and recorded",
+            "type": "boolean"
+          },
           "reasoning": {
             "description": "Byte for byte",
             "type": "string"

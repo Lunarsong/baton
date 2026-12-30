@@ -34,9 +34,11 @@ describe('what agents decided without the viewer (BAT-185)', () => {
 
   it('leads its own page with who decided it, and whom it waits for, if anyone', () => {
     const d = (own_record: object) => ({ raised: { by: { kind: 'agent', handle: 'impl-1' } }, ratified_by: 'role:owner', own_record }) as never
-    expect(ownLead(d({ stands_at: NOW + 2 * DAY }), true)).toBe('impl-1 decided this without asking. Nothing waits on you: it stands by itself on 30 Dec.')
-    expect(ownLead(d({}), true)).toBe('impl-1 decided this without asking. Agents may no longer decide this kind, so it waits for you.')
-    expect(ownLead(d({}), false)).toContain('so it waits for role owner.')
+    expect(ownLead(d({ stands_at: NOW + 2 * DAY }), true, false)).toBe('impl-1 decided this without asking. Nothing waits on you: it stands by itself on 30 Dec.')
+    expect(ownLead(d({}), true, false)).toBe('impl-1 decided this without asking. Agents may no longer decide this kind, so it waits for you.')
+    expect(ownLead(d({}), false, false)).toContain('so it waits for role owner.')
+    // Its card's first line names the agent: said once.
+    expect(ownLead(d({ stands_at: NOW + 2 * DAY }), true, true)).toBe('Nothing waits on you: it stands by itself on 30 Dec.')
   })
 
   it('is the agent’s own for good, not only until it is settled; a person’s record and a question are not (ui_own_lasts)', () => {

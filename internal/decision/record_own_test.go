@@ -323,7 +323,8 @@ func TestRecordOwnListedApart(t *testing.T) {
 // that made it; its ticket's decisions say where it can be seen, and that
 // nobody has confirmed it until a person has; and it is no answer to a
 // request in the agent's own digest, until a person changes it. Guards
-// record_own_human_only, record_own_brief and record_own_digest.
+// record_own_human_only, record_own_brief, record_own_digest and
+// record_own_entry.
 func TestRecordOwnSaysWhatItIs(t *testing.T) {
 	testenv.ForEach(t, func(t *testing.T, engine store.Engine) {
 		w := newWorld(t, engine)
@@ -348,6 +349,26 @@ func TestRecordOwnSaysWhatItIs(t *testing.T) {
 		says("recorded", "pending", "Receipts older than two years open as PDF only", 0)
 		w.answered(w.lead, key, body{"kind": "override", "text": "Keep the old template."})
 		says("changed", "", "Keep the old template.", 1)
+		// Its ticket's entries say whose decision it was: the record's, and a
+		// person's change of it; confirming it writes none. One a person
+		// recorded, with a source too, is not one.
+		confirmed := w.recordedOwn(w.impl, w.own("technical", []string{tk}, body{"unrelated_to": []string{key}})).Decision.Key
+		w.answered(w.lead, confirmed, body{"kind": "ratify"})
+		var rec api.DecisionRecordOut
+		w.lead.Call("decision.record", apitest.P{"ws": "PA"}, body{"idempotency_key": w.key("record"), "kind": "technical", "question": "Which template?",
+			"answer": body{"text": "The old one."}, "source": "the stand-up", "fields": body{"tickets": []string{tk}, "unrelated_to": []string{key, confirmed}}}).
+			WantStatus(t, http.StatusCreated).JSON(t, &rec)
+		persons := rec.Decision.Key
+		var got []string
+		for _, e := range w.entries(tk) {
+			if f := w.entry(tk, e.ID).Decision; f != nil {
+				got = append(got, fmt.Sprintf("%s %s %v", f.Decision, f.AnswerKind, f.Own))
+			}
+		}
+		slices.Sort(got)
+		if want := []string{key + " other true", key + " override true", confirmed + " other true", persons + " other false"}; !slices.Equal(got, want) {
+			t.Errorf("the ticket's entries: %v, want %v", got, want)
+		}
 		w.Check(t)
 	})
 }
