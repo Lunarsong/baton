@@ -47,7 +47,8 @@ func (w *world) sql(q string, args ...any) {
 // time it waits for the agent it mentions, then goes to the coordinators,
 // and from those to a person, unless they were there since it was asked,
 // which keeps it with them until they have been gone for a day; each that
-// comes back has it again. One that mentions an agent with no session in 7
+// comes back has it again. One asked later waits pick-up's question time
+// for them all the same. One that mentions an agent with no session in 7
 // days does not wait for it at all. Guards: unnamed_reach, unnamed_unread,
 // unnamed_away.
 func TestUnnamedQuestionMovesOn(t *testing.T) {
@@ -98,6 +99,8 @@ func TestUnnamedQuestionMovesOn(t *testing.T) {
 		want("the one it was there for, a minute short of a day after", q, toCoord)
 		w.Clock.Advance(time.Minute)
 		want("the same a day after", q, toPat)
+		impl = impl.SecondSession(t, "implementer")
+		want("one asked now, that mentions rev-1, gone for longer than a day", w.question(impl, key, "", "@rev-1 is it half even?").ID, toRev)
 		again := rev.SecondSession(t, "reviewer")
 		back := coord.SecondSession(t, "coordinator")
 		want("the first, with rev-1 back", q, toRev)

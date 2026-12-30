@@ -36,8 +36,8 @@ import (
 // has the time pick-up gives a question to an agent (pickup.question_s) to
 // come back, when it started a session no more than ticket.RecentSessionMs
 // ago; after that it reads only one it was there for since it was asked,
-// until it has been gone for awayMs. So none waits on an agent that is away,
-// and one that comes back has it again.
+// until it has been gone for awayMs. So none waits long on an agent that is
+// gone, and one that comes back has it again.
 //
 // Never to its asker. unnamed works it out for every reader: the owed
 // lists, needs.get, the board, the digest, the question's event and
@@ -50,7 +50,7 @@ var (
 	guardUnnamedCoordinator = guard.Declare("unnamed_coordinator",
 		"a question an agent asks that names and mentions no one waits on the ticket's assigned person, though a coordinator could answer it")
 	guardUnnamedReach = guard.Declare("unnamed_reach",
-		"a question that names no one waits on an agent with no session in seven days, so nobody reads it")
+		"a question that names no one waits pick-up's question time on an agent with no session in seven days, and nobody reads it meanwhile")
 	guardUnnamedUnread = guard.Declare("unnamed_unread",
 		"a question that names no one waits for days on an agent that has not been there since it was asked, so nobody reads it")
 	guardUnnamedAway = guard.Declare("unnamed_away",
@@ -67,7 +67,7 @@ var (
 
 // awayMs is how long after its last session an agent that was there since a
 // question was asked still has it: a day, so that one asked in the evening
-// is there for a coordinator that comes back in the morning.
+// has not gone to a person when its coordinator is back in the morning.
 const awayMs = 24 * 60 * 60 * 1000
 
 // recipient is a member a question that names no one goes to.

@@ -19080,7 +19080,7 @@
             "type": "string"
           },
           "why": {
-            "description": "On a question row whose question names no addressee: why it is in this list. An agent's goes to the members it mentions, else to the workspace's coordinators, else to the ticket's assigned people, the person responsible for the agent or any person; it waits on no agent that has been gone for a day, or that has not been there since it was asked for pickup.question_s (30 minutes when absent). A person's goes to the assigned people, else to any person",
+            "description": "On a question row whose question names no addressee: why it is in this list. An agent's goes to the members it mentions, else to the workspace's coordinators, else to the ticket's assigned people, the person responsible for the agent or any person; an agent with no live session has it for pickup.question_s after it was asked (30 minutes when absent), then only when it was there since, until it has been gone for a day. A person's goes to the assigned people, else to any person",
             "enum": [
               "mentioned",
               "coordinator",
