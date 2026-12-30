@@ -6,7 +6,7 @@
 // (decide.html, needs.html) and filters such a page in place, falls back to
 // the one used last on a page of none, and says "Workspace" when there is
 // none. All workspaces chosen on a board opens the workspace list. On a
-// phone it is the tile and its arrow, its list keeping the full names, and
+// phone it is the tile and its arrow, its list keeping the full names.
 // The Dashboard is its mark and its count, its word still said.
 import AxeBuilder from '@axe-core/playwright'
 import { agentOn } from './support/api'
