@@ -1,10 +1,11 @@
 // An editor that is open while its words are redacted (BAT-78): what the
 // person typed stays, they are told before any of it is saved, and nothing
 // they did not write is saved again.
+import type { Page } from '@playwright/test'
 import { want, type WebClient } from './support/api'
 import { raise } from './support/decision'
 import { expect, test } from './support/fixtures'
-import { editSummary, key, newTicket, openTicket, writeDb } from './support/ticket'
+import { append, editSummary, key, newTicket, openTicket, writeDb } from './support/ticket'
 
 type Target = { object: string; id: string; field: string }
 
@@ -80,4 +81,47 @@ test('a summary and a decision being amended, open as their words are redacted: 
   await expect(dialog).toHaveCount(0)
   const after = want(await lead.web.call('GET', `/v1/decisions/${d.key}`), 200, 'decision').decision
   expect([after.question.slice(0, 11), after.urgency]).toEqual(['redacted by', 'high'])
+})
+
+test('a redaction elsewhere disturbs nobody who is typing, and an entry unfolded over the Board lets go of its words', async ({ leadPage: page, lead }) => {
+  test.setTimeout(90_000)
+  const t = await newTicket(lead.web, 'The October export leaves out refunds')
+  const e = await append(lead.web, t, { type: 'note', body: `${'The export leaves out refunds made twice. '.repeat(20)}Marblewren.` })
+  const d = await raise(lead.web, { question: 'Which account pays?', addressee: 'any_human' })
+  await page.goto(`/w/PA/board?peek=${t}`)
+  await page.getByTestId('peek-entry-more').first().click()
+  await expect(page.getByTestId('peek-latest')).toContainText('Marblewren')
+  const at = (p: Page) => p.evaluate(() => {
+    const a = document.activeElement as HTMLTextAreaElement
+    return { id: a.id, value: a.value, caret: a.selectionStart, top: Math.round(a.getBoundingClientRect().top), scroll: a.scrollTop, open: document.querySelectorAll('dialog[open], details[open]').length }
+  })
+  const typing = async (path: string, field: (p: Page) => Promise<void>) => {
+    const p = await page.context().newPage()
+    await p.goto(path)
+    await field(p)
+    await p.keyboard.type('Half a thought')
+    await p.keyboard.press('ArrowLeft')
+    await p.waitForTimeout(700)
+    return p
+  }
+  const open = [
+    await typing('/w/PA/new', (p) => p.locator('main input[type=text], main textarea').first().click()),
+    await typing('/w/PA/decide/new', (p) => p.locator('main textarea').first().click()),
+    await typing('/w/PA/admin/config', async (p) => {
+      await p.getByTestId('cfg-json').click()
+      await p.locator('main textarea').first().click()
+    }),
+    await typing(`/d/${d.key}`, async (p) => {
+      await p.getByTestId('action-withdraw').click()
+      await p.getByTestId('withdraw-reason').click()
+    }),
+  ]
+  const was = await Promise.all(open.map(at))
+  for (const w of was) expect(w.value).toContain('Half a though')
+  const heard = Promise.all(open.map((p) => p.waitForResponse((r) => r.url().includes('/v1/me') || r.url().includes('/v1/workspaces/PA/config') || r.url().includes('/v1/decisions'), { timeout: 20_000 })))
+  await redact(lead.web, [{ object: 'entry', id: e, field: 'body' }])
+  await expect(page.getByTestId('peek-latest')).not.toContainText('Marblewren', { timeout: 18_000 })
+  await heard
+  await page.waitForTimeout(1_000)
+  expect(await Promise.all(open.map(at))).toEqual(was)
 })
