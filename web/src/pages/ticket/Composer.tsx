@@ -131,6 +131,8 @@ function useEntryDraft(ticket: string, start: ComposerStart, onAdded: (id: strin
   const ho = useHandoff(ticket, draft.type === 'handoff', start.moveTo)
   const idem = useIdemKey()
   const tried = useRef<HandoffWriteBody | undefined>(undefined)
+  // Its writer was told that the summary was redacted: each send after it says so, one again after a lost reply too, until it is handed off.
+  const told = useRef(false)
   const toast = useToast()
   const errors = checkEntry(draft)
   const set = (k: keyof EntryDraft, v: string) => {
@@ -181,7 +183,7 @@ function useEntryDraft(ticket: string, start: ComposerStart, onAdded: (id: strin
       // Handed off again for the same words after a lost reply, it is the same
       // request, its versions too: the first may have moved them.
       // Handed off again once told that the summary was redacted, it says so, as another request.
-      const over = saidRedacted(add.error)
+      const over = told.current
       const key = idem.get(JSON.stringify([ticket, draft, ho.plan, ho.after, over]))
       const hb: HandoffWriteBody = tried.current?.idempotency_key === key ? tried.current : { ...handoffBody({ stopped_at: f.stopped_at ?? draft.stopped_at, next: f.next ?? [], work: f.work, body: draft.body }, ho.mine, ho.plan, ho.versions, ho.fields, ho.after), idempotency_key: key }
       if (over && hb.summary) hb.summary.over_redacted = true
@@ -189,6 +191,7 @@ function useEntryDraft(ticket: string, start: ComposerStart, onAdded: (id: strin
       try {
         const r = await call(() => api.POST('/v1/tickets/{key}/handoff', { params: { path: { key: ticket } }, body: hb }))
         idem.settle()
+        told.current = false
         await uploads.keepCited(draft.body)
         const parts = [
           r.settled ? `${r.settled} item${r.settled === 1 ? '' : 's'} settled` : '',
@@ -207,6 +210,7 @@ function useEntryDraft(ticket: string, start: ComposerStart, onAdded: (id: strin
         onAdded(r.handoff, r.event_seq)
       } catch (e) {
         idem.settle(e)
+        if (saidRedacted(e)) told.current = true
         // A version that moved meanwhile is read again, so the form, kept, sends with it.
         void ho.reload()
         throw e

@@ -13,7 +13,7 @@ import { uiText } from '../../lib/problem'
 const FIELDS = /: ([\w.]+(?:, [\w.]+)*)(?: and (\d+ more))? (?:was|were) redacted, and now reads? ("redacted by (?:[^"\\]|\\.)*")/
 
 /** What the refusal says was redacted: "The item’s text was redacted … “redacted by lead, …”.", or the server's words where they read otherwise. */
-export function redactedWords(detail: string | undefined, p: Pick<ProposalView, 'key' | 'operation'>): string {
+export function redactedWords(detail: string | undefined, p: Pick<ProposalView, 'operation'>): string {
   const m = FIELDS.exec(detail ?? '')
   let marker: string | undefined
   try {
@@ -25,7 +25,7 @@ export function redactedWords(detail: string | undefined, p: Pick<ProposalView, 
   const names = m[1].split(', ').map((f) => f.replace(/^fields\./, ''))
   const labels = names.map((n) => ITEM_WORDS[n]?.toLowerCase() ?? fieldLabel(n).toLowerCase())
   if (m[2]) labels.push(m[2])
-  return `The ${p.operation === 'doc.save' ? 'document' : 'item'}’s ${andList(labels)} ${labels.length > 1 ? 'were' : 'was'} redacted after ${p.key} was proposed, and now ${labels.length > 1 ? 'read' : 'reads'} “${marker}”.`
+  return `The ${p.operation === 'doc.save' ? 'document' : 'item'}’s ${andList(labels)} ${labels.length > 1 ? 'were' : 'was'} redacted, and now ${labels.length > 1 ? 'read' : 'reads'} “${marker}”.`
 }
 
 export function RedactedSince({ p, problem, edited }: { p: Pick<ProposalView, 'key' | 'operation' | 'proposed'>; problem: ProblemDoc; edited?: boolean }) {
