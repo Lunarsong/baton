@@ -19,6 +19,7 @@ import { ANY_HUMAN } from '../lib/raiseAddressee'
 import { GroupedPicker } from '../ui/picker/Picker'
 import { AUTOMATIC } from '../ui/picker/types'
 import { askedName, askedToast, askPlan, findTickets, keyTyped, type AskAbout } from '../lib/ask'
+import { leaveThen } from '../lib/drafts'
 import { mentionable, noteUnknownMentions } from '../lib/mentions'
 import { problemText } from '../lib/problem'
 import { citedIds, pointHeld, refusalText, useUploads, withoutHeld } from '../lib/uploads'
@@ -164,7 +165,8 @@ export function AskDialog({ ws: given, workspaces, start, chooseFirst, ticket, o
     const whom = askedWhom(to, r.assigned)
     toast(whom ? askedToast(whom) : ASKED_NOBODY, 'success')
     onClose()
-    if (plan.create) navigate(`/t/${key}`)
+    // The page under it may hold a text of its own.
+    if (plan.create) leaveThen(() => navigate(`/t/${key}`))
   })
 
   function onKeyDown(e: KeyboardEvent<HTMLFormElement>) {

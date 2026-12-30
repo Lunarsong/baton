@@ -56,7 +56,8 @@ import { DECISIONS_WAITING_PAGE } from './DecisionsBlock'
 import { descriptionFrom } from '../../lib/templates'
 import { templateName, useTemplates } from '../Templates'
 import { Popover, PopoverItem } from '../../ui/Popover'
-import { handoffBody } from '../../lib/handoff'
+import { handoffBody, planTyped } from '../../lib/handoff'
+import { useDraft } from '../../lib/drafts'
 import { stateLabel } from '../../lib/workflow'
 import { handoffButton, HandoffExtras, oneCommand, refusedTitle, useHandoff } from './Handoff'
 import { claimKey } from './HoldLine'
@@ -111,7 +112,7 @@ export function questionClosed(ticket: string, question: string, seq: number) {
 }
 
 /** A draft, its checks and its send: the state both ways of composing share. */
-function useDraft(ticket: string, start: ComposerStart, onAdded: (id: string, seq: number) => void, clearOnAdd = false) {
+function useEntryDraft(ticket: string, start: ComposerStart, onAdded: (id: string, seq: number) => void, clearOnAdd = false) {
   // The pictures pasted into the text upload to the ticket; posting keeps
   // what the text cites and withdraws the rest, and leaving the draft unsent
   // withdraws them all (ruling 32).
@@ -166,6 +167,10 @@ function useDraft(ticket: string, start: ComposerStart, onAdded: (id: string, se
   const forget = useCallback((at: number | undefined) => setAnswered((a) => (at !== undefined && a.some((d) => d.seq <= at) ? a.filter((d) => d.seq > at) : a)), [])
   // Typed text, beyond what the composer opened holding.
   const dirty = TEXT_FIELDS.some((k) => draft[k].trim() !== (k === 'body' ? (start.body ?? '').trim() : ''))
+  // What there is to lose: words of the writer's own, not the ones a reply
+  // or a template began the text with (BAT-314).
+  const [given, setGiven] = useState(start.body ?? '')
+  const typed = TEXT_FIELDS.some((k) => !!draft[k].trim() && !(k === 'body' && draft[k].trim() === given.trim())) || uploads.uploads.length > 0 || (draft.type === 'handoff' && planTyped(ho.plan))
   const add = useSubmit(async () => {
     setChecked(true)
     if (Object.keys(errors).length) return
@@ -218,6 +223,7 @@ function useDraft(ticket: string, start: ComposerStart, onAdded: (id: string, se
   const showErr = (k: keyof EntryDraft) => (checked || (k === 'evidence' && draft.confidence === 'verified') ? errors[k] : undefined)
   function reset(type?: ComposerType) {
     setTemplate(undefined)
+    setGiven('')
     chose.current = false
     switched.current = false
     setChecked(false)
@@ -225,15 +231,16 @@ function useDraft(ticket: string, start: ComposerStart, onAdded: (id: string, se
   }
   const applyTemplate = (key: string, text: string) => {
     setTemplate(key)
+    if (!typed) setGiven(text)
     setDraft((d) => ({ ...d, body: d.body.trim() ? `${d.body.replace(/\s+$/, '')}\n\n${text}` : text }))
   }
-  return { draft, set, setType, aim, switched, answered, forget, dirty: dirty || uploads.uploads.length > 0, add, showErr, uploads, ticket, template, applyTemplate, ho, checked, reset }
+  return { draft, set, setType, aim, switched, answered, forget, dirty: dirty || uploads.uploads.length > 0, typed: typed && !add.busy, add, showErr, uploads, ticket, template, applyTemplate, ho, checked, reset }
 }
 
 /** The decisions the composer names at most; the rest are one line to Decide's queue for the ticket (R209 item 5's ruling). */
 export const COMPOSER_DECISIONS_MAX = 2
 
-type Draft = ReturnType<typeof useDraft>
+type Draft = ReturnType<typeof useEntryDraft>
 
 /** The fields each type adds, above the text (the question's addressee is placed by each way). */
 function TypeFields({ c, config }: { c: Draft; config: Config | undefined }) {
@@ -384,7 +391,7 @@ function Addressee({ c, members, asker, ticket, worksOn, onTicket, compact }: { 
 
 /** The composer in the kit's dialog: Reply, Correct, and the hand-off a move asks for. Ask… is the Ask dialog (R248). */
 export function Composer({ ticket, start, config, members, asker, defaultTo, onTicket, onAdded, onClose }: ComposerProps) {
-  const c = useDraft(ticket, start, onAdded)
+  const c = useEntryDraft(ticket, start, onAdded)
   const { draft, add } = c
   const fixed = start.type === 'answer' || start.type === 'correction'
   // Opened holding text (the asker's reply, R268): the focus on it, the
@@ -410,7 +417,7 @@ export function Composer({ ticket, start, config, members, asker, defaultTo, onT
       title={title}
       onClose={onClose}
       wide
-      dirty={c.dirty && !add.busy}
+      dirty={c.typed}
       // Back to what opened it (round 3, R3-12).
       returnFocus={() => document.querySelector<HTMLElement>('[data-testid="composer-body"]')}
       initialFocus={fixed || start.body ? 'textarea' : 'select'}
@@ -516,8 +523,9 @@ export function InlineComposer({
   /** Opens a decision's card over the ticket with the composer's words in its comment. */
   onAnswerOnCard?: (key: string, words: string) => void
 }) {
-  const c = useDraft(ticket, { type: 'note' }, onAdded, true)
+  const c = useEntryDraft(ticket, { type: 'note' }, onAdded, true)
   const { draft, add } = c
+  useDraft(c.typed)
   // The composer starts as an answer when a question to the writer is open
   // (R209 item 1): an untouched note is aimed at the oldest; an answer
   // whose question closed moves to the next, else to a note. The type, the
@@ -541,8 +549,8 @@ export function InlineComposer({
   // (the board's in-place ticket, the owner's report F2): said in the same
   // commit as the keystroke, so an Esc pressed at once already asks.
   useLayoutEffect(() => {
-    onDirty?.(c.dirty)
-  }, [c.dirty, onDirty])
+    onDirty?.(c.typed)
+  }, [c.typed, onDirty])
   useLayoutEffect(() => () => onDirty?.(false), [onDirty])
   const ref = useRef<HTMLElement>(null)
   // In use: from a focus or a press inside the box until one lands outside

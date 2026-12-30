@@ -13,6 +13,7 @@ import { ProblemNotice, problemOf } from '../components/ProblemNotice'
 import { problemText } from '../lib/problem'
 import { charsLeft, SUMMARY_LIMITS } from '../lib/summary'
 import { useIdemKey, useSubmit } from '../lib/useSubmit'
+import { leaveThen, useDraft } from '../lib/drafts'
 import { checkInput, edge, emptyInput, fieldSpec, inputValue, type FieldInput as Value, allowedTargets, isFinished, pathTo, startNeeds, startStates, stateLabel, type FieldSpec } from '../lib/workflow'
 import { Button } from '../ui/Button'
 import { ErrorState } from '../ui/ErrorState'
@@ -364,6 +365,11 @@ export function NewTicketPage() {
     }
   })
 
+  // Words of the person's own, not the headings a template put in the description (BAT-314).
+  const own = notes.trim() !== '' && notes !== (chosen ? descriptionFrom(chosen.sections) : '')
+  const typed = own || [title, goal, reason, ...Object.values(values)].some((v) => typeof v === 'string' && v.trim() !== '') || pics.uploads.length > 0
+  useDraft(typed && !submit.busy)
+
   function onSubmit(e: FormEvent) {
     e.preventDefault()
     if (onlyReads) return
@@ -565,7 +571,7 @@ export function NewTicketPage() {
               {stage}
             </span>
           )}
-          <Button onClick={() => navigate(`/w/${ws}/board`)}>Cancel</Button>
+          <Button onClick={() => leaveThen(() => navigate(`/w/${ws}/board`))}>Cancel</Button>
           <Button type="submit" variant="primary" busy={submit.busy} disabled={!!onlyReads}>
             {addTo ? `Add my report to ${addTo}` : 'Create ticket'}
           </Button>

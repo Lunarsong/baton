@@ -50,6 +50,7 @@ import { cx } from '../lib/cx'
 import { raiseAddressees } from '../lib/raiseAddressee'
 import { limitText, plural } from '../lib/format'
 import { useIdemKey, useSubmit } from '../lib/useSubmit'
+import { leaveThen, useDraft } from '../lib/drafts'
 import { useSession } from '../session'
 import { Badge } from '../ui/Badge'
 import { Button } from '../ui/Button'
@@ -310,6 +311,10 @@ export function RaiseDecisionPage() {
     for (const w of r.waits_created ?? []) invalidate(`ticket.get:${w.ticket}`)
     navigate(`/d/${r.decision.key}`)
   })
+
+  // The asker's own words; what the address filled in (whom, the kind, the tickets) is no draft (BAT-314).
+  const words = [question, context, reason, evidence, ...options.flatMap((o) => [o.label, o.trade_off, o.explanation]), ...Object.values(captions)]
+  useDraft((words.some((w) => !!w?.trim()) || optionUploads.uploads.length + contextUploads.uploads.length > 0) && !submit.busy)
 
   function onSubmit(e: FormEvent) {
     e.preventDefault()
@@ -620,7 +625,7 @@ export function RaiseDecisionPage() {
               {Object.keys(problems).length === 1 ? '1 field needs attention' : `${Object.keys(problems).length} fields need attention`}
             </span>
           )}
-          <Button onClick={() => navigate(blockKeys[0] ? `/t/${blockKeys[0]}` : decisionsHref())}>Cancel</Button>
+          <Button onClick={() => leaveThen(() => navigate(blockKeys[0] ? `/t/${blockKeys[0]}` : decisionsHref()))}>Cancel</Button>
           <Button type="submit" variant="primary" busy={submit.busy} data-testid="raise-submit">
             Ask
           </Button>

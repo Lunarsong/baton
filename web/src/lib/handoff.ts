@@ -37,6 +37,9 @@ export type After = 'keep' | 'release' | 'park'
 
 export const emptyPlan = (to = ''): HandoffPlan => ({ settle: {}, summaryOn: false, status: '', nextStep: '', moveOn: to !== '', to, moveReason: '', fields: {} })
 
+/** Whether the plan holds words of the writer's own, beyond what is picked. */
+export const planTyped = (p: HandoffPlan) => [p.status, p.nextStep, p.moveReason, ...Object.values(p.settle).map((c) => c.reason)].some((t) => !!t?.trim())
+
 /**
  * The ticket fields and summary fields a move to `to` still needs, as
  * next_transitions lists them for this ticket, typed as the move dialog

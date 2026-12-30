@@ -5,7 +5,7 @@ import { AskContext, workspaceChoice } from '../lib/ask'
 import { ArchivedContext } from './Archived'
 import { lastWs, rememberTicket, rememberWs, wsFromPath, wsOfTicket } from '../lib/current'
 import { installInputMode } from '../lib/inputMode'
-import { leaveThen } from '../lib/drafts'
+import { leaveThen, useLeft } from '../lib/drafts'
 import { installShortcuts, useShortcuts } from '../lib/shortcuts'
 import { useSession } from '../session'
 import { AppBar } from './AppBar'
@@ -113,6 +113,14 @@ export function Layout() {
 
   useEffect(() => installShortcuts(), [])
   useEffect(() => installInputMode(), [])
+
+  // The shell stays over a change of page: a dialog of its own whose text
+  // the person discarded to leave goes with the page (BAT-314).
+  useLeft(() => {
+    setHelp(false)
+    setAsking(undefined)
+    setChoosing(false)
+  })
 
   const shownTicket = ticketShown ? decodeURIComponent(ticketShown) : undefined
   const starts = useMemo(

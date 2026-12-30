@@ -1,6 +1,8 @@
 import { useEffect, useId, useRef, useState, type MouseEvent, type ReactNode } from 'react'
+import { flushSync } from 'react-dom'
 import { Close } from '../icons'
 import { cx } from '../lib/cx'
+import { discardDrafts, DraftScope, useDraft, useShellAsks } from '../lib/drafts'
 import { guard } from '../lib/guard'
 import { Button } from './Button'
 import s from './Dialog.module.css'
@@ -41,9 +43,11 @@ export interface DialogProps {
   /** The element to focus when the dialog opens (default: the first field or button). */
   initialFocus?: string
   /**
-   * The dialog holds text the person typed. Esc, × and a footer button
-   * marked data-dialog-cancel then ask "Discard your text?" before closing
-   * (finding r-19), so nothing typed is lost by a stray key.
+   * The dialog holds text the person typed, not sent and not being sent.
+   * Esc, × and a footer button marked data-dialog-cancel then ask "Discard
+   * your text?" before closing (finding r-19), so nothing typed is lost by
+   * a stray key; and it holds a draft (lib/drafts), so a link, Back or a
+   * reload asks first too.
    */
   dirty?: boolean
   /**
@@ -113,6 +117,17 @@ export function Dialog({ title, kicker, onClose, children, footer, wide, fill, s
     if (dirtyRef.current) ask()
     else closeRef.current()
   }).current
+
+  // Its text is a draft, so a link, Back or a reload asks as well (BAT-314):
+  // one ask at a time, the shell's in place of its own; and once its own
+  // Discard was pressed, closing it asks no more, also where that goes Back.
+  const scope = useRef({}).current
+  useDraft(!!dirty, scope)
+  useShellAsks(() => flushSync(() => setConfirming(false)))
+  const discard = () => {
+    discardDrafts(scope)
+    closeRef.current()
+  }
 
   const sideRef = useRef(side)
   sideRef.current = side
@@ -243,7 +258,7 @@ export function Dialog({ title, kicker, onClose, children, footer, wide, fill, s
           role={scrolls ? 'region' : undefined}
           aria-labelledby={scrolls ? titleId : undefined}
         >
-          {children}
+          <DraftScope.Provider value={scope}>{children}</DraftScope.Provider>
         </div>
         {confirming && (
           <div className={s.discard} role="alertdialog" aria-modal="true" aria-labelledby={promptId} data-testid="dialog-discard">
@@ -251,7 +266,7 @@ export function Dialog({ title, kicker, onClose, children, footer, wide, fill, s
             <Button onClick={() => setConfirming(false)} data-testid="dialog-keep-editing">
               Keep editing
             </Button>
-            <Button variant="danger" onClick={() => closeRef.current()} data-testid="dialog-discard-confirm">
+            <Button variant="danger" onClick={discard} data-testid="dialog-discard-confirm">
               Discard
             </Button>
           </div>
