@@ -280,7 +280,7 @@ func TestOldTextStates(t *testing.T) {
 		st.SetClearLimits(store.ClearLimits{Free: func(string) (int64, error) { return 9, nil }})
 		later("on a full disk")
 		f := figures()
-		if p := said(plan()); p != "no_space 1" || f.OldText != "no_space" || f.NeedBytes != 2*f.SizeBytes || f.SizeBytes == 0 || f.FreeBytes == nil ||
+		if p := said(plan()); p != "no_space 1" || f.OldText != "no_space" || f.NeedBytes != 3*f.SizeBytes || f.SizeBytes == 0 || f.FreeBytes == nil ||
 			*f.FreeBytes != 9 || f.Folder != filepath.Dir(st.DSN()) || f.Command != "" || f.NotCleared == nil || *f.NotCleared != 1 {
 			t.Errorf("on a full disk the plan says %s, admin.storage %+v", p, f)
 		}

@@ -186,7 +186,8 @@ type ClearState struct {
 	// PostgreSQL.
 	Size int64
 	// Needs is the free space that a clear takes for a time, by folder, and
-	// Short the first of it that is not there.
+	// Short the first of it that is not there; where both folders are on one
+	// disk, the first needs the sum.
 	Needs []Space
 	Short *SpaceError
 	// ByHand says that it waits for somebody to stop the server and run
@@ -215,8 +216,15 @@ func (s *Store) ClearState(ctx context.Context, q Queryer) (ClearState, error) {
 		if n.Free, err = s.clear.Free(n.Dir); err != nil {
 			return c, fmt.Errorf("clear: free space in %s: %w", n.Dir, err)
 		}
-		if n.Free < n.Need && c.Short == nil {
-			c.Short = &SpaceError{*n}
+	}
+	// One disk has to hold both.
+	data := c.Needs[0]
+	if oneVolume(data.Dir, c.Needs[1].Dir) {
+		data.Need += c.Needs[1].Need
+	}
+	for _, n := range []Space{c.Needs[1], data} {
+		if n.Free < n.Need {
+			c.Short = &SpaceError{n}
 		}
 	}
 	return c, nil

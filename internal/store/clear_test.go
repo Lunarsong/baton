@@ -189,7 +189,10 @@ func TestClearNeedsRoom(t *testing.T) {
 		if is.Size == 0 || is.Short != nil || is.ByHand || len(is.Needs) != 2 || is.Needs[0].Dir != filepath.Dir(st.DSN()) || is.Needs[0].Need != 2*is.Size || is.Needs[1].Need != is.Size {
 			t.Fatalf("with room for it: %+v", is)
 		}
-		for i, n := range is.Needs {
+		// The test's folders lie on one disk, which has to hold both.
+		disk := is.Needs[0]
+		disk.Need += is.Needs[1].Need
+		for i, n := range []store.Space{disk, is.Needs[1]} {
 			st.SetClearLimits(store.ClearLimits{Free: func(dir string) (int64, error) {
 				if dir == n.Dir {
 					return n.Need - 1, nil
@@ -205,7 +208,7 @@ func TestClearNeedsRoom(t *testing.T) {
 				t.Error("the clear was refused, and the text is gone")
 			}
 		}
-		st.SetClearLimits(store.ClearLimits{Free: func(string) (int64, error) { return 2 * is.Size, nil }})
+		st.SetClearLimits(store.ClearLimits{Free: func(string) (int64, error) { return 3 * is.Size, nil }})
 		if empty, err := st.Clear(ctx, false, nothing); err != nil || !empty {
 			t.Fatalf("with just the room it needs: %v, %v", empty, err)
 		}
