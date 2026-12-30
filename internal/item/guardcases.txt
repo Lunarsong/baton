@@ -83,5 +83,7 @@ fail postgres approved_to_do ./internal/item TestApprovedToDo
 # own words on the ticket (BAT-187).
 fail sqlite asks_approval ./internal/item TestApproveAsksRefused
 fail postgres asks_approval ./internal/item TestApproveAsksRefused
+fail sqlite asked_items_close ./internal/item TestAskedStopsDone
+fail postgres asked_items_close ./internal/item TestAskedStopsDone
 fail sqlite ask_own_entry ./internal/item TestApproveAsksRefused
 fail postgres ask_own_entry ./internal/item TestApproveAsksRefused

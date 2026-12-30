@@ -98,8 +98,8 @@ func TestApproveAsks(t *testing.T) {
 		long := strings.Repeat("Ünïcode ", 40) + "end"
 		out := w.move(w.lead, key, "approved", asks(body{"entry": note}, body{"entry": list.Entries[0].ID}, body{"entry": note},
 			body{"text": long}, body{"text": " name  the SENDER "}))
-		if out.Items == nil || out.Items.Count != 3 {
-			t.Errorf("the approval's acknowledgement has items %+v; want the 3 it added", out.Items)
+		if out.Items == nil || out.Items.Count != 4 {
+			t.Errorf("the approval's acknowledgement has items %+v; want the 3 it added and the one it asked for again", out.Items)
 		}
 		items := w.openItems(key)
 		if len(items) != 4 {
@@ -303,5 +303,59 @@ func TestApproveAsksRedacted(t *testing.T) {
 				t.Errorf("%s: redacted, the item still says %q, %q", name, got.Text, got.Detail)
 			}
 		}
+	})
+}
+
+// TestAskedStopsDone (BAT-187; guard asked_items_close): where the workflow
+// lets an approved ticket close with items open, what its approver asked for
+// still stops Done, for its agent and for a person: the refusal names those
+// items alone, one that stood open before among them when it was asked for
+// again. An item open since before the approval, that nobody asked for, stops
+// nothing and is dropped with the close. Won't do is a way out, and so is
+// closing the ticket as won't fix.
+func TestAskedStopsDone(t *testing.T) {
+	testenv.ForEach(t, func(t *testing.T, engine store.Engine) {
+		w := newWorld(t, engine)
+		w.setConfig(apitest.PA, func(cfg map[string]any) {
+			delete(edgeOf(t, cfg, "approved", "done")["guards"].(map[string]any), "no_open")
+		})
+		key, left, quiet := w.ticket(w.lead, nil), w.ticket(w.lead, nil), w.ticket(w.lead, nil)
+		for _, k := range []string{key, left, quiet} {
+			w.walk(k, "awaiting-approval")
+			w.item(w.rev, k, body{"text": "Rename the helper", "owner": "rev-1"})
+		}
+		w.item(w.rev, key, body{"text": "Name the sender", "owner": "rev-1"})
+		w.move(w.lead, key, "approved", asks(body{"text": "Hide the code in the plain-text email too"}, body{"text": "name the sender"}))
+		w.move(w.lead, left, "approved", asks(body{"text": "Say what a refund costs"}))
+		w.move(w.lead, quiet, "approved", nil)
+
+		items := w.openItems(key)
+		if len(items) != 3 {
+			t.Fatalf("%d open items; want the two that stood and the one asked for: %+v", len(items), items)
+		}
+		for _, c := range []*apitest.Client{w.impl, w.lead} {
+			r := w.try(c, key, "done", nil)
+			r.WantProblem(t, http.StatusConflict, problem.CodeBlocked)
+			var got struct {
+				Open  map[string]int        `json:"open"`
+				Items []ticket.BlockingItem `json:"items"`
+			}
+			r.JSON(t, &got)
+			var names []string
+			for _, it := range got.Items {
+				names = append(names, it.Text)
+			}
+			if got.Open["items"] != 2 || !slices.Equal(names, []string{"Name the sender", "Hide the code in the plain-text email too"}) {
+				t.Errorf("the refusal has %d open, %q; want the two asked for", got.Open["items"], names)
+			}
+		}
+		w.settle(w.impl, key, body{"id": items[2].ID, "to": "done"}).WantStatus(t, http.StatusOK)
+		w.settle(w.lead, key, body{"id": items[1].ID, "to": "dropped", "reason": "It has one."}).WantStatus(t, http.StatusOK)
+		w.move(w.impl, key, "done", nil)
+		if it := w.getItem(key, items[0].ID); it.State != api.ItemDropped {
+			t.Errorf("the item nobody asked for is %s after the close; want it dropped", it.State)
+		}
+		w.move(w.lead, left, "wont-fix", body{"reason": "The shop closes."})
+		w.move(w.impl, quiet, "done", nil)
 	})
 }

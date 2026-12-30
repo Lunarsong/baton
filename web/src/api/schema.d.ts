@@ -14176,7 +14176,7 @@ export interface components {
             rows: components["schemas"]["SimilarRow"][] | null;
         };
         TicketTransitionBody: {
-            /** @description With an approval that leaves the ticket approved, to be closed later (Basic's awaiting-approval to approved): what is still to do on it, at most 5. Each becomes an open item in the same command, unless the ticket has the same one open, owned by ticket.get's to_do_owner; on any other move they are refused */
+            /** @description With an approval that leaves the ticket approved, to be closed later (Basic's awaiting-approval to approved): what is still to do on it, at most 5. Each becomes an open item in the same command, unless the ticket has the same one open, owned by ticket.get's to_do_owner, and the ticket moves to done only once it is done or dropped; on any other move they are refused */
             asks?: components["schemas"]["TicketAsk"][] | null;
             /** @description A recorded confirmation to move past open waits: a person's in a web session, a coordinator's while the workspace's pass_waits power is on, or an Admin agent's */
             confirm_open_waits?: boolean;

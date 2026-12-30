@@ -424,7 +424,7 @@ type TicketTransitionBody struct {
 	Place string `json:"place,omitempty" lint:"identifier" pattern:"^(now:\\d{1,2}|next|later)$" doc:"With an arc's plan approval: its place in the focus, written in the same command: now:<rank> with a rank from 1 to 20, next or later" example:"now:1"`
 	// Asks are what the approver still wants of the ticket (BAT-187): each
 	// is an open item from the approval on.
-	Asks []TicketAsk `json:"asks,omitempty" maxItems:"5" doc:"With an approval that leaves the ticket approved, to be closed later (Basic's awaiting-approval to approved): what is still to do on it, at most 5. Each becomes an open item in the same command, unless the ticket has the same one open, owned by ticket.get's to_do_owner; on any other move they are refused"`
+	Asks []TicketAsk `json:"asks,omitempty" maxItems:"5" doc:"With an approval that leaves the ticket approved, to be closed later (Basic's awaiting-approval to approved): what is still to do on it, at most 5. Each becomes an open item in the same command, unless the ticket has the same one open, owned by ticket.get's to_do_owner, and the ticket moves to done only once it is done or dropped; on any other move they are refused"`
 	// Proposal approves an agent's proposal of a move along a human-only
 	// edge (BAT-42): a person sends the move as proposed.
 	Proposal string `json:"proposal,omitempty" lint:"identifier" pattern:"^[A-Z][A-Z0-9]{1,9}-P[1-9][0-9]{0,17}$" doc:"Approves this proposal: the body must be the one proposed (422 proposal_mismatch)" example:"PA-P7"`
