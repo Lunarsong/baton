@@ -51,6 +51,11 @@ test('what agents decided without the viewer is confirmed, changed or left to st
   await expect(card('impl-1').getByTestId('own-row')).toHaveCount(3)
   expect(await card('impl-1').getByTestId('own-row').evaluateAll((es) => es.map((e) => (e as HTMLElement).dataset.key))).toEqual([...mine].reverse())
   await expect(row(mine[2]).getByTestId('own-line')).toHaveText(new RegExp(`^${on[2]} · pull request 52 · stands on \\d{1,2} [A-Z][a-z]{2}$`))
+  // Its buttons as the chosen picture has them: words at 14, a field's edge, 32 pixels high with a mouse and 44 on a phone.
+  for (const b of [row(mine[2]).getByTestId('own-confirm'), row(mine[2]).getByTestId('own-change'), card('impl-1').getByTestId('own-confirm-all')]) {
+    expect(await b.evaluate((e) => [getComputedStyle(e).fontSize, getComputedStyle(e).borderTopColor])).toEqual(['14px', 'rgb(122, 122, 122)'])
+    expect(Math.round((await b.boundingBox())!.height)).toBe(phone ? 44 : 32)
+  }
   // In the tab's number, and in no other.
   await expect(tab).toContainText('3')
   expect((want(await lead.web.call('GET', '/v1/needs?fields=counts'), 200, 'needs') as { counts: { ratify: number } }).counts.ratify).toBe(0)
@@ -297,6 +302,7 @@ test('what an agent decided without asking reads so on its project, in search an
   await page.goto('/decide?tab=decide')
   await expect(page.getByTestId('decide-elsewhere')).toContainText('2 decided by agents without you')
   await page.goto('/')
+  await expect(page.getByText('Gift notes at checkout').first()).toBeVisible() // the page listens for keys once it is drawn
   await page.keyboard.press('ControlOrMeta+k')
   await page.getByTestId('search').getByRole('searchbox').or(page.getByTestId('search').getByRole('combobox')).first().fill('wrap line')
   await expect(page.locator(`[data-testid="search-row"][data-key="${ticket}"]`)).toContainText(/Decision by rec-1, .+: The wrap line comes first/)

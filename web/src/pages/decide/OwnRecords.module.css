@@ -85,6 +85,23 @@
   gap: var(--space-3);
 }
 
+/* A head with nothing to press takes no second line on a phone. */
+.acts:empty {
+  display: none;
+}
+
+/* Confirm and Change… are what the row is for: words at 14 and a field's
+   edge, at a small button's height (a phone's 44). */
+.acts [data-variant='secondary'] {
+  padding: 0 13px;
+  font-size: 14px;
+}
+
+.acts [data-variant='secondary']:not(:disabled) {
+  border-color: var(--border-strong);
+  box-shadow: none;
+}
+
 .held {
   font-size: 13px;
   color: var(--text-muted);
