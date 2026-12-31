@@ -180,3 +180,29 @@ func TestWaitLooksAfterTheFeed(t *testing.T) {
 		}
 	}
 }
+
+// TestWaitLooksWhenTold: the wait looks again when needs.get says to, long
+// before it would look anyway.
+func TestWaitLooksWhenTold(t *testing.T) {
+	const id = "e_01JA6Z3E4M7Q8R2S5T6V7W8X9Y"
+	f := newWaitFake(t)
+	f.lookIn, f.fromLook = 1, 2
+	f.asked = []api.OwedRow{{Section: api.SectionAnswer, Kind: "question", Workspace: "PA", Ticket: "PA-7", Object: id, Why: api.AskedCoordinator,
+		What: "Is it half even?", By: "impl-1", Since: 1700000000000, Read: "entry.get"}}
+	r := run(t, "--config-dir", waitConfig(t, f.URL, "bt_s_fake", ""), "wait", "--timeout", "10s")
+	if r.code != 0 || !strings.Contains(r.stdout, id) || f.looks != 2 {
+		t.Errorf("told to look in a second, it looked %d times: exit %d: %s%s", f.looks, r.code, r.stdout, r.stderr)
+	}
+}
+
+// TestListenLooksOnce: a listener's waits, one a slice, look as one wait
+// does, not at each slice's start.
+func TestListenLooksOnce(t *testing.T) {
+	f := newListenFake(t)
+	l := startListen(t, listenArgs(enrolledConfig(t, f.URL))...) // slices of 2 s
+	time.Sleep(5 * time.Second)
+	l.end(t)
+	if n := f.looks.Load(); n != 1 {
+		t.Errorf("in three slices the listener looked %d times, want once", n)
+	}
+}

@@ -50,7 +50,11 @@ type waitFake struct {
 	review int           // needs.get's counts.review, which the owed hint reads (R358)
 	since  bool          // needs.get takes since, as an older server's does not
 	asked  []api.OwedRow // needs.get's Answer, which a look reads
-	answer func(w http.ResponseWriter, r *http.Request, n int) bool
+	// looks counts those reads; asked is there from the read fromLook on,
+	// and lookIn is their look_again_s.
+	looks, fromLook int
+	lookIn          int64
+	answer          func(w http.ResponseWriter, r *http.Request, n int) bool
 }
 
 func newWaitFake(t *testing.T) *waitFake {
@@ -64,10 +68,15 @@ func newWaitFake(t *testing.T) *waitFake {
 func (f *waitFake) serve(w http.ResponseWriter, r *http.Request) {
 	if r.URL.Path == "/v1/needs" { // the owed hint's read, not an event call
 		f.mu.Lock()
-		review, since, asked := f.review, f.since, f.asked
+		review, since, asked, lookIn := f.review, f.since, f.asked, f.lookIn
+		if r.URL.Query().Get("section") == api.SectionAnswer {
+			if f.looks++; f.looks < f.fromLook {
+				asked = nil
+			}
+		}
 		f.mu.Unlock()
 		if r.URL.Query().Get("section") == api.SectionAnswer {
-			writeWaitJSON(w, http.StatusOK, api.NeedsGetOut{Sections: []api.NeedsSection{{Section: api.SectionAnswer, Count: len(asked), Rows: asked}}})
+			writeWaitJSON(w, http.StatusOK, api.NeedsGetOut{Sections: []api.NeedsSection{{Section: api.SectionAnswer, Count: len(asked), Rows: asked}}, LookAgainS: lookIn})
 			return
 		}
 		if r.URL.Query().Has("since") && !since {

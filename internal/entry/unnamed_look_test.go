@@ -18,10 +18,16 @@ import (
 // counts say the same.
 func (w *world) lookAgain() time.Duration {
 	w.T.Helper()
+	return w.lookAgainAs(w.lead)
+}
+
+// lookAgainAs is lookAgain as c reads it.
+func (w *world) lookAgainAs(c *apitest.Client) time.Duration {
+	w.T.Helper()
 	read := func(q url.Values) time.Duration {
 		w.T.Helper()
 		var out api.NeedsGetOut
-		w.lead.CallQuery("needs.get", nil, q, nil).WantStatus(w.T, http.StatusOK).JSON(w.T, &out)
+		c.CallQuery("needs.get", nil, q, nil).WantStatus(w.T, http.StatusOK).JSON(w.T, &out)
 		return time.Duration(out.LookAgainS) * time.Second
 	}
 	whole := read(nil)
@@ -114,6 +120,9 @@ func TestUnnamedQuestionLook(t *testing.T) {
 		end(rev)
 		pass(time.Minute)
 		q := ask(impl, "@rev-1 could you check the rounding?")
+		if got := w.lookAgainAs(impl); got != 30*time.Minute {
+			t.Errorf("read by an agent, one that waits for rev-1 says to look again in %v, want 30m", got)
+		}
 		moves("one that waits for rev-1 to come back", q, 30*time.Minute, "rev-1", "coord-1")
 
 		// The coordinator's session is live, and was there last before the
