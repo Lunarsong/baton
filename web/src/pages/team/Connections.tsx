@@ -22,7 +22,7 @@
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react'
 import { Link } from 'react-router'
 import { api, ApiError, call } from '../../api/client'
-import { hasAccount, rereadTeam, useConfig, useMembers, usePeople, useWorkspaces } from '../../api/queries'
+import { hasAccount, rereadTeam, useAgents, useConfig, useMembers, usePeople, useWorkspaces } from '../../api/queries'
 import type { ConnectionAddOut, ConnectionRow, ConnectionUpdateBody, ConnectionView, SessionRow, SessionView } from '../../api/types'
 import { useApi } from '../../api/useApi'
 import { CheckList } from '../../components/CheckList'
@@ -641,6 +641,8 @@ export function AddConnectionDialog({
   useEffect(() => {
     if (refused?.at === 'name') formRef.current?.querySelector<HTMLElement>('input[name="agent_handle"]')?.focus()
   }, [refused])
+  // Whether the name is one of an agent on show, so Add adds that one; the server is asked again when it is pressed.
+  const listed = (useAgents(other).data?.agents ?? []).some((a) => a.handle === handle)
   const made = other && done.current.some((d) => d.handle === handle && d.joined.includes(ws))
 
   /** Makes the agent in the workspace, or adds one that has an account; the name is one or the other's when the server is asked. */
@@ -778,7 +780,7 @@ export function AddConnectionDialog({
             </GiveButton>
           ) : (
             <Button type="submit" form="add-connection" variant="primary" busy={submit.busy} blocked={waits} aria-describedby={noteId}>
-              {nameRefused?.like ? 'Make it anyway' : other && !made ? 'Make the agent' : 'Add connection'}
+              {nameRefused?.like ? 'Make it anyway' : other && !made && !listed ? 'Make the agent' : 'Add connection'}
             </Button>
           )}
         </>

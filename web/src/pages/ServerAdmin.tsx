@@ -16,6 +16,7 @@
 import { useRef, useState, type FormEvent } from 'react'
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router'
 import { api, ApiError, call } from '../api/client'
+import { refusedWords, type Refused } from '../lib/newAgent'
 import { keys, useAgents, useArchivedWorkspaces, usePeople, useWorkspaces, wholeAgent, wholePerson, wholeWorkspace } from '../api/queries'
 import { useRestoreWorkspace } from '../components/Archived'
 import { useApi } from '../api/useApi'
@@ -335,6 +336,9 @@ function CreateAccountDialog({ onClose, onCreated }: { onClose: () => void; onCr
   const [operator, setOperator] = useState(false)
   const [checked, setChecked] = useState(false)
   const handleError = checkHandle(handle)
+  // An agent's name that reads like another's is asked about once, and made at the next press (BAT-322).
+  const [refused, setRefused] = useState<Refused>()
+  const like = kind === 'agent' && refused?.name === handle ? refused : undefined
 
   // A person through person.create, with an invitation link shown once;
   // an agent through agent.create.
@@ -347,20 +351,23 @@ function CreateAccountDialog({ onClose, onCreated }: { onClose: () => void; onCr
         toast(`${r.person.handle} created.`, 'success')
         onCreated({ title: `Invitation for ${handle}`, label: 'Invitation link', url: r.invitation_link, expiresAt: r.invitation_expires_at, withheld: !r.invitation_link })
       } else {
-        const r = await call(() => api.POST('/v1/agents', { body: { handle, ...display, idempotency_key: idem.get() } }))
+        const r = await call(() => api.POST('/v1/agents', { body: { handle, ...display, ...(like ? { confirm: ['like_handle' as const] } : {}), idempotency_key: idem.get() } }))
         idem.settle()
         toast(`${r.agent.handle} created.`, 'success')
         onCreated(undefined)
       }
     } catch (e) {
       idem.settle(e)
-      throw e
+      const words = e instanceof ApiError && kind === 'agent' ? refusedWords(e.problem, { name: handle, ws: '', wsName: '', operator: true, now: Date.now() }) : undefined
+      if (!words?.like) throw e
+      setRefused(words)
     }
   })
 
   function onSubmit(e: FormEvent) {
     e.preventDefault()
     setChecked(true)
+    setRefused(undefined)
     if (!handleError) void submit.run()
   }
 
@@ -372,7 +379,7 @@ function CreateAccountDialog({ onClose, onCreated }: { onClose: () => void; onCr
         <>
           <Button onClick={onClose}>Cancel</Button>
           <Button type="submit" form="person-form" variant="primary" busy={submit.busy}>
-            Create
+            {like ? 'Make it anyway' : 'Create'}
           </Button>
         </>
       }
@@ -389,7 +396,7 @@ function CreateAccountDialog({ onClose, onCreated }: { onClose: () => void; onCr
             { value: 'agent', label: 'agent (connects with an enrolment code)' },
           ]}
         />
-        <TextField label="Handle" name="handle" value={handle} onChange={(e) => setHandle(e.target.value)} autoCapitalize="none" spellCheck={false} error={checked ? handleError || undefined : undefined} />
+        <TextField label="Handle" name="handle" value={handle} onChange={(e) => setHandle(e.target.value)} autoCapitalize="none" spellCheck={false} error={(checked && handleError) || like?.text} />
         <TextField label="Display name" name="display_name" value={name} onChange={(e) => setName(e.target.value)} maxLength={80} hint="Defaults to the handle." />
         {kind === 'human' && (
           <label className={f.check}>
