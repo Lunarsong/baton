@@ -64,10 +64,14 @@ func TestOldRedactionsClearedAfterAStart(t *testing.T) {
 			return err
 		}
 		defer db.Close()
+		// Every migration from 12014 on is undone, the newest first.
 		for _, q := range []string{
+			"DROP INDEX actor_made_for",
+			"ALTER TABLE actor DROP COLUMN admin_made",
+			"ALTER TABLE actor DROP COLUMN made_for",
 			"DROP INDEX redaction_uncleared",
 			"ALTER TABLE redaction DROP COLUMN cleared_at",
-			"DELETE FROM goose_db_version WHERE version_id = 12014",
+			"DELETE FROM goose_db_version WHERE version_id >= 12014",
 		} {
 			if _, err := db.Exec(q); err != nil {
 				return err
