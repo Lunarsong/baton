@@ -50,7 +50,7 @@ describe('a new agent for a workspace', () => {
   it('says of a request’s card what changed while it was open: it is read again, or is another’s to approve', () => {
     const of = { new_agent: true, workspaces: [{ workspace: 'PA', role: 'reviewer' }] }
     const says = (p: ProblemDoc) => requestRefused(of, new ApiError(p))
-    const again = 'Something changed while this card was open. It is read again, and says what you can do now.'
+    const again = 'Something changed while this card was open. It was read again, and says what you can do now.'
     const changed = [refusal('agent_exists'), refusal('validation_failed', { field: 'agent', like: 'rev-13' }), refusal('access_required', { next_at: now }), refusal('confirmation_required', { like: 'rev-13' })]
     expect(changed.map(says)).toEqual([again, again, again, again])
     expect([refusal('access_required', { who_can: { actors: ['lead'] } }), refusal('not_found')].map(says)).toEqual(['You don’t look after PA now: ask lead to approve it.', 'You don’t look after PA now: ask the person who runs this server to approve it.'])

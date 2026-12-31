@@ -37,7 +37,8 @@ export type After = { kind: 'approved'; at: number; connection: string } | { kin
 /** Who approves, from the session. */
 export function useApprover(): Approver {
   const { me, isAdmin } = useSession()
-  const people = usePeople().data?.people
+  // Whom an admin asks for what they can't do; nobody else is told, and person.list refuses a plain member.
+  const people = usePeople(!!me && !me.person.operator && (me.memberships ?? []).some((m) => m.access === 'admin')).data?.people
   return useMemo(
     () => ({
       operator: !!me?.person.operator,

@@ -69,7 +69,7 @@ export function requestRefused(v: Pick<EnrolmentRequestView, 'new_agent' | 'work
   const ws = (v.workspaces ?? []).map((w) => w.workspace).join(' or ')
   if ((p.code === 'access_required' && typeof p.next_at !== 'number') || p.code === 'not_found') return `You don’t look after ${ws} now: ask ${ask(p.who_can?.actors ?? [])} to approve it.`
   const told = p.code === 'agent_exists' || p.code === 'access_required' || (p.code === 'validation_failed' && p.field === 'agent') || (p.code === 'confirmation_required' && typeof p.like === 'string')
-  return told ? 'Something changed while this card was open. It is read again, and says what you can do now.' : undefined
+  return told ? 'Something changed while this card was open. It was read again, and says what you can do now.' : undefined
 }
 
 /** Check's row of an agent a workspace's admin made, without the server's word on how to undo it, which Undo… is. */

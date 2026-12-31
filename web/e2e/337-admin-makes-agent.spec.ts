@@ -279,8 +279,20 @@ test('a name taken while the card was open: it is read again, and says so', asyn
   await expect(card.getByTestId('request-blocked')).toContainText('rev-13')
   await expect(page.getByTestId('approve-send-bar').getByTestId('send')).toHaveText('Deny')
   await expect(card).toContainText('Nothing was granted.')
-  await expect(card).toContainText('Something changed while this card was open. It is read again, and says what you can do now.')
+  await expect(card).toContainText('Something changed while this card was open. It was read again, and says what you can do now.')
   await axe(page, '[data-testid="request-card"]')
+})
+
+test('a role lost while the card was open: it says whom to ask', async ({ page, baton, lead }) => {
+  const pat = await projectA(lead)
+  await undoWindow(page, 500)
+  await as(page, pat, baton)
+  const card = await openRequest(page, await askToEnrol(baton, { agent: 'rev-13', newAgent: true, host: 'box-b' }))
+  await tickAll(card)
+  await loseRole(lead)
+  await page.getByTestId('approve-send-bar').getByTestId('send').click()
+  await expect(card).toContainText(/You don’t look after PA now: ask (lead|the person who runs this server) to approve it\./)
+  expect(await has(lead.web, 'rev-13')).toBe(false)
 })
 
 test('answered together, a request whose name was taken meanwhile and a proposal of a name like another’s each say what to do', async ({ leadPage: page, baton, lead }) => {
@@ -300,7 +312,7 @@ test('answered together, a request whose name was taken meanwhile and a proposal
   want(await make(lead.web, 'rev-13'), 201, 'agent.create')
   const send = page.getByTestId('approve-batch-send-bar').getByTestId('send')
   await send.click()
-  await expect(request).toContainText('Something changed while this card was open. It is read again, and says what you can do now.')
+  await expect(request).toContainText('Something changed while this card was open. It was read again, and says what you can do now.')
   await expect(request.getByTestId('request-blocked')).toContainText('rev-13 already exists')
   await expect(proposal).toContainText('rev-l2 reads like rev-12: people may take one for the other.')
   await axe(page, '[data-testid="approve-batch"]')
