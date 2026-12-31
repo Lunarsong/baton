@@ -49,7 +49,7 @@ export interface OwnLine {
 /**
  * The entries of rows that are me's own words of the last day, newest
  * first: a note, a question, an answer and an answer to a decision, but
- * none taken back or replaced. Each says what it is: "Your answer to
+ * none taken back or replaced; a corrected question's are its correction's. Each says what it is: "Your answer to
  * impl-1". words are those of an entry whose row shows none (a decision's
  * comment); one without any is left out.
  */
@@ -62,7 +62,7 @@ export function ownLines(rows: readonly EntryRow[], me: string, now: number, wor
     return asked && asked !== r.author ? `Your answer to ${asked}` : 'Your answer'
   }
   return mine(rows, me, now)
-    .map((r) => ({ id: r.id, words: r.excerpt ? `${r.excerpt}${r.truncated ? '…' : ''}` : (words[r.id] ?? ''), what: of(r), at: r.created_at }))
+    .map((r) => ({ id: r.id, words: r.excerpt ? `${(r.correction ?? r).excerpt}${(r.correction ?? r).truncated ? '…' : ''}` : (words[r.id] ?? ''), what: of(r), at: r.created_at }))
     .filter((l) => l.words.trim() !== '')
 }
 
