@@ -32,8 +32,8 @@ type world struct {
 	n    int
 }
 
-func newWorld(t *testing.T, engine store.Engine) *world {
-	w := apitest.New(t, engine)
+func newWorld(t *testing.T, engine store.Engine, opts ...apitest.Option) *world {
+	w := apitest.New(t, engine, opts...)
 	return &world{T: t, w: w, lead: w.Lead(), ctx: context.Background()}
 }
 

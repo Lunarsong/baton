@@ -167,6 +167,11 @@ func (m *module) creating(prefix string) core.Write[api.ProposalCreateIn, create
 			if p := notProposable(t); p != nil {
 				ct.probs = append(ct.probs, p)
 			}
+			if p, err := fillJoin(c, t); err != nil {
+				return nil, err
+			} else if p != nil {
+				ct.probs = append(ct.probs, p)
+			}
 			if v, versioned := versionOf(t); versioned && v == nil {
 				p := problem.Validation("body.expected_version", fmt.Sprintf("A proposal of %s names the version it changes (body.expected_version), so that an approval of an object that has moved since applies nothing.", spec.Name))
 				p.Fix = "Read the object and propose again with its version as body.expected_version."

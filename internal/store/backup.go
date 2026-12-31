@@ -44,18 +44,14 @@ func (s *Store) backupBeforeMigrating(ctx context.Context, current, target int64
 	if backupFirst.Off() || s.Engine != SQLite || s.backupKeep < 0 || current <= 0 || current >= target {
 		return "", nil
 	}
-	var pages, pageSize int64
-	if err := s.W.QueryRowContext(ctx, "PRAGMA page_count").Scan(&pages); err != nil {
-		return "", fmt.Errorf("backup: %w", err)
-	}
-	if err := s.W.QueryRowContext(ctx, "PRAGMA page_size").Scan(&pageSize); err != nil {
+	size, err := fileSize(ctx, s.W)
+	if err != nil {
 		return "", fmt.Errorf("backup: %w", err)
 	}
 	dir := filepath.Join(filepath.Dir(s.dsn), BackupDir)
 	if err := os.MkdirAll(dir, 0o700); err != nil {
 		return "", fmt.Errorf("backup: %w", err)
 	}
-	size := pages * pageSize
 	free, err := freeBytes(dir)
 	if err != nil {
 		return "", fmt.Errorf("backup: free space: %w", err)

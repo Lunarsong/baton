@@ -3,9 +3,7 @@ package proposal
 import (
 	"context"
 	"fmt"
-	"strings"
 	"time"
-	"unicode"
 
 	"baton/internal/api"
 	"baton/internal/core"
@@ -25,9 +23,6 @@ const (
 	// withdrawing one makes no room for another.
 	WorkspaceProposals   = 3
 	WorkspaceProposalsIn = 24 * time.Hour
-	// likeKeyLen is the length from which two keys one character apart are
-	// alike: every pair of shorter keys nearly is.
-	likeKeyLen = 4
 )
 
 var (
@@ -149,7 +144,8 @@ func tooManyWorkspaces(c *core.Cmd, op string) (*problem.Problem, error) {
 
 // workspaceFacts is what a new workspace's approver needs to know of the
 // workspaces that exist, archived ones included: whether its key is used,
-// and one it could be taken for. It tells which keys exist, so an operator
+// and one it could be taken for, and whether its proposer can still join it
+// as the card says. It tells which keys exist, so an operator
 // on the web alone reads it, and only while the proposal is pending: once
 // it is approved, its own workspace has the key.
 func workspaceFacts(ctx context.Context, q store.Queryer, a *core.Actor, r *row, now int64) (*api.WorkspaceFacts, error) {
@@ -163,80 +159,10 @@ func workspaceFacts(ctx context.Context, q store.Queryer, a *core.Actor, r *row,
 	if err != nil {
 		return nil, err
 	}
-	rows, err := q.QueryContext(ctx, "SELECT key, name FROM workspace ORDER BY key")
+	f, err := core.WorkspaceLikes(ctx, q, d.wsAdd.Key, d.wsAdd.Name)
 	if err != nil {
 		return nil, err
 	}
-	defer rows.Close()
-	var all []api.WorkspaceLike
-	for rows.Next() {
-		var w api.WorkspaceLike
-		if err := rows.Scan(&w.Key, &w.Name); err != nil {
-			return nil, err
-		}
-		all = append(all, w)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return factsOf(d.wsAdd.Key, d.wsAdd.Name, all), nil
-}
-
-// factsOf compares a proposed key and name with every workspace: the key
-// first, then a key that reads the same, the same name, and a key one
-// character away.
-func factsOf(key, name string, all []api.WorkspaceLike) *api.WorkspaceFacts {
-	like := [3]*api.WorkspaceLike{}
-	for _, w := range all {
-		if w.Key == key {
-			return &api.WorkspaceFacts{KeyInUse: true}
-		}
-		w.SameName = plainName(w.Name) == plainName(name)
-		for i, hit := range []bool{readsAs(w.Key) == readsAs(key), w.SameName,
-			len(w.Key) >= likeKeyLen && len(key) >= likeKeyLen && oneApart(w.Key, key)} {
-			if hit && like[i] == nil {
-				like[i] = &w
-			}
-		}
-	}
-	for _, w := range like {
-		if w != nil {
-			return &api.WorkspaceFacts{LooksLike: w}
-		}
-	}
-	return &api.WorkspaceFacts{}
-}
-
-// readsAs is a key with each letter that reads as a digit made that digit.
-var readsAs = strings.NewReplacer("O", "0", "I", "1", "S", "5", "B", "8", "Z", "2").Replace
-
-// plainName is a name without its letter case, its spacing and what no
-// reader sees in it: joiners, which a new name may hold, and blank letters.
-func plainName(s string) string {
-	s = strings.Map(func(r rune) rune {
-		if unicode.In(r, unicode.Cf, unicode.Other_Default_Ignorable_Code_Point) {
-			return -1
-		}
-		return r
-	}, s)
-	return strings.ToLower(strings.Join(strings.Fields(s), " "))
-}
-
-// oneApart reports whether one character changed, added or left out makes
-// a of b. Keys are ASCII.
-func oneApart(a, b string) bool {
-	if len(a) > len(b) {
-		a, b = b, a
-	}
-	if len(b)-len(a) > 1 {
-		return false
-	}
-	i := 0
-	for i < len(a) && a[i] == b[i] {
-		i++
-	}
-	if len(a) == len(b) {
-		return i < len(a) && a[i+1:] == b[i+1:]
-	}
-	return a[i:] == b[i+1:]
+	f.JoinChanged, err = joinChanged(ctx, q, r, now)
+	return f, err
 }

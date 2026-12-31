@@ -76,6 +76,10 @@ fail postgres restore_target ./internal/ticket TestRestoreTo
 fail sqlite arc_row_finisher ./internal/ticket TestArcRowsNameFinisher
 fail postgres arc_row_finisher ./internal/ticket TestArcRowsNameFinisher
 
+# BAT-82: a project's finished tickets say when and who under with=child.
+fail sqlite child_row_finisher ./internal/ticket TestChildRowsNameFinisher
+fail postgres child_row_finisher ./internal/ticket TestChildRowsNameFinisher
+
 # Appendix C2's budgets.
 fail sqlite row_fit ./internal/ticket TestGoldenSizes/rows
 fail postgres row_fit ./internal/ticket TestGoldenSizes/rows
@@ -276,6 +280,11 @@ fail postgres rollup_urgent_tickets ./internal/ticket TestRollupMostUrgentTicket
 # R410: a person's since_seen on an arc.
 fail sqlite arc_since_seen ./internal/ticket TestArcSinceSeen
 fail postgres arc_since_seen ./internal/ticket TestArcSinceSeen
+# BAT-82: when the person last looked.
+fail sqlite arc_since_at ./internal/ticket TestArcSinceAt
+fail postgres arc_since_at ./internal/ticket TestArcSinceAt
+fail sqlite read_marker_again ./internal/ticket TestArcSinceAt
+fail postgres read_marker_again ./internal/ticket TestArcSinceAt
 #
 # Slice 3's reference fields and the sets (R208).
 fail sqlite required_one_of ./internal/ticket TestDoneTakesMergeOrResult

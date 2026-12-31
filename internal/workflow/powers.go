@@ -159,6 +159,47 @@ func (c Config) NamedRoles(roles []string) []string {
 	return out
 }
 
+// PowerRoles are the role labels that c gives an agent more by than their
+// name: those that make it a coordinator, that take over a claim or decline
+// another's finding, that answer or are asked a kind of decision, or that are asked whom to assign.
+func (c Config) PowerRoles() []string {
+	var out []string
+	add := func(roles ...string) {
+		for _, r := range roles {
+			if r != "" && !slices.Contains(out, r) {
+				out = append(out, r)
+			}
+		}
+	}
+	role := func(entry string) string {
+		r, ok := strings.CutPrefix(entry, AnswerableRolePrefix)
+		if !ok {
+			return ""
+		}
+		return r
+	}
+	if c.Coordinators != nil {
+		add(c.Coordinators.Roles...)
+	}
+	add(c.ClaimTakeoverRoles()...)
+	if c.Grants != nil {
+		add(c.Grants.FindingDecline...)
+	}
+	if c.Assign != nil {
+		add(role(c.Assign.UnsureTo))
+	} else {
+		add(role(AssignDefaults.UnsureTo))
+	}
+	for _, k := range c.DecisionKindList() {
+		add(k.Roles...)
+		add(role(k.RatifiedBy))
+		for _, a := range k.AnswerableBy {
+			add(role(a))
+		}
+	}
+	return out
+}
+
 // PowerOn says the coordinator power key is on: its value in the setting,
 // or else its default. An unknown key is off.
 func (c Config) PowerOn(key string) bool {

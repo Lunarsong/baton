@@ -72,6 +72,9 @@ type Cmd struct {
 	// order with Load's (LockWorkspaces), or right after Load.
 	proposal   *ProposalRef
 	proposalWS int64
+	// workspaceGrant is the grant the command makes a workspace under
+	// (UnderWorkspaceGrant), or "".
+	workspaceGrant string
 	// approvalParams are the path parameters of the approval stage 7
 	// hands the proposal hook.
 	approvalParams map[string]string
@@ -219,6 +222,13 @@ func (c *Cmd) Emit(in EventIn) (int64, error) {
 	// alone.
 	if c.proposal != nil && !guardProposalStamp.Off() {
 		p, err := stampProposal(in.Payload, c.proposal)
+		if err != nil {
+			return 0, fmt.Errorf("%s: event %s: %w", c.Spec.Name, in.Type, err)
+		}
+		in.Payload = p
+	}
+	if c.workspaceGrant != "" {
+		p, err := stamp(in.Payload, map[string]any{"workspace_grant": c.workspaceGrant})
 		if err != nil {
 			return 0, fmt.Errorf("%s: event %s: %w", c.Spec.Name, in.Type, err)
 		}

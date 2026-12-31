@@ -32,7 +32,7 @@ func newWorld(t *testing.T, engine store.Engine, opts ...apitest.Option) *world 
 	t.Helper()
 	w := apitest.New(t, engine, opts...)
 	return &world{World: w, t: t, lead: w.Lead(),
-		coord: w.Agent("coord-1", "box-k", "coordinator", apitest.WithScopes("read", "write", "propose")),
+		coord: w.Agent("coord-1", "box-k", "coordinator", apitest.WithScopes("propose", "read", "write")),
 		impl:  w.Agent("impl-1", "box-a", "implementer")}
 }
 

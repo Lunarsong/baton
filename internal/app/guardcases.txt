@@ -14,6 +14,8 @@ fail postgres entry_source_required ./internal/app TestNewRefusesWithoutEntrySou
 # (R364).
 fail sqlite workspace_maker ./internal/app TestNewRefusesWithoutWorkspaceMaker
 fail postgres workspace_maker ./internal/app TestNewRefusesWithoutWorkspaceMaker
+fail sqlite workspace_joiner ./internal/app TestNewRefusesWithoutWorkspaceJoiner
+fail postgres workspace_joiner ./internal/app TestNewRefusesWithoutWorkspaceJoiner
 
 # app.New refuses to start with no wait source or no decision source
 # registered, so no_open_waits, a closing ticket's waits (I17) and the

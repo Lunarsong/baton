@@ -120,22 +120,8 @@ func (s *svc) bindAddWorkspace(r *registry.Registry) {
 		},
 		Apply: func(c *core.Cmd, in *api.ConnectionAddWorkspaceIn, t *addWorkspaceTarget) (*api.ConnectionAddWorkspaceOut, error) {
 			b, m := &in.Body, t.m
-			if _, _, _, err := s.grantMembership(c, t.ws, t.agent, b.Roles, "", ""); err != nil {
-				return nil, err
-			}
-			// The roles it holds there after the merge, for its notice.
-			var labels string
-			if err := c.Q.QueryRowContext(c.Ctx, "SELECT role_labels FROM membership WHERE workspace_id = ? AND actor_id = ?",
-				t.ws, t.agent.ID).Scan(&labels); err != nil {
-				return nil, err
-			}
-			var roles []string
-			if err := unmarshal(labels, &roles); err != nil {
-				return nil, err
-			}
 			read := m.Version
-			seq, err := holdWorkspaces(c, m, t.all, []int64{t.ws}, map[string]any{"added": []string{b.Workspace},
-				"roles": map[string]any{b.Workspace: roles}}, func() *problem.Problem {
+			seq, err := s.join(c, m, t.all, t.ws, t.agent, b.Roles, func() *problem.Problem {
 				return problem.VersionConflict(fmt.Sprintf("%s's connection %s on %s was revoked or changed meanwhile.", in.Handle, clock.ShortID(m.ID), m.HostLabel),
 					map[string]any{"connection": m.ID, "read_version": read}, nil, "Read the connection again, then add the workspace.")
 			})

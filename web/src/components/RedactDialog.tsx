@@ -16,7 +16,8 @@
 // (version_conflict) and nothing is redacted. A file's redaction removes its
 // bytes and thumbnail and makes its name and metadata the marker; the notes
 // and decision pictures that show it keep their text and show "Redacted" in
-// its place.
+// its place. Where the old text may still be, in the database's own files and
+// in copies made before, it says before Redact and after (OldText; BAT-32).
 import { useEffect, useState } from 'react'
 import { api, ApiError, call } from '../api/client'
 import type { components } from '../api/schema'
@@ -28,6 +29,7 @@ import { Button } from '../ui/Button'
 import { Checkbox } from '../ui/Check'
 import { Dialog } from '../ui/Dialog'
 import { TextField } from '../ui/TextField'
+import { oldTextBefore, StillHeld } from './OldText'
 import { ProblemNotice } from './ProblemNotice'
 import s from './RedactDialog.module.css'
 
@@ -183,6 +185,8 @@ export function RedactDialog({ ws, targets: first, subject, about, onClose, onDo
     named.add(k)
     extra.push({ object: t.object as RedactionTarget['object'], id: t.id, field: t.field })
   }
+  // The other places and earlier values that stay: those not ticked, but for a row that goes with a ticked event.
+  const left = plan ? plan.occurrences_count - (plan.occurrences ?? []).filter((o, i) => also.has(i) || (!o.seq && named.has(`${o.object}|${o.id}|${o.field}`))).length + plan.earlier_count - earlier.size : 0
   const events = [...new Set([...ticked.filter((o) => !!o.seq).map((o) => o.seq!), ...earlier])]
   // Only the earlier values: each of the dialog's own targets with one of
   // its earlier values ticked leaves its text now as it is; the others are
@@ -224,6 +228,7 @@ export function RedactDialog({ ws, targets: first, subject, about, onClose, onDo
             . The record still verifies.
           </p>
         </Alert>
+        <StillHeld left={left} state={done.old_text.state} runsServer={!!me.person.operator} />
       </Dialog>
     )
   }
@@ -291,11 +296,9 @@ export function RedactDialog({ ws, targets: first, subject, about, onClose, onDo
             ))}
           </ul>
           {(plan.observers ?? []).length > 0 && (
-            <ul className={s.observers}>
-              {(plan.observers ?? []).map((o, i) => (
-                <li key={i}>{o}</li>
-              ))}
-            </ul>
+            <p className={s.observers} data-testid="redact-observers">
+              It leaves {(plan.observers ?? []).map((o) => o.split(':')[0].replace(/^similar$/, 'similar tickets')).join(' and ')} at the same time.
+            </p>
           )}
           {(plan.earlier ?? []).length > 0 && (
             <>
@@ -353,7 +356,10 @@ export function RedactDialog({ ws, targets: first, subject, about, onClose, onDo
           )}
           <div className={s.fields}>
             <TextField label="Why" value={reason} onChange={(e) => setReason(e.target.value)} maxLength={200} hint={`In place of the words: ${marker}`} data-testid="redact-reason" />
-            <p className={s.reach}>Baton can’t reach a backup taken before now, anyone who has already read it, or a browser’s own copy of a file it showed.</p>
+            <div className={s.reach}>
+              <p data-testid="redact-old-text">{oldTextBefore(plan.old_text.state, !!me.person.operator)}</p>
+              <p>Baton can’t reach anyone who has already read it, or a browser’s own copy of a file it showed.</p>
+            </div>
             <TextField label={`Type ${CONFIRM_WORD} to confirm`} value={typed} onChange={(e) => setTyped(e.target.value)} autoComplete="off" spellCheck={false} data-testid="redact-confirm" />
           </div>
         </>

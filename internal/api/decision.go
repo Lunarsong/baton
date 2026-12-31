@@ -969,8 +969,8 @@ type DecisionAnswerView struct {
 type DecisionListIn struct {
 	WaitingOn string `query:"waiting_on" maxLength:"50" pattern:"^(me|actor:[a-z0-9][a-z0-9._-]{0,39}|role:[A-Za-z0-9][A-Za-z0-9._-]{0,39})$" doc:"me, actor:<handle> or role:<label>: what is asked of them to answer, finalise or ratify" example:"me"`
 	Others    bool   `query:"others" doc:"With waiting_on: instead, what they may still answer that is asked of someone else, never counted (the Dashboard's quiet line; R406)"`
-	// OwnRecords lists apart what agents recorded as their own: each stands
-	// by itself, so none is among what waits on a person (BAT-185).
+	// OwnRecords lists apart what agents recorded as their own: no ticket
+	// waits on one, so none is among what waits on a person (BAT-185).
 	OwnRecords bool   `query:"own_records" doc:"With waiting_on: instead, the decisions agents made without asking and recorded, which they may confirm or change; no ticket waits on them, so waiting_on alone leaves them out"`
 	Workspace  string `query:"workspace" pattern:"^[A-Z][A-Z0-9]{1,9}$" doc:"Only this workspace (project)" example:"PA"`
 	Urgency    string `query:"urgency" enum:"low,normal,high,urgent" doc:"Only this urgency"`

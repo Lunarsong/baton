@@ -44,3 +44,35 @@ func TestNewRefusesWithoutWorkspaceMaker(t *testing.T) {
 		}
 	})
 }
+
+// TestNewRefusesWithoutWorkspaceJoiner: approving a proposed workspace lets
+// its proposer in through core's workspace joiner (BAT-4), so app.New
+// refuses to start with none registered; with the workspace-joiner module,
+// whose Provide registers identity's, it starts. Guard workspace_joiner.
+func TestNewRefusesWithoutWorkspaceJoiner(t *testing.T) {
+	testenv.ForEach(t, func(t *testing.T, engine store.Engine) {
+		ctx := context.Background()
+		logger := slog.New(slog.NewTextHandler(io.Discard, nil))
+		old := core.Joiner()
+		t.Cleanup(func() { core.UseWorkspaceJoiner(old) })
+
+		core.UseWorkspaceJoiner(nil)
+		a, err := app.New(ctx, serverConfig(t, engine), app.Options{Modules: without(t, "workspace-joiner"), Logger: logger})
+		if err == nil {
+			a.Close()
+			t.Fatal("app.New started with no workspace joiner registered")
+		}
+		if !strings.Contains(err.Error(), "no workspace joiner is registered") {
+			t.Fatalf("app.New refused for another reason: %v", err)
+		}
+
+		a, err = app.New(ctx, serverConfig(t, engine), app.Options{Logger: logger})
+		if err != nil {
+			t.Fatalf("app.New with the workspace-joiner module: %v", err)
+		}
+		defer a.Close()
+		if core.Joiner() == nil {
+			t.Fatal("the workspace-joiner module's Provide registered no workspace joiner")
+		}
+	})
+}

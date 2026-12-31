@@ -8,7 +8,7 @@ import { arcHint, lastChangeAt, recentWords, sinceWords } from './arcs'
 
 const NOW = Date.parse('2026-11-15T12:00:00')
 const H = 3_600_000
-const since = (count: number, keys: string[] = []) => ({ count, keys, since_seq: 40 })
+const since = (count: number, keys: string[] = []) => ({ count, keys, since_seq: 40, since_at: 1 })
 
 describe('arcHint', () => {
   it('says what changed since the viewer looked before when it last moved', () => {

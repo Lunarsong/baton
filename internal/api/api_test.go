@@ -157,6 +157,11 @@ var plan = map[string]planOp{
 	"grant.get":    {"GET", "/v1/grants/{id}", registry.Web | registry.Session, registry.Self, nil},
 	"grant.revoke": {"POST", "/v1/grants/{id}/revoke", registry.Web, registry.Admin,
 		[]string{"grant.revoked", "grant.cascaded", "connection.revoked", "member.removed", "member.updated", "credential.revoked", "session.ended"}},
+	"workspace_grant.create": {"POST", "/v1/workspace-grants", registry.Web, registry.Operator, []string{"workspace_grant.created"}},
+	"workspace_grant.list":   {"GET", "/v1/workspace-grants", registry.Web | registry.Session, registry.Self, nil},
+	"workspace_grant.end":    {"POST", "/v1/workspace-grants/{id}/end", registry.Web, registry.Operator, []string{"workspace_grant.ended"}},
+	"provision.workspace_create": {"POST", "/v1/provision/workspaces", registry.AgentSession, registry.Writer,
+		[]string{"workspace.created", "config.changed", "member.added", "connection.updated", "workspace_grant.used"}},
 	"provision.connection_add": {"POST", "/v1/provision/connections", registry.AgentSession, registry.Writer, []string{"connection.added", "credential.issued", "grant.used"}},
 	"provision.member_add":     {"POST", "/v1/provision/members", registry.AgentSession, registry.Writer, []string{"agent.created", "member.added", "grant.used"}},
 
@@ -279,7 +284,7 @@ var (
 	keyed = []string{"person.create", "agent.create", "workspace.create", "member.add", "connection.add", "ticket.create", "token.create",
 		"entry.append", "decision.raise", "decision.amend", "decision.withdraw", "decision.reopen", "decision.answer",
 		"decision.answer_batch", "connection.update_batch", "ticket.transition_many", "decision.record", "decision.record_own", "decision.reclassify", "decision.take",
-		"enrolment.approve", "proposal.create", "provision.connection_add", "provision.member_add",
+		"enrolment.approve", "proposal.create", "provision.connection_add", "provision.member_add", "provision.workspace_create",
 		"wait.add", "wait.close", "wait.withdraw", "wait.cancel", "item.add", "item.update", "link.add", "link.remove",
 		"attachment.upload", "attachment.withdraw", "lint_rule.add", "lint_rule.update", "lint_rule.remove", "lint_allow.add",
 		"lint_allow.update", "lint_allow.remove", "redaction.apply", "template.edit", "template.activate", "template.retire",
@@ -288,7 +293,7 @@ var (
 	// keyRequired are the creates whose key agents must send (appendix A1):
 	// the follow-up's proposal.create and provision operations say "key
 	// required", and agents are who send them.
-	keyRequired = []string{"ticket.create", "entry.append", "decision.raise", "proposal.create", "provision.connection_add", "provision.member_add",
+	keyRequired = []string{"ticket.create", "entry.append", "decision.raise", "proposal.create", "provision.connection_add", "provision.member_add", "provision.workspace_create",
 		"wait.add", "item.add", "link.add", "attachment.upload", "template.propose",
 		// Slice 2d's writes of several parts: a retry must not hand off,
 		// settle or move twice.
@@ -314,7 +319,7 @@ var (
 	// propose and provision are the operations that need those scopes,
 	// which no other scope implies (follow-up plan, ruling 9).
 	propose   = []string{"proposal.create", "proposal.withdraw", "proposal.collect", "template.propose"}
-	provision = []string{"provision.connection_add", "provision.member_add"}
+	provision = []string{"provision.connection_add", "provision.member_add", "provision.workspace_create"}
 
 	// attach are the operations that need the attach scope, which no other
 	// scope implies (slice 4 plan, ruling 36).

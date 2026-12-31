@@ -7,6 +7,8 @@
 // first admin, who holds role owner, then Who works here? (R214): Team's
 // Add agent flow for the new workspace, or Skip. Archive… takes a workspace
 // out of every list after asking, and the Archived list restores it (R364).
+// Agents that make workspaces: which one may, until when, what it made, and
+// its end (AgentWorkspaces, BAT-4).
 // Team links here from an account (?q=handle finds it).
 //
 // A row whose display name was cut to its budget (appendix C2; slice 1
@@ -18,6 +20,8 @@ import { keys, useAgents, useArchivedWorkspaces, usePeople, useWorkspaces, whole
 import { useRestoreWorkspace } from '../components/Archived'
 import { useApi } from '../api/useApi'
 import type { AgentView, ConnectionAddOut, PersonView, WorkspaceSummary } from '../api/types'
+import { AgentWorkspaces } from './AgentWorkspaces'
+import { DatabaseNote } from './DatabaseNote'
 import { AddAgentDialog } from './team/AddAgent'
 import { AddConnectionDialog, CodeDialog } from './team/Connections'
 import { invalidate } from '../api/useApi'
@@ -119,6 +123,7 @@ function AdminTabs() {
           <StorageLine />
           <Accounts />
           <Workspaces />
+          <AgentWorkspaces />
           <ArchivedWorkspaces />
         </>
       )}
@@ -403,9 +408,10 @@ function useStorage() {
 }
 
 /**
- * Storage, under the title row in the meta role (attach.md; ruling 35): the
+ * Storage, under the tabs in the meta role (attach.md; ruling 35): the
  * store and, for the disk store, its free space against the floor under
  * which uploads stop. A quota or floor reached is said in the warning tone.
+ * Under it, whether redacted text is still in the database's own files.
  */
 function StorageLine() {
   const st = useStorage()
@@ -413,9 +419,12 @@ function StorageLine() {
   if (!fig) return st.error ? <ProblemNotice error={st.error} title="The store's figures could not be read." /> : null
   const low = fig.kind === 'disk' && fig.free_bytes !== undefined && fig.min_free_bytes > 0 && fig.free_bytes < fig.min_free_bytes * 2
   return (
-    <p className={cx(f.storeLine, low && f.warnTone)} data-testid="storage-line">
-      {storeLine(fig)}
-    </p>
+    <>
+      <p className={cx(f.storeLine, low && f.warnTone)} data-testid="storage-line">
+        {storeLine(fig)}
+      </p>
+      <DatabaseNote database={st.data!.database} reload={st.reload} />
+    </>
   )
 }
 

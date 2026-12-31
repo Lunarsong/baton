@@ -154,13 +154,22 @@
   margin-top: var(--space-4);
 }
 
-/* The store's figures under Server admin's title row, in the meta role
+/* The store's and the database's figures under Server admin's tabs, in the meta role
    (attach.md; ruling 35), and a figure past its mark in the warning tone. */
 .storeLine {
-  margin: calc(-1 * var(--space-2)) 0 var(--space-4);
+  margin: var(--space-2) 0 var(--space-4);
   font-size: var(--text-sm);
   line-height: var(--line-sm);
   color: var(--text-muted);
+}
+.storeLine + .storeLine {
+  margin-top: calc(-1 * var(--space-3));
+}
+.databaseOwed {
+  margin-bottom: var(--space-4);
+}
+.databaseOwed p + p {
+  margin-top: 6px;
 }
 .warnTone {
   color: var(--warning);

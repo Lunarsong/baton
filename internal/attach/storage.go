@@ -4,6 +4,9 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"path/filepath"
+	"runtime"
+	"strings"
 
 	"baton/internal/api"
 	"baton/internal/core"
@@ -22,9 +25,66 @@ import (
 var guardStorageRowFit = guard.Declare("storage_row_fit",
 	"admin.storage's workspace rows carry their names whole past 360 bytes")
 
+// OldTextState names what c says of redacted text in the SQLite database's
+// files, as api.RedactionOldText and api.DatabaseFigures give it.
+func OldTextState(c store.ClearState) string {
+	switch {
+	case c.ByHand:
+		return api.OldTextByHand
+	case c.Short != nil:
+		return api.OldTextNoSpace
+	}
+	return api.OldTextSoon
+}
+
+// databaseFigures are what is still to be cleared from the database's files
+// after redactions, and what an operator does about it. A lack of space and
+// the command are given only while something is.
+func databaseFigures(ctx context.Context, st *store.Store, q store.Queryer) (api.DatabaseFigures, error) {
+	if st.Engine != store.SQLite {
+		return api.DatabaseFigures{OldText: api.OldTextServer}, nil
+	}
+	var n int
+	if err := q.QueryRowContext(ctx, "SELECT COUNT(*) FROM redaction WHERE cleared_at IS NULL").Scan(&n); err != nil {
+		return api.DatabaseFigures{}, err
+	}
+	c, err := st.ClearState(ctx, q)
+	if err != nil {
+		return api.DatabaseFigures{}, err
+	}
+	out := api.DatabaseFigures{OldText: OldTextState(c), SizeBytes: c.Size, NotCleared: &n}
+	if n == 0 {
+		return out, nil
+	}
+	if c.Short != nil {
+		out.NeedBytes, out.FreeBytes, out.Folder = c.Short.Need, &c.Short.Free, c.Short.Dir
+	}
+	if c.ByHand {
+		out.Command = clearCommand(filepath.Dir(st.DSN()))
+	}
+	return out, nil
+}
+
+// clearCommand is the command that clears the database file in a data
+// folder, for a shell on the server's computer.
+func clearCommand(dir string) string {
+	if abs, err := filepath.Abs(dir); err == nil {
+		dir = abs
+	}
+	if strings.Trim(dir, `abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789/._-`) != "" {
+		if runtime.GOOS == "windows" {
+			dir = `"` + dir + `"`
+		} else {
+			dir = "'" + strings.ReplaceAll(dir, "'", `'\''`) + "'"
+		}
+	}
+	return "baton redaction clear --data " + dir
+}
+
 // storageFigures is admin.storage: the store's kind, free space and floor,
 // the bytes every workspace's live files take, and one page of workspaces
-// by key, each with its stored bytes and quota (rows of at most 360 bytes,
+// by key, each with its stored bytes and quota, and what is still to be
+// cleared from the database's files (rows of at most 360 bytes,
 // pages of limit rows or 8 KB).
 func storageFigures(ctx context.Context, c *core.ReadCmd, in *api.AdminStorageIn) (*api.AdminStorageOut, error) {
 	st := Store()
@@ -49,6 +109,10 @@ func storageFigures(ctx context.Context, c *core.ReadCmd, in *api.AdminStorageIn
 		limit = 20
 	}
 	err = c.Read(ctx, func(ctx context.Context, q store.Queryer) error {
+		var err error
+		if out.Database, err = databaseFigures(ctx, c.Engine().Store(), q); err != nil {
+			return err
+		}
 		rows, err := q.QueryContext(ctx, "SELECT key, name, stored_bytes, config FROM workspace ORDER BY key")
 		if err != nil {
 			return err

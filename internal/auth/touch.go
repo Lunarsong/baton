@@ -2,7 +2,9 @@ package auth
 
 import (
 	"context"
+	"errors"
 	"sync"
+	"time"
 
 	"baton/internal/guard"
 	"baton/internal/store"
@@ -192,12 +194,43 @@ func (t *Touches) Flush(ctx context.Context, st *store.Store) error {
 	return err
 }
 
+// atWriter waits at the writer gate for as long as ctx has left, and answers
+// the context for what follows, which ends with ctx or at its moved deadline.
+func atWriter(ctx context.Context, st *store.Store) (context.Context, func(), error) {
+	end, dated := ctx.Deadline()
+	if !dated {
+		release, err := st.AcquireWriter(ctx)
+		return ctx, release, err
+	}
+	live, cancel := context.WithCancel(context.WithoutCancel(ctx))
+	stop := context.AfterFunc(ctx, func() {
+		if !errors.Is(ctx.Err(), context.DeadlineExceeded) {
+			cancel()
+		}
+	})
+	release, cleared, err := st.AcquireWriterWithin(live, time.Until(end))
+	if err != nil {
+		stop()
+		cancel()
+		return nil, nil, err
+	}
+	moved, done := context.WithDeadline(live, end.Add(cleared))
+	return moved, func() {
+		release()
+		done()
+		stop()
+		cancel()
+	}, nil
+}
+
 // Bookkeep runs fn in one short write transaction outside the write path:
 // for the touch tables, a code's failed attempts and the setup link, which
 // appendix E2 and plan section 4 keep out of the event stream. On SQLite it
-// waits its turn at the writer gate like any write.
+// waits its turn at the writer gate like any write, and as for a save, the
+// time a clear of the database file takes of that wait (store.Clear) does not
+// count: ctx's deadline, if it has one, moves by it.
 func Bookkeep(ctx context.Context, st *store.Store, fn func(ctx context.Context, tx *store.Tx) error) error {
-	release, err := st.AcquireWriter(ctx)
+	ctx, release, err := atWriter(ctx, st)
 	if err != nil {
 		return err
 	}

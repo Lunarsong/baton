@@ -1,6 +1,10 @@
 package core
 
-import "sync/atomic"
+import (
+	"sync/atomic"
+
+	"baton/internal/problem"
+)
 
 // WorkspaceMaker makes a workspace for an operation whose package may not
 // import workspace: setup.complete makes the first workspace with it, in
@@ -12,6 +16,9 @@ type WorkspaceMaker interface {
 	// naming the body's fields keyField and nameField, as workspace.create
 	// checks them; taken is KeyTaken's answer (Rules).
 	KeyRules(v *Violations, keyField, nameField, key, name string, taken bool)
+	// JoinRoles refuses, naming the body's field, roles an agent may not
+	// join a workspace being made as; nil when it may (Rules).
+	JoinRoles(field string, roles []string) *problem.Problem
 	// Make makes the workspace with the Basic config in c, recorded as by,
 	// with admin, when not nil, its first admin holding role owner, and
 	// returns workspace.created's sequence number (Apply). c holds the

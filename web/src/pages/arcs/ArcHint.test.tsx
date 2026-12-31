@@ -57,13 +57,13 @@ it('sets the person’s marker on the arc once, to the first read’s read_seq, 
   const { host, render } = mounted()
   await render(<Look got={undefined} />)
   expect(post).not.toHaveBeenCalled()
-  await render(<Look got={{ since_seen: { count: 3, keys: ['PA-9', 'PA-8', 'PA-6'], since_seq: 30 }, read_seq: 42 }} />)
+  await render(<Look got={{ since_seen: { count: 3, keys: ['PA-9', 'PA-8', 'PA-6'], since_seq: 30, since_at: 1 }, read_seq: 42 }} />)
   expect(post).toHaveBeenCalledTimes(1)
   expect(post.mock.calls[0]![0]).toBe('/v1/read-markers')
   expect(post.mock.calls[0]![1]).toEqual({ body: { scope: 'ticket', workspace: 'PA', ticket: 'PA-5', seq: 42 } })
   expect(q(host, 'since')?.textContent).toBe('3: PA-9 PA-8 PA-6')
   // The arc read again after the look counts from the new marker: the visit keeps the first read's.
-  await render(<Look got={{ since_seen: { count: 0, keys: [], since_seq: 42 }, read_seq: 44 }} />)
+  await render(<Look got={{ since_seen: { count: 0, keys: [], since_seq: 42, since_at: 1 }, read_seq: 44 }} />)
   expect(post).toHaveBeenCalledTimes(1)
   expect(q(host, 'since')?.textContent).toBe('3: PA-9 PA-8 PA-6')
 })
@@ -90,7 +90,7 @@ const labels = { building: 'Building' }
 
 it('says what changed since the viewer looked, in place of Quiet, and a tap lists the keys and their states', async () => {
   const { host, render } = mounted()
-  await render(<ArcTags a={arc({ since: { count: 3, keys: ['PA-6', 'PA-8', 'PA-9'], since_seq: 30 } }, { quiet: true, last_at: NOW - 50 * H })} labels={labels} now={NOW} tip me="lead" ws="PA" />)
+  await render(<ArcTags a={arc({ since: { count: 3, keys: ['PA-6', 'PA-8', 'PA-9'], since_seq: 30, since_at: 1 } }, { quiet: true, last_at: NOW - 50 * H })} labels={labels} now={NOW} tip me="lead" ws="PA" />)
   expect(q(host, 'arc-since')?.textContent).toBe('3 changed since you looked')
   expect(q(host, 'arc-recent')).toBeNull()
   expect(q(host, 'arc-quiet')).toBeNull()
@@ -101,7 +101,7 @@ it('says what changed since the viewer looked, in place of Quiet, and a tap list
 
 it('says when it changed within the day when nothing changed since the look, and Quiet when neither', async () => {
   const { host, render } = mounted()
-  await render(<ArcTags a={arc({ since: { count: 0, keys: [], since_seq: 30 } }, { last_at: NOW - 2 * H })} labels={labels} now={NOW} tip me="lead" ws="PA" />)
+  await render(<ArcTags a={arc({ since: { count: 0, keys: [], since_seq: 30, since_at: 1 } }, { last_at: NOW - 2 * H })} labels={labels} now={NOW} tip me="lead" ws="PA" />)
   expect(q(host, 'arc-recent')?.textContent).toBe('Changed 2 h ago')
   expect(q(host, 'arc-since')).toBeNull()
   await render(<ArcTags a={arc({}, { quiet: true, last_at: NOW - 50 * H })} labels={labels} now={NOW} tip me="lead" ws="PA" />)
@@ -118,7 +118,7 @@ it('counts Quiet’s days from the last change on the arc or its tickets, not th
 
 it('gives a row outside Now and Next (no ws) no hint: Quiet as before', async () => {
   const { host, render } = mounted()
-  await render(<ArcTags a={arc({ since: { count: 2, keys: ['PA-6', 'PA-9'], since_seq: 30 } }, { quiet: true })} labels={labels} now={NOW} tip me="lead" />)
+  await render(<ArcTags a={arc({ since: { count: 2, keys: ['PA-6', 'PA-9'], since_seq: 30, since_at: 1 } }, { quiet: true })} labels={labels} now={NOW} tip me="lead" />)
   expect(q(host, 'arc-since')).toBeNull()
   expect(q(host, 'arc-quiet')).not.toBeNull()
 })

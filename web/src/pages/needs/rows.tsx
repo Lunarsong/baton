@@ -13,6 +13,7 @@ import { Link } from 'react-router'
 import { api, ApiError, call } from '../../api/client'
 import { getEntry, needsKeys, needsSection, useConfig, useMembers, useTeamMembers, useTicket } from '../../api/queries'
 import type { CheckRow, Config, EnrolmentRequestRow, EnrolmentRequestView, EntryView, ItemRow, MemberView, OwedLatest, OwedRow, Target, TicketView } from '../../api/types'
+import { MadeActions } from '../../components/EndAllowed'
 import { useMoveFlow, type MoveSubject } from '../../components/MoveFlow'
 import { invalidate, useApi } from '../../api/useApi'
 import { Markdown } from '../../components/Markdown'
@@ -955,6 +956,8 @@ export function CheckRowView({ r, now, fresh, testid = 'needs-check-row', member
         <SaidDoneActions r={r} onChanged={onChanged} />
       ) : mergedWay(r) && r.ticket && r.target ? (
         <MergedUndo r={r} onChanged={onChanged} />
+      ) : r.source === 'workspace_made' ? (
+        <MadeActions r={r} href={href} className={s.acts} rest={href && <Go />} />
       ) : (
         href && <Go />
       )}
@@ -1526,6 +1529,8 @@ function checkSource(r: CheckRow): string {
       return 'answered for you'
     case 'grant_used':
       return 'a grant was used'
+    case 'workspace_made':
+      return 'you were made its admin'
     // A refused agent's row says why in its own words (refusedWords).
     // FYI: news about the viewer's own work (needs.html's FYI rows).
     case 'moot':

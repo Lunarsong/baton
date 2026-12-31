@@ -17,6 +17,7 @@ type AdminStorageIn struct {
 // most 8 KB).
 type AdminStorageOut struct {
 	Store      StoreFigures       `json:"store"`
+	Database   DatabaseFigures    `json:"database"`
 	Workspaces []WorkspaceStorage `json:"workspaces"`
 	NextCursor string             `json:"next_cursor,omitempty" doc:"Absent on the last page"`
 	Total      int                `json:"total" doc:"The instance's workspaces"`
@@ -31,6 +32,18 @@ type StoreFigures struct {
 	FreeBytes    *int64 `json:"free_bytes,omitempty" doc:"The store's free space; absent where the store cannot tell, as an S3-compatible store cannot"`
 	MinFreeBytes int64  `json:"min_free_bytes" doc:"The disk store's free-space floor (storage.min_free_bytes): an upload that would leave less is refused with 507 storage_full; 0 for none"`
 	StoredBytes  int64  `json:"stored_bytes" doc:"The bytes every workspace's live files take, each workspace counting a file it holds once"`
+}
+
+// DatabaseFigures say whether the text of redactions is still in the
+// database's own files, and what an operator can do about it.
+type DatabaseFigures struct {
+	OldText    string `json:"old_text" enum:"soon,by_hand,no_space,server" doc:"How the old text of a redaction leaves the database's files, as redaction.plan says it"`
+	SizeBytes  int64  `json:"size_bytes,omitempty" doc:"The SQLite database's size; absent on PostgreSQL"`
+	NotCleared *int   `json:"not_cleared,omitempty" doc:"Redactions, of every workspace, whose old text may still be in the database's files; absent on PostgreSQL, where Baton cannot tell"`
+	NeedBytes  int64  `json:"need_bytes,omitempty" doc:"The free space that clearing them needs in folder, where there is less; with no_space, free it, and they are cleared within a minute"`
+	FreeBytes  *int64 `json:"free_bytes,omitempty" doc:"The space free there; present with need_bytes"`
+	Folder     string `json:"folder,omitempty" doc:"The folder whose disk is short of space; present with need_bytes"`
+	Command    string `json:"command,omitempty" doc:"With by_hand and something not cleared: what to run in a shell on the server's computer, with the server stopped" example:"baton redaction clear --data /srv/baton"`
 }
 
 // WorkspaceStorage is one workspace's figures: at most 360 bytes, its

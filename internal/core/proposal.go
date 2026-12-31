@@ -52,7 +52,8 @@ type Unproposable interface {
 }
 
 // ProposalRef is the proposal an approval consumed: its key, its
-// proposer's handle and actor id, and the workspace it lives in. Every
+// proposer's handle and actor id, the connection it was proposed over, and
+// the workspace it lives in. Every
 // event the approval records names the key and the actor id, as
 // proposal and proposed_by (Cmd.Emit; ruling R82g). Edited is a person's
 // approval with their own edits, which the hook let past the body check
@@ -63,6 +64,7 @@ type Unproposable interface {
 type ProposalRef struct {
 	Key, Proposer string
 	ProposedBy    string
+	Connection    string
 	WS            int64
 	Edited        bool
 	Outcome       any
@@ -264,4 +266,16 @@ func (c *Cmd) approveProposal() error {
 		return errors.New("the proposal hook was unregistered during a command")
 	}
 	return h.Approved(c, c.proposal)
+}
+
+var guardWorkspaceGrantStamp = guard.Declare("workspace_grant_stamp",
+	"the events of a workspace an agent made under a grant do not name the grant, so nothing says who allowed it")
+
+// UnderWorkspaceGrant has every event c emits from here on name the grant,
+// by id, that an agent makes a workspace under (BAT-4), as an approval's
+// events name their proposal.
+func (c *Cmd) UnderWorkspaceGrant(id string) {
+	if !guardWorkspaceGrantStamp.Off() {
+		c.workspaceGrant = id
+	}
 }

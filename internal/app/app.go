@@ -83,7 +83,7 @@ import (
 func Modules() []deps.Module {
 	return []deps.Module{secevent.Module(), auth.Module(), identity.Module(), proposal.Module(), workspace.Module(), seed.Module(),
 		ticket.Module(), entry.Module(), wait.Module(), decision.Module(), item.Module(), link.Module(), needs.Module(), feed.Module(),
-		attach.Module(), template.Module(), redact.Module(), workflowHooks(), workspaceMaker(), claimHooks(), arcHooks(), digest.Module(), view.Module(),
+		attach.Module(), template.Module(), redact.Module(), workflowHooks(), workspaceMaker(), workspaceJoiner(), claimHooks(), arcHooks(), digest.Module(), view.Module(),
 		noticeHooks(), restart.Module(), focus.Module(), docHooks(), doc.Module(), similar.Module(), search.Module(), merge.Module(), findHooks(),
 		assign.Module(), assignHooks(), proposalHooks(), pickup.Module()}
 }
@@ -320,6 +320,15 @@ func workspaceMaker() deps.Module {
 	}}
 }
 
+// workspaceJoiner is the module whose Provide registers identity's joiner
+// with core: approving a proposed workspace lets its proposer in with it
+// (BAT-4), and workspace may not import identity, so app wires it.
+func workspaceJoiner() deps.Module {
+	return deps.Module{Name: "workspace-joiner", Provide: func(*deps.Deps) {
+		core.UseWorkspaceJoiner(identity.Joiner{})
+	}}
+}
+
 // Options are what tests and tools change about the wiring.
 type Options struct {
 	// Clock defaults to the wall clock; tests pass a fake one.
@@ -435,6 +444,10 @@ func New(ctx context.Context, cfg config.Config, opts Options) (*App, error) {
 	if core.Workspaces() == nil && !guardWorkspaceMaker.Off() {
 		return fail(errors.New("no workspace maker is registered (the workspace-maker module's Provide registers it), so setup.complete " +
 			"could not make the first workspace; the server will not start without it"))
+	}
+	if core.Joiner() == nil && !guardWorkspaceJoiner.Off() {
+		return fail(errors.New("no workspace joiner is registered (the workspace-joiner module's Provide registers it), so approving a " +
+			"proposed workspace could not let its proposer in as its card says; the server will not start without it"))
 	}
 	if missing := claimHooksMissing(); len(missing) > 0 && !guardClaimHooks.Off() {
 		return fail(fmt.Errorf("no claim hooks are registered for %s (the claim-hooks module's Provide registers them), so a write "+
@@ -667,6 +680,11 @@ var guardWorkflowHooks = guard.Declare("workflow_hooks",
 // and the server never starts without one.
 var guardWorkspaceMaker = guard.Declare("workspace_maker",
 	"app.New starts with no workspace maker registered, so setup.complete cannot make the first workspace")
+
+// guardWorkspaceJoiner is the same for a proposed workspace whose proposer
+// joins it (BAT-4).
+var guardWorkspaceJoiner = guard.Declare("workspace_joiner",
+	"app.New starts with no workspace joiner registered, so an approval that lets a workspace's proposer in cannot")
 
 // guardClaimHooks is the same fail-closed start for slice 3 (slice 3 plan,
 // section 4): the claim package's lease, claim ender, holder audience,

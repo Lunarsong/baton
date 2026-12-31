@@ -14,8 +14,12 @@ type EventReadIn struct {
 	Wait   int      `query:"wait" minimum:"0" maximum:"600" doc:"Seconds to hold an empty page open"`
 	Limit  int      `query:"limit" minimum:"1" maximum:"500" default:"50" doc:"At most this many events; a page also stops at 16 KB (appendix C2), keeping at least one event, and then says has_more"`
 	Types  []string `query:"types" maxItems:"20" maxLength:"80" doc:"Only these event types or prefixes (ticket.*), comma-separated"`
-	Ticket string   `query:"ticket" pattern:"^[A-Z][A-Z0-9]{1,9}-[1-9][0-9]{0,17}$" doc:"Only events on this ticket" example:"PA-7"`
+	Ticket string   `query:"ticket" pattern:"^[A-Z][A-Z0-9]{1,9}-[1-9][0-9]{0,17}$" doc:"Only events on this ticket; for a project also focus.changed, whenever the focus moves it (paused, brought back, put in Now or Next, or its place there), though that event's tickets stays empty" example:"PA-7"`
 	Full   bool     `query:"full" doc:"Each event's payload, as data"`
+	// Order newest reads back from the head, for a reader that wants the
+	// last of a long history first (BAT-82).
+	Order  string `query:"order" enum:"oldest,newest" default:"oldest" doc:"newest: the last events first, each page further back from the head. Not with after, mark or wait"`
+	Before int64  `query:"before" minimum:"1" doc:"With order=newest: only events before this sequence number, the previous page's next_before"`
 	// The filters narrow the read to what concerns the caller (slice 2c
 	// plan, section 2), so a filtered long-poll holds until a matching
 	// event.
@@ -41,9 +45,12 @@ type EventReadOut struct {
 	Events    []Event `json:"events"`
 	NextAfter int64   `json:"next_after" doc:"Send it as after for the next page: the last event's sequence number when has_more, otherwise the head read"`
 	NextMark  string  `json:"next_mark,omitempty" doc:"Send it as mark beside next_after: which event that number is, by the first digits of its hash; absent before a workspace's first event" example:"1a2b3c4d"`
-	HasMore   bool    `json:"has_more" doc:"More events follow: the page reached its limit or its 16 KB"`
-	HeadSeq   int64   `json:"head_seq" doc:"The workspace's latest committed sequence number"`
-	Restarted bool    `json:"restarted,omitempty" doc:"The place asked for is not in the server's history: its data was put back from a backup older than it. The answer holds no events and next_after is the head: read the state again, then go on from there"`
+	// NextBefore is a page's of order=newest alone, whose next_after is the
+	// head: what comes after the whole of it is read from there.
+	NextBefore int64 `json:"next_before,omitempty" doc:"With order=newest, when has_more: send it as before for the page further back. next_after is then the head read, from which newer events follow"`
+	HasMore    bool  `json:"has_more" doc:"More events follow, or with order=newest come before: the page reached its limit or its 16 KB"`
+	HeadSeq    int64 `json:"head_seq" doc:"The workspace's latest committed sequence number"`
+	Restarted  bool  `json:"restarted,omitempty" doc:"The place asked for is not in the server's history: its data was put back from a backup older than it. The answer holds no events and next_after is the head: read the state again, then go on from there"`
 }
 
 // Event is one recorded change: compact by default (about 300 bytes), with

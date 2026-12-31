@@ -136,6 +136,9 @@ export function proposalHeading(p: WhyOf): string {
   switch (p.operation) {
     case 'item.update':
       return itemHeading(p)
+    case 'workspace.create':
+      // Who joins it is in its body, under The workspace; the server's line says it too.
+      return newWorkspace(p)!.key ? `Create the workspace ${newWorkspace(p)!.key}, ${newWorkspace(p)!.name}` : p.what
     case 'member.add':
       return `Add ${who(p)} to ${wsOf(p)}`
     case 'member.update':

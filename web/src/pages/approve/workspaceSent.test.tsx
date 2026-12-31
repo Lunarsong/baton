@@ -126,6 +126,7 @@ it.each([
 const refusal = (status: number, code: string, detail: string) => new ApiError({ type: 'about:blank', title: 'x', status, code: code as never, detail, fix: 'Read it again.', retryable: false })
 it.each([
   ['an approval refused for a key taken since', 'choose-approve', {}, { workspace_facts: { key_in_use: true } }, refusal(400, 'validation_failed', 'The workspace key PB is already used.'), 'PB is already used.'],
+  ['an approval refused for its proposer’s connection changed since', 'choose-approve', {}, { workspace_facts: { key_in_use: false, join_changed: true } }, refusal(409, 'request_closed', 'It can no longer be approved.'), 'coord-1’s connection has changed.'],
   // A used key's denial has its reason ready.
   ['a denial refused for one withdrawn since', 'choose-deny', { workspace_facts: { key_in_use: true } }, { state: 'withdrawn', may_approve: undefined }, refusal(409, 'request_closed', 'PA-P1 was withdrawn.'), 'withdrawn'],
 ])('together, %s: its card is read again and says so with no Approve, and the others can still be sent', async (_, answer, was, now, error, says) => {
@@ -142,7 +143,7 @@ it.each([
   await m.click(m.one('send'))
   await m.pass(10_000)
   expect(first.textContent).toContain('Refused; nothing changed.')
-  expect(m.all('proposal-key-used', first).map((x) => x.textContent).join() + first.dataset.state).toContain(says)
+  expect(['proposal-key-used', 'proposal-join-changed'].flatMap((id) => m.all(id, first)).map((x) => x.textContent).join() + first.dataset.state).toContain(says)
   expect(approve(first)?.disabled ?? true).toBe(true)
   // Its answer, which can't be sent again, holds up no other card's.
   await m.click(approve(second))

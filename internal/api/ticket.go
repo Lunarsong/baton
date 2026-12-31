@@ -166,6 +166,7 @@ type ArcSinceSeen struct {
 	Count    int      `json:"count" doc:"The arc and its direct children whose last change is past the marker: a move, an entry, an edit, a summary update, a parent change, an assignment (a first claim's among them), a question or a wait, never a claim's renewal. A ticket whose last change is the person's own is not counted"`
 	Keys     []string `json:"keys" maxItems:"20" doc:"Their keys, the newest change first: at most 20" example:"[\"PA-8\",\"PA-6\"]"`
 	SinceSeq int64    `json:"since_seq" doc:"The marker: the sequence number the person last marked the arc seen at"`
+	SinceAt  int64    `json:"since_at" doc:"When the person last marked the arc seen, in UTC milliseconds"`
 }
 
 // TicketView is one ticket.
@@ -295,9 +296,11 @@ type TicketRow struct {
 	UpdatedAt int64  `json:"updated_at,omitempty" doc:"When it last changed, in milliseconds"`
 	// StateEnteredAt and StateEnteredBy are when a done or dropped arc
 	// entered its state and who moved it there: the Arcs page's Finished
-	// recently says who accepted or dropped it (R409).
-	StateEnteredAt int64  `json:"state_entered_at,omitempty" doc:"A done or dropped arc's row only: when it entered its state"`
-	StateEnteredBy *Actor `json:"state_entered_by,omitempty" doc:"A done or dropped arc's row only: who moved it into its state, by handle and kind"`
+	// recently says who accepted or dropped it (R409). Under with=child
+	// every finished ticket's row has them, for its project's Activity
+	// (BAT-82).
+	StateEnteredAt int64  `json:"state_entered_at,omitempty" doc:"On a done or dropped arc's row, and with with=child on every done or closed ticket's: when it entered its state"`
+	StateEnteredBy *Actor `json:"state_entered_by,omitempty" doc:"Beside state_entered_at: who moved it into its state, by handle and kind"`
 	// DuplicateOf is a merged ticket's: the ticket it went into.
 	DuplicateOf string `json:"duplicate_of,omitempty" doc:"For a ticket in the duplicate state: the ticket it was merged into" example:"PA-42"`
 	// Arc, Step and Item say where the ticket stands, so a coordinator

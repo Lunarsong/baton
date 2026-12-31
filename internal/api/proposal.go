@@ -196,7 +196,7 @@ type ProposalView struct {
 	// WorkspaceFacts is what a new workspace's approver needs to know of
 	// the workspaces that exist: an operator's alone, since it tells which
 	// keys are used.
-	WorkspaceFacts *WorkspaceFacts `json:"workspace_facts,omitempty" doc:"For a pending workspace.create: whether its key is used, and a workspace it could be taken for; shown to an operator in a web session alone"`
+	WorkspaceFacts *WorkspaceFacts `json:"workspace_facts,omitempty" doc:"For a pending workspace.create: whether its key is used, a workspace it could be taken for, and whether its proposer can still join as it says; shown to an operator in a web session alone"`
 	// Stale says the object has moved since the proposal: approving it
 	// applies nothing (its expected_version is stale).
 	Stale bool `json:"stale,omitempty" doc:"The object has moved since; approving it applies nothing"`
@@ -222,8 +222,9 @@ type ProposalView struct {
 // WorkspaceFacts compares a proposed workspace with every workspace the
 // server has, archived ones included.
 type WorkspaceFacts struct {
-	KeyInUse  bool           `json:"key_in_use" doc:"A workspace has this key, so approving fails: deny it, naming another key"`
-	LooksLike *WorkspaceLike `json:"looks_like,omitempty" doc:"A workspace it could be taken for; absent when there is none, or when its key is used"`
+	KeyInUse    bool           `json:"key_in_use" doc:"A workspace has this key, so approving fails: deny it, naming another key"`
+	LooksLike   *WorkspaceLike `json:"looks_like,omitempty" doc:"A workspace it could be taken for; absent when there is none, or when its key is used"`
+	JoinChanged bool           `json:"join_changed,omitempty" doc:"The connection its proposer would join over holds other scopes than join.scopes by now, was revoked, has expired or was taken out of the proposal's workspace, so approving fails: deny it"`
 }
 
 // WorkspaceLike is a workspace a proposed one could be taken for: by its

@@ -74,9 +74,12 @@ var (
 // Module returns the package's plug-in for internal/app. Its Provide
 // registers every place text is kept and the redactors that reach them;
 // its Bind binds the redaction operations and lint.scan, which reads the
-// same places.
+// same places; and its job has what was redacted cleared from the SQLite
+// database's own files.
 func Module() deps.Module {
-	return deps.Module{Name: "redact", Provide: func(*deps.Deps) {
+	cl := &clearer{}
+	return deps.Module{Name: "redact", Jobs: cl.jobs, Provide: func(d *deps.Deps) {
+		cl.start = d.Clock.NowMs()
 		for _, c := range columns {
 			if (c.Object == "item" || c.Object == "link" || c.Object == "wait") && guardCoverage.Off() {
 				continue
@@ -921,6 +924,9 @@ func applyHandler() core.Write[api.RedactionApplyIn, applyState, api.RedactionAp
 				lines = lines[:api.RedactionObserversMax]
 			}
 			out.Redaction.Observers = lines
+			if out.Redaction.OldText, err = oldText(c.Ctx, c.Engine().Store(), c.Q, c.WS); err != nil {
+				return nil, err
+			}
 			for core.EncodedLen(out) > api.RedactionAckMax && len(out.Redaction.Observers) > 0 {
 				out.Redaction.Observers = out.Redaction.Observers[:len(out.Redaction.Observers)-1]
 			}

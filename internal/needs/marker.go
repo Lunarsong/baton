@@ -15,6 +15,9 @@ import (
 var guardMarkerForward = guard.Declare("read_marker_forward",
 	"read_marker.set moves a marker back as readily as forward, so an old tab undoes what a newer one acknowledged")
 
+var guardMarkerAgain = guard.Declare("read_marker_again",
+	"a look at a project with nothing new in the workspace leaves the time of the look before it, so its page says that the person last looked then (BAT-82)")
+
 // The read marker scopes (appendix C3, E2; R83e).
 const (
 	scopeWorkspace = "workspace"
@@ -186,7 +189,14 @@ func setMarker(ctx context.Context, c *core.ReadCmd, in *api.ReadMarkerSetIn) (*
 		forward := !found || (m.byTime && (m.at > prevAt || m.at == prevAt && m.id > prevID)) || (!m.byTime && m.seq > prevSeq)
 		if !forward && !guardMarkerForward.Off() {
 			out.Seq, out.At, out.ID = prevSeq, prevAt, prevID
-			return nil
+			if m.scope != scopeTicket || m.seq != prevSeq || guardMarkerAgain.Off() {
+				return nil
+			}
+			// A look with nothing new since the last one is a look too:
+			// since_seen says when it was.
+			_, err := tx.ExecContext(ctx, `UPDATE read_marker SET updated_at = ?
+				WHERE actor_id = ? AND workspace_id = ? AND scope = ? AND object = ?`, c.Now, c.Actor.ID, m.ws, m.scope, m.object)
+			return err
 		}
 		out.Moved = true
 		var seq, prev, at, id any
@@ -229,15 +239,16 @@ func setMarker(ctx context.Context, c *core.ReadCmd, in *api.ReadMarkerSetIn) (*
 
 // bookkeep runs fn in a short write transaction outside a command, on the
 // writer pool, as the touch tables are written (appendix E2): detached
-// from the caller, within 5 s.
+// from the caller, at the writer within 5 s and done within 5 more.
 func bookkeep(ctx context.Context, st *store.Store, fn func(ctx context.Context, tx *store.Tx) error) error {
-	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
-	defer cancel()
-	release, err := st.AcquireWriter(ctx)
+	ctx = context.WithoutCancel(ctx)
+	release, _, err := st.AcquireWriterWithin(ctx, 5*time.Second)
 	if err != nil {
 		return err
 	}
 	defer release()
+	ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
+	defer cancel()
 	tx, err := st.W.BeginTx(ctx, nil)
 	if err != nil {
 		return err

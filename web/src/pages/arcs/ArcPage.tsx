@@ -56,8 +56,8 @@ type S = components['schemas']
 type T = S['TicketView']
 
 /** The project's tickets, under the one key that every block of the page reads them by (readArcChildren); none once they are not this person's to see (unlessRefused). */
-export function useArcChildren(ws: string, key: string) {
-  return unlessRefused(useApi(`arc.children:${key}`, () => readArcChildren(ws, key)))
+export function useArcChildren(ws: string | undefined, key: string) {
+  return unlessRefused(useApi(ws ? `arc.children:${key}` : null, () => readArcChildren(ws!, key)))
 }
 
 /**

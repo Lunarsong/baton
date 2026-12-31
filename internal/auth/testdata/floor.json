@@ -70,7 +70,9 @@
     {"name": "workspace.create", "creds": ["web_session"], "access": "operator", "scope": "none"},
     {"name": "workspace.archive", "creds": ["web_session"], "access": "operator", "scope": "none"},
     {"name": "workspace.restore", "creds": ["web_session"], "access": "operator", "scope": "none"},
-    {"name": "workspace.storage", "creds": ["web_session"], "access": "admin", "scope": "none"}
+    {"name": "workspace.storage", "creds": ["web_session"], "access": "admin", "scope": "none"},
+    {"name": "workspace_grant.create", "creds": ["web_session"], "access": "operator", "scope": "none"},
+    {"name": "workspace_grant.end", "creds": ["web_session"], "access": "operator", "scope": "none"}
   ],
   "row_kinds": {
     "c": "connection_token",

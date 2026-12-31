@@ -109,6 +109,16 @@ test('Check and FYI rows open their pages; a row with no page draws no chevron a
   expect(over).toBe(rest)
 })
 
+test('a workspace an agent made opens it, and says whose it is; Open and Stop take the chevron’s place @desktop', async ({ leadPage: page, lead }) => {
+  const coord = await agentOn(lead.web, 'PA', 'coord-1', 'box-k', 'coordinator', ['read', 'write', 'provision'])
+  const { grant } = want(await lead.web.call('POST', '/v1/workspace-grants', { connection: coord.connectionId, max_count: 2, expires_in_days: 7 }), 201, 'workspace_grant.create')
+  want(await coord.session.call('POST', '/v1/provision/workspaces', { grant: grant.id, key: 'XA', name: 'Project A2', idempotency_key: 'make:XA' }), 201, 'provision.workspace_create')
+  await page.goto('/')
+  const row = page.locator('[data-testid="needs-check-row"][data-source="workspace_made"]')
+  await expect(row.getByTestId('needs-row-meta')).toContainText('you were made its admin')
+  await opens(page, row, '/w/XA', false)
+})
+
 test("an agent's refused read of its connection says what it tried and opens the agent on Team @phone", async ({ leadPage: page, lead }) => {
   test.setTimeout(90_000)
   const coord = await agentOn(lead.web, 'PA', 'coord-1', 'box-k', 'coordinator', ['read', 'write'])

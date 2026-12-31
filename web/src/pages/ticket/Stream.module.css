@@ -631,3 +631,35 @@ a.ref,
   }
 
 }
+
+/* A project's moves between the entries (BAT-82): the dot level with the line's first line, and moves one after
+   another closer than cards stand. */
+.move > :first-child {
+  margin-top: 0;
+}
+.moveAfter {
+  margin-top: calc(-1 * var(--space-1));
+}
+.moveLine {
+  min-width: 0;
+  border-radius: var(--radius-sm);
+}
+/* Where what is new to the reader begins (BAT-82): its words, then a line to the edge. It stops clear of the app bar. */
+.newMark {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-width: 0;
+  border-radius: var(--radius-sm);
+  color: var(--accent);
+  font-size: var(--text-sm);
+  font-weight: 700;
+  line-height: 20px;
+  scroll-margin-top: 80px;
+}
+.newMark::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: var(--accent-edge);
+}
