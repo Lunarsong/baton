@@ -194,6 +194,14 @@ type OwedRow struct {
 	// leave, cut and marked. A question's words come with its own first
 	// (R288), so the cut keeps the asker's words.
 	What string `json:"what" doc:"What waits, in words; cut to fit, marked truncated. A question's words have its own lines first: outside a fenced block or a > quote, then those blocks" example:"approve: in awaiting-approval"`
+	// Correction is the correction whose words What has, Corrected when it
+	// was written, and TakenBack when a newer one was withdrawn (BAT-325).
+	Correction string `json:"correction,omitempty" doc:"On a question row, when the question was corrected: its newest correction's entry id, whose words what has; object stays the question's, which an answer names; never cut" example:"e_01JA6Z3E4M7Q8R2S5T6V7W8X9Z"`
+	Corrected  int64  `json:"corrected,omitempty" doc:"When that correction was written, in UTC milliseconds; since stays when the question was asked"`
+	TakenBack  int64  `json:"taken_back,omitempty" doc:"On a question row: when the question's newest correction was withdrawn, in UTC milliseconds; what has the words that hold since, an earlier correction's or the question's own"`
+	// Told is when the reader was told of either, by somebody else: New
+	// goes by it.
+	Told int64 `json:"-"`
 	// Cost is C5's cost of delay: what it blocks and when it escalates.
 	Cost   string `json:"cost,omitempty" doc:"What waiting costs: blocks PA-42 · escalates Fri 17:00"`
 	OwedBy string `json:"owed_by,omitempty" doc:"With dir=to: the party that owes it; on an approval row, in either direction, the party it waits on, never cut in part: for a project's plan or outcome the person who asked for the plan (asked_by then says who asked), or arcs_approvers when it waits on everyone who may approve it; on a review row, role:<label> when it waits on a role the caller acts in, any_human when it waits on any person of the workspace, none when it is assigned to the caller" example:"lead"`
@@ -261,7 +269,7 @@ type OwedRow struct {
 	SharedBy string `json:"shared_by,omitempty" doc:"On a Decide or Approve row: who shared the decision or the approval with the caller (\"for you, shared by lead\", or with lean \"lead asks your view\"), by handle" example:"lead"`
 	Lean     bool   `json:"lean,omitempty" doc:"On a Decide or Approve row: the caller is asked to weigh in, not to answer (for an agent: lean, don't answer): lean toward an option with a line on why or toward Other in your own words (decision.lean), or to approve or send back with a line on why (approval.lean), counted until they lean; an answer or the move is refused (403 weigh_in_only)"`
 	// New is set only on a read with since.
-	New bool `json:"new,omitempty" doc:"With since: the row began after its workspace's cursor. A hint for order; a row without it still waits"`
+	New bool `json:"new,omitempty" doc:"With since: the row began after its workspace's cursor, or its question was corrected after it, or that was taken back, by somebody else. A hint for order; a row without it still waits"`
 	// Read names the read that returns it whole.
 	Read      string `json:"read" doc:"The read that returns it whole" example:"ticket.get"`
 	Truncated bool   `json:"truncated,omitempty" doc:"Something was cut; the read named returns it whole"`
@@ -404,7 +412,9 @@ type CheckRow struct {
 	EntryType string `json:"entry_type,omitempty" doc:"For a reply or a mention: the entry's type; doc_comment for a document comment's mention, summary for a summary's, step for a step's detail's (object is the step)" example:"note"`
 	// Corrects is a correction's: the type of the entry it corrects, or that
 	// the correction it corrects does (BAT-316).
-	Corrects string `json:"corrects,omitempty" doc:"For a correction of an entry that was for the caller: that entry's type. The row stands in the entry's place, with the correction's words: source replied for a reply to the caller's entry (note) or an answer to its question (answer), mention for an entry that mentions it" example:"answer"`
+	Corrects string `json:"corrects,omitempty" doc:"For a correction of an entry that was for the caller: that entry's type. The row stands in the entry's place, with the correction's words: source replied for a reply to the caller's entry (note), an answer to its question (answer) or a question it answered (question), mention for an entry that mentions it" example:"answer"`
+	// TakenBack is a withdrawn correction's (BAT-325).
+	TakenBack bool `json:"taken_back,omitempty" doc:"With corrects: the correction was withdrawn, at at. what, object and entry_type are those of the entry whose words hold since, an earlier correction or the entry itself"`
 	// Section is a document comment's mention's (doc.read with the section
 	// opens the comment among its open comments, R365) or a summary's (the
 	// field that mentions, R376). Step is a step's detail's mention's: the

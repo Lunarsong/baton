@@ -346,6 +346,12 @@ func setStateHandler() core.Write[api.EntrySetStateIn, setTarget, api.EntrySetSt
 					return nil, err
 				}
 			}
+			if b.State == api.EntryWithdrawn && e.Type == api.EntryCorrection {
+				var err error
+				if audience, err = takenBackAudience(c, e); err != nil {
+					return nil, err
+				}
+			}
 			seq, err := c.Emit(core.EventIn{Type: EventStateSet, ObjectType: ObjectType, ObjectID: e.ID, VersionAfter: next,
 				TicketIDs: []string{t.ref.ID}, Payload: pl, Audience: audience})
 			if err != nil {

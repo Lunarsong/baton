@@ -249,7 +249,7 @@ func (n *newsRead) place(out *api.NeedsGetOut) {
 }
 
 // mark marks as new the waiting rows that began after their workspace's
-// cursor event.
+// cursor event, and the questions corrected since.
 func (n *newsRead) mark(rows []api.OwedRow, checks ...[]api.CheckRow) {
 	if n == nil {
 		return
@@ -263,7 +263,7 @@ func (n *newsRead) mark(rows []api.OwedRow, checks ...[]api.CheckRow) {
 		return ok && when > from
 	}
 	for i := range rows {
-		rows[i].New = began(rows[i].Workspace, rows[i].Since)
+		rows[i].New = began(rows[i].Workspace, max(rows[i].Since, rows[i].Told))
 	}
 	for _, list := range checks {
 		for i := range list {

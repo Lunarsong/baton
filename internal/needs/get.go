@@ -898,7 +898,7 @@ func checkRows(ctx context.Context, q store.Queryer, c *core.ReadCmd, spaces []s
 		}
 		checks = append(checks, lost...)
 		sortChecks(checks)
-		fyis, err = Mentions(ctx, q, c.Actor.ID, c.Actor.Handle, ids, c.Now, words)
+		fyis, err = Mentions(ctx, q, c.Actor, ids, c.Now, words)
 		// A question its Answer lists is no mention as well (BAT-228).
 		fyis = slices.DeleteFunc(fyis, func(r api.CheckRow) bool { return r.Read == "entry.get" && answer[r.Object] })
 		return checks, fyis, 0, err
@@ -931,7 +931,7 @@ func checkRows(ctx context.Context, q store.Queryer, c *core.ReadCmd, spaces []s
 	if guardFyiReplyDays.Off() {
 		replies = since.At
 	}
-	mentions, err := entry.MentionRows(ctx, q, human, c.Actor.Handle, ids, days, replies, words)
+	mentions, err := entry.MentionRows(ctx, q, human, c.Actor.Handle, ids, days, replies, words, func([]string) (map[string]bool, error) { return answer, nil })
 	// A question their Answer lists, to a role they hold, say, is no
 	// mention as well (BAT-228).
 	mentions = slices.DeleteFunc(mentions, func(r api.CheckRow) bool { return answer[r.Object] })

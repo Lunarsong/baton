@@ -8,6 +8,7 @@ import (
 
 	"baton/internal/api"
 	"baton/internal/core"
+	"baton/internal/entry"
 	"baton/internal/guard"
 	"baton/internal/store"
 )
@@ -37,11 +38,12 @@ var guardReplyWhy = guard.Declare("reply_why",
 	"a reply to an entry of the caller's says no more than that it is on a ticket, or that it mentions them")
 
 // Corrects says what correction id of workspace ws corrects: the type of
-// the entry at its root, and how that was for actor: api.CheckReplied for a
-// reply to its entry or an answer to its question, api.CheckMention for a
-// mention, "" when it was not for actor. It is internal/entry's, wired by
-// internal/app.
-type Corrects func(ctx context.Context, q store.Queryer, ws int64, id, actor string) (typ, as string, err error)
+// the entry at its root, and how that was for me: api.CheckReplied for a
+// reply to its entry, an answer to its question or a question it answered,
+// entry.AsAsked for an open question it has to answer, entry.AsPeople for
+// one it answers for people, api.CheckMention for a mention, "" when it was
+// not for me. It is internal/entry's, wired by internal/app.
+type Corrects func(ctx context.Context, q store.Queryer, ws int64, id string, me *core.Actor) (typ, as string, err error)
 
 var corrects Corrects
 
@@ -54,6 +56,32 @@ var guardCorrectedWhy = guard.Declare("corrected_why",
 // unnamedWhy is why a question that names no one wakes a coordinator it
 // goes to (its event's goes_to).
 const unnamedWhy = "a question that names no one, yours as a coordinator"
+
+// correctionOf says what entry id corrects, when it is a correction of an
+// entry that was for me; "" when it is not.
+func correctionOf(ctx context.Context, db store.Queryer, ws int64, id string, me *core.Actor) (string, error) {
+	if corrects == nil || guardCorrectedWhy.Off() {
+		return "", nil
+	}
+	typ, as, err := corrects(ctx, db, ws, id, me)
+	switch {
+	case err != nil:
+		return "", err
+	case as == entry.AsAsked:
+		return "a correction of a question to you", nil
+	case as == entry.AsPeople:
+		return "a correction of a question to any person, which you may answer", nil
+	case as == api.CheckReplied && typ == api.EntryQuestion:
+		return "a correction of a question you answered", nil
+	case as == api.CheckReplied && typ == api.EntryAnswer:
+		return "a correction of an answer to you", nil
+	case as == api.CheckReplied:
+		return "a correction of a reply to you", nil
+	case as != "":
+		return "a correction of " + core.Article(typ) + " that mentions you", nil
+	}
+	return "", nil
+}
 
 // why says why an event addressed to the caller (me, whose audience
 // in the event's workspace is to) concerns it, in a word or
@@ -105,18 +133,9 @@ func why(ctx context.Context, db store.Queryer, ws int64, me *core.Actor, to add
 				return "a reply to you", nil
 			}
 		}
-		if p.Type == api.EntryCorrection && corrects != nil && !guardCorrectedWhy.Off() {
-			typ, as, err := corrects(ctx, db, ws, r.objectID, me.ID)
-			if err != nil {
-				return "", err
-			}
-			switch {
-			case as == api.CheckReplied && typ == api.EntryAnswer:
-				return "a correction of an answer to you", nil
-			case as == api.CheckReplied:
-				return "a correction of a reply to you", nil
-			case as != "":
-				return "a correction of " + core.Article(typ) + " that mentions you", nil
+		if p.Type == api.EntryCorrection {
+			if of, err := correctionOf(ctx, db, ws, r.objectID, me); err != nil || of != "" {
+				return of, err
 			}
 		}
 		if slices.Contains(p.Mentions, me.Handle) {
@@ -127,7 +146,8 @@ func why(ctx context.Context, db store.Queryer, ws int64, me *core.Actor, to add
 		}
 	case "entry.state_set":
 		// The caller's question, marked answered with an entry written
-		// before; or one asked of it, open again.
+		// before; or one asked of it, open again; or a correction it was
+		// told of, taken back.
 		var p struct {
 			To     string   `json:"to"`
 			GoesTo []string `json:"goes_to"`
@@ -143,6 +163,11 @@ func why(ctx context.Context, db store.Queryer, ws int64, me *core.Actor, to add
 			}
 			if asker == me.ID {
 				return "an answer", nil
+			}
+		}
+		if p.To == api.EntryWithdrawn {
+			if of, err := correctionOf(ctx, db, ws, r.objectID, me); err != nil || of != "" {
+				return of + " was taken back", err
 			}
 		}
 		if p.To == api.EntryOpen {

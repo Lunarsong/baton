@@ -595,7 +595,7 @@ func Read(ctx context.Context, q store.Queryer, s identity.SessionRef, since map
 	// What mentions it, as its FYI shows it, the newest first, each with
 	// the call that opens it: a document comment (R365), an entry or a
 	// summary's field (R376), or a step's detail (R390).
-	mentions, err := needs.Mentions(ctx, q, a.ID, a.Handle, ids, now, true)
+	mentions, err := needs.Mentions(ctx, q, a, ids, now, true)
 	if err != nil {
 		return nil, fmt.Errorf("digest mentions: %w", err)
 	}

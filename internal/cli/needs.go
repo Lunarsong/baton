@@ -682,9 +682,9 @@ func owedWords(r api.OwedRow) string {
 	case r.Lean:
 		return oneLine(by + " asks your view: " + r.What)
 	case r.Kind == "question" && r.Why == api.AskedCoordinator:
-		return oneLine(by + " asks, naming no one, so it is yours as a coordinator: " + r.What + " " + sendOnWords)
+		return oneLine(by + " asks, naming no one, so it is yours as a coordinator" + fixedWords(r) + ": " + r.What + " " + sendOnWords)
 	case r.Kind == "question":
-		return oneLine(by + " asks: " + r.What)
+		return oneLine(by + " asks" + fixedWords(r) + ": " + r.What)
 	case r.Kind == "decision":
 		return oneLine(by + " asks you to decide: " + r.What)
 	case r.Kind == "ratification":
@@ -701,6 +701,19 @@ func owedWords(r api.OwedRow) string {
 		return oneLine("review it with review.submit: " + r.What)
 	}
 	return oneLine(r.What)
+}
+
+// fixedWords says that question r was corrected, and when, or that its
+// correction was taken back; "" when neither.
+func fixedWords(r api.OwedRow) string {
+	at := func(ms int64) string { return time.UnixMilli(ms).UTC().Format("2 Jan 15:04 UTC") }
+	switch {
+	case r.TakenBack > 0:
+		return " (a correction was taken back " + at(r.TakenBack) + ", so this holds again)"
+	case r.Corrected > 0:
+		return " (corrected " + at(r.Corrected) + ")"
+	}
+	return ""
 }
 
 // checkWords says what a Check or FYI row is, on one line, with the move its
@@ -724,6 +737,9 @@ func checkWords(r api.CheckRow) string {
 		if r.Corrects != "" {
 			did, in = " corrected "+corrected(r), ""
 		}
+		if r.TakenBack {
+			did = " took back a correction of " + corrected(r) + ", so this holds again"
+		}
 		return oneLine(who + did + in + ": " + r.What)
 	case r.Move != "":
 		// The row's key stands before its words, so words that open with
@@ -744,6 +760,8 @@ func corrected(r api.CheckRow) string {
 		return a + r.Corrects + " that mentions you"
 	case r.Corrects == api.EntryAnswer:
 		return "an answer to you"
+	case r.Corrects == api.EntryQuestion:
+		return "a question you answered"
 	}
 	return "a reply to you"
 }
