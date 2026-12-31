@@ -1,7 +1,7 @@
 // A corrected reply or answer on the Dashboard (BAT-316): whoever the entry it
 // corrects was for has it under For your information, with the correction's
-// words, while the page is open. One who had marked the old words read has it
-// as new again, and two corrections of one reply make one row. You asked shows
+// words, while the page is open. One who marked the reply read has it as new
+// again, and two corrections of one reply make one row. You asked shows
 // an answer as its correction words it.
 //
 // With BATON_SCREENS set, the section is captured into that folder.
