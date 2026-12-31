@@ -23,6 +23,8 @@ const (
 	RedactionAckMax       = 1 << 10
 	RedactionPlacesMax    = 20
 	RedactionObserversMax = 5
+	// RedactionRulesMax is the most lint rules redaction.apply names.
+	RedactionRulesMax = 5
 	// RedactionMarkerMax is the most bytes a marker takes: no response
 	// grows by more when text becomes one.
 	RedactionMarkerMax = 120
@@ -157,6 +159,7 @@ const (
 	OldTextSoon    = "soon"
 	OldTextByHand  = "by_hand"
 	OldTextNoSpace = "no_space"
+	OldTextFailing = "failing"
 	OldTextServer  = "server"
 )
 
@@ -165,8 +168,10 @@ const (
 // another takes its place. It is never said to be gone before it is: a
 // redaction counts in not_cleared until then.
 type RedactionOldText struct {
-	State      string `json:"state" enum:"soon,by_hand,no_space,server" doc:"soon: Baton clears its database file, usually within a minute, and a save meanwhile waits a moment; by_hand: the file is so large that saves would wait too long, so it stays there until the person who runs the server stops it and runs the command that admin.storage gives; no_space: it is cleared once the disk has room for that, and admin.storage says how much; server: on PostgreSQL, whose files and log (pg_wal) keep the text for a time that Baton neither shortens nor knows"`
+	State      string `json:"state" enum:"soon,by_hand,no_space,failing,server" doc:"soon: Baton clears its database file, usually within a minute, and a save meanwhile waits a moment; by_hand: the file is so large that saves would wait too long, so it stays there until the person who runs the server stops it and runs the command that admin.storage gives; no_space: it is cleared once the disk has room for that, and admin.storage says how much; failing: clearing it has failed since failing_since, and Baton goes on trying, after an hour or so at the longest, or the person who runs the server clears it as with by_hand; server: on PostgreSQL, whose files and log (pg_wal) keep the text for a time that Baton neither shortens nor knows"`
 	NotCleared *int   `json:"not_cleared,omitempty" doc:"The workspace's redactions whose old text may still be in the database's files; absent on PostgreSQL, where Baton cannot tell"`
+	// FailingSince is absent with every other state.
+	FailingSince int64 `json:"failing_since,omitempty" doc:"With failing: since when no clear has succeeded, in UTC milliseconds"`
 }
 
 // redaction.apply
@@ -204,4 +209,7 @@ type RedactionAck struct {
 	Observers []string        `json:"observers,omitempty" doc:"At most 5 lines, from what keeps copies outside Baton"`
 	// OldText counts this redaction too: nothing is cleared before the answer.
 	OldText RedactionOldText `json:"old_text" doc:"What becomes of the old text in the database's own files: this redaction is not cleared yet"`
+	// LintRules are named, never quoted: a pattern may be confidential.
+	LintRules      []string `json:"lint_rules,omitempty" doc:"The ids of active lint rules, at most 5, whose own pattern holds words this redaction took out, so the database keeps them there. Change such a rule's pattern to be rid of them: a removed rule keeps its own" example:"partner-name"`
+	LintRulesCount int      `json:"lint_rules_count,omitempty" doc:"How many were found; absent for none. Looking for them in very long texts stops after a second"`
 }

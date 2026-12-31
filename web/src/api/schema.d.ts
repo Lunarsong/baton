@@ -2796,7 +2796,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Read a workspace's stored bytes against its attachment quota; an admin's read, which the workspace's Config page shows */
+        /** Read a workspace's stored bytes against its attachment quota, and how many of its redactions still have their old text in the database's files; an admin's read, which the workspace's Config and Lint pages show */
         get: operations["workspace.storage"];
         put?: never;
         post?: never;
@@ -5572,10 +5572,15 @@ export interface components {
         };
         DatabaseFigures: {
             /**
-             * @description With by_hand and something not cleared: what to run in a shell on the server's computer, with the server stopped
+             * @description With by_hand or failing, and something not cleared: what to run in a shell on the server's computer, with the server stopped
              * @example baton redaction clear --data /srv/baton
              */
             command?: string;
+            /**
+             * Format: int64
+             * @description With failing: since when no clear has succeeded, in UTC milliseconds; why is in the server's log
+             */
+            failing_since?: number;
             /** @description The folder whose disk is short of space; present with need_bytes */
             folder?: string;
             /**
@@ -5597,7 +5602,7 @@ export interface components {
              * @description How the old text of a redaction leaves the database's files, as redaction.plan says it
              * @enum {string}
              */
-            old_text: "soon" | "by_hand" | "no_space" | "server";
+            old_text: "soon" | "by_hand" | "no_space" | "failing" | "server";
             /**
              * Format: int64
              * @description The SQLite database's size; absent on PostgreSQL
@@ -12139,6 +12144,18 @@ export interface components {
             /** @example rd_01JA6Z3E4M7Q8R2S5T6V7W8X9Y */
             id: string;
             /**
+             * @description The ids of active lint rules, at most 5, whose own pattern holds words this redaction took out, so the database keeps them there. Change such a rule's pattern to be rid of them: a removed rule keeps its own
+             * @example [
+             *       "partner-name"
+             *     ]
+             */
+            lint_rules?: string[] | null;
+            /**
+             * Format: int64
+             * @description How many were found; absent for none. Looking for them in very long texts stops after a second
+             */
+            lint_rules_count?: number;
+            /**
              * @description What now stands in each place
              * @example redacted by lead, 12 Oct: token in screenshot
              */
@@ -12277,14 +12294,19 @@ export interface components {
         RedactionOldText: {
             /**
              * Format: int64
+             * @description With failing: since when no clear has succeeded, in UTC milliseconds
+             */
+            failing_since?: number;
+            /**
+             * Format: int64
              * @description The workspace's redactions whose old text may still be in the database's files; absent on PostgreSQL, where Baton cannot tell
              */
             not_cleared?: number;
             /**
-             * @description soon: Baton clears its database file, usually within a minute, and a save meanwhile waits a moment; by_hand: the file is so large that saves would wait too long, so it stays there until the person who runs the server stops it and runs the command that admin.storage gives; no_space: it is cleared once the disk has room for that, and admin.storage says how much; server: on PostgreSQL, whose files and log (pg_wal) keep the text for a time that Baton neither shortens nor knows
+             * @description soon: Baton clears its database file, usually within a minute, and a save meanwhile waits a moment; by_hand: the file is so large that saves would wait too long, so it stays there until the person who runs the server stops it and runs the command that admin.storage gives; no_space: it is cleared once the disk has room for that, and admin.storage says how much; failing: clearing it has failed since failing_since, and Baton goes on trying, after an hour or so at the longest, or the person who runs the server clears it as with by_hand; server: on PostgreSQL, whose files and log (pg_wal) keep the text for a time that Baton neither shortens nor knows
              * @enum {string}
              */
-            state: "soon" | "by_hand" | "no_space" | "server";
+            state: "soon" | "by_hand" | "no_space" | "failing" | "server";
         };
         RedactionPlace: {
             /** @example comment */
@@ -15563,6 +15585,8 @@ export interface components {
              * @description The workspace's sequence number the read saw
              */
             as_of_seq: number;
+            /** @description Whether the old text of the workspace's redactions has left the database's own files: not_cleared is 0 once it has */
+            old_text: components["schemas"]["RedactionOldText"];
             /**
              * Format: int64
              * @description Its config's attachments.quota_bytes: an upload past it is refused with 507 quota_exceeded

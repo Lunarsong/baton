@@ -7,6 +7,7 @@ import (
 	"unicode/utf8"
 
 	"baton/internal/api"
+	"baton/internal/attach"
 	"baton/internal/core"
 	"baton/internal/guard"
 	"baton/internal/store"
@@ -205,7 +206,7 @@ func planRedaction(ctx context.Context, c *core.ReadCmd, in *api.RedactionPlanIn
 				out.Observers = append(out.Observers, name+": called in the redaction's command")
 			}
 		}
-		if out.OldText, err = oldText(ctx, c.Engine().Store(), q, c.WS); err != nil {
+		if out.OldText, err = attach.OldText(ctx, c.Engine().Store(), q, c.WS); err != nil {
 			return err
 		}
 		for core.EncodedLen(out) > api.RedactionPlanMax && len(out.Places) > 0 {

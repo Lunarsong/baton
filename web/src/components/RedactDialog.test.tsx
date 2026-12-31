@@ -9,6 +9,7 @@ import { createRoot } from 'react-dom/client'
 import { MemoryRouter } from 'react-router'
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 import { ApiError } from '../api/client'
+import { dayClock } from '../lib/format'
 import { occurrenceName, placeLines, RedactDialog } from './RedactDialog'
 
 const plan = {
@@ -272,25 +273,27 @@ describe('RedactDialog, search and similar tickets', () => {
 
 describe('RedactDialog, where the old text may still be (BAT-32)', () => {
   const COPIES = 'Backups and other copies made before this: change a password or key that leaked, and have old backups deleted.'
+  const since = new Date(2026, 9, 1, 9, 5).getTime()
+  const SINCE = dayClock(since, Date.now())
   // The state; who reads it; the sentence before Redact; the line after it.
   const cases: [string, 'runs the server' | 'does not', string, string][] = [
     [
       'soon',
       'does not',
       'Baton clears what you redact from its database file too, usually within a minute; whoever saves at that moment waits a little.',
-      'Baton’s database file: cleared on its own, usually within a minute.',
+      'Baton’s database file: Baton clears it on its own, usually within a minute. Until then, Lint says that it is still there.',
     ],
     [
       'soon',
       'runs the server',
       'Baton clears what you redact from its database file too, usually within a minute; whoever saves at that moment waits a little.',
-      'Baton’s database file: cleared on its own, usually within a minute. Server admin says when none is left.',
+      'Baton’s database file: Baton clears it on its own, usually within a minute. Server admin says when none is left.',
     ],
     [
       'by_hand',
       'does not',
       'Baton’s database file is too large to clear while people work: it keeps what you redact until a person who runs this server clears it.',
-      'Baton’s database file: too large to clear while people work. Ask a person who runs this server to clear it; Server admin shows them how.',
+      'Baton’s database file: too large to clear while people work. Ask a person who runs this server to clear it; Server admin shows them how. Until then, Lint says that it is still there.',
     ],
     [
       'by_hand',
@@ -302,13 +305,25 @@ describe('RedactDialog, where the old text may still be (BAT-32)', () => {
       'no_space',
       'does not',
       'The disk has too little room to clear Baton’s database file: it keeps what you redact until a person who runs this server makes room.',
-      'Baton’s database file: the disk has too little room to clear it. Ask a person who runs this server to make room; Baton then clears it on its own.',
+      'Baton’s database file: the disk has too little room to clear it. Ask a person who runs this server to make room; Baton then clears it on its own. Until then, Lint says that it is still there.',
     ],
     [
       'no_space',
       'runs the server',
       'The disk has too little room to clear Baton’s database file: it keeps what you redact until you make room; once you redact, Server admin says how much.',
       'Baton’s database file: the disk has too little room to clear it. Make the room that Server admin names; Baton then clears it on its own.',
+    ],
+    [
+      'failing',
+      'does not',
+      'Clearing Baton’s database file fails at present: it keeps what you redact until a later try succeeds or a person who runs this server clears it.',
+      `Baton’s database file: clearing it has failed since ${SINCE}. Baton goes on trying; a person who runs this server can clear it, and Server admin shows them how. Until then, Lint says that it is still there.`,
+    ],
+    [
+      'failing',
+      'runs the server',
+      'Clearing Baton’s database file fails at present: it keeps what you redact until a later try succeeds or you clear it yourself; once you redact, Server admin shows how.',
+      `Baton’s database file: clearing it has failed since ${SINCE}. Baton goes on trying; Server admin shows how to clear it yourself.`,
     ],
     [
       'server',
@@ -326,7 +341,7 @@ describe('RedactDialog, where the old text may still be (BAT-32)', () => {
   it.each(cases)('%s, to somebody who %s', async (state, who, before, after) => {
     person.operator = who === 'runs the server'
     plan.old_text = state === 'server' ? { state } : { state, not_cleared: 0 }
-    ack = { id: 'rd_1', at: 1, marker: 'redacted by lead, 12 Oct: a key', counts: plan.counts, old_text: state === 'server' ? { state } : { state, not_cleared: 1 } }
+    ack = { id: 'rd_1', at: 1, marker: 'redacted by lead, 12 Oct: a key', counts: plan.counts, old_text: state === 'server' ? { state } : { state, not_cleared: 1, ...(state === 'failing' ? { failing_since: since } : {}) } }
     const host = document.createElement('div')
     document.body.append(host)
     const root = createRoot(host)
@@ -350,9 +365,41 @@ describe('RedactDialog, where the old text may still be (BAT-32)', () => {
     type(document.querySelector<HTMLInputElement>('[data-testid="redact-confirm"]')!, 'redact')
     await act(async () => document.querySelector<HTMLButtonElement>('[data-testid="redact-apply"]')!.click())
     expect([...document.querySelectorAll('[data-testid="redact-still"] li')].map((x) => x.textContent)).toEqual([after, COPIES])
-    // Server admin opens for those who run the server alone, and the link says so to nobody else.
+    // Server admin opens for those who run the server alone; the others are led to Lint, which says when it is out.
     const link = document.querySelector('[data-testid="redact-still"] a')
-    expect(link?.getAttribute('href') ?? null).toBe(person.operator && state !== 'server' ? '/admin#workspaces' : null)
+    expect(link?.getAttribute('href') ?? null).toBe(state === 'server' ? null : person.operator ? '/admin#workspaces' : '/w/PA/admin/lint')
+  })
+
+  it.each<[string[], number, string]>([
+    [['partner-name'], 1, 'The lint rule partner-name: its pattern holds some words of the text you redacted. If they have to go too, edit the rule: a removed rule keeps its pattern.'],
+    [['a', 'b'], 2, 'The lint rules a and b: their patterns hold some words of the text you redacted. If they have to go too, edit the rules: a removed rule keeps its pattern.'],
+    [['a', 'b', 'c', 'd', 'e'], 7, 'The lint rules a, b, c, d, e and 2 more: their patterns hold some words of the text you redacted. If they have to go too, edit the rules: a removed rule keeps its pattern.'],
+  ])('names the lint rules made of the words, and leads to each: %o', async (rules, count, want) => {
+    plan.old_text = { state: 'soon', not_cleared: 0 }
+    ack = { id: 'rd_1', at: 1, marker: 'redacted by lead, 12 Oct: a key', counts: plan.counts, old_text: { state: 'soon', not_cleared: 1 }, lint_rules: rules, lint_rules_count: count }
+    const closed = vi.fn()
+    const host = document.body.appendChild(document.createElement('div'))
+    const root = createRoot(host)
+    await act(async () =>
+      root.render(
+        <MemoryRouter>
+          <RedactDialog ws="PA" targets={[{ object: 'entry', id: 'e_1', field: 'body' }]} subject="PA-9’s note" onClose={closed} />
+        </MemoryRouter>,
+      ),
+    )
+    cleanup.push(() => {
+      act(() => root.unmount())
+      host.remove()
+    })
+    type(document.querySelector<HTMLInputElement>('[data-testid="redact-reason"]')!, 'a key')
+    type(document.querySelector<HTMLInputElement>('[data-testid="redact-confirm"]')!, 'redact')
+    await act(async () => document.querySelector<HTMLButtonElement>('[data-testid="redact-apply"]')!.click())
+    const line = document.querySelector('[data-testid="redact-rules"]')!
+    expect(line.textContent).toBe(want)
+    expect([...line.querySelectorAll('a')].map((a) => a.getAttribute('href'))).toEqual(rules.map((r) => `/w/PA/admin/lint#rule-${r}`))
+    // Opened on Lint itself, the dialog would hide the rule it leads to.
+    await act(async () => line.querySelector('a')!.click())
+    expect(closed).toHaveBeenCalledOnce()
   })
 
   it('names first the places that nobody ticked, which people can still read', async () => {
@@ -390,7 +437,7 @@ describe('RedactDialog, where the old text may still be (BAT-32)', () => {
       host.remove()
       return lines
     }
-    const file = 'Baton’s database file: cleared on its own, usually within a minute.'
+    const file = 'Baton’s database file: Baton clears it on its own, usually within a minute. Until then, Lint says that it is still there.'
     expect(await still([])).toEqual(['4 places in Baton left as they are: they may still show the same words, and each has to be redacted on its own.', file, COPIES])
     expect(await still([0, 2])).toEqual(['1 place in Baton left as it is: it may still show the same words, and has to be redacted on its own.', file, COPIES])
     expect(await still([0, 2, 4])).toEqual([file, COPIES])

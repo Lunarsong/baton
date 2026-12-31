@@ -5939,11 +5939,16 @@
         "additionalProperties": false,
         "properties": {
           "command": {
-            "description": "With by_hand and something not cleared: what to run in a shell on the server's computer, with the server stopped",
+            "description": "With by_hand or failing, and something not cleared: what to run in a shell on the server's computer, with the server stopped",
             "examples": [
               "baton redaction clear --data /srv/baton"
             ],
             "type": "string"
+          },
+          "failing_since": {
+            "description": "With failing: since when no clear has succeeded, in UTC milliseconds; why is in the server's log",
+            "format": "int64",
+            "type": "integer"
           },
           "folder": {
             "description": "The folder whose disk is short of space; present with need_bytes",
@@ -5970,6 +5975,7 @@
               "soon",
               "by_hand",
               "no_space",
+              "failing",
               "server"
             ],
             "type": "string"
@@ -21657,6 +21663,26 @@
             ],
             "type": "string"
           },
+          "lint_rules": {
+            "description": "The ids of active lint rules, at most 5, whose own pattern holds words this redaction took out, so the database keeps them there. Change such a rule's pattern to be rid of them: a removed rule keeps its own",
+            "examples": [
+              [
+                "partner-name"
+              ]
+            ],
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "lint_rules_count": {
+            "description": "How many were found; absent for none. Looking for them in very long texts stops after a second",
+            "format": "int64",
+            "type": "integer"
+          },
           "marker": {
             "description": "What now stands in each place",
             "examples": [
@@ -21976,17 +22002,23 @@
       "RedactionOldText": {
         "additionalProperties": false,
         "properties": {
+          "failing_since": {
+            "description": "With failing: since when no clear has succeeded, in UTC milliseconds",
+            "format": "int64",
+            "type": "integer"
+          },
           "not_cleared": {
             "description": "The workspace's redactions whose old text may still be in the database's files; absent on PostgreSQL, where Baton cannot tell",
             "format": "int64",
             "type": "integer"
           },
           "state": {
-            "description": "soon: Baton clears its database file, usually within a minute, and a save meanwhile waits a moment; by_hand: the file is so large that saves would wait too long, so it stays there until the person who runs the server stops it and runs the command that admin.storage gives; no_space: it is cleared once the disk has room for that, and admin.storage says how much; server: on PostgreSQL, whose files and log (pg_wal) keep the text for a time that Baton neither shortens nor knows",
+            "description": "soon: Baton clears its database file, usually within a minute, and a save meanwhile waits a moment; by_hand: the file is so large that saves would wait too long, so it stays there until the person who runs the server stops it and runs the command that admin.storage gives; no_space: it is cleared once the disk has room for that, and admin.storage says how much; failing: clearing it has failed since failing_since, and Baton goes on trying, after an hour or so at the longest, or the person who runs the server clears it as with by_hand; server: on PostgreSQL, whose files and log (pg_wal) keep the text for a time that Baton neither shortens nor knows",
             "enum": [
               "soon",
               "by_hand",
               "no_space",
+              "failing",
               "server"
             ],
             "type": "string"
@@ -29657,6 +29689,10 @@
             "format": "int64",
             "type": "integer"
           },
+          "old_text": {
+            "$ref": "#/components/schemas/RedactionOldText",
+            "description": "Whether the old text of the workspace's redactions has left the database's own files: not_cleared is 0 once it has"
+          },
           "quota_bytes": {
             "description": "Its config's attachments.quota_bytes: an upload past it is refused with 507 quota_exceeded",
             "format": "int64",
@@ -29678,6 +29714,7 @@
           "workspace",
           "stored_bytes",
           "quota_bytes",
+          "old_text",
           "as_of_seq"
         ],
         "type": "object"
@@ -66676,7 +66713,7 @@
             "session_cookie": []
           }
         ],
-        "summary": "Read a workspace's stored bytes against its attachment quota; an admin's read, which the workspace's Config page shows",
+        "summary": "Read a workspace's stored bytes against its attachment quota, and how many of its redactions still have their old text in the database's files; an admin's read, which the workspace's Config and Lint pages show",
         "tags": [
           "workspace"
         ],

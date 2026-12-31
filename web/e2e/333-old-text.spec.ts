@@ -4,7 +4,7 @@
 // when none is left. Then each other state, patched into the server's own
 // answers, since a test's server is small, has room and is never PostgreSQL:
 // the dialog before and after, to a person who runs the server and to one
-// who doesn't, and Server admin's line or notice, at 1280 and 390 pixels, in
+// who doesn't, Lint's line and Server admin's line or notice, at 1280 and 390 pixels, in
 // light and in dark. With SHOTS_OLD_TEXT set to a folder, each is pictured.
 import { join } from 'node:path'
 import AxeBuilder from '@axe-core/playwright'
@@ -65,10 +65,16 @@ test('a redaction is cleared from the database file by itself, and Server admin 
   await hit(lead.web)
   await page.goto('/w/PA/admin/lint')
   await openDialog(page)
+  await expect(dialog(page)).toContainText('The whole text is redacted, not only the part that partner matched.')
   await expect(dialog(page).getByTestId('redact-old-text')).toHaveText('Baton clears what you redact from its database file too, usually within a minute; whoever saves at that moment waits a little.')
   await redact(page)
-  await expect(dialog(page).getByTestId('redact-still').getByRole('listitem')).toHaveText(['Baton’s database file: cleared on its own, usually within a minute. Server admin says when none is left.', COPIES])
-  await dialog(page).getByRole('link', { name: 'Server admin' }).click()
+  const rule = 'The lint rule partner: its pattern holds some words of the text you redacted. If they have to go too, edit the rule: a removed rule keeps its pattern.'
+  await look(page, 'dialog-real-rule', '[data-testid="redact-dialog"]')
+  await expect(dialog(page).getByTestId('redact-still').getByRole('listitem')).toHaveText([rule, 'Baton’s database file: Baton clears it on its own, usually within a minute. Server admin says when none is left.', COPIES])
+  await dialog(page).getByRole('link', { name: 'partner' }).click()
+  await expect(dialog(page)).toHaveCount(0)
+  await expect(page.locator('[data-testid="lint-rule"][data-rule="partner"]')).toBeInViewport()
+  await page.goto('/admin#workspaces')
   await expect(page).toHaveURL(/\/admin#workspaces$/)
   // Whichever it says first, the page reads again until none waits.
   await expect(page.getByTestId('database-line')).toHaveText(/^Database [\d.]+ [KM]B · no redacted text left in its file$/, { timeout: 60_000 })
@@ -77,9 +83,10 @@ test('a redaction is cleared from the database file by itself, and Server admin 
 
 /** For each state, what the dialog says of it before and after, to a person who runs the server and to one who doesn't. */
 const DIALOG: Record<State, { before: [RegExp, RegExp]; after: [RegExp, RegExp] }> = {
-  soon: { before: [/usually within a minute/, /usually within a minute/], after: [/Server admin says when none is left\.$/, /usually within a minute\.$/] },
-  by_hand: { before: [/until you stop the server and run the command/, /until a person who runs this server clears it\.$/], after: [/Stop the server and run the command that Server admin shows\.$/, /Ask a person who runs this server to clear it/] },
-  no_space: { before: [/until you make room/, /until a person who runs this server makes room\.$/], after: [/Make the room that Server admin names/, /Ask a person who runs this server to make room/] },
+  soon: { before: [/usually within a minute/, /usually within a minute/], after: [/Server admin says when none is left\.$/, /usually within a minute\..* Until then, Lint says that it is still there\.$/] },
+  by_hand: { before: [/until you stop the server and run the command/, /until a person who runs this server clears it\.$/], after: [/Stop the server and run the command that Server admin shows\.$/, /Ask a person who runs this server to clear it.* Until then, Lint says that it is still there\.$/] },
+  no_space: { before: [/until you make room/, /until a person who runs this server makes room\.$/], after: [/Make the room that Server admin names/, /Ask a person who runs this server to make room.* Until then, Lint says that it is still there\.$/] },
+  failing: { before: [/until a later try succeeds or you clear it yourself; once you redact, Server admin shows how\.$/, /until a later try succeeds or a person who runs this server clears it\.$/], after: [/clearing it has failed since \d\d:\d\d\. Baton goes on trying; Server admin shows how to clear it yourself\.$/, /clearing it has failed since \d\d:\d\d\. Baton goes on trying; a person who runs this server can clear it, and Server admin shows them how\..* Until then, Lint says that it is still there\.$/] },
   server: { before: [/README says how you can/, /A person who runs this server can shorten it\.$/], after: [/README says how you can/, /A person who runs this server can shorten it\.$/] },
 }
 
@@ -89,7 +96,7 @@ for (const theme of ['light', 'dark'] as const) {
     await hit(lead.web)
     let state: State = 'soon'
     let runsServer = true
-    const old = (n: number): Schemas['RedactionOldText'] => (state === 'server' ? { state } : { state, not_cleared: n })
+    const old = (n: number): Schemas['RedactionOldText'] => (state === 'server' ? { state } : { state, not_cleared: n, ...(state === 'failing' ? { failing_since: Date.now() } : {}) })
     await page.route('**/v1/auth/session', async (route) => {
       const r = await route.fetch()
       const json = await r.json()
@@ -111,7 +118,7 @@ for (const theme of ['light', 'dark'] as const) {
     await setLook(lead, theme, { page, path: '/w/PA/admin/lint' })
     for (runsServer of theme === 'light' ? [true, false] : [true]) {
       await page.reload()
-      for (state of ['soon', 'by_hand', 'no_space', 'server'] as const) {
+      for (state of ['soon', 'by_hand', 'no_space', 'failing', 'server'] as const) {
         const name = `dialog-${state}-${runsServer ? 'runs-it' : 'does-not'}-${theme}`
         const i = runsServer ? 0 : 1
         await openDialog(page)
@@ -122,8 +129,44 @@ for (const theme of ['light', 'dark'] as const) {
         const still = dialog(page).getByTestId('redact-still').getByRole('listitem')
         await expect.soft(still).toHaveText([DIALOG[state].after[i], COPIES])
         await expect.soft(still.getByRole('link', { name: 'Server admin' })).toHaveCount(runsServer && state !== 'server' ? 1 : 0)
+        await expect.soft(still.getByRole('link', { name: 'Lint' })).toHaveCount(!runsServer && state !== 'server' ? 1 : 0)
         await dialog(page).getByRole('button', { name: 'Close' }).last().click()
       }
+    }
+  })
+
+  test(`Lint’s line in every state, in ${theme} @desktop`, async ({ leadPage: page, lead }) => {
+    test.setTimeout(120_000)
+    let old: Schemas['RedactionOldText'] = { state: 'soon', not_cleared: 0 }
+    await page.route('**/v1/auth/session', async (route) => {
+      const r = await route.fetch()
+      const json = await r.json()
+      if (json.person) json.person.operator = false
+      await route.fulfill({ response: r, json })
+    })
+    await page.route('**/v1/workspaces/PA/storage', async (route) => {
+      const r = await route.fetch()
+      await route.fulfill({ response: r, json: { ...(await r.json()), old_text: old } })
+    })
+    await setLook(lead, theme, { page, path: '/w/PA/admin/lint' })
+    const states: [string, Schemas['RedactionOldText'], RegExp | null][] = [
+      ['none', { state: 'soon', not_cleared: 0 }, null],
+      ['server', { state: 'server' }, null],
+      ['soon', { state: 'soon', not_cleared: 1 }, /^The old text of 1 redaction is still in Baton’s database file: Baton clears it on its own, usually within a minute\.$/],
+      ['by-hand', { state: 'by_hand', not_cleared: 2 }, /too large to clear while people work\. Ask a person who runs this server/],
+      ['no-space', { state: 'no_space', not_cleared: 2 }, /too little room to clear it\. Ask a person who runs this server/],
+      ['failing', { state: 'failing', not_cleared: 2, failing_since: Date.now() }, /has failed since \d\d:\d\d\. Baton goes on trying; a person who runs this server can clear it/],
+    ]
+    for (const [name, o, words] of states) {
+      old = o
+      const read = page.waitForResponse('**/v1/workspaces/PA/storage')
+      await page.reload()
+      await read
+      await expect(page.getByTestId('lint-rules')).toBeVisible()
+      await expect(page.getByTestId('lint-old-text')).toHaveCount(words ? 1 : 0)
+      if (!words) continue
+      await expect(page.getByTestId('lint-old-text')).toHaveText(words)
+      await look(page, `lint-${name}-${theme}`, '[data-testid="lint-old-text"]')
     }
   })
 
@@ -145,6 +188,7 @@ for (const theme of ['light', 'dark'] as const) {
       ['server', { old_text: 'server' }, /^PostgreSQL’s own files may keep redacted text/, false],
       ['by-hand', { old_text: 'by_hand', size_bytes: 700e6, not_cleared: 3, command }, /old text of 3 redactions is still in the database file.*Stop the server/, true],
       ['by-hand-no-room', { old_text: 'by_hand', size_bytes: 700e6, not_cleared: 3, command, need_bytes: 1.4e9, free_bytes: 0.9e9, folder: '/srv/baton/data-of-the-office-server' }, /First make room: .* 500 MB more than there is/, true],
+      ['failing', { old_text: 'failing', size_bytes: 318e6, not_cleared: 2, failing_since: Date.now(), command }, /old text of 2 redactions is still.*Clearing it has failed since \d\d:\d\d\. Baton goes on trying.*To clear it now, stop the server/, true],
       ['no-space', { old_text: 'no_space', size_bytes: 318e6, not_cleared: 1, need_bytes: 636e6, free_bytes: 400e6, folder: '/srv/baton' }, /old text of 1 redaction is still.*636 MB free on the disk that holds \/srv\/baton, 236 MB more/, true],
     ]
     for (const [name, d, words, notice] of states) {

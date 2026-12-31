@@ -37,13 +37,14 @@ type StoreFigures struct {
 // DatabaseFigures say whether the text of redactions is still in the
 // database's own files, and what an operator can do about it.
 type DatabaseFigures struct {
-	OldText    string `json:"old_text" enum:"soon,by_hand,no_space,server" doc:"How the old text of a redaction leaves the database's files, as redaction.plan says it"`
-	SizeBytes  int64  `json:"size_bytes,omitempty" doc:"The SQLite database's size; absent on PostgreSQL"`
-	NotCleared *int   `json:"not_cleared,omitempty" doc:"Redactions, of every workspace, whose old text may still be in the database's files; absent on PostgreSQL, where Baton cannot tell"`
-	NeedBytes  int64  `json:"need_bytes,omitempty" doc:"The free space that clearing them needs in folder, where there is less; with no_space, free it, and they are cleared within a minute"`
-	FreeBytes  *int64 `json:"free_bytes,omitempty" doc:"The space free there; present with need_bytes"`
-	Folder     string `json:"folder,omitempty" doc:"The folder whose disk is short of space; present with need_bytes"`
-	Command    string `json:"command,omitempty" doc:"With by_hand and something not cleared: what to run in a shell on the server's computer, with the server stopped" example:"baton redaction clear --data /srv/baton"`
+	OldText      string `json:"old_text" enum:"soon,by_hand,no_space,failing,server" doc:"How the old text of a redaction leaves the database's files, as redaction.plan says it"`
+	SizeBytes    int64  `json:"size_bytes,omitempty" doc:"The SQLite database's size; absent on PostgreSQL"`
+	NotCleared   *int   `json:"not_cleared,omitempty" doc:"Redactions, of every workspace, whose old text may still be in the database's files; absent on PostgreSQL, where Baton cannot tell"`
+	FailingSince int64  `json:"failing_since,omitempty" doc:"With failing: since when no clear has succeeded, in UTC milliseconds; why is in the server's log"`
+	NeedBytes    int64  `json:"need_bytes,omitempty" doc:"The free space that clearing them needs in folder, where there is less; with no_space, free it, and they are cleared within a minute"`
+	FreeBytes    *int64 `json:"free_bytes,omitempty" doc:"The space free there; present with need_bytes"`
+	Folder       string `json:"folder,omitempty" doc:"The folder whose disk is short of space; present with need_bytes"`
+	Command      string `json:"command,omitempty" doc:"With by_hand or failing, and something not cleared: what to run in a shell on the server's computer, with the server stopped" example:"baton redaction clear --data /srv/baton"`
 }
 
 // WorkspaceStorage is one workspace's figures: at most 360 bytes, its
@@ -57,8 +58,8 @@ type WorkspaceStorage struct {
 }
 
 // WorkspaceStorageMax is workspace.storage's answer, in bytes: its members
-// at their widest take 127.
-const WorkspaceStorageMax = 200
+// at their widest take 210.
+const WorkspaceStorageMax = 256
 
 // WorkspaceStorageIn reads one workspace's figures: an admin's read, which
 // the workspace's Config page shows (ruling 35; R158).
@@ -66,11 +67,13 @@ type WorkspaceStorageIn struct {
 	WS string `path:"ws" pattern:"^[A-Z][A-Z0-9]{1,9}$" doc:"The workspace key" example:"PA"`
 }
 
-// WorkspaceStorageOut is the workspace's stored bytes against its quota
-// (at most 200 bytes).
+// WorkspaceStorageOut is the workspace's stored bytes against its quota, and
+// whether its redacted text has left the database's files (at most 256
+// bytes).
 type WorkspaceStorageOut struct {
-	Workspace   string `json:"workspace" example:"PA"`
-	StoredBytes int64  `json:"stored_bytes" doc:"The bytes its live files take, each file once"`
-	QuotaBytes  int64  `json:"quota_bytes" doc:"Its config's attachments.quota_bytes: an upload past it is refused with 507 quota_exceeded"`
-	AsOfSeq     int64  `json:"as_of_seq" doc:"The workspace's sequence number the read saw"`
+	Workspace   string           `json:"workspace" example:"PA"`
+	StoredBytes int64            `json:"stored_bytes" doc:"The bytes its live files take, each file once"`
+	QuotaBytes  int64            `json:"quota_bytes" doc:"Its config's attachments.quota_bytes: an upload past it is refused with 507 quota_exceeded"`
+	OldText     RedactionOldText `json:"old_text" doc:"Whether the old text of the workspace's redactions has left the database's own files: not_cleared is 0 once it has"`
+	AsOfSeq     int64            `json:"as_of_seq" doc:"The workspace's sequence number the read saw"`
 }

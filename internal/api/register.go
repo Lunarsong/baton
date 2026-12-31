@@ -988,7 +988,7 @@ func specs() []registry.Spec {
 			In: AdminStorageIn{}, Out: AdminStorageOut{},
 			Errors: []string{problem.CodeStorageUnavailable}},
 		{Name: "workspace.storage", Method: get, Path: "/v1/workspaces/{ws}/storage",
-			Summary: "Read a workspace's stored bytes against its attachment quota; an admin's read, which the workspace's Config page shows",
+			Summary: "Read a workspace's stored bytes against its attachment quota, and how many of its redactions still have their old text in the database's files; an admin's read, which the workspace's Config and Lint pages show",
 			Creds:   web, Access: registry.Admin, Scope: registry.NoScope, Stream: inWS,
 			In: WorkspaceStorageIn{}, Out: WorkspaceStorageOut{}},
 

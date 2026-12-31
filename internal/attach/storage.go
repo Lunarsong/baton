@@ -33,8 +33,32 @@ func OldTextState(c store.ClearState) string {
 		return api.OldTextByHand
 	case c.Short != nil:
 		return api.OldTextNoSpace
+	case c.FailingSince != 0:
+		return api.OldTextFailing
 	}
 	return api.OldTextSoon
+}
+
+// OldText says what becomes of redacted text in the database's own files,
+// for a workspace's admin: how it is cleared, and how many of the
+// workspace's redactions are still to be. On PostgreSQL Baton knows neither.
+func OldText(ctx context.Context, st *store.Store, q store.Queryer, ws int64) (api.RedactionOldText, error) {
+	if st.Engine != store.SQLite {
+		return api.RedactionOldText{State: api.OldTextServer}, nil
+	}
+	var n int
+	if err := q.QueryRowContext(ctx, "SELECT COUNT(*) FROM redaction WHERE workspace_id = ? AND cleared_at IS NULL", ws).Scan(&n); err != nil {
+		return api.RedactionOldText{}, err
+	}
+	c, err := st.ClearState(ctx, q)
+	if err != nil {
+		return api.RedactionOldText{}, err
+	}
+	out := api.RedactionOldText{State: OldTextState(c), NotCleared: &n}
+	if out.State == api.OldTextFailing {
+		out.FailingSince = c.FailingSince
+	}
+	return out, nil
 }
 
 // databaseFigures are what is still to be cleared from the database's files
@@ -53,13 +77,16 @@ func databaseFigures(ctx context.Context, st *store.Store, q store.Queryer) (api
 		return api.DatabaseFigures{}, err
 	}
 	out := api.DatabaseFigures{OldText: OldTextState(c), SizeBytes: c.Size, NotCleared: &n}
+	if out.OldText == api.OldTextFailing {
+		out.FailingSince = c.FailingSince
+	}
 	if n == 0 {
 		return out, nil
 	}
 	if c.Short != nil {
 		out.NeedBytes, out.FreeBytes, out.Folder = c.Short.Need, &c.Short.Free, c.Short.Dir
 	}
-	if c.ByHand {
+	if c.ByHand || out.OldText == api.OldTextFailing {
 		out.Command = clearCommand(filepath.Dir(st.DSN()))
 	}
 	return out, nil
@@ -164,7 +191,8 @@ func storageFigures(ctx context.Context, c *core.ReadCmd, in *api.AdminStorageIn
 }
 
 // workspaceFigures is workspace.storage: one workspace's stored bytes
-// against its quota, an admin's read (ruling 35; R158). It reads no store,
+// against its quota, an admin's read (ruling 35; R158), and whether the old
+// text of its redactions has left the database's files. It reads no store,
 // so it answers while the store does not.
 func workspaceFigures(ctx context.Context, c *core.ReadCmd, in *api.WorkspaceStorageIn) (*api.WorkspaceStorageOut, error) {
 	var out *api.WorkspaceStorageOut
@@ -180,8 +208,10 @@ func workspaceFigures(ctx context.Context, c *core.ReadCmd, in *api.WorkspaceSto
 			return fmt.Errorf("workspace %s: config: %w", o.Workspace, err)
 		}
 		o.QuotaBytes = cfg.AttachmentQuota()
+		var err error
+		o.OldText, err = OldText(ctx, c.Engine().Store(), q, c.WS)
 		out = o
-		return nil
+		return err
 	})
 	return out, err
 }

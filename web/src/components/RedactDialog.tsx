@@ -21,6 +21,7 @@
 import { useEffect, useState } from 'react'
 import { api, ApiError, call } from '../api/client'
 import type { components } from '../api/schema'
+import { invalidate } from '../api/useApi'
 import { plural } from '../lib/format'
 import { useIdemKey, useSubmit } from '../lib/useSubmit'
 import { useMe } from '../session'
@@ -201,6 +202,7 @@ export function RedactDialog({ ws, targets: first, subject, about, onClose, onDo
       const r = await call(() => api.POST('/v1/workspaces/{ws}/redactions', { params: { path: { ws } }, body: { targets, reason: reason.trim(), as_of_seq: plan.as_of_seq, idempotency_key: idem.get(), ...(events.length ? { events } : {}) } }))
       idem.settle()
       setDone(r.redaction)
+      invalidate(`workspace.storage:${ws}`)
       onDone?.()
     } catch (e) {
       idem.settle(e)
@@ -228,7 +230,7 @@ export function RedactDialog({ ws, targets: first, subject, about, onClose, onDo
             . The record still verifies.
           </p>
         </Alert>
-        <StillHeld left={left} state={done.old_text.state} runsServer={!!me.person.operator} />
+        <StillHeld ws={ws} left={left} rules={done.lint_rules ?? []} ruleCount={done.lint_rules_count} old={done.old_text} runsServer={!!me.person.operator} onLeave={onClose} />
       </Dialog>
     )
   }
