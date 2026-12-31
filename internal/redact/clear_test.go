@@ -510,6 +510,7 @@ func TestLogKeptForLongIsSaid(t *testing.T) {
 	t.Run(string(store.SQLite), func(t *testing.T) {
 		var log bytes.Buffer
 		w := apitest.New(t, store.SQLite, apitest.WithLog(&log))
+		w.Store().SetClearLimits(store.ClearLimits{Hold: 5 * time.Minute}) // a busy computer may take longer than people should wait
 		said, target := saysOldText(t, w), busyTicket(t, w, "Receipts")[0]
 		reader, err := w.OpenReadOnly(t).R.BeginTx(context.Background(), nil)
 		if err != nil {
@@ -582,8 +583,9 @@ func TestClearThatFailsIsTriedLessOften(t *testing.T) {
 			}
 		}
 		exec("BEGIN")
+		// The server stops once the clear has begun to look for room.
 		stopped, stop := context.WithCancel(context.Background())
-		stop()
+		w.Store().SetClearLimits(store.ClearLimits{Free: func(string) (int64, error) { stop(); return 1 << 50, nil }})
 		w.Clock.Advance(3 * time.Second)
 		if err := run(stopped); err == nil {
 			t.Error("a clear that the server's stop cut short went on")

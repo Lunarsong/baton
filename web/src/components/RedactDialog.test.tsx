@@ -9,6 +9,7 @@ import { createRoot } from 'react-dom/client'
 import { MemoryRouter } from 'react-router'
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 import { ApiError } from '../api/client'
+import { dayClock } from '../lib/format'
 import { occurrenceName, placeLines, RedactDialog } from './RedactDialog'
 
 const plan = {
@@ -272,6 +273,8 @@ describe('RedactDialog, search and similar tickets', () => {
 
 describe('RedactDialog, where the old text may still be (BAT-32)', () => {
   const COPIES = 'Backups and other copies made before this: change a password or key that leaked, and have old backups deleted.'
+  const since = new Date(2026, 9, 1, 9, 5).getTime()
+  const SINCE = dayClock(since, Date.now())
   // The state; who reads it; the sentence before Redact; the line after it.
   const cases: [string, 'runs the server' | 'does not', string, string][] = [
     [
@@ -314,13 +317,13 @@ describe('RedactDialog, where the old text may still be (BAT-32)', () => {
       'failing',
       'does not',
       'Clearing Baton’s database file fails at present: it keeps what you redact until a later try succeeds or a person who runs this server clears it.',
-      'Baton’s database file: clearing it has failed since 1\u00a0Oct. Baton goes on trying; a person who runs this server can clear it, and Server admin shows them how. Until then, Lint says that it is still there.',
+      `Baton’s database file: clearing it has failed since ${SINCE}. Baton goes on trying; a person who runs this server can clear it, and Server admin shows them how. Until then, Lint says that it is still there.`,
     ],
     [
       'failing',
       'runs the server',
       'Clearing Baton’s database file fails at present: it keeps what you redact until a later try succeeds or you clear it yourself; once you redact, Server admin shows how.',
-      'Baton’s database file: clearing it has failed since 1\u00a0Oct. Baton goes on trying; Server admin shows how to clear it yourself.',
+      `Baton’s database file: clearing it has failed since ${SINCE}. Baton goes on trying; Server admin shows how to clear it yourself.`,
     ],
     [
       'server',
@@ -338,7 +341,7 @@ describe('RedactDialog, where the old text may still be (BAT-32)', () => {
   it.each(cases)('%s, to somebody who %s', async (state, who, before, after) => {
     person.operator = who === 'runs the server'
     plan.old_text = state === 'server' ? { state } : { state, not_cleared: 0 }
-    ack = { id: 'rd_1', at: 1, marker: 'redacted by lead, 12 Oct: a key', counts: plan.counts, old_text: state === 'server' ? { state } : { state, not_cleared: 1, ...(state === 'failing' ? { failing_since: new Date(new Date().getFullYear(), 9, 1, 9, 5).getTime() } : {}) } }
+    ack = { id: 'rd_1', at: 1, marker: 'redacted by lead, 12 Oct: a key', counts: plan.counts, old_text: state === 'server' ? { state } : { state, not_cleared: 1, ...(state === 'failing' ? { failing_since: since } : {}) } }
     const host = document.createElement('div')
     document.body.append(host)
     const root = createRoot(host)
