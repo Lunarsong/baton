@@ -278,7 +278,7 @@ describe('RedactDialog, where the old text may still be (BAT-32)', () => {
       'soon',
       'does not',
       'Baton clears what you redact from its database file too, usually within a minute; whoever saves at that moment waits a little.',
-      'Baton’s database file: cleared on its own, usually within a minute.',
+      'Baton’s database file: cleared on its own, usually within a minute. Until then, Lint says that it is still there.',
     ],
     [
       'soon',
@@ -290,7 +290,7 @@ describe('RedactDialog, where the old text may still be (BAT-32)', () => {
       'by_hand',
       'does not',
       'Baton’s database file is too large to clear while people work: it keeps what you redact until a person who runs this server clears it.',
-      'Baton’s database file: too large to clear while people work. Ask a person who runs this server to clear it; Server admin shows them how.',
+      'Baton’s database file: too large to clear while people work. Ask a person who runs this server to clear it; Server admin shows them how. Until then, Lint says that it is still there.',
     ],
     [
       'by_hand',
@@ -302,7 +302,7 @@ describe('RedactDialog, where the old text may still be (BAT-32)', () => {
       'no_space',
       'does not',
       'The disk has too little room to clear Baton’s database file: it keeps what you redact until a person who runs this server makes room.',
-      'Baton’s database file: the disk has too little room to clear it. Ask a person who runs this server to make room; Baton then clears it on its own.',
+      'Baton’s database file: the disk has too little room to clear it. Ask a person who runs this server to make room; Baton then clears it on its own. Until then, Lint says that it is still there.',
     ],
     [
       'no_space',
@@ -314,7 +314,7 @@ describe('RedactDialog, where the old text may still be (BAT-32)', () => {
       'failing',
       'does not',
       'Clearing Baton’s database file fails at present: it keeps what you redact until a later try succeeds or a person who runs this server clears it.',
-      'Baton’s database file: clearing it has failed since 1\u00a0Oct. Baton goes on trying; a person who runs this server can clear it, and Server admin shows them how.',
+      'Baton’s database file: clearing it has failed since 1\u00a0Oct. Baton goes on trying; a person who runs this server can clear it, and Server admin shows them how. Until then, Lint says that it is still there.',
     ],
     [
       'failing',
@@ -362,9 +362,9 @@ describe('RedactDialog, where the old text may still be (BAT-32)', () => {
     type(document.querySelector<HTMLInputElement>('[data-testid="redact-confirm"]')!, 'redact')
     await act(async () => document.querySelector<HTMLButtonElement>('[data-testid="redact-apply"]')!.click())
     expect([...document.querySelectorAll('[data-testid="redact-still"] li')].map((x) => x.textContent)).toEqual([after, COPIES])
-    // Server admin opens for those who run the server alone, and the link says so to nobody else.
+    // Server admin opens for those who run the server alone; the others are led to Lint, which says when it is out.
     const link = document.querySelector('[data-testid="redact-still"] a')
-    expect(link?.getAttribute('href') ?? null).toBe(person.operator && state !== 'server' ? '/admin#workspaces' : null)
+    expect(link?.getAttribute('href') ?? null).toBe(state === 'server' ? null : person.operator ? '/admin#workspaces' : '/w/PA/admin/lint')
   })
 
   it('names first the places that nobody ticked, which people can still read', async () => {
@@ -402,7 +402,7 @@ describe('RedactDialog, where the old text may still be (BAT-32)', () => {
       host.remove()
       return lines
     }
-    const file = 'Baton’s database file: cleared on its own, usually within a minute.'
+    const file = 'Baton’s database file: cleared on its own, usually within a minute. Until then, Lint says that it is still there.'
     expect(await still([])).toEqual(['4 places in Baton left as they are: they may still show the same words, and each has to be redacted on its own.', file, COPIES])
     expect(await still([0, 2])).toEqual(['1 place in Baton left as it is: it may still show the same words, and has to be redacted on its own.', file, COPIES])
     expect(await still([0, 2, 4])).toEqual([file, COPIES])

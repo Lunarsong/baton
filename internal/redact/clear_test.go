@@ -374,6 +374,14 @@ func TestOldTextStates(t *testing.T) {
 			}
 			return fmt.Sprint(o.State, " ", *o.NotCleared)
 		}
+		// A workspace's admin reads it of its own redactions, wherever they redact.
+		workspaceSays := func(who *apitest.Client, ws string) string {
+			t.Helper()
+			var out api.WorkspaceStorageOut
+			who.Call("workspace.storage", apitest.P{"ws": ws}, nil).WantStatus(t, http.StatusOK).JSON(t, &out)
+			return said(out.OldText)
+		}
+		elsewhere := w.Human("adm-b", apitest.Admin, apitest.PB)
 		var ack api.RedactionApplyOut
 		apply := func() {
 			lead.Call("redaction.apply", apitest.P{"ws": apitest.PA}, body{"targets": target, "reason": "a name", "idempotency_key": "x", "as_of_seq": seq}).
@@ -384,6 +392,9 @@ func TestOldTextStates(t *testing.T) {
 			apply()
 			if p, a := said(plan()), said(ack.Redaction.OldText); p != "server" || a != "server" {
 				t.Errorf("the plan says %s and the redaction %s, want server alone", p, a)
+			}
+			if a := workspaceSays(lead, apitest.PA); a != "server" {
+				t.Errorf("workspace.storage says %s, want server alone", a)
 			}
 			if f := figures(); f != (api.DatabaseFigures{OldText: "server"}) {
 				t.Errorf("admin.storage: %+v", f)
@@ -401,6 +412,9 @@ func TestOldTextStates(t *testing.T) {
 		apply()
 		if a := said(ack.Redaction.OldText); a != "soon 1" {
 			t.Errorf("the redaction says %s, want soon 1", a)
+		}
+		if a, b := workspaceSays(lead, apitest.PA), workspaceSays(elsewhere, apitest.PB); a != "soon 1" || b != "soon 0" {
+			t.Errorf("workspace.storage says %s of PA and %s of PB, want soon 1 and soon 0", a, b)
 		}
 		was := clears(t, w)
 		// later runs the job as minutes pass: no clear is made.
@@ -476,7 +490,12 @@ func saysOldText(t *testing.T, w *apitest.World) func() string {
 		var out api.AdminStorageOut
 		r := w.Lead().Call("admin.storage", nil, nil).WantStatus(t, http.StatusOK)
 		r.JSON(t, &out)
+		var ws api.WorkspaceStorageOut
+		w.Lead().Call("workspace.storage", apitest.P{"ws": apitest.PA}, nil).WantStatus(t, http.StatusOK).JSON(t, &ws)
 		o, f := plan.OldText, out.Database
+		if s := ws.OldText; s.State != o.State || *s.NotCleared != *o.NotCleared || s.FailingSince != o.FailingSince {
+			t.Errorf("redaction.plan says %+v, and workspace.storage %+v", o, s)
+		}
 		if o.State != f.OldText || *o.NotCleared != *f.NotCleared || o.FailingSince != f.FailingSince || (o.State == "failing" && *o.NotCleared > 0) != (f.Command != "") {
 			t.Errorf("redaction.plan says %+v, and admin.storage %s", o, r.Body)
 		}

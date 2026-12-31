@@ -123,7 +123,7 @@ func TestAdminStorage(t *testing.T) {
 // every member at its widest. Guard access_level.
 func TestWorkspaceStorage(t *testing.T) {
 	widest := core.EncodedLen(api.WorkspaceStorageOut{Workspace: "ABCDEFGHIJ", StoredBytes: math.MaxInt64, QuotaBytes: math.MaxInt64,
-		AsOfSeq: math.MaxInt64})
+		OldText: api.RedactionOldText{State: api.OldTextFailing, NotCleared: new(1_000_000), FailingSince: 9_999_999_999_999}, AsOfSeq: math.MaxInt64})
 	if widest > api.WorkspaceStorageMax {
 		t.Errorf("workspace.storage at its widest takes %d bytes, past %d", widest, api.WorkspaceStorageMax)
 	}

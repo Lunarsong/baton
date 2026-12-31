@@ -22,6 +22,7 @@ import type { components } from '../api/schema'
 import { useApi, invalidate } from '../api/useApi'
 import { Page } from '../components/Page'
 import { ProblemNotice } from '../components/ProblemNotice'
+import { OldTextLine } from '../components/OldText'
 import { fieldName, RedactDialog, type RedactionTarget } from '../components/RedactDialog'
 import { Lock, Plus, Scan } from '../icons'
 import { cx } from '../lib/cx'
@@ -329,7 +330,7 @@ export function hitTarget(h: Hit): RedactionTarget {
 
 export function AdminLintPage() {
   const { ws = '' } = useParams()
-  const { membership } = useSession()
+  const { me, membership } = useSession()
   const m = membership(ws)
   const admin = m?.access === 'admin'
   const rules = useApi(ws && admin ? lintKeys.rules(ws) : null, () => allPages((cursor?: string) => call(() => api.GET('/v1/workspaces/{ws}/lint/rules', { params: { path: { ws }, query: { limit: 100, cursor } } })), 'rules'))
@@ -370,6 +371,7 @@ export function AdminLintPage() {
       testid="lint-page"
     >
       <div className={s.stack}>
+      <OldTextLine ws={ws} runsServer={!!me?.person.operator} />
       <ProblemNotice error={rules.error} title="The rules could not be read." />
       <Panel title="This workspace’s rules" count={own.length} testid="lint-rules">
         {own.length === 0 ? (

@@ -58,8 +58,8 @@ type WorkspaceStorage struct {
 }
 
 // WorkspaceStorageMax is workspace.storage's answer, in bytes: its members
-// at their widest take 127.
-const WorkspaceStorageMax = 200
+// at their widest take 210.
+const WorkspaceStorageMax = 256
 
 // WorkspaceStorageIn reads one workspace's figures: an admin's read, which
 // the workspace's Config page shows (ruling 35; R158).
@@ -67,11 +67,13 @@ type WorkspaceStorageIn struct {
 	WS string `path:"ws" pattern:"^[A-Z][A-Z0-9]{1,9}$" doc:"The workspace key" example:"PA"`
 }
 
-// WorkspaceStorageOut is the workspace's stored bytes against its quota
-// (at most 200 bytes).
+// WorkspaceStorageOut is the workspace's stored bytes against its quota, and
+// whether its redacted text has left the database's files (at most 256
+// bytes).
 type WorkspaceStorageOut struct {
-	Workspace   string `json:"workspace" example:"PA"`
-	StoredBytes int64  `json:"stored_bytes" doc:"The bytes its live files take, each file once"`
-	QuotaBytes  int64  `json:"quota_bytes" doc:"Its config's attachments.quota_bytes: an upload past it is refused with 507 quota_exceeded"`
-	AsOfSeq     int64  `json:"as_of_seq" doc:"The workspace's sequence number the read saw"`
+	Workspace   string           `json:"workspace" example:"PA"`
+	StoredBytes int64            `json:"stored_bytes" doc:"The bytes its live files take, each file once"`
+	QuotaBytes  int64            `json:"quota_bytes" doc:"Its config's attachments.quota_bytes: an upload past it is refused with 507 quota_exceeded"`
+	OldText     RedactionOldText `json:"old_text" doc:"Whether the old text of the workspace's redactions has left the database's own files: not_cleared is 0 once it has"`
+	AsOfSeq     int64            `json:"as_of_seq" doc:"The workspace's sequence number the read saw"`
 }

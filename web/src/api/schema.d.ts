@@ -2796,7 +2796,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Read a workspace's stored bytes against its attachment quota; an admin's read, which the workspace's Config page shows */
+        /** Read a workspace's stored bytes against its attachment quota, and how many of its redactions still have their old text in the database's files; an admin's read, which the workspace's Config and Lint pages show */
         get: operations["workspace.storage"];
         put?: never;
         post?: never;
@@ -15573,6 +15573,8 @@ export interface components {
              * @description The workspace's sequence number the read saw
              */
             as_of_seq: number;
+            /** @description Whether the old text of the workspace's redactions has left the database's own files: not_cleared is 0 once it has */
+            old_text: components["schemas"]["RedactionOldText"];
             /**
              * Format: int64
              * @description Its config's attachments.quota_bytes: an upload past it is refused with 507 quota_exceeded

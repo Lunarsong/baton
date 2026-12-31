@@ -12,6 +12,12 @@
   line-height: var(--line);
   font-weight: 750;
 }
+/* Lint's line while redacted text is still in the database's file. */
+.stillLine {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+}
 .places {
   display: grid;
   margin: 0 0 12px;
