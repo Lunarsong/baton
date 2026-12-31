@@ -69,10 +69,11 @@ describe('every proposable operation', () => {
   it('names an agent as an approver unless only an operator approves it', () => {
     for (const o of ops) {
       const [p] = kinds.find(([k]) => k.operation === o.operationId)!
-      const agents = o['x-baton']!.access !== 'operator'
-      expect(approvalWhy(p)!.rule.includes('an agent allowed to approve'), o.operationId).toBe(agents)
+      // A proposed agent.create makes an agent for no workspace, which an operator alone does; an admin's is never proposed.
+      const access = o.operationId === 'agent.create' ? 'operator' : o['x-baton']!.access
+      expect(approvalWhy(p)!.rule.includes('an agent allowed to approve'), o.operationId).toBe(access !== 'operator')
       // An admin operation says an admin, one for any writer does not; a new workspace's names its own admin-to-be.
-      expect(/\badmin\b/.test(approvalWhy(p)!.rule), o.operationId).toBe(o['x-baton']!.access === 'admin' || o.operationId === 'template.edit' || o.operationId === 'workspace.create')
+      expect(/\badmin\b/.test(approvalWhy(p)!.rule), o.operationId).toBe(access === 'admin' || o.operationId === 'template.edit' || o.operationId === 'workspace.create')
     }
   })
 })
