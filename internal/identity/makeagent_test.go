@@ -106,7 +106,9 @@ func TestAgentHandleReadsAsAnother(t *testing.T) {
 		if p := r.WantProblem(t, http.StatusBadRequest, problem.CodeValidationFailed); p.Field != "handle" || strings.Contains(string(r.Body), "bot-0") {
 			t.Errorf("the refusal tells of bot-0, or doesn't name the handle: %s", r.Body)
 		}
-		makes(pat, "rev-13", apitest.PA, nil).WantProblem(t, http.StatusBadRequest, problem.CodeValidationFailed)
+		if p := makes(pat, "rev-13", apitest.PA, nil).WantProblem(t, http.StatusBadRequest, problem.CodeValidationFailed); p.Extra["taken"] != true {
+			t.Errorf("a handle in use: %+v", p)
+		}
 		if n := refusals(t, w, problem.CodeValidationFailed); n != 6 {
 			t.Errorf("%d security events of 6 handles refused", n)
 		}

@@ -1,0 +1,49 @@
+// A new agent that a workspace's admin makes themselves (BAT-322): what the
+// form says before, and what each refusal says to do next, in one sentence.
+// The server's own words are for programs. Who may, and how many, is the
+// server's to judge (agent.create, enrolment.approve).
+import type { ProblemDoc } from '../api/client'
+import { orList } from './addAgent'
+import { dayClock } from './format'
+
+/** The people who run the server, as far as this one sees them: "lead", "lead or ops", or what is said when none is seen. */
+export function runners(people: readonly { handle: string; operator?: boolean; disabled?: boolean }[]): string[] {
+  return people.filter((p) => p.operator && !p.disabled).map((p) => p.handle)
+}
+
+const ask = (names: readonly string[]) => orList(names) || 'the person who runs this server'
+
+/** Under the name, for an admin: what a new name does, who answers for the agent, and who sees it. */
+export function newNameHint(ws: string, runs: readonly string[]): string {
+  const some = runs.slice(0, 5)
+  const who = some.length > 1 ? `${some.slice(0, -1).join(', ')} and ${some.at(-1)} see` : `${some[0] ?? 'the person who runs this server'} sees`
+  return `A new name makes a new agent, for ${ws || 'this workspace'} only. You answer for it, and ${who} that you made it.`
+}
+
+/** What a refusal of a new agent says, and where: under the name, or above the form. */
+export interface Refused {
+  at: 'name' | 'form'
+  text: string
+  /** The name refused; absent when any name would be. */
+  name?: string
+  /** An operator's to confirm: the name reads like this one. */
+  like?: string
+  /** The very name is in use: it may be the agent meant. */
+  taken?: boolean
+}
+
+/** agent.create's, member.add's or connection.add's refusal in the form's words; undefined for one the form shows as it comes. */
+export function refusedWords(p: ProblemDoc, x: { name: string; ws: string; wsName: string; operator: boolean; now: number }): Refused | undefined {
+  const like = typeof p.like === 'string' ? p.like : ''
+  if (p.code === 'confirmation_required' && like) return { at: 'name', name: x.name, like, text: `${x.name} reads like ${like}: choose a different name, or make it anyway.` }
+  if (p.code === 'validation_failed' && p.field === 'handle') {
+    if (like) return { at: 'name', name: x.name, text: `${x.name} reads like ${like}: choose a different name.` }
+    if (p.taken === true) return { at: 'name', name: x.name, taken: true, text: `${x.name} is in use on this server: choose a different name, or add it if it is the agent you mean.` }
+    return { at: 'name', name: x.name, text: `A name that reads like ${x.name} is in use on this server: choose a different one.` }
+  }
+  if (p.code === 'access_required' && typeof p.next_at === 'number')
+    return { at: 'name', text: `${x.ws}’s admins have made ${p.limit} new agents in 30 days, the most they may: make the next one from ${dayClock(p.next_at, x.now)}, or ask ${ask(p.who_can?.actors ?? [])} to make it now.` }
+  if (p.code === 'access_required' && !x.operator) return { at: 'form', text: `You don’t look after ${x.wsName} now: ask ${ask(p.who_can?.actors ?? [])} to add ${x.name}.` }
+  if (p.code === 'workspace_archived') return { at: 'form', text: `${x.wsName} is archived: restore it first.` }
+  return undefined
+}

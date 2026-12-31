@@ -21,7 +21,7 @@
 // are named only where the viewer shares them; the rest are a count.
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react'
 import { Link } from 'react-router'
-import { api, call } from '../../api/client'
+import { api, ApiError, call } from '../../api/client'
 import { hasAccount, rereadTeam, useConfig, useMembers, usePeople, useWorkspaces } from '../../api/queries'
 import type { ConnectionAddOut, ConnectionRow, ConnectionUpdateBody, ConnectionView, SessionRow, SessionView } from '../../api/types'
 import { useApi } from '../../api/useApi'
@@ -41,7 +41,8 @@ import { defaultRoleOf } from '../../lib/configCards'
 import { asksFirst, givenWords, inUse, maySlots, withScope } from '../../lib/connections'
 import { listedSessions, sharedText, sharedWorkspaces } from '../../lib/team'
 import { ARC_SCOPES, LEVEL_WORDS, levelOf, scopeName } from '../../lib/grid'
-import { useIdemKey, useSteps, useSubmit } from '../../lib/useSubmit'
+import { newNameHint, refusedWords, runners, type Refused } from '../../lib/newAgent'
+import { useIdemKey, useSteps, useSubmit, type Step } from '../../lib/useSubmit'
 import { useMe, useSession } from '../../session'
 import { Badge } from '../../ui/Badge'
 import { Button } from '../../ui/Button'
@@ -516,10 +517,11 @@ const OTHER_AGENT = '*other'
  * an agent runs and signs in from, with its own token, and its code and
  * command are shown once afterwards. Without a workspace (Team's All
  * workspaces) it asks which one first, from choices. The agent is one of
- * the workspace's agent members, or another agent named by its handle,
- * which joins the workspace with the role given before its connection is
- * added; an operator's new handle is created as an agent first. An agent's
- * own "Add a connection" starts with that agent chosen. Each power its
+ * the workspace's agent members, or another agent named by its handle, which
+ * joins the workspace with the role given before its connection is added; a
+ * name no agent has yet makes one there, by the workspace's admin or an
+ * operator, in one write (BAT-322). A refusal of the name, or of one more
+ * new agent this month, shows under it (lib/newAgent.ts). An agent's own "Add a connection" starts with that agent chosen. Each power its
  * permissions give is confirmed once, at Add, and sent as the server's
  * confirm (R95(a)). Until the workspace's agents are read, Add cannot be
  * pressed and says so beside it, so no agent is taken that was not on show;
@@ -632,19 +634,49 @@ export function AddConnectionDialog({
   const roleError = other && !role.trim() ? 'The role it acts in, in this workspace.' : ''
   const choosable = (workspaces.data?.workspaces ?? []).filter((w) => operator || isAdmin(w.key))
 
-  const submit = useSteps(async (step) => {
-    if (other) {
-      const was = done.current.find((d) => d.handle === handle)
-      // An operator's new handle becomes an agent account first.
-      if (operator && !was && !(await hasAccount('agent', handle))) {
-        await step(handle, idemAgent, (k) => call(() => api.POST('/v1/agents', { body: { handle, idempotency_key: k } })))
-        doneFor(handle).account = true
-      }
-      if (!was?.joined.includes(ws)) {
-        await step(handle, idemMember, (k) => call(() => api.POST('/v1/workspaces/{ws}/members', { params: { path: { ws } }, body: { handle, access: 'agent', roles: [role.trim()], idempotency_key: k } })))
-        doneFor(handle).joined.push(ws)
-      }
+  const wsName = workspaces.data?.workspaces?.find((w) => w.key === ws)?.name ?? ws
+  // A refusal in the form's own words: under the name, or above the form (BAT-322).
+  const [refused, setRefused] = useState<Refused>()
+  const nameRefused = other && refused?.at === 'name' && (refused.name === undefined || refused.name === handle) ? refused : undefined
+  useEffect(() => {
+    if (refused?.at === 'name') formRef.current?.querySelector<HTMLElement>('input[name="agent_handle"]')?.focus()
+  }, [refused])
+  const made = other && done.current.some((d) => d.handle === handle && d.joined.includes(ws))
+
+  /** Makes the agent in the workspace, or adds one that has an account; the name is one or the other's when the server is asked. */
+  const join = async (step: Step, exists: boolean) => {
+    const was = done.current.find((d) => d.handle === handle)
+    if (was?.joined.includes(ws)) return
+    const roles = [role.trim()]
+    if (was || exists || (await hasAccount('agent', handle))) {
+      await step(handle, idemMember, (k) => call(() => api.POST('/v1/workspaces/{ws}/members', { params: { path: { ws } }, body: { handle, access: 'agent', roles, idempotency_key: k } })))
+    } else {
+      const body = { handle, workspace: ws, roles, ...(nameRefused?.like ? { confirm: ['like_handle' as const] } : {}) }
+      await step(handle, idemAgent, (k) => call(() => api.POST('/v1/agents', { body: { ...body, idempotency_key: k } })), JSON.stringify(body))
+      doneFor(handle).account = true
     }
+    doneFor(handle).joined.push(ws)
+  }
+
+  const submit = useSteps(async (step) => {
+    const exists = addsExisting.current
+    addsExisting.current = false
+    try {
+      await steps(step, exists)
+    } catch (e) {
+      const words = e instanceof ApiError ? refusedWords(e.problem, { name: handle, ws, wsName, operator, now: Date.now() }) : undefined
+      if (!words || (words.at === 'name' && !other)) throw e
+      setRefused(words)
+      if (words.at === 'form') throw new ApiError({ ...(e as ApiError).problem, detail: words.text, fix: '', who_can: undefined })
+      // Said under the name, and nowhere else.
+      throw new DOMException(words.text, 'AbortError')
+    }
+  })
+  // The name refused as in use is the agent meant: it is added, and none is made.
+  const addsExisting = useRef(false)
+
+  async function steps(step: Step, exists: boolean) {
+    if (other) await join(step, exists)
     const r = await step(
       handle,
       idem,
@@ -668,7 +700,7 @@ export function AddConnectionDialog({
       () => tell(lateCode(handle, host), ...wss),
     )
     onAdded(r, host, handle)
-  })
+  }
 
   const close = () =>
     void submit.cancel(() => {
@@ -686,7 +718,11 @@ export function AddConnectionDialog({
     setChecked(true)
     if (!ws || !handle || handleError || roleError || hostError || daysError || wss.length === 0 || scopes.length === 0 || !responsible) return
     if (powers.length && !confirming) setConfirming(true)
-    else void submit.run()
+    else run()
+  }
+  const run = () => {
+    setRefused(undefined)
+    void submit.run()
   }
 
   const note = submit.stopping ?? (unread && !members.loading ? 'Nothing can be added until this is read: try again above.' : waits ? `Loading the members of ${ws}…` : '')
@@ -736,13 +772,13 @@ export function AddConnectionDialog({
           <FootNote id={noteId} text={note} quiet={unread && !members.loading} />
           {/* While Add runs, Cancel ends it; before, a confirmation's takes back the asking. */}
           <Button onClick={confirming && !submit.busy ? () => setConfirming(false) : close}>Cancel</Button>
-          {confirming ? (
+          {confirming && !nameRefused?.like ? (
             <GiveButton type="submit" form="add-connection" busy={submit.busy} blocked={waits} aria-describedby={noteId}>
               Give these permissions
             </GiveButton>
           ) : (
             <Button type="submit" form="add-connection" variant="primary" busy={submit.busy} blocked={waits} aria-describedby={noteId}>
-              Add connection
+              {nameRefused?.like ? 'Make it anyway' : other && !made ? 'Make the agent' : 'Add connection'}
             </Button>
           )}
         </>
@@ -780,11 +816,22 @@ export function AddConnectionDialog({
               onChange={(e) => setOtherHandle(e.target.value)}
               autoCapitalize="none"
               spellCheck={false}
-              hint={operator ? `It joins ${ws || 'the workspace'} as an agent; a handle no account has yet makes a new agent.` : `An agent that has an account already; it joins ${ws || 'the workspace'} as an agent. Only an operator can make a new one.`}
-              error={checked ? handleError || undefined : undefined}
+              hint={
+                made
+                  ? `${handle} is made, and is in ${ws}. What is left is its connection.`
+                  : operator
+                    ? `It joins ${ws || 'the workspace'} as an agent; a name no agent has yet makes a new one.`
+                    : newNameHint(ws, runners(people.data?.people ?? []))
+              }
+              error={(checked && handleError) || nameRefused?.text}
             />
             <RolePicker ws={ws} label="Role" name="agent_role" value={role} onChange={setRole} placeholder="e.g. implementer" hint={startRole ? `The role its sessions act in there. It starts on ${ws}’s default for new agents, ${startRole}: choose another, or type a new one.` : 'The role its sessions act in there: choose one in use, or type a new one.'} error={checked ? roleError || undefined : undefined} />
           </div>
+        )}
+        {nameRefused?.taken && (
+          <Button size="sm" onClick={() => ((addsExisting.current = true), run())} data-testid="add-existing">
+            Add {handle}
+          </Button>
         )}
         <TextField
           label="Host label"

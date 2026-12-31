@@ -273,7 +273,7 @@ func (s *svc) agentCreateRules(c *core.Cmd, in *api.AgentCreateIn, t *agentMake,
 	case p != nil:
 		v.Add(p)
 	case t.taken && t.admin:
-		v.Add(s.refuse(c, handleTaken(b.Handle)))
+		v.Add(s.refuse(c, handleTaken(b.Handle).With("taken", true)))
 	case t.taken:
 		v.Add(handleTaken(b.Handle))
 	case t.admin:

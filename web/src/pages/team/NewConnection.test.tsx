@@ -43,7 +43,7 @@ const answers: Record<string, () => unknown> = {
   '/v1/workspaces': () => ({ workspaces: [{ key: 'PA', name: 'Project A' }] }),
   '/v1/workspaces/{ws}/members': () => ({ members }),
   '/v1/workspaces/{ws}/members/{handle}': () => ({ member: { handle: 'impl-8', kind: 'agent', access: 'agent', roles: ['implementer'] } }),
-  '/v1/people': () => ({ people: [{ handle: 'lead' }] }),
+  '/v1/people': () => ({ people: [{ handle: 'lead', operator: true }] }),
   '/v1/agents': () => ({ agents: [{ handle: 'impl-9', display_name: 'impl-9', version: 1, workspaces: ['PB'], hosts: [] }] }),
   '/v1/connections': () => ({ connections }),
 }
@@ -88,6 +88,7 @@ beforeAll(() => {
 })
 let cleanup: (() => void)[] = []
 afterEach(() => {
+  operator = true
   for (const c of cleanup) c()
   cleanup = []
   members = theMembers
@@ -203,10 +204,11 @@ describe('Add connection', () => {
     const host = await mount(<AddConnectionDialog ws="PA" newHandle={handle} title="Enrol an agent" onClose={() => {}} onAdded={() => {}} />)
     await fill(host, 'agent_role', 'reviewer')
     await label(host)
-    await press(host, 'Add connection')
+    await press(host, 'Make the agent')
     return sent.map((s) => s.path)
   }
   const joins = ['/v1/workspaces/{ws}/members', '/v1/agents/{handle}/connections']
+  const making = ['/v1/agents', joins[1]]
   it('starts a new agent on the workspace’s default role, says whose it is, and sends it unless the person changes it (BAT-304)', async () => {
     answers['/v1/workspaces/{ws}/config'] = () => ({ config: { default_role: 'builder' } })
     cleanup.push(() => delete answers['/v1/workspaces/{ws}/config'])
@@ -215,35 +217,84 @@ describe('Add connection', () => {
     expect([role(), host.textContent]).toEqual(['builder', expect.stringContaining('It starts on PA’s default for new agents, builder: choose another, or type a new one.')])
     await label(host)
     await fill(host, 'agent_role', '')
-    await press(host, 'Add connection')
+    await press(host, 'Make the agent')
     expect([role(), sent]).toEqual(['', []])
     act(() => cleanup.pop()!())
     const again = await mount(<AddConnectionDialog ws="PA" newHandle="rev-31" title="Enrol an agent" onClose={() => {}} onAdded={() => {}} />)
     await label(again)
-    await press(again, 'Add connection')
-    expect(sent.find((s) => s.path === joins[0])?.body.roles).toEqual(['builder'])
+    await press(again, 'Make the agent')
+    expect(sent.find((s) => s.path === making[0])?.body.roles).toEqual(['builder'])
   })
   it('opens on a new agent when A new agent… was chosen with nothing typed, and not on the first one the workspace has (BAT-304)', async () => {
     const asksForItsHandle = async (newHandle?: string) =>
       !!(await mount(<AddConnectionDialog ws="PA" newHandle={newHandle} title="Enrol an agent" onClose={() => {}} onAdded={() => {}} />)).querySelector('input[name="agent_handle"]')
     expect([await asksForItsHandle(''), await asksForItsHandle()]).toEqual([true, false])
   })
-  it('tells an admin who is no operator that a new agent is an operator’s to make', async () => {
+  it('tells an admin what a new name does, that they answer for the agent and who sees it; an operator, only what it does (BAT-322)', async () => {
     const hint = async () => (await mount(<AddConnectionDialog ws="PA" newHandle="" title="Enrol an agent" onClose={() => {}} onAdded={() => {}} />)).textContent
-    expect(await hint()).toContain('It joins PA as an agent; a handle no account has yet makes a new agent.')
+    expect(await hint()).toContain('It joins PA as an agent; a name no agent has yet makes a new one.')
     operator = false
-    try {
-      expect(await hint()).toContain('An agent that has an account already; it joins PA as an agent. Only an operator can make a new one.')
-    } finally {
-      operator = true
-    }
+    expect(await hint()).toContain('A new name makes a new agent, for PA only. You answer for it, and lead sees that you made it.')
+  })
+  // The refusals' words are lib/newAgent.test.ts's; here, where each shows and what the next press sends (BAT-322).
+  const refusal = (code: string, more: object) => () => new ApiError({ status: 400, code, detail: 'The server’s words.', fix: 'Its fix.', ...more } as ApiError['problem'])
+  const underName = (host: HTMLElement) => {
+    const el = host.querySelector<HTMLInputElement>('input[name="agent_handle"]')!
+    const of = (el.getAttribute('aria-describedby') ?? '').split(' ').map((id) => document.getElementById(id)?.textContent)
+    return { text: of.join(' '), invalid: el.getAttribute('aria-invalid'), focused: document.activeElement === el }
+  }
+  const refusing = async (handle: string, why: () => unknown) => {
+    refuse = why
+    const host = await mount(<AddConnectionDialog ws="PA" newHandle={handle} title="Enrol an agent" onClose={() => {}} onAdded={() => {}} />)
+    await fill(host, 'agent_role', 'reviewer')
+    await label(host)
+    await press(host, 'Make the agent')
+    await settle()
+    // What was refused; from here on, what the next press sends.
+    expect(sent.splice(0).map((r) => r.path)).toEqual(['/v1/agents'])
+    return host
+  }
+  it('says under the name why it is refused, takes the focus there, and not the server’s words; another name takes it back', async () => {
+    operator = false
+    const host = await refusing('rev-l3', refusal('validation_failed', { field: 'handle', like: 'rev-13' }))
+    expect(underName(host)).toEqual({ text: expect.stringContaining('rev-l3 reads like rev-13: choose a different name.'), invalid: 'true', focused: true })
+    expect(host.textContent).not.toContain('The server’s words.')
+    await fill(host, 'agent_handle', 'rev-14')
+    expect(underName(host).invalid).not.toBe('true')
+    await press(host, 'Make the agent')
+    expect(paths()).toEqual(making)
+  })
+  it('says under the name that the month is full, whatever name is typed', async () => {
+    operator = false
+    const host = await refusing('rev-40', refusal('access_required', { limit: 10, next_at: Date.now() + 86_400_000, who_can: { actors: ['lead'] } }))
+    await fill(host, 'agent_handle', 'rev-41')
+    expect(underName(host).text).toMatch(/PA’s admins have made 10 new agents in 30 days, .* or ask lead to make it now\./)
+  })
+  it('adds the agent that has a name in use, when it is the one meant, and makes none', async () => {
+    operator = false
+    const host = await refusing('bot-7', refusal('validation_failed', { field: 'handle', taken: true }))
+    await press(host, 'Add bot-7')
+    expect(paths()).toEqual(joins)
+  })
+  it('asks an operator about a name that reads like another, and makes it at the next press', async () => {
+    const host = await refusing('rev-l3', refusal('confirmation_required', { needed: ['like_handle'], like: 'rev-13' }))
+    expect([underName(host).text, sent]).toEqual([expect.stringContaining('rev-l3 reads like rev-13: choose a different name, or make it anyway.'), []])
+    await press(host, 'Make it anyway')
+    expect(sent[0]).toMatchObject({ path: '/v1/agents', body: { handle: 'rev-l3', confirm: ['like_handle'] } })
+  })
+  it('tells one who has just lost the role whom to ask', async () => {
+    operator = false
+    const host = await refusing('rev-42', refusal('access_required', { status: 403, who_can: { actors: ['lead'] } }))
+    expect(host.querySelector('[role="alert"]')!.textContent).toMatch(/^You don’t look after Project A now: ask lead to add rev-42\.Details/)
   })
   it('gives an agent that has an account no second one, when the list of agents does not name it', async () => {
     accounts = ['impl-9', 'rev-1']
     expect(await typed('rev-1')).toEqual(joins)
   })
   it('makes the account of a handle nobody has', async () => {
-    expect(await typed('rev-2')).toEqual(['/v1/agents', ...joins])
+    expect(await typed('rev-2')).toEqual(making)
+    // One write makes it and puts it in the workspace, in its role there (BAT-322).
+    expect(sent[0].body).toMatchObject({ handle: 'rev-2', workspace: 'PA', roles: ['reviewer'] })
   })
   it('sends nothing when it is closed while the server is asked for the account', async () => {
     accounts = ['rev-3']
@@ -290,7 +341,7 @@ describe('Add connection', () => {
     await fill(host, 'agent_role', 'reviewer')
     await label(host)
     const release = holdReads((path) => path === held)
-    await press(host, 'Add connection')
+    await press(host, 'Make the agent')
     return { host, onClose, onAdded, release }
   }
   const left = (host: HTMLElement) => host.querySelector('[data-testid="add-connection-left"]')?.textContent
@@ -299,7 +350,7 @@ describe('Add connection', () => {
     await press(host, 'Cancel')
     expect([why(host), onClose.mock.calls.length]).toEqual([STOPPING, 0])
     await release()
-    expect([paths(), left(host), onAdded.mock.calls.length]).toEqual([['/v1/agents'], 'rev-5 now has an account, and is in no workspace. Add agent adds it to one.', 0])
+    expect([paths(), left(host), onAdded.mock.calls.length]).toEqual([['/v1/agents'], 'rev-5 is made, and is in PA, with no connection: none was made. Its row on Team adds one.', 0])
     await press(host, 'Close')
     expect(onClose).toHaveBeenCalledTimes(1)
   })
@@ -307,9 +358,13 @@ describe('Add connection', () => {
     const { host, onClose, release } = await enrolling('rev-6', 'POST /v1/agents/{handle}/connections')
     refuse = () => new ApiError({ status: 403, code: 'access_required', detail: 'Not here.', fix: '' } as ApiError['problem'])
     await release()
-    expect(paths()).toEqual(['/v1/agents', ...joins])
+    expect(paths()).toEqual(making)
+    // What is left is the connection: the form says so, and another press makes no second agent.
+    expect([host.textContent, act1(host).textContent]).toEqual([expect.stringContaining('rev-6 is made, and is in PA. What is left is its connection.'), 'Add connection'])
+    await press(host, 'Add connection')
+    expect(paths()).toEqual([...making, making[1]])
     await press(host, 'Cancel')
-    expect([left(host), onClose.mock.calls.length]).toEqual(['rev-6 now has an account and is a member of PA, with no connection: none was made. Its row on Team adds one.', 0])
+    expect([left(host), onClose.mock.calls.length]).toEqual(['rev-6 is made, and is in PA, with no connection: none was made. Its row on Team adds one.', 0])
   })
   it('sends nothing more when cancelled after its powers were given', async () => {
     accounts = ['rev-10']
@@ -317,7 +372,7 @@ describe('Add connection', () => {
     await fill(host, 'agent_role', 'reviewer')
     await label(host)
     await click(host, 'decide')
-    await press(host, 'Add connection')
+    await press(host, 'Make the agent')
     const release = holdReads((path) => path.startsWith('POST '))
     await press(host, 'Give these permissions')
     await press(host, 'Cancel')
@@ -343,9 +398,9 @@ describe('Add connection', () => {
     refuse = unanswered
     await press(host, 'Cancel')
     await release()
-    await press(host, 'Add connection')
+    await press(host, 'Make the agent')
     const asked = sent.map((s) => [s.path, (s.body as { idempotency_key?: string }).idempotency_key])
-    expect([asked[1], paths().slice(2), onAdded.mock.calls.length]).toEqual([asked[0], joins, 1])
+    expect([asked[1], paths().slice(2), onAdded.mock.calls.length]).toEqual([asked[0], [joins[1]], 1])
   })
   it('stays, saying so, when nobody can tell whether the request on its way at Cancel was stored', async () => {
     const { host, onClose, release } = await enrolling('rev-8', 'POST /v1/agents')
@@ -362,7 +417,7 @@ describe('Add connection', () => {
     await press(host, 'Cancel')
     expect([why(host), onClose.mock.calls.length]).toEqual([STOPPING, 0])
     await release()
-    expect([paths(), left(host), onClose.mock.calls.length]).toEqual([['/v1/agents'], 'rev-9 now has an account, and is in no workspace. Add agent adds it to one.', 0])
+    expect([paths(), left(host), onClose.mock.calls.length]).toEqual([['/v1/agents'], 'rev-9 is made, and is in PA, with no connection: none was made. Its row on Team adds one.', 0])
   })
   it('closes at a second Cancel once ten seconds bring no answer, says what was made before, and still shows a code that comes later', async () => {
     const { host, onAdded, release } = await enrolling('rev-11', 'POST /v1/agents/{handle}/connections')
@@ -372,7 +427,7 @@ describe('Add connection', () => {
     vi.useRealTimers()
     expect([why(host), left(host)]).toEqual(['Still no answer to the request on its way. Cancel again closes this without it.', undefined])
     await press(host, 'Cancel')
-    expect([left(host), onAdded.mock.calls.length]).toEqual([`rev-11 now has an account and is a member of PA. ${UNANSWERED}`, 0])
+    expect([left(host), onAdded.mock.calls.length]).toEqual([`rev-11 is made, and is in PA. ${UNANSWERED}`, 0])
     await release()
     expect(onAdded).toHaveBeenCalledTimes(1)
   })
@@ -381,7 +436,7 @@ describe('Add connection', () => {
     refuse = unanswered
     await release()
     await press(host, 'Cancel')
-    expect(left(host)).toBe(`rev-12 now has an account and is a member of PA. ${UNANSWERED}`)
+    expect(left(host)).toBe(`rev-12 is made, and is in PA. ${UNANSWERED}`)
   })
 
   const responsible = (host: HTMLElement) => host.querySelector<HTMLSelectElement>('select[name="responsible"]')!
@@ -408,11 +463,11 @@ describe('Add connection', () => {
     await fill(host, 'agent_role', 'reviewer')
     await label(host)
     await click(host, 'decide')
-    await press(host, 'Add connection')
+    await press(host, 'Make the agent')
     expect(act1(host).textContent).toBe('Give these permissions')
     await choose(host, 'workspace', 'PC')
     await settle()
-    expect([blocked(host), host.querySelector<HTMLInputElement>('input[name="agent_handle"]')?.value, act1(host).textContent]).toEqual([false, 'rev-13', 'Add connection'])
+    expect([blocked(host), host.querySelector<HTMLInputElement>('input[name="agent_handle"]')?.value, act1(host).textContent]).toEqual([false, 'rev-13', 'Make the agent'])
   })
 })
 
@@ -497,7 +552,7 @@ describe('An account the server does not answer for', () => {
     const enrol = await mount(<AddConnectionDialog ws="PA" newHandle="rev-4" title="Enrol an agent" onClose={() => {}} onAdded={() => {}} />)
     await fill(enrol, 'agent_role', 'reviewer')
     await fill(enrol, 'host_label', 'box-k')
-    await press(enrol, 'Add connection')
+    await press(enrol, 'Make the agent')
     for (const host of [invite, enrol]) expect(host.querySelector('[role="alert"]')?.textContent).toContain(`No answer: ${code}.`)
     expect(sent).toEqual([])
   })
@@ -886,8 +941,8 @@ describe('What a dialog can no longer say itself', () => {
     const host = await open((close) => <AddConnectionDialog ws="PA" newHandle="rev-20" title="Enrol an agent" onClose={close} onAdded={told} />)
     await fill(host, 'agent_role', 'reviewer')
     await fill(host, 'host_label', 'box-k')
-    const release = holdReads((p) => p === 'POST /v1/workspaces/{ws}/members')
-    await press(host, 'Add connection')
+    const release = holdReads((p) => p === 'POST /v1/agents')
+    await press(host, 'Make the agent')
     await press(host, 'Cancel')
     reads = []
     await release()
