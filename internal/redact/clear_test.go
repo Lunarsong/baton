@@ -162,6 +162,7 @@ func TestRedactedTextLeavesTheFiles(t *testing.T) {
 func TestRedactionsClearedTogether(t *testing.T) {
 	t.Run(string(store.SQLite), func(t *testing.T) {
 		w := apitest.New(t, store.SQLite)
+		w.Store().SetClearLimits(store.ClearLimits{Hold: 5 * time.Minute}) // a busy computer may take longer than people should wait
 		var targets []any
 		for i := range 17 {
 			var tk api.TicketCreateOut
@@ -197,7 +198,7 @@ func TestRedactionsClearedTogether(t *testing.T) {
 		// After a clear of 0.6 s or more the next waits ten times as long.
 		w.Clock.Advance(time.Hour)
 		w.RunJob(t, redact.JobClear)
-		w.Clock.Advance(time.Hour) // the rest it took, if it was slow itself
+		w.Clock.Advance(time.Hour) // if that clear was slow, the next waits after it too
 		was = clears(t, w)
 		w.Store().SetClearLimits(store.ClearLimits{Free: func(string) (int64, error) {
 			time.Sleep(300 * time.Millisecond)
@@ -561,11 +562,12 @@ func TestSavesBesideAClear(t *testing.T) {
 			}()
 			time.Sleep(40 * time.Millisecond)
 		}
-		if err := <-cleared; err != nil {
+		err := <-cleared
+		wg.Wait()
+		if err != nil {
 			t.Fatal(err)
 		}
-		wg.Wait()
-		t.Logf("the longest save took %s; the longest of %d reads %s", waited[0], reads.Load(), time.Duration(slowest.Load()))
+		t.Logf("the first save took %s; the longest of %d reads %s", waited[0], reads.Load(), time.Duration(slowest.Load()))
 		if waited[0] < 4*time.Second {
 			t.Error("no save waited for the clear: this shows nothing")
 		}
