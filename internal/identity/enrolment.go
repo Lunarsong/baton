@@ -63,6 +63,7 @@ const (
 	tickNewAgent      = "new_agent"
 	tickExistingAgent = "existing_agent"
 	tickBindingOff    = "binding_off"
+	tickLikeHandle    = "like_handle"
 	tickDecide        = "decide"
 	tickPropose       = "propose"
 	tickArcsPropose   = "arcs_propose"

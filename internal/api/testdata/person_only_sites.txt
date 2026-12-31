@@ -86,7 +86,7 @@ spec template.retire floor writer admin
 
 # Operator operations: never an agent's.
 spec admin.storage operator closed
-spec agent.create operator closed
+spec agent.create admin closed
 spec agent.update operator closed
 spec person.create operator closed
 spec person.reset_link operator closed

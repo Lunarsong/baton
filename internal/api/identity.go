@@ -66,6 +66,9 @@ type AgentView struct {
 	Disabled    bool   `json:"disabled,omitempty"`
 	Version     int64  `json:"version"`
 	Truncated   bool   `json:"truncated,omitempty" doc:"The display name was cut to fit the row; agent.get returns it whole"`
+	// MadeBy and MadeFor are who answers for the agent.
+	MadeBy  string `json:"made_by,omitempty" doc:"Who made the agent, by handle, told to an operator and to an admin of made_for: they answer for it. An agent's handle is one that made it under a grant" example:"pat"`
+	MadeFor string `json:"made_for,omitempty" doc:"The workspace it was made for, by key, told to an operator and to that workspace's admins; absent for one made for none or for several, or before Baton kept it" example:"PA"`
 	// Hosts and Workspaces are agent.list's, so that a picker reads one
 	// list (BAT-60).
 	Hosts           []string `json:"hosts,omitempty" doc:"agent.list: the host labels of its live connections the caller sees (an operator every one, an admin those holding a workspace they administer); only the first that fit when hosts_count is sent" example:"[\"box-a\"]"`
@@ -312,18 +315,23 @@ type PersonResetLinkOut struct {
 
 // agent.create
 
-// AgentCreateIn creates an agent. It is proposable: an agent may propose
-// it, and a person approves it by sending it with "proposal".
+// AgentCreateIn creates an agent: an operator any, a workspace's admin one
+// for that workspace, a member of it from the same write. It is proposable
+// without a workspace: an agent may propose it, and an operator approves it
+// by sending it with "proposal".
 type AgentCreateIn struct {
 	Body AgentCreateBody
 }
 
 // AgentCreateBody describes the new agent.
 type AgentCreateBody struct {
-	IdempotencyKey string `json:"idempotency_key,omitempty" lint:"identifier" maxLength:"128" pattern:"^[A-Za-z0-9._:-]{1,128}$" doc:"Makes a retry take effect once"`
-	Proposal       string `json:"proposal,omitempty" lint:"identifier" pattern:"^[A-Z][A-Z0-9]{1,9}-P[1-9][0-9]{0,17}$" doc:"Approves this proposal: the body must be the one proposed (422 proposal_mismatch)" example:"PA-P7"`
-	Handle         string `json:"handle" lint:"text" minLength:"1" maxLength:"40" pattern:"^[a-z0-9][a-z0-9._-]{0,39}$" doc:"Unique among people and agents; \"me\" and \"system\" are reserved" example:"impl-1"`
-	DisplayName    string `json:"display_name,omitempty" lint:"text" maxLength:"80" doc:"Defaults to the handle"`
+	IdempotencyKey string   `json:"idempotency_key,omitempty" lint:"identifier" maxLength:"128" pattern:"^[A-Za-z0-9._:-]{1,128}$" doc:"Makes a retry take effect once"`
+	Proposal       string   `json:"proposal,omitempty" lint:"identifier" pattern:"^[A-Z][A-Z0-9]{1,9}-P[1-9][0-9]{0,17}$" doc:"Approves this proposal: the body must be the one proposed (422 proposal_mismatch)" example:"PA-P7"`
+	Handle         string   `json:"handle" lint:"text" minLength:"1" maxLength:"40" pattern:"^[a-z0-9][a-z0-9._-]{0,39}$" doc:"Unique among people and agents; \"me\" and \"system\" are reserved. One that could be taken for another's (l, i and 1 read alike, as do o and 0, and -, _ and . are read over) is refused to an admin, 400 naming it in like when they may see it, and an operator confirms it" example:"impl-1"`
+	DisplayName    string   `json:"display_name,omitempty" lint:"text" maxLength:"80" doc:"Defaults to the handle"`
+	Workspace      string   `json:"workspace,omitempty" lint:"identifier" pattern:"^[A-Z][A-Z0-9]{1,9}$" doc:"The workspace it is made for, by key: the agent is a member there, with access agent, from the same write. A person who doesn't run the server must name one they administer, whose admins together make 10 agents in 30 days (403 access_required with limit and next_at past that; an operator's own don't count). No proposal names one" example:"PA"`
+	Roles          []string `json:"roles,omitempty" lint:"text" maxItems:"20" uniqueItems:"true" minLength:"1" maxLength:"40" pattern:"^[A-Za-z0-9][A-Za-z0-9._-]{0,39}$" doc:"Its role labels in workspace, as member.add takes them" example:"[\"implementer\"]"`
+	Confirm        []string `json:"confirm,omitempty" lint:"identifier" uniqueItems:"true" enum:"like_handle" doc:"An operator's tick: the handle could be taken for the one the refusal names in like, and the agent is made all the same"`
 }
 
 // AgentCreateOut acknowledges the new agent.

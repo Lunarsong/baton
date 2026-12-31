@@ -31,7 +31,7 @@ export interface paths {
         /** List agents: every one for an operator, those in the caller's workspaces for an admin */
         get: operations["agent.list"];
         put?: never;
-        /** Create an agent; an agent may propose it, for a person to approve */
+        /** Create an agent: an operator any, a workspace's admin one for that workspace, a member of it at once; an agent may propose one for no workspace, for an operator to approve */
         post: operations["agent.create"];
         delete?: never;
         options?: never;
@@ -3131,10 +3131,12 @@ export interface components {
             ticket?: string;
         };
         AgentCreateBody: {
+            /** @description An operator's tick: the handle could be taken for the one the refusal names in like, and the agent is made all the same */
+            confirm?: "like_handle"[] | null;
             /** @description Defaults to the handle */
             display_name?: string;
             /**
-             * @description Unique among people and agents; "me" and "system" are reserved
+             * @description Unique among people and agents; "me" and "system" are reserved. One that could be taken for another's (l, i and 1 read alike, as do o and 0, and -, _ and . are read over) is refused to an admin, 400 naming it in like when they may see it, and an operator confirms it
              * @example impl-1
              */
             handle: string;
@@ -3145,6 +3147,18 @@ export interface components {
              * @example PA-P7
              */
             proposal?: string;
+            /**
+             * @description Its role labels in workspace, as member.add takes them
+             * @example [
+             *       "implementer"
+             *     ]
+             */
+            roles?: string[] | null;
+            /**
+             * @description The workspace it is made for, by key: the agent is a member there, with access agent, from the same write. A person who doesn't run the server must name one they administer, whose admins together make 10 agents in 30 days (403 access_required with limit and next_at past that; an operator's own don't count). No proposal names one
+             * @example PA
+             */
+            workspace?: string;
         };
         AgentCreateOut: {
             agent: components["schemas"]["AgentCreated"];
@@ -3212,6 +3226,16 @@ export interface components {
             hosts_count?: number;
             /** @description agent.list with in: whether the agent is a member of that workspace, whatever workspaces lists */
             in_workspace?: boolean;
+            /**
+             * @description Who made the agent, by handle, told to an operator and to an admin of made_for: they answer for it. An agent's handle is one that made it under a grant
+             * @example pat
+             */
+            made_by?: string;
+            /**
+             * @description The workspace it was made for, by key, told to an operator and to that workspace's admins; absent for one made for none or for several, or before Baton kept it
+             * @example PA
+             */
+            made_for?: string;
             /** @description The display name was cut to fit the row; agent.get returns it whole */
             truncated?: boolean;
             /** Format: int64 */
@@ -15863,7 +15887,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["ProblemDocument"];
                 };
             };
-            /** @description Conflict: request_closed */
+            /** @description Conflict: request_closed, workspace_archived */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -15890,7 +15914,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["ProblemDocument"];
                 };
             };
-            /** @description Unprocessable Entity: idempotency_key_reused, invalid_reference, not_proposable, proposal_mismatch, redaction_lint */
+            /** @description Unprocessable Entity: confirmation_required, idempotency_key_reused, invalid_reference, not_proposable, proposal_mismatch, redaction_lint */
             422: {
                 headers: {
                     [name: string]: unknown;

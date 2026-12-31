@@ -55,7 +55,7 @@ var plan = map[string]planOp{
 	"person.get":           {"GET", "/v1/people/{handle}", registry.Web, registry.Admin, nil},
 	"person.update":        {"PATCH", "/v1/people/{handle}", registry.Web, registry.Operator, []string{"person.updated", "credential.revoked", "session.ended"}},
 	"person.reset_link":    {"POST", "/v1/people/{handle}/reset-link", registry.Web, registry.Operator, []string{"credential.issued"}},
-	"agent.create":         {"POST", "/v1/agents", registry.Web, registry.Operator, []string{"agent.created", "proposal.approved"}},
+	"agent.create":         {"POST", "/v1/agents", registry.Web, registry.Admin, []string{"agent.created", "member.added", "proposal.approved"}},
 	"agent.list":           {"GET", "/v1/agents", registry.Web, registry.Admin, nil},
 	"agent.get":            {"GET", "/v1/agents/{handle}", registry.Web, registry.Admin, nil},
 	"agent.update":         {"PATCH", "/v1/agents/{handle}", registry.Web, registry.Operator, []string{"agent.updated", "credential.revoked", "session.ended"}},

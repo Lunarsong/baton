@@ -217,9 +217,10 @@ func (Maker) JoinRoles(field string, roles []string) *problem.Problem {
 
 // readsAs is a role label as a person reads it: without its letter case and
 // what its pattern allows between words, a digit or l made the letter it
-// looks like. A label's letters are A to Z alone.
+// looks like (core.ReadsAs, and 3 and 4, which may spell a word). A
+// label's letters are A to Z alone.
 func readsAs(label string) string {
-	return strings.NewReplacer("-", "", "_", "", ".", "", "0", "o", "1", "i", "l", "i", "3", "e", "4", "a").Replace(strings.ToLower(label))
+	return strings.NewReplacer("3", "e", "4", "a").Replace(core.ReadsAs(label))
 }
 
 // Make makes a workspace with the Basic config in c, recorded as by, and
