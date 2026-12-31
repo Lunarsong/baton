@@ -275,7 +275,7 @@ func (s *svc) agentCreateRules(c *core.Cmd, in *api.AgentCreateIn, t *agentMake,
 	case t.taken && t.admin:
 		v.Add(s.refuse(c, handleTaken(b.Handle).With("taken", true)))
 	case t.taken:
-		v.Add(handleTaken(b.Handle))
+		v.Add(handleTaken(b.Handle).With("taken", true))
 	case t.admin:
 		v.Add(s.refuseLike(c, &t.newAgent, "handle", b.Handle, "Choose a handle"))
 	case t.like != "" && !contains(b.Confirm, tickLikeHandle) && v.Len() == 0:

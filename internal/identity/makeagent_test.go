@@ -117,6 +117,9 @@ func TestAgentHandleReadsAsAnother(t *testing.T) {
 			makes(pat, h, apitest.PA, nil).WantStatus(t, http.StatusCreated)
 		}
 		makes(pat, "build-l.0", apitest.PA, nil).WantProblem(t, http.StatusBadRequest, problem.CodeValidationFailed)
+		if p := makes(lead, "rev-13", "", nil).WantProblem(t, http.StatusBadRequest, problem.CodeValidationFailed); p.Extra["taken"] != true {
+			t.Errorf("a handle in use, to an operator: %+v", p)
+		}
 		p := makes(lead, "rev-l3", "", nil).WantProblem(t, http.StatusUnprocessableEntity, problem.CodeConfirmationRequired)
 		if p.Extra["like"] != "rev-13" {
 			t.Errorf("lead is told %+v", p.Extra)
