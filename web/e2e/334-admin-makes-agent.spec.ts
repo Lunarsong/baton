@@ -206,6 +206,7 @@ test('a new agent asks to join, and the workspace’s admin approves it', async 
   for (const theme of ['light', 'dark'] as const) {
     await setLook({ ...lead, web: pat }, theme)
     card = await openRequest(page, ask)
+    await expect(card.getByTestId('request-agent-case')).toHaveText('Approving creates the agent rev-13 and its connection box-b. You answer for it, and lead sees that you made it.')
     await axe(page, '[data-testid="request-card"]')
   }
   expect(await scrollsSideways(page)).toBe(false)
@@ -246,7 +247,7 @@ test('the card of a request that can only be denied says so before the button', 
   await fullMonth(pat)
   const late = await askToEnrol(baton, { agent: 'rev-13', newAgent: true, host: 'box-c' })
   card = await openRequest(page, late)
-  await expect(card).toContainText('PA’s admins have made as many new agents as they may in 30 days')
+  await expect(card.getByTestId('request-only-deny')).toContainText(/PA’s admins have made as many new agents as they may in 30 days: ask lead to approve it now, or have the device ask again from .+\./)
   await axe(page, '[data-testid="request-card"]')
 })
 
@@ -262,6 +263,7 @@ test('a name taken while the card was open: it is read again, and says so', asyn
   await expect(card.getByTestId('request-blocked')).toContainText('rev-13')
   await expect(page.getByTestId('approve-send-bar').getByTestId('send')).toHaveText('Deny')
   await expect(card).toContainText('Nothing was granted.')
+  await expect(card).toContainText('Something changed while this card was open. It is read again, and says what you can do now.')
   await axe(page, '[data-testid="request-card"]')
 })
 
@@ -344,4 +346,21 @@ test('pictures of each state @desktop', async ({ page, baton, lead }) => {
   const like = await askToEnrol(baton, { agent: 'rev-l2', newAgent: true, host: 'box-e' })
   await openRequest(page, like)
   await take('f-card-name-like')
+  // lead reads an agent's proposal of a name like another's, and is asked.
+  await as(page, lead.web, baton)
+  const coord = await agentOn(lead.web, 'PA', 'coord-1', 'box-k', 'coordinator', ['read', 'write', 'propose'])
+  await page.goto(`/p/${await propose(coord.session, 'PA', 'agent.create', { handle: 'rev-l2' })}`)
+  await page.getByTestId('proposal-send-bar').getByTestId('send').click()
+  await page.getByTestId('proposal-confirm').waitFor()
+  await take('g-proposal-name-like', '[data-testid="proposal-confirm"]')
+  // A name taken while pat's card was open.
+  await as(page, pat, baton)
+  const other = want(await lead.web.call('POST', '/v1/workspaces', { key: 'PB', name: 'Project B', admin: 'pat' }), 201, 'workspace.create').workspace.key
+  const two = await askToEnrol(baton, { agent: 'rev-16', newAgent: true, host: 'box-f', workspaces: [{ workspace: other, role: 'reviewer' }] })
+  const card = await openRequest(page, two)
+  await tickAll(card)
+  want(await make(lead.web, 'rev-16'), 201, 'agent.create')
+  await page.getByTestId('approve-send-bar').getByTestId('send').click()
+  await card.getByTestId('request-blocked').waitFor()
+  await take('f-card-taken-meanwhile')
 })
