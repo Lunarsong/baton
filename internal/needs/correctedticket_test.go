@@ -53,7 +53,9 @@ func (w asks) marked(when, id, reason, by string) {
 // place is withdrawn, the ticket's entries say what every list says: the
 // entry is current again, and its writer may withdraw it; or, while another
 // correction of it holds, corrected by that one; or superseded by the
-// status written meanwhile. Guard taken_back_current.
+// status written meanwhile. The ticket's assigned are told of the
+// withdrawal, and not of the entry as well. Guards taken_back_current and
+// event_unaddressed.
 func TestTakenBackTicket(t *testing.T) {
 	testenv.ForEach(t, func(t *testing.T, engine store.Engine) {
 		w := asks{newWorld(t, engine), ""}
@@ -87,6 +89,14 @@ func TestTakenBackTicket(t *testing.T) {
 		w.set(w.impl, fix, "withdrawn", nil)
 		w.marked("a newer status", status, "superseded", now)
 		w.marked("the newer status", now, "", "")
+		var g api.TicketGetOut
+		w.lead.Call("ticket.get", apitest.P{"key": w.key}, nil).WantStatus(t, http.StatusOK).JSON(t, &g)
+		w.lead.Call("ticket.update", apitest.P{"key": w.key}, body{"expected_version": g.Ticket.Version, "assignees": []string{"impl-1"}}).WantSuccess(t)
+		fix = w.correct(w.lead, note, "On Sunday.")
+		at := w.head()
+		w.set(w.lead, fix, "withdrawn", nil)
+		w.marked("taken back on an assigned ticket", note, "", "")
+		w.told("taken back on an assigned ticket", w.impl, at, "your ticket")
 		w.Check(t)
 	})
 }

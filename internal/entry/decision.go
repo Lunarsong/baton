@@ -153,7 +153,7 @@ func setDecisionEntries(c *core.Cmd, column, value, state string, by map[string]
 	}
 	for _, o := range list {
 		e := &entry{ID: o.id, TicketID: o.ticket, State: o.state, Version: o.version}
-		if err := restate(c, fmt.Sprintf("%s-%d", c.WSKey, o.number), e, state, by[o.ticket]); err != nil {
+		if err := restate(c, fmt.Sprintf("%s-%d", c.WSKey, o.number), e, state, by[o.ticket], false); err != nil {
 			return err
 		}
 		// The entry left current or came back to it: its ticket's profile
@@ -176,15 +176,16 @@ func decisionFields(raw string) (*api.DecisionEntryFields, error) {
 
 // restate moves entry e of the ticket key to state, current or one that
 // collapses it, as what another command does to it, with an event of its
-// own: by names the entry that collapses it, if one does.
-func restate(c *core.Cmd, key string, e *entry, state, by string) error {
+// own: by names the entry that collapses it, if one does. A quiet one is
+// addressed to nobody, since the command's other event tells of it.
+func restate(c *core.Cmd, key string, e *entry, state, by string, quiet bool) error {
 	pl := stateSetPayload{Ticket: key, From: e.State, To: state}
 	var closedAt, closedBy any
 	if state != api.EntryCurrent {
 		pl.SupersededBy, closedAt, closedBy = by, c.Now, c.Actor.ID
 	}
 	seq, err := c.Emit(core.EventIn{Type: EventStateSet, ObjectType: ObjectType, ObjectID: e.ID, VersionAfter: e.Version + 1,
-		TicketIDs: []string{e.TicketID}, Payload: pl})
+		TicketIDs: []string{e.TicketID}, Payload: pl, Unaddressed: quiet})
 	if err != nil {
 		return err
 	}

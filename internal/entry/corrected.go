@@ -304,7 +304,8 @@ func takenBackAudience(c *core.Cmd, e *entry) ([]string, error) {
 }
 
 // currentAgain gives the entry that e, a correction just withdrawn, took the
-// place of its place back: it is current again, with an event of its own.
+// place of its place back: it is current again, with an event of its own,
+// which nobody is told of beside the withdrawal's.
 // It stays superseded where another correction of it holds, or where a
 // status, or evidence of its key, was written meanwhile, and names that.
 func currentAgain(c *core.Cmd, key string, e *entry) error {
@@ -334,7 +335,7 @@ func currentAgain(c *core.Cmd, key string, e *entry) error {
 	if by != "" {
 		to = api.EntrySuperseded
 	}
-	return restate(c, key, was, to, by)
+	return restate(c, key, was, to, by, true)
 }
 
 // Correction is an entry's newest correction that is not withdrawn: its id,
