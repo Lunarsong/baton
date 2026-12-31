@@ -135,15 +135,15 @@ func (cl *clearer) run(ctx context.Context, d deps.Deps) error {
 	if err != nil {
 		return cl.fails(ctx, d, err, 0)
 	}
+	cl.tell(d, st)
 	if st.ByHand || st.Short != nil {
 		cl.next = cl.passed + clearAgain
-		cl.tell(d, st)
 		return nil
 	}
 	return cl.clear(ctx, d)
 }
 
-// tell logs once what stands in a clear's way.
+// tell logs once what stands in a clear's way, or what isn't known of it.
 func (cl *clearer) tell(d deps.Deps, st store.ClearState) {
 	switch {
 	case st.ByHand && cl.said != "by hand":
@@ -152,6 +152,9 @@ func (cl *clearer) tell(d deps.Deps, st store.ClearState) {
 	case !st.ByHand && st.Short != nil && cl.said != "space":
 		cl.said = "space"
 		logOf(d).Warn("the old text of redactions stays in the database file until there is room to clear it", "folder", st.Short.Dir, "needs_bytes", st.Short.Need, "free_bytes", st.Short.Free)
+	case !st.ByHand && st.Short == nil && st.Unread != nil && cl.said != "unread":
+		cl.said = "unread"
+		logOf(d).Warn("the old text of redactions is cleared from the database file without knowing whether there is room for that", "err", st.Unread)
 	}
 }
 

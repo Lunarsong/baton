@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"math"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -190,6 +191,10 @@ type ClearState struct {
 	// disk, Short asks the first for the sum.
 	Needs []Space
 	Short *SpaceError
+	// Unread is why the space free in a folder of Needs can't be read. What it
+	// needs is then not known to be missing, and stands in no clear's way: one
+	// that meets a full disk has changed nothing.
+	Unread error
 	// ByHand says that it waits for somebody to stop the server and run
 	// baton redaction clear: the file is larger than ClearLimits.Live, or a
 	// clear was stopped after its hold since this store was opened.
@@ -223,7 +228,7 @@ func (s *Store) ClearState(ctx context.Context, q Queryer) (ClearState, error) {
 	for i := range c.Needs {
 		n := &c.Needs[i]
 		if n.Free, err = s.clear.Free(n.Dir); err != nil {
-			return c, fmt.Errorf("clear: free space in %s: %w", n.Dir, err)
+			n.Free, c.Unread = math.MaxInt64, fmt.Errorf("free space in %s: %w", n.Dir, err)
 		}
 	}
 	// One disk has to hold both.

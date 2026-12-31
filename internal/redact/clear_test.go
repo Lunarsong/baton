@@ -547,6 +547,31 @@ func TestLogKeptForLongIsSaid(t *testing.T) {
 	})
 }
 
+// Free space that can't be read stands in the way of no redaction, and of no
+// page that says what is left of one: the clear is tried without knowing that
+// there is room, and the log says why it isn't known.
+func TestFreeSpaceThatCannotBeRead(t *testing.T) {
+	t.Run(string(store.SQLite), func(t *testing.T) {
+		var log bytes.Buffer
+		w := apitest.New(t, store.SQLite, apitest.WithLog(&log))
+		said, target := saysOldText(t, w), busyTicket(t, w, "Receipts")[0]
+		w.Store().SetClearLimits(store.ClearLimits{Hold: 5 * time.Minute, // a busy computer may take longer than people should wait
+			Free: func(string) (int64, error) { return 0, errors.New("the disk does not say") }})
+		redacts(t, w, "x1", target)
+		if got := said(); got != "soon 1 0" {
+			t.Errorf("before the clear: %s, want soon 1 0", got)
+		}
+		w.Clock.Advance(3 * time.Second)
+		w.RunJob(t, redact.JobClear)
+		if got := said(); got != "soon 0 0" {
+			t.Errorf("after it: %s, want soon 0 0", got)
+		}
+		if n := strings.Count(log.String(), "the disk does not say"); n != 1 {
+			t.Errorf("the log gives the reason %d times, want once: %s", n, log.String())
+		}
+	})
+}
+
 // A clear that fails is tried again, after a longer time at each failure, so
 // that one that can never succeed does not hold up saves each minute; and
 // what it leaves counts as not cleared until one succeeds. Until then the
