@@ -54,7 +54,7 @@ it('asks, saying who answers for it and what stays, and disables it as it is now
   await press('Undo…')
   expect(sent).toEqual([])
   expect(document.querySelector('dialog')!.textContent).toContain('pat made rev-13 for PA and answers for it. Disabling it ends its sessions and its connections at once.')
-  expect(document.querySelector('dialog')!.textContent).toContain('Its tickets stay where they are, assigned to it. What it wrote stays, and its name is not free again. You can enable it later on Server admin, and its connections then need a new code.')
+  expect(document.querySelector('dialog')!.textContent).toContain('Its tickets stay where they are, assigned to it. What it wrote stays, and its name is not free again. You can enable it later on Server admin, and it then needs a new connection.')
   await press('Disable rev-13')
   expect(sent).toEqual([{ path: 'rev-13', body: { expected_version: 4, disabled: true, idempotency_key: expect.stringMatching(/^web:/) } }])
   expect([onChanged.mock.calls.length, host.querySelector('dialog')]).toEqual([1, null])

@@ -77,7 +77,7 @@ function DisableAgentDialog({ r, onClose, onDone }: { r: CheckRow; onClose: () =
       <p>
         {r.by} made {agent}{r.workspace ? ` for ${r.workspace}` : ''} and answers for it. Disabling it ends its sessions and its connections at once.
       </p>
-      <p className={f.muted}>Its tickets stay where they are, assigned to it. What it wrote stays, and its name is not free again. You can enable it later on Server admin, and its connections then need a new code.</p>
+      <p className={f.muted}>Its tickets stay where they are, assigned to it. What it wrote stays, and its name is not free again. You can enable it later on Server admin, and it then needs a new connection.</p>
     </Dialog>
   )
 }
