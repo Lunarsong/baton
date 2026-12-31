@@ -308,6 +308,8 @@ fail sqlite unnamed_other_role ./internal/entry TestUnnamedQuestionOtherRole
 fail postgres unnamed_other_role ./internal/entry TestUnnamedQuestionOtherRole
 fail sqlite unnamed_person ./internal/entry TestUnnamedQuestionPersonGone
 fail postgres unnamed_person ./internal/entry TestUnnamedQuestionPersonGone
+fail sqlite unnamed_look ./internal/entry TestUnnamedQuestionLook
+fail postgres unnamed_look ./internal/entry TestUnnamedQuestionLook
 
 # BAT-78: a note may name the entry it replies to (fields.target), any of its
 # ticket. Whoever wrote that entry is told, their needs.get lists it, and it
@@ -316,6 +318,8 @@ fail sqlite reply_target ./internal/entry TestReplyTarget
 fail postgres reply_target ./internal/entry TestReplyTarget
 fail sqlite reply_quiet ./internal/entry TestReplyTarget
 fail postgres reply_quiet ./internal/entry TestReplyTarget
+fail sqlite reply_unheard ./internal/entry TestReplyUnheard
+fail postgres reply_unheard ./internal/entry TestReplyUnheard
 fail sqlite reply_audience ./internal/cli TestWaitSaysWhy
 fail postgres reply_audience ./internal/cli TestWaitSaysWhy
 fail sqlite fyi_replied ./internal/needs TestReplied
@@ -335,3 +339,16 @@ fail sqlite reply_lines_whole ./internal/entry TestReplyLines
 fail postgres reply_lines_whole ./internal/entry TestReplyLines
 fail sqlite reply_lines_fit ./internal/entry TestReplyLinesFitThePage
 fail postgres reply_lines_fit ./internal/entry TestReplyLinesFitThePage
+
+# BAT-316: a correction reaches whoever the entry it corrects was for, in
+# its place under FYI, and only them; You asked and news have its words.
+fail sqlite corrected_audience ./internal/needs TestCorrected
+fail postgres corrected_audience ./internal/needs TestCorrected
+fail sqlite corrected_fyi ./internal/needs TestCorrected
+fail postgres corrected_fyi ./internal/needs TestCorrected
+fail sqlite corrected_once ./internal/needs TestCorrected
+fail postgres corrected_once ./internal/needs TestCorrected
+fail sqlite corrected_for_me ./internal/needs TestCorrected
+fail postgres corrected_for_me ./internal/needs TestCorrected
+fail sqlite corrected_asked ./internal/needs TestCorrected
+fail postgres corrected_asked ./internal/needs TestCorrected

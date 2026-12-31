@@ -231,6 +231,7 @@ func noticeHooks() deps.Module {
 			},
 		})
 		feed.UseLostNow(lostNow(d))
+		feed.UseCorrects(entry.Corrects)
 		httpapi.UseNotices(func(ctx context.Context, d deps.Deps, sessionID, actorID string, waited bool, budget int) ([]string, error) {
 			if waited {
 				ctx = notice.Waiting(ctx)

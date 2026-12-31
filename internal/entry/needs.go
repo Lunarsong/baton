@@ -52,6 +52,10 @@ type openQuestion struct {
 	to, mentions      []recipient
 	why               string
 	responsibleHandle string
+	// movesAt is, of one that names no one and is with an agent, when the
+	// first agent that has it may stop reading it, by the clock alone
+	// (until): whom it goes to then is worked out then. 0 for any other.
+	movesAt int64
 }
 
 // questionParty is the member an owed read asks about, in one workspace.
@@ -81,11 +85,21 @@ func ActingRoles(a *core.Actor) map[int64]string {
 // agent holds, its session answers for the one it acts in, as answerCloses
 // has it: authority goes by the acting role, so the role shown is the role
 // used (docs/phase-1/design.md, section 6); and none an agent asked waits
-// on itself. One with no addressee goes to whom unnamed finds.
+// on itself. One with no addressee goes to whom unnamed finds. It sets
+// p.MovesAt, when given, to when the first of the workspaces' questions that
+// name no one may move on by time, whoever has it: it may come to p then.
 func Owed(ctx context.Context, q store.Queryer, p api.Party, dir api.OwedDir, after api.OwedCursor, limit int) ([]api.OwedRow, error) {
 	list, err := openIn(ctx, q, p.Workspaces, nil)
 	if err != nil {
 		return nil, err
+	}
+	if p.MovesAt != nil {
+		*p.MovesAt = 0
+		for _, x := range list {
+			if x.movesAt > 0 && (*p.MovesAt == 0 || x.movesAt < *p.MovesAt) {
+				*p.MovesAt = x.movesAt
+			}
+		}
 	}
 	if dir == api.OwedDirTo {
 		list = slices.DeleteFunc(list, func(x openQuestion) bool { return p.Kind != "actor" || x.author != p.Actor })
@@ -496,7 +510,8 @@ func unreplied(ctx context.Context, q store.Queryer, list []askedQuestion, sessi
 // answersTo gives each answered question of list its row's answer, the one
 // that closed it: who closed it and when, with the id, the time written and
 // the words of the entry its resolution names, none when it names none or
-// that entry is gone.
+// that entry is gone. One that was corrected has the words of its newest
+// correction, and when that was written.
 func answersTo(ctx context.Context, q store.Queryer, list []askedQuestion, out []api.OwedRow) error {
 	named := map[string][]int{}
 	var ids []string
@@ -516,6 +531,10 @@ func answersTo(ctx context.Context, q store.Queryer, list []askedQuestion, out [
 		}
 		named[res.Entry] = append(named[res.Entry], i)
 	}
+	newer, err := Corrections(ctx, q, ids)
+	if err != nil {
+		return err
+	}
 	return store.EachIn(ctx, q, "SELECT workspace_id, id, body, created_at FROM entry WHERE id IN (?...)", nil, ids, func(rows *sql.Rows) error {
 		var ws, written int64
 		var id, body string
@@ -529,6 +548,9 @@ func answersTo(ctx context.Context, q store.Queryer, list []askedQuestion, out [
 			a := out[i].Answer
 			a.Entry, a.Written = id, written
 			var cut bool
+			if c, ok := newer[id]; ok {
+				body, a.Correction, a.Corrected = c.Body, c.ID, c.At
+			}
 			if a.Text, cut = core.CutText(body, api.AskedAnswerMax); cut {
 				out[i].Truncated = true
 			}
@@ -584,6 +606,10 @@ func repliesTo(ctx context.Context, q store.Queryer, list []askedQuestion, out [
 	}); err != nil {
 		return err
 	}
+	newer, err := Corrections(ctx, q, replies)
+	if err != nil {
+		return err
+	}
 	return store.EachIn(ctx, q, `SELECT e.id, e.author_id, COALESCE(h.handle, ''), e.created_at, e.body FROM entry e
 		LEFT JOIN actor h ON h.id = e.author_id WHERE e.id IN (?...)`, nil, replies, func(rows *sql.Rows) error {
 		var author, body string
@@ -592,6 +618,9 @@ func repliesTo(ctx context.Context, q store.Queryer, list []askedQuestion, out [
 			return err
 		}
 		a.Written = a.At
+		if c, ok := newer[a.Entry]; ok {
+			body, a.Correction, a.Corrected = c.Body, c.ID, c.At
+		}
 		var cut bool
 		a.Text, cut = core.CutText(body, api.AskedAnswerMax)
 		for _, i := range of[a.Entry] {

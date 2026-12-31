@@ -126,6 +126,10 @@ type Party struct {
 	// to it, and to the others once it is gone (entry.ToldSession). Empty
 	// for a person, and when no session is read.
 	Session string `json:"-"`
+	// MovesAt is where entry.Owed puts when the first open question that
+	// names no one, in Workspaces, may move on to someone else by time, in
+	// ms, and 0 for never. Nil when the reader does not ask.
+	MovesAt *int64 `json:"-"`
 }
 
 // Why a question that names no one goes to whom it does (OwedRow.Why).
@@ -288,7 +292,11 @@ type OwedAnswer struct {
 	At      int64  `json:"at" doc:"When the question was answered, in UTC milliseconds: what Accept sends as at; on an open question, when the reply was written, what Reopen sends as at"`
 	Entry   string `json:"entry,omitempty" doc:"The answer's entry id, the one the question's resolution names, or an open question's reply; never cut" example:"e_01JA6Z3E4M7Q8R2S5T6V7W8X9Y"`
 	Written int64  `json:"written,omitempty" doc:"When the answer's entry was written, in UTC milliseconds; none without an entry"`
-	Text    string `json:"text,omitempty" doc:"The answer's words, at most 160 bytes; cut to fit, marked truncated" example:"Yes: 214 refunds, in the same file."`
+	Text    string `json:"text,omitempty" doc:"The answer's words, at most 160 bytes; cut to fit, marked truncated. When it was corrected, its newest correction's" example:"Yes: 214 refunds, in the same file."`
+	// Correction is the correction whose words Text has, and Corrected when
+	// it was written (BAT-316).
+	Correction string `json:"correction,omitempty" doc:"When the answer was corrected: its newest correction's entry id, whose words text has; entry stays the answer's, which Accept and Reopen name; never cut" example:"e_01JA6Z3E4M7Q8R2S5T6V7W8X9Z"`
+	Corrected  int64  `json:"corrected,omitempty" doc:"When that correction was written, in UTC milliseconds"`
 }
 
 // LabelQuestion is the label of a question ticket Ask makes: Accept on its
@@ -308,7 +316,8 @@ const CheckWorkspaceMade = "workspace_made"
 const CheckMention = "mention"
 
 // CheckReplied is an FYI row's source for a note by someone else that
-// replies to an entry the person wrote (BAT-78), shown for ReplyDays.
+// replies to an entry the person wrote (BAT-78), or a correction of one or
+// of an answer to their question (BAT-316), shown for ReplyDays.
 const CheckReplied = "replied"
 
 // FinishedByReview and FinishedByCoordinator are a Finished row's by
@@ -393,6 +402,9 @@ type CheckRow struct {
 	// and the entry's type ("coord-1's note").
 	Title     string `json:"title,omitempty" doc:"For a reply or a mention: its ticket's title, and for steps_without_tickets and tickets_closed the arc's; cut to fit, marked truncated, and left out of a step's mention's row that needs the room for the step's words" example:"A print view for invoices"`
 	EntryType string `json:"entry_type,omitempty" doc:"For a reply or a mention: the entry's type; doc_comment for a document comment's mention, summary for a summary's, step for a step's detail's (object is the step)" example:"note"`
+	// Corrects is a correction's: the type of the entry it corrects, or that
+	// the correction it corrects does (BAT-316).
+	Corrects string `json:"corrects,omitempty" doc:"For a correction of an entry that was for the caller: that entry's type. The row stands in the entry's place, with the correction's words: source replied for a reply to the caller's entry (note) or an answer to its question (answer), mention for an entry that mentions it" example:"answer"`
 	// Section is a document comment's mention's (doc.read with the section
 	// opens the comment among its open comments, R365) or a summary's (the
 	// field that mentions, R376). Step is a step's detail's mention's: the
@@ -518,6 +530,12 @@ type NeedsGetOut struct {
 	// runs out is not read. An unread section counts 0, so the one count
 	// leaves it out.
 	Unread []string `json:"unread,omitempty" enum:"decide,ratify,approve,answer,unblock,review,check,fyi,asked,finished,news" doc:"Sections not read in time because the server is busy: each counts 0 and is left out of counts.total; read one again with section="`
+	// LookAgainS is for a reader that waits for events: a question that
+	// names no one moves on by the clock, with none (BAT-313). It is a
+	// length of time, as the reader's clock may differ from the server's.
+	// One asked since is not in it, so a reader asks from time to time
+	// besides: the bar of every page does, for the counts.
+	LookAgainS int64 `json:"look_again_s,omitempty" doc:"Read again after this many seconds, if no event has you read before: a question that names no one may have come to you by then, with no event, as the agent that has it was not there. Absent when none may move on now; one asked later may, so read from time to time besides"`
 	// Redactions tells an open page that a redaction took words out since
 	// it last read the counts; the bar of every page reads them.
 	Redactions int64 `json:"redactions,omitempty" doc:"With fields=counts: how many redactions have been applied in the caller's workspaces, absent while there is none. When it has grown, read again what you show or keep: a redaction took words out of it"`

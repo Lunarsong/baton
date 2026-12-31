@@ -721,6 +721,9 @@ func checkWords(r api.CheckRow) string {
 		if r.Source == api.CheckReplied {
 			did, in = " replied to you", ""
 		}
+		if r.Corrects != "" {
+			did, in = " corrected "+corrected(r), ""
+		}
 		return oneLine(who + did + in + ": " + r.What)
 	case r.Move != "":
 		// The row's key stands before its words, so words that open with
@@ -728,6 +731,21 @@ func checkWords(r api.CheckRow) string {
 		return oneLine(strings.TrimPrefix(r.What, r.Ticket+" ") + ": " + r.Move)
 	}
 	return oneLine(r.What)
+}
+
+// corrected names what a correction's row corrects, as it was for the reader.
+func corrected(r api.CheckRow) string {
+	switch {
+	case r.Source == api.CheckMention:
+		a := "a "
+		if strings.ContainsAny(r.Corrects[:1], "aeiou") {
+			a = "an "
+		}
+		return a + r.Corrects + " that mentions you"
+	case r.Corrects == api.EntryAnswer:
+		return "an answer to you"
+	}
+	return "a reply to you"
 }
 
 // oneLine is s with each run of white space as one space.

@@ -13,6 +13,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -36,7 +37,8 @@ type listenFake struct {
 	sessions map[string]int
 	ended    map[int]bool
 	starts   []listenStart
-	polls    []string // each event.list call's bearer token
+	polls    []string     // each event.list call's bearer token
+	looks    atomic.Int32 // the reads of Answer, a wait's looks
 	// pages are the events each session's next poll returns, by index.
 	pages map[int][][]int
 	// endAfter ends session i at its first poll once its pages are spent.
@@ -126,6 +128,9 @@ func (f *listenFake) serve(w http.ResponseWriter, r *http.Request) {
 		return
 	case r.URL.Path == "/v1/needs":
 		f.mu.Unlock()
+		if r.URL.Query().Get("section") == "answer" {
+			f.looks.Add(1)
+		}
 		writeWaitJSON(w, http.StatusOK, map[string]any{"counts": map[string]any{"review": 0}})
 		return
 	case r.URL.Path != "/v1/events":

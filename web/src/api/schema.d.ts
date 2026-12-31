@@ -4397,6 +4397,11 @@ export interface components {
              */
             code?: string;
             /**
+             * @description For a correction of an entry that was for the caller: that entry's type. The row stands in the entry's place, with the correction's words: source replied for a reply to the caller's entry (note) or an answer to its question (answer), mention for an entry that mentions it
+             * @example answer
+             */
+            corrects?: string;
+            /**
              * Format: int64
              * @description How many the row stands for: refused attempts on one day, a group's tickets, or an arc's open steps with no ticket made from them (steps_without_tickets)
              */
@@ -8213,7 +8218,7 @@ export interface components {
             related_open?: components["schemas"]["RelatedOpen"];
             /** @description The waits it closed, named in satisfies: their count, and as many ids as the reply has room for, at most 5 */
             waits?: components["schemas"]["Effects"];
-            /** @description What was kept but is worth a look: question_open, for an agent's note where a question to it is open, names the question and how to answer it; wait_open, for an agent's entry sent without satisfies on a ticket with an open wait on it or on the role it acts as, names those waits and why, the satisfies to send with the result, and the wait.close that closes each now; bare_attachment names the attachment ids the body writes bare, each file of the workspace shown as a small chip and an id of no file as text, with the line that cites the first picture; unknown_mention names the body's @handles that name no member of the workspace, which stay text; choices_as_question, on body, for an agent's question that offers a person choices, gives the decision.raise that asks it in Decide and the call that withdraws the question; working_unheld, for an agent's note or hand-off on a backlog or ready ticket it holds no claim on, says to claim it if it is working on it (none for a reply to others: an answer, a correction, a note that replies to, mentions or asks someone or sits under another's open question, or an entry of someone a wait on the ticket is on or that satisfies one; none for the agent's lone first write in the ticket's first hour, nor on a ticket it filed that no one has claimed); done_unmoved, for an agent's note or hand-off that says the work is done on a ticket not yet in review, names the move to review. These two ride outside the reply budget */
+            /** @description What was kept but is worth a look: question_open, for an agent's note where a question to it is open, names the question and how to answer it; wait_open, for an agent's entry sent without satisfies on a ticket with an open wait on it or on the role it acts as, names those waits and why, the satisfies to send with the result, and the wait.close that closes each now; bare_attachment names the attachment ids the body writes bare, each file of the workspace shown as a small chip and an id of no file as text, with the line that cites the first picture; unknown_mention names the body's @handles that name no member of the workspace, which stay text; reply_unheard, on fields.target, for a note or an answer that replies to someone who is not a member now, says that it tells them nothing; choices_as_question, on body, for an agent's question that offers a person choices, gives the decision.raise that asks it in Decide and the call that withdraws the question; working_unheld, for an agent's note or hand-off on a backlog or ready ticket it holds no claim on, says to claim it if it is working on it (none for a reply to others: an answer, a correction, a note that replies to, mentions or asks someone or sits under another's open question, or an entry of someone a wait on the ticket is on or that satisfies one; none for the agent's lone first write in the ticket's first hour, nor on a ticket it filed that no one has claimed); done_unmoved, for an agent's note or hand-off that says the work is done on a ticket not yet in review, names the move to review. These two ride outside the reply budget */
             warnings?: components["schemas"]["Violation"][] | null;
             /**
              * @description For an agent's question with no addressee, in a sentence: whom it went to (those it mentions, else the workspace's coordinators, else the ticket's assigned person, the person responsible for the agent or any person), and how to ask a person
@@ -8610,7 +8615,7 @@ export interface components {
              */
             version?: number;
             /**
-             * @description With addressed_to=me, why the event concerns the caller: a question to you, a question to any person, which you may answer (a coordinator that answers for people), an answer (to your question), a reply to you (a note that replies to your entry), a mention, an assignment, a review for you (a ticket that entered review and waits on you), passed to you (an item an agent did not pick up in time, sent on to you, its person), not picked up (your item, or one you asked, that its agent did not pick up in time), your claim on a ticket lapsed (with where the ticket is and what to do); else your ticket, a decision, a wait, an item or a proposal
+             * @description With addressed_to=me, why the event concerns the caller: a question to you, a question to any person, which you may answer (a coordinator that answers for people), an answer (to your question), a reply to you (a note that replies to your entry), a correction of an answer or a reply to you or of an entry that mentions you, a mention, an assignment, a review for you (a ticket that entered review and waits on you), passed to you (an item an agent did not pick up in time, sent on to you, its person), not picked up (your item, or one you asked, that its agent did not pick up in time), your claim on a ticket lapsed (with where the ticket is and what to do); else your ticket, a decision, a wait, an item or a proposal
              * @example a mention
              */
             why?: string;
@@ -10880,6 +10885,11 @@ export interface components {
             /** @description With since: the workspaces since names that the caller may not read now, or that do not exist, by key; next_since keeps the place of each, so its news goes on from there once the caller may read it */
             left_out?: string[] | null;
             /**
+             * Format: int64
+             * @description Read again after this many seconds, if no event has you read before: a question that names no one may have come to you by then, with no event, as the agent that has it was not there. Absent when none may move on now; one asked later may, so read from time to time besides
+             */
+            look_again_s?: number;
+            /**
              * @description With since: send it as since on the next read. It passes only the news this answer gives: a workspace with more news stands at its last row given, and one whose news this read does not show, or did not read in time, stays where it was
              * @example PA:1290-5e6f7a8b,PB:91-0a1b2c3d,PC:9-7d6e5f4a
              */
@@ -11031,12 +11041,22 @@ export interface components {
              */
             by: string;
             /**
+             * Format: int64
+             * @description When that correction was written, in UTC milliseconds
+             */
+            corrected?: number;
+            /**
+             * @description When the answer was corrected: its newest correction's entry id, whose words text has; entry stays the answer's, which Accept and Reopen name; never cut
+             * @example e_01JA6Z3E4M7Q8R2S5T6V7W8X9Z
+             */
+            correction?: string;
+            /**
              * @description The answer's entry id, the one the question's resolution names, or an open question's reply; never cut
              * @example e_01JA6Z3E4M7Q8R2S5T6V7W8X9Y
              */
             entry?: string;
             /**
-             * @description The answer's words, at most 160 bytes; cut to fit, marked truncated
+             * @description The answer's words, at most 160 bytes; cut to fit, marked truncated. When it was corrected, its newest correction's
              * @example Yes: 214 refunds, in the same file.
              */
             text?: string;

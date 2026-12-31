@@ -181,8 +181,10 @@ func newWait(g *Globals) *cobra.Command {
 		Use:   "wait [--addressed-to-me | --decision KEY | --ticket KEY | --all] [--types LIST] [--actor-kind KIND] [--exclude-self] [--timeout DURATION]",
 		Short: "Wait until something that concerns this agent happens, print it and exit",
 		Long: `Wait until something happens, print it and exit 0. Run in the background,
-its exit is what wakes an agent; it holds a long-poll on the server and makes
-no other calls while it waits.
+its exit is what wakes an agent; it holds a long-poll on the server. With
+--addressed-to-me it also reads what waits for your answer, every 15 minutes at
+the latest: a question that names no one may come to you by time, as the agent
+that had it is gone, with no event.
 
 It waits on one of:
 
@@ -207,9 +209,11 @@ verbatim; at most 20, then a count of the rest and where to read them. --all
 gathers a burst for up to 2 s first. With --addressed-to-me each line says why
 it woke (in JSON, "why"): a question to you, a question to any person, which
 you may answer, an answer to your question, a reply to you (a note that replies
-to your entry), a mention, an assignment, a review for you; else your ticket, a decision, a wait, an item or a proposal. Each
-time it exits, exit 8 included, run baton needs: it says what is new and what
-waits, with the command for each.
+to your entry), a correction of an answer or a reply to you or of an entry that
+mentions you, a mention, an assignment, a review for you, a question that names
+no one and is now yours to answer (its line has no number in the feed); else
+your ticket, a decision, a wait, an item or a proposal. Each time it exits, exit 8 included,
+run baton needs: it says what is new and what waits, with the command for each.
 
 It keeps a cursor for each kind of wait in the configuration directory, so a
 wait started again reports at once what happened while none ran. With no
@@ -304,6 +308,10 @@ type waiter struct {
 	// told, when set, takes each line tell says: baton listen's agent reads
 	// its inbox, not its log.
 	told func(line string)
+	// lookAt is when it next looks for what comes by time (look), and looked
+	// whether it did since it last saved its place.
+	lookAt time.Time
+	looked bool
 	// ended is the answer that ended the wait, when one did.
 	ended *client.Response
 	// epochChanged is whether the wait ended because the server's epoch
@@ -315,10 +323,11 @@ type waiter struct {
 }
 
 // waitEvent is an event as baton wait prints it: the API's, with its data
-// kept as the server sent it, byte for byte.
+// kept as the server sent it, byte for byte. One that came by time has no
+// seq (cameEvent).
 type waitEvent struct {
 	Workspace  string          `json:"workspace,omitempty"`
-	Seq        int64           `json:"seq"`
+	Seq        int64           `json:"seq,omitempty"`
 	At         int64           `json:"at"`
 	Type       string          `json:"type"`
 	ObjectType string          `json:"object_type"`
@@ -354,6 +363,14 @@ type savedCursor struct {
 	// Replies are, in baton needs' file, the replies shown last to the
 	// agent's own open questions, by question.
 	Replies map[string]string `json:"replies,omitempty"`
+	// Asked are the questions that name no one this wait told of, by id
+	// (look), and nil until it first looks: a question that comes when it
+	// holds none is new, and one there at the first look is not.
+	Asked *[]string `json:"asked,omitempty"`
+	// Look is when the next look is due, in UTC milliseconds. looked says
+	// that Asked and Look are from a look since the last save (beside).
+	Look   int64 `json:"look,omitempty"`
+	looked bool
 	// Used is when the cursor was last saved, in UTC milliseconds.
 	Used int64 `json:"used"`
 }
@@ -385,15 +402,18 @@ func (w *waiter) run(ctx context.Context) error {
 				w.mode.key, what, w.owedHint(ctx))
 		}
 	}
+	w.lookNext(cur)
 	backoff := time.Duration(0)
 	var lastFail string
-	narrowed := false // the cursor dropped workspaces the session does not act in
-	unnamed := ""     // the workspace last found gone that the cursor did not name
+	narrowed := false    // the cursor dropped workspaces the session does not act in
+	unnamed := ""        // the workspace last found gone that the cursor did not name
+	var came []waitEvent // the questions found by a look, not told of yet
+	heard := false       // the server answered this wait's feed
 	for {
 		left := time.Duration(-1)
 		if !deadline.IsZero() {
 			left = max(time.Until(deadline), 0)
-			if left < time.Second && (found || lastFail != "") {
+			if left < time.Second && (found || lastFail != "") && !(heard && w.due()) {
 				// Too little is left for a call: wait it out, then end. A
 				// first run's first call is still made, though starting took
 				// all its time, so that it leaves a cursor to carry on from.
@@ -405,7 +425,26 @@ func (w *waiter) run(ctx context.Context) error {
 				return w.nothing(lastFail)
 			}
 		}
-		p, res, err := w.fetch(ctx, cur.After, w.callWait(left))
+		wait := w.callWait(left)
+		if w.due() {
+			// The feed is read first, at once: it says whether the server
+			// answers, and an event it holds is told of before a look.
+			if !heard {
+				wait = 0
+			} else if came = w.look(ctx, &cur); len(came) == 0 {
+				// Saved now, as the next call may hold for long. A place that
+				// cannot be saved ends the wait after that call, not before it.
+				_ = w.saveCursor(cur)
+				continue
+			}
+		}
+		if len(came) > 0 && !guardWaitLookEvent.Off() {
+			// One just asked has an event too, which is told of in its place.
+			wait = 0
+		} else if len(came) > 0 {
+			return w.tellOf(came, &cur, cur.After)
+		}
+		p, res, err := w.fetch(ctx, cur.After, w.untilLook(wait))
 		var why string
 		switch {
 		case err != nil:
@@ -495,7 +534,7 @@ func (w *waiter) run(ctx context.Context) error {
 			}
 			continue
 		}
-		backoff, lastFail = 0, ""
+		backoff, lastFail, heard = 0, "", true
 		if len(p.Restarted) > 0 {
 			// The other workspaces' places stand, and these are at their heads.
 			w.restarted, cur.After = p.Restarted, p.NextAfter
@@ -519,8 +558,15 @@ func (w *waiter) run(ctx context.Context) error {
 		}
 		before := cur.After
 		cur.Epoch, found = p.Epoch, true
+		if len(p.Events) == 0 && len(came) > 0 {
+			cur.After = p.NextAfter
+			return w.tellOf(came, &cur, before)
+		}
 		if len(p.Events) == 0 {
 			cur.After = p.NextAfter
+			if w.due() {
+				continue // the look saves it
+			}
 			if err := w.saveCursor(cur); err != nil {
 				return err
 			}
@@ -544,16 +590,30 @@ func (w *waiter) run(ctx context.Context) error {
 				}
 			}
 		}
-		if w.sink != nil {
-			err = w.sink(events)
-		} else {
-			err = w.print(events, before)
+		if w.mode.looks() && cur.Asked == nil {
+			w.look(ctx, &cur)
 		}
-		if err != nil {
-			return err
+		if len(came) > 0 {
+			w.lookAt = time.Time{} // found, and not told of: the next wait looks
 		}
-		return w.saveCursor(cur)
+		return w.tellOf(events, &cur, before)
 	}
+}
+
+// tellOf hands over the events of one wake, read from the cursor before,
+// and saves the place after them.
+func (w *waiter) tellOf(events []waitEvent, cur *savedCursor, before string) error {
+	var err error
+	if w.sink != nil {
+		err = w.sink(events)
+	} else {
+		err = w.print(events, before)
+	}
+	if err != nil {
+		return err
+	}
+	cur.tell(events)
+	return w.saveCursor(*cur)
 }
 
 // callWait is the wait one call asks for: at most waitCallMax, and never
@@ -1012,15 +1072,26 @@ func (w *waiter) printEvent(e waitEvent) error {
 	if who == "" {
 		who = e.Actor.Kind
 	}
-	line := fmt.Sprintf("%s:%d %s %s by %s", e.Workspace, e.Seq, e.Type, e.Object, who)
-	if e.Why != "" {
-		line += ": " + e.Why
-	}
+	line := e.line(who)
 	if len(e.Data) > 0 {
 		line += "\n  " + string(e.Data)
 	}
 	_, err := fmt.Fprintln(w.stdout, line)
 	return err
+}
+
+// line is e in a line of text, by who: where it is in the feed, when it has
+// a place there, what it is, and why it woke the wait.
+func (e *waitEvent) line(who string) string {
+	at := e.Workspace
+	if e.Seq > 0 {
+		at += ":" + strconv.FormatInt(e.Seq, 10)
+	}
+	line := fmt.Sprintf("%s %s %s by %s", at, e.Type, e.Object, who)
+	if e.Why != "" {
+		line += ": " + e.Why
+	}
+	return line
 }
 
 // printLine writes v as one line of JSON, with no HTML escaping, so an
@@ -1060,6 +1131,9 @@ func (w *waiter) saveCursor(c savedCursor) error {
 	if w.mode.op == "event.read" {
 		c.After, c.Mark, _ = strings.Cut(c.After, "-")
 	}
+	if w.mode.looks() {
+		c.Look, c.looked, w.looked = max(w.lookAt.UnixMilli(), 0), w.looked, false
+	}
 	return w.dir.keepCursor(cursorsFile, w.mode.key, c)
 }
 
@@ -1072,6 +1146,7 @@ func (w *waiter) forgetCursor() error {
 // the cursorsKept used last.
 func (d *configDir) keepCursor(file, key string, c savedCursor) error {
 	return d.editCursors(file, func(all map[string]savedCursor) {
+		c.beside(all[key])
 		c.Used = time.Now().UnixMilli()
 		all[key] = c
 		if len(all) > cursorsKept {

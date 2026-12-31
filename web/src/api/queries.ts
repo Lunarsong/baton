@@ -348,7 +348,7 @@ const queryText = (q: Record<string, unknown>) => new URLSearchParams(Object.ent
 export function useNeedsCounts(enabled = true) {
   // Trusted until an event or a write changes it: the app bar's focus and
   // 15 s reads keep it fresh besides (BAT-160).
-  return useApi(enabled ? needsKeys.counts : null, () => call(() => api.GET('/v1/needs', { params: { query: { fields: 'counts' } } })).then((r) => (redactionsCounted(r.redactions, r.last_redaction), { ...r.counts, unread: r.unread })), {
+  return useApi(enabled ? needsKeys.counts : null, () => call(() => api.GET('/v1/needs', { params: { query: { fields: 'counts' } } })).then((r) => (redactionsCounted(r.redactions, r.last_redaction), { ...r.counts, unread: r.unread, look_again_s: r.look_again_s })), {
     trust: TRUST_FEED,
   })
 }

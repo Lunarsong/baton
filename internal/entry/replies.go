@@ -205,6 +205,10 @@ const MentionsMax = 50
 // an answer to the person's own question (You asked shows it). Beside them
 // stand the notes that reply to an entry the person wrote (fields.target),
 // of source replied: one that mentions them too is shown once, as a reply.
+// A correction of an entry that was for the person, by its root (Roots),
+// stands in its place with corrects, the root's type: source replied when
+// the root replied to them or answered their question, else mention. Of an
+// entry and its corrections the newest is shown.
 // With words false a row carries no title or text, for a read that counts
 // them. The replies are found by their events' audience, from days on, a
 // time no later than since whose place in each workspace is known.
@@ -218,6 +222,10 @@ func MentionRows(ctx context.Context, q store.Queryer, human, handle string, ws 
 	if guardFyiReplied.Off() {
 		replied = ""
 	}
+	corrected := api.EntryCorrection
+	if guardCorrectedFyi.Off() {
+		corrected = ""
+	}
 	for _, w := range ws {
 		from, err := days.Seq(ctx, q, w)
 		if err != nil {
@@ -228,50 +236,97 @@ func MentionRows(ctx context.Context, q store.Queryer, human, handle string, ws 
 		rows, err := q.QueryContext(ctx, `SELECT e.id, k.key, t.number, t.title, e.type, e.body, COALESCE(e.fields, ''), e.created_at, e.created_seq,
 			COALESCE(a.handle, ''), COALESCE(e.addressee, ''), COALESCE(x.author_id, ''), m.replied
 			FROM (SELECT workspace_id, entry_id, 0 AS replied FROM entry_mention WHERE actor_id = ? AND workspace_id = ? AND created_at >= ?
-				UNION ALL SELECT r.workspace_id, r.id, 1 FROM event_audience u CROSS JOIN event v
+				UNION ALL SELECT r.workspace_id, r.id, CASE WHEN r.type = ? THEN 2 ELSE 1 END FROM event_audience u CROSS JOIN event v
 					JOIN entry r ON r.workspace_id = v.workspace_id AND r.id = v.object_id
 					JOIN entry y ON y.workspace_id = r.workspace_id AND y.id = r.target_entry_id
 					WHERE v.workspace_id = u.workspace_id AND v.seq = u.seq AND u.workspace_id = ? AND u.party = ? AND u.seq > ?
-					AND v.type = ? AND r.type = ? AND r.created_at >= ? AND y.author_id = ? AND r.author_id <> ?) m
+					AND v.type = ? AND (r.type = ? AND y.author_id = ? OR r.type = ?) AND r.created_at >= ? AND r.author_id <> ?) m
 			JOIN entry e ON e.workspace_id = m.workspace_id AND e.id = m.entry_id
 			JOIN ticket t ON t.workspace_id = e.workspace_id AND t.id = e.ticket_id
 			JOIN workspace k ON k.id = e.workspace_id
 			LEFT JOIN actor a ON a.id = e.author_id
 			LEFT JOIN entry x ON e.type = ? AND x.workspace_id = e.workspace_id AND x.id = e.target_entry_id
 			WHERE e.state <> ?
-			ORDER BY e.created_seq DESC, m.replied DESC`, human, w, since, w, core.AudienceActor+human, from, EventAppended, replied, since, human, human,
+			ORDER BY e.created_seq DESC, m.replied DESC`, human, w, since, api.EntryCorrection, w, core.AudienceActor+human, from, EventAppended,
+			replied, human, corrected, since, human,
 			api.EntryAnswer, api.EntryWithdrawn)
 		if err != nil {
 			return nil, err
 		}
-		n, last := 0, ""
+		var found []mentionRow
+		var corrections []string
 		for rows.Next() {
-			var id, key, title, typ, body, fields, by, addressee, asker string
-			var num, at, seq, reply int64
-			if err := rows.Scan(&id, &key, &num, &title, &typ, &body, &fields, &at, &seq, &by, &addressee, &asker, &reply); err != nil {
+			var x mentionRow
+			var key, title, body, fields, by, addressee, asker string
+			var num, at, seq int64
+			if err := rows.Scan(&x.Object, &key, &num, &title, &x.EntryType, &body, &fields, &at, &seq, &by, &addressee, &asker, &x.reply); err != nil {
 				rows.Close()
 				return nil, err
 			}
-			if n >= MentionsMax || id == last || skip && (typ == api.EntryQuestion && addressee == handle || asker == human) {
+			if skip && (x.EntryType == api.EntryQuestion && addressee == handle || asker == human) {
 				continue
 			}
-			n, last = n+1, id
-			r := api.CheckRow{ID: fmt.Sprintf("e%d.%d", w, seq), At: at, Source: api.CheckMention, Workspace: key,
-				Ticket: fmt.Sprintf("%s-%d", key, num), Object: id, Actor: by, EntryType: typ, Read: "entry.get"}
-			if reply == 1 {
-				r.Source = api.CheckReplied
+			x.ID, x.At, x.Source, x.Workspace = fmt.Sprintf("e%d.%d", w, seq), at, api.CheckMention, key
+			x.Ticket, x.Actor, x.Read = fmt.Sprintf("%s-%d", key, num), by, "entry.get"
+			if x.reply == 1 {
+				x.Source = api.CheckReplied
 			}
 			if words {
-				r.Title, _ = core.CutText(title, 80)
-				r.What, _ = core.CutText(ownFirst(typ, body, fields), replyTextLen)
+				x.Title, _ = core.CutText(title, 80)
+				x.What, _ = core.CutText(ownFirst(x.EntryType, body, fields), replyTextLen)
 			}
-			out = append(out, r)
+			if x.EntryType == api.EntryCorrection {
+				corrections = append(corrections, x.Object)
+			}
+			found = append(found, x)
 		}
 		err = rows.Err()
 		rows.Close()
 		if err != nil {
 			return nil, err
 		}
+		roots, err := Roots(ctx, q, w, human, corrections)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, newestOf(found, roots, human)...)
 	}
 	return out, nil
+}
+
+// mentionRow is a row MentionRows found: reply is 0 for a mention, 1 for a
+// reply to the reader's entry and 2 for a correction addressed to it, which
+// may be for being assigned to its ticket.
+type mentionRow struct {
+	api.CheckRow
+	reply int64
+}
+
+// newestOf is found, newest first, as MentionRows gives it to human: each
+// entry once, and of an entry and its corrections, whose roots are roots,
+// the newest alone; MentionsMax at most.
+func newestOf(found []mentionRow, roots map[string]*Root, human string) []api.CheckRow {
+	var out []api.CheckRow
+	seen := map[string]bool{}
+	for _, x := range found {
+		root := x.Object
+		if r := roots[x.Object]; r != nil {
+			as := r.ToldAs(human)
+			if as == "" && x.reply == 2 && !guardCorrectedForMe.Off() {
+				continue
+			}
+			if as != "" && !guardCorrectedFyi.Off() {
+				x.Source, x.Corrects = as, r.Type
+			}
+			if r.ID != "" && !guardCorrectedOnce.Off() {
+				root = r.ID
+			}
+		}
+		if len(out) >= MentionsMax || seen[root] || seen[x.Object] {
+			continue
+		}
+		seen[root], seen[x.Object] = true, true
+		out = append(out, x.CheckRow)
+	}
+	return out
 }

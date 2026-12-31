@@ -297,6 +297,19 @@ describe('FYI, a reply to an entry of the viewer (BAT-78)', () => {
     expect(host.querySelector('[data-testid="needs-row-meta"]')?.textContent).toBe(`replied to you at ${clock(at)}`)
     expect(host.querySelector('[data-testid="needs-reply-words"]')?.textContent).toContain('Which refunds?')
   })
+
+  it('says what a correction of a reply, an answer or a mention corrects (BAT-316)', () => {
+    const words = (more: Partial<CheckRow>) => {
+      const r = { id: 'e1.61', at, source: 'replied', workspace: 'PA', ticket: 'PA-61', object: 'e_c', title: 'Receipts by email', entry_type: 'correction', actor: 'lead', read: 'entry.get', what: 'Not Tuesday: Thursday.', ...more } as CheckRow
+      const host = mount(<CheckRowView r={r} now={at} testid="needs-fyi-row" />)
+      expect(host.querySelector('[data-testid="needs-reply-words"]')?.textContent).toBe('lead’s correction:Not Tuesday: Thursday.')
+      return host.querySelector('[data-testid="needs-row-meta"]')?.textContent
+    }
+    expect(words({ corrects: 'note' })).toBe(`corrected a reply to you at ${clock(at)}`)
+    expect(words({ corrects: 'answer' })).toBe(`corrected an answer to you at ${clock(at)}`)
+    expect(words({ source: 'mention', corrects: 'note' })).toBe(`corrected a note that mentions you at ${clock(at)}`)
+    expect(words({ source: 'mention' })).toBe(`mentioned you at ${clock(at)}`)
+  })
 })
 
 describe('FYI, a mention in a summary (R376)', () => {

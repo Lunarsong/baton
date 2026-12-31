@@ -23,7 +23,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { Link } from 'react-router'
 import { api, ApiError, call, isAbort } from '../api/client'
-import { needsKeys, needsSection, useNeeds, useNeedsSection, type NeedsQuery } from '../api/queries'
+import { needsKeys, needsSection, useNeeds, useNeedsCounts, useNeedsSection, type NeedsQuery } from '../api/queries'
 import type { CheckRow, EnrolmentRequestRow, EnrolmentRequestView, FeedEvent, NeedsGet, NeedsSection, OwedRow } from '../api/types'
 import { invalidate } from '../api/useApi'
 import { Page } from '../components/Page'
@@ -61,6 +61,7 @@ import { Chips } from '../ui/Chips'
 import { ProjectGroups } from './needs/ProjectGroups'
 import { StartHere } from './needs/StartHere'
 import { InPlaceContext, SentLineView, useInPlace, useInPlaceHost } from './needs/inPlace'
+import { useLookAgain } from './needs/lookAgain'
 import { QuietLine, QuietRows } from './needs/quiet'
 import { type AutoSection, ReadingSection, REVIEW_PART, UnreadSection, useCheckPartReads, usePartReads } from './needs/Unread'
 import s from './needs/Needs.module.css'
@@ -211,6 +212,12 @@ export function NeedsPage() {
   // The live feed: one stream of what is addressed to me, from the heads the
   // read saw, falling back to event.list's long-poll (ruling 14).
   const [status, setStatus] = useState<FeedStatus>({ state: 'connecting' })
+  // What comes by time has no event: the page looks for it when the bar's counts say to, as it does for news.
+  useLookAgain(useNeedsCounts(), () => {
+    holdNext.current = true
+    void reload()
+    invalidate(needsKeys.counts)
+  })
   // You asked as one Retry read it, when the whole read left it out: Decide
   // and Answer each show their own part (R250).
   const [askedAgain, setAskedAgain] = useState<OwedRow[]>()

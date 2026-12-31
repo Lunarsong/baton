@@ -266,3 +266,10 @@ func SetUploadTimeout(t testing.TB, d time.Duration) {
 
 // OwedWords is what baton needs says of a row that waits on its reader.
 var OwedWords = owedWords
+
+// SetLook has a wait look every d for what comes by time.
+func SetLook(t testing.TB, d time.Duration) {
+	old := lookEvery
+	lookEvery = d
+	t.Cleanup(func() { lookEvery = old })
+}

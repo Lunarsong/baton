@@ -47,9 +47,15 @@ type waitFake struct {
 	calls  []waitCall
 	head   int64
 	epoch  string
-	review int  // needs.get's counts.review, which the owed hint reads (R358)
-	since  bool // needs.get takes since, as an older server's does not
-	answer func(w http.ResponseWriter, r *http.Request, n int) bool
+	review int           // needs.get's counts.review, which the owed hint reads (R358)
+	since  bool          // needs.get takes since, as an older server's does not
+	asked  []api.OwedRow // needs.get's Answer, which a look reads, askedPage rows a page
+	// looks counts those reads; asked is there from the read fromLook on,
+	// and lookIn is their look_again_s.
+	looks, fromLook int
+	askedPage       int
+	lookIn          int64
+	answer          func(w http.ResponseWriter, r *http.Request, n int) bool
 }
 
 func newWaitFake(t *testing.T) *waitFake {
@@ -63,8 +69,18 @@ func newWaitFake(t *testing.T) *waitFake {
 func (f *waitFake) serve(w http.ResponseWriter, r *http.Request) {
 	if r.URL.Path == "/v1/needs" { // the owed hint's read, not an event call
 		f.mu.Lock()
-		review, since := f.review, f.since
+		review, since, asked, lookIn, next := f.review, f.since, f.asked, f.lookIn, ""
+		if r.URL.Query().Get("section") == api.SectionAnswer {
+			if f.looks++; f.looks < f.fromLook {
+				asked = nil
+			}
+			asked, next = askedAt(asked, f.askedPage, r.URL.Query().Get("cursor"))
+		}
 		f.mu.Unlock()
+		if r.URL.Query().Get("section") == api.SectionAnswer {
+			writeWaitJSON(w, http.StatusOK, api.NeedsGetOut{Sections: []api.NeedsSection{{Section: api.SectionAnswer, Count: len(asked), Rows: asked, NextCursor: next}}, LookAgainS: lookIn})
+			return
+		}
 		if r.URL.Query().Has("since") && !since {
 			w.Header().Set("Content-Type", "application/problem+json")
 			w.WriteHeader(http.StatusBadRequest)
@@ -100,6 +116,17 @@ func (f *waitFake) serve(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeWaitJSON(w, http.StatusOK, map[string]any{"epoch": f.epoch, "events": []any{}, "next_after": fmt.Sprintf("PA:%d,PB:7", head), "has_more": false})
+}
+
+// askedAt is the page of rows, n a page (0 for all), at cursor, the number
+// of its first row, and the next page's.
+func askedAt(rows []api.OwedRow, n int, cursor string) (page []api.OwedRow, next string) {
+	from, _ := strconv.Atoi(cursor)
+	rows = rows[min(from, len(rows)):]
+	if n == 0 || len(rows) <= n {
+		return rows, ""
+	}
+	return rows[:n], strconv.Itoa(from + n)
 }
 
 func (f *waitFake) seen() []waitCall {
@@ -416,6 +443,9 @@ func TestWaitFirstRun(t *testing.T) {
 		t.Fatalf("saved cursor %v", got)
 	}
 	n := len(f.seen())
+	f.mu.Lock()
+	f.head = 41 // where the empty pages stand
+	f.mu.Unlock()
 	r = run(t, "--config-dir", cfg, "wait", "--timeout", "2s")
 	if c := f.seen()[n]; r.code != cli.ExitNothing || c.query.Get("after") != "PA:41,PB:7" || strings.Contains(r.stderr, "head") {
 		t.Fatalf("the second run asked after=%q, exit %d: %s", c.query.Get("after"), r.code, r.stderr)
@@ -558,7 +588,7 @@ func TestWaitThroughTheEdge(t *testing.T) {
 	up.answer = func(w http.ResponseWriter, r *http.Request, n int) bool {
 		mu.Lock()
 		defer mu.Unlock()
-		if event {
+		if event && r.URL.Query().Get("wait") != "0" { // a wait's first call, which holds nothing
 			listPage(w, 41, 1, false)
 			return true
 		}
@@ -588,8 +618,8 @@ func TestWaitThroughTheEdge(t *testing.T) {
 			t.Fatalf("a call asked wait=%d, past Cloudflare's limit", w)
 		}
 	}
-	if w := up.seen()[0].query.Get("wait"); w != strconv.Itoa(int(cli.WaitCallMax/time.Second)) {
-		t.Fatalf("the first call asked wait=%s; want 90", w)
+	if w := up.seen()[1].query.Get("wait"); w != strconv.Itoa(int(cli.WaitCallMax/time.Second)) {
+		t.Fatalf("the call after the first, which holds nothing, asked wait=%s; want 90", w)
 	}
 
 	// Error pages while Baton is away: the client's own retries spent, the

@@ -455,12 +455,8 @@ func (l *listener) keep(events []waitEvent) error {
 		if who == "" {
 			who = e.Actor.Kind
 		}
-		text := fmt.Sprintf("%s:%d %s %s by %s", e.Workspace, e.Seq, e.Type, e.Object, who)
-		if e.Why != "" {
-			text += ": " + e.Why
-		}
 		lines = append(lines, inboxLine{Kind: "event", Seq: e.Seq, WS: e.Workspace, At: e.At, Type: e.Type, Object: e.Object,
-			Why: e.Why, Actor: who, Line: text, Data: e.Data})
+			Why: e.Why, Actor: who, Line: e.line(who), Data: e.Data})
 	}
 	if err := l.inbox.add(lines...); err != nil {
 		return err
