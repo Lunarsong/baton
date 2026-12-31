@@ -554,10 +554,10 @@ func TestFreeSpaceThatCannotBeRead(t *testing.T) {
 	t.Run(string(store.SQLite), func(t *testing.T) {
 		var log bytes.Buffer
 		w := apitest.New(t, store.SQLite, apitest.WithLog(&log))
-		said, target := saysOldText(t, w), busyTicket(t, w, "Receipts")[0]
+		said, targets := saysOldText(t, w), busyTicket(t, w, "Receipts")
 		w.Store().SetClearLimits(store.ClearLimits{Hold: 5 * time.Minute, // a busy computer may take longer than people should wait
 			Free: func(string) (int64, error) { return 0, errors.New("the disk does not say") }})
-		redacts(t, w, "x1", target)
+		redacts(t, w, "x1", targets...)
 		if got := said(); got != "soon 1 0" {
 			t.Errorf("before the clear: %s, want soon 1 0", got)
 		}
@@ -565,6 +565,9 @@ func TestFreeSpaceThatCannotBeRead(t *testing.T) {
 		w.RunJob(t, redact.JobClear)
 		if got := said(); got != "soon 0 0" {
 			t.Errorf("after it: %s, want soon 0 0", got)
+		}
+		if in := onDisk(t, w.Store().DSN()); len(in) > 0 {
+			t.Errorf("once cleared, %v", in)
 		}
 		if n := strings.Count(log.String(), "the disk does not say"); n != 1 {
 			t.Errorf("the log gives the reason %d times, want once: %s", n, log.String())
