@@ -126,6 +126,10 @@ func TestCorrectionListed(t *testing.T) {
 		w.add(w.pat, "answer", "Yes.", body{"target": q})
 		says("answered", "", "")
 		w.set(w.lead, third, "withdrawn", nil)
+
+		// One that opens by quoting the words it corrects gives its own first.
+		q = w.add(w.lead, "question", "Shall I send it on Tuesday?", body{"addressee": "pat"})
+		says("quoting", w.correct(w.lead, q, "> Shall I send it on Tuesday, "+strings.Repeat("as it was ", 60)+"\n\nI mean Sunday."), "I mean Sunday.")
 		w.Check(t)
 	})
 }

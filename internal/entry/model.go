@@ -12,6 +12,7 @@ import (
 
 	"baton/internal/api"
 	"baton/internal/core"
+	"baton/internal/mdref"
 	"baton/internal/store"
 	"baton/internal/workflow"
 )
@@ -175,13 +176,13 @@ const questionChars = 4000
 
 // loadDetails reads the details of the entries named, keyed by id: the
 // body whole when whole, else its first excerptChars characters, a
-// question's first questionChars.
+// question's or a correction's first questionChars.
 func loadDetails(ctx context.Context, q store.Queryer, ws int64, ids []string, whole bool) (map[string]*details, error) {
 	out := map[string]*details{}
 	if len(ids) == 0 {
 		return out, nil
 	}
-	body := fmt.Sprintf("substr(en.body, 1, CASE WHEN en.type = '%s' THEN %d ELSE %d END)", api.EntryQuestion, questionChars, excerptChars)
+	body := fmt.Sprintf("substr(en.body, 1, CASE WHEN en.type IN ('%s', '%s') THEN %d ELSE %d END)", api.EntryQuestion, api.EntryCorrection, questionChars, excerptChars)
 	if whole {
 		body = "en.body"
 	}
@@ -346,7 +347,7 @@ func correctionOf(x *entry, d *details) *api.CorrectionLine {
 	c := &api.CorrectionLine{ID: x.ID, Seq: x.CreatedSeq, CreatedAt: x.CreatedAt}
 	if d != nil {
 		c.Author = handleOf(d.actor)
-		c.Excerpt, c.Truncated = cutBytes(oneLine(d.body), core.RowBudget)
+		c.Excerpt, c.Truncated = cutBytes(oneLine(mdref.OwnWordsFirst(d.body)), core.RowBudget)
 		c.Truncated = c.Truncated || d.bodyLength > utf8.RuneCountInString(d.body)
 	}
 	return c

@@ -45,8 +45,8 @@ func TestCorrectedUnnamed(t *testing.T) {
 			var fix api.EntryAppendOut
 			w.try(who[x.asker], x.key, body{"type": "correction", "body": "Which currency does the October export use?", "fields": body{"target": id}}).WantStatus(t, http.StatusCreated).JSON(t, &fix)
 			for h, c := range who {
-				// What is addressed to any person is so to each, a person who
-				// wrote it too, as the event of a question to any_human is.
+				// Known fault: what is addressed to any person is so to its
+				// writer too, a person, who hears of their own correction.
 				if x.why == api.AskedAnyHuman && h == x.asker {
 					continue
 				}
