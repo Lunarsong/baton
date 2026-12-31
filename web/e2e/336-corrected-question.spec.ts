@@ -80,6 +80,56 @@ test('corrected while its box is open: the row and the box say the new words, an
   await expect.poll(async () => want(await pat.call('GET', `/v1/tickets/${t}/entries/${q}`), 200, 'entry.get').entry.state).toBe('answered')
 })
 
+test('corrected while other news waits behind "1 new": the box says the new words all the same', async ({ page, context, lead }) => {
+  const { t, q, row } = await asked(page, context, lead)
+  await page.goto('/')
+  await row.getByTestId('needs-row-link').click()
+  await row.locator('textarea[name="body"]').fill('Yes, do.')
+  await append(lead.web, t, { type: 'question', body: 'And to whom does it go?', fields: { addressee: 'pat' } })
+  await expect(page.getByTestId('needs-new')).toBeVisible()
+  await correct(lead.web, t, q, THURSDAY)
+  await expect(row.getByTestId('composer-question')).toContainText(THURSDAY)
+  await expect(row.getByTestId('composer-question-changed')).toHaveText('The question was corrected since you opened it.')
+  await expect(row.locator('textarea[name="body"]')).toHaveValue('Yes, do.')
+})
+
+test('sent by the keyboard with what changed out of sight: the first press shows it, the second sends', async ({ page, context, lead }) => {
+  const { pat, t, q } = await asked(page, context, lead)
+  await openTicket(page, t)
+  const box = page.getByTestId('composer-inline')
+  const text = box.locator('textarea[name="body"]')
+  await text.fill(Array.from({ length: 70 }, (_, i) => `Line ${i} of the answer.`).join('\n'))
+  await correct(lead.web, t, q, THURSDAY)
+  const changed = box.getByTestId('composer-question-changed')
+  await expect(changed).toHaveText('The question was corrected since you opened it.')
+  await page.evaluate(() => scrollTo(0, 0))
+  await expect(changed).not.toBeInViewport()
+  const state = async () => want(await pat.call('GET', `/v1/tickets/${t}/entries/${q}`), 200, 'entry.get').entry.state
+  await text.evaluate((e: HTMLElement) => e.focus({ preventScroll: true }))
+  await page.keyboard.press('ControlOrMeta+Enter')
+  await expect(changed).toContainText('Your answer is not sent yet: post it again to send it.')
+  await expect(changed).toBeInViewport()
+  expect(await state()).toBe('open')
+  await page.keyboard.press('ControlOrMeta+Enter')
+  await expect.poll(state).toBe('answered')
+})
+
+test('the ticket page after a lost connection: its box has the words that hold', async ({ page, context, lead }) => {
+  const { t, q } = await asked(page, context, lead)
+  await openTicket(page, t)
+  const box = page.getByTestId('composer-inline')
+  await box.locator('textarea[name="body"]').fill('Yes, do.')
+  await expect(box.getByTestId('composer-question')).toContainText(ASKED)
+  // The event comes on the stream that is open; what the page reads for it is lost.
+  const lost = page.waitForEvent('requestfailed', (r) => /\/entries\?/.test(r.url()))
+  await page.route(/\/v1\/tickets\/[^/]+\/entries\?/, (r) => r.abort('internetdisconnected'))
+  await correct(lead.web, t, q, THURSDAY)
+  await lost
+  await page.unroute(/\/v1\/tickets\/[^/]+\/entries\?/)
+  await expect(box.getByTestId('composer-question')).toContainText(THURSDAY)
+  await expect(box.getByTestId('composer-question-changed')).toBeVisible()
+})
+
 test('corrected before its row opens: the box reads as corrected, and once it is taken back says so', async ({ page, context, lead }) => {
   const { as, t, q, row } = await asked(page, context, lead)
   const fix = await correct(lead.web, t, q, THURSDAY)

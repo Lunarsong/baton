@@ -8,6 +8,7 @@ import { MemoryRouter } from 'react-router'
 import { afterEach, expect, it, vi } from 'vitest'
 import type { EntryRow } from '../../api/types'
 import { ToastProvider } from '../../ui/Toast'
+import { QuestionsHeard } from './inPlace'
 import { OpenTicket, type RowQuestion } from './OpenTicket'
 
 const { asks, post } = vi.hoisted(() => ({
@@ -46,8 +47,8 @@ async function open(row: Partial<RowQuestion> = {}) {
     act(() => root.unmount())
     host.remove()
   }
-  const show = (more: Partial<RowQuestion>) =>
-    act(async () => root.render(<MemoryRouter><ToastProvider><OpenTicket id="r1" ticket="PA-1" ws="PA" question={{ id: 'e_q1', asker: 'impl-1', at: 1_790_000_000_000, text: 'Which code comes first?', ...more }} /></ToastProvider></MemoryRouter>))
+  const show = (more: Partial<RowQuestion>, heard?: number) =>
+    act(async () => root.render(<MemoryRouter><ToastProvider><QuestionsHeard.Provider value={new Map(heard ? [['PA-1', heard]] : [])}><OpenTicket id="r1" ticket="PA-1" ws="PA" question={{ id: 'e_q1', asker: 'impl-1', at: 1_790_000_000_000, text: 'Which code comes first?', ...more }} /></QuestionsHeard.Provider></ToastProvider></MemoryRouter>))
   await show(row)
   const area = () => host.querySelector<HTMLTextAreaElement>('textarea[name="body"]')!
   return {
@@ -98,12 +99,12 @@ it('once they are read and the row’s own is closed, the box answers it no more
   expect(sent()!.type).toBe('note')
 })
 
-// BAT-325: the ticket's entries keep the words a question was asked in, and
-// its row in Answer has those that hold. The box says the row's, first.
+// BAT-325: the box says the words that hold first, as the row or the
+// ticket's read last had them, over those the question was asked in.
 const thursday = { text: 'Which code comes first on Thursday?', correction: 'e_c1', corrected: 1_790_000_060_000 }
 
 it('a question corrected before its row opened: the box has the words that hold, over those it was asked in', async () => {
-  asks.read = async () => [listed('e_q1', 5, 'Which code comes first?')]
+  asks.read = async () => [{ ...listed('e_q1', 5, 'Which code comes first?'), correction: { id: 'e_c1', seq: 7, created_at: thursday.corrected, author: 'impl-1', excerpt: thursday.text } }]
   const b = await open(thursday)
   await b.write('The oldest.')
   expect(b.line()).toMatch(/^Answers impl-1’s question of .*, corrected .*: Which code comes first on Thursday\?Asked as: /)
@@ -128,5 +129,44 @@ it('one corrected, and taken back, while its answer is being written says so, an
   expect(c.changed()).toBe('The question’s correction was taken back since you opened it.')
   expect(c.area().value).toBe('The oldest.')
   await c.send()
+  expect(sent()).toMatchObject({ type: 'answer', fields: { target: 'e_q1' } })
+})
+
+// The row stands still while the list's news waits behind "1 new", in Start
+// here, and after Show more: the box reads the ticket's questions again.
+it('one corrected while its row stands still has the new words all the same, and so has one whose read was lost', async () => {
+  const was = listed('e_q1', 5, 'Which code comes first?')
+  asks.read = async () => [was]
+  const b = await open()
+  await b.write('The oldest.')
+  asks.read = async () => [{ ...was, correction: { id: 'e_c1', seq: 9, created_at: 1_790_000_060_000, author: 'impl-1', excerpt: 'And on Thursday?' } }]
+  await b.show({}, 9)
+  expect(b.line()).toContain('And on Thursday?')
+  expect(b.changed()).toBe('The question was corrected since you opened it.')
+  // Taken back: the read is lost once, and made again.
+  vi.useFakeTimers()
+  asks.read = () => Promise.reject(new Error('the network went away'))
+  await b.show({}, 10)
+  expect(b.line()).toContain('And on Thursday?')
+  asks.read = async () => [was]
+  await act(async () => vi.advanceTimersByTimeAsync(3000))
+  vi.useRealTimers()
+  expect(b.line()).not.toContain('Thursday')
+  expect(b.area().value).toBe('The oldest.')
+})
+
+it('an answer sent while the line that says so is out of sight waits for a second press', async () => {
+  asks.read = async () => [listed('e_q1', 5, 'Which code comes first?')]
+  const b = await open()
+  await b.write('The oldest.')
+  await b.show(thursday)
+  const line = document.querySelector<HTMLElement>('[data-testid="composer-question-changed"]')!
+  line.scrollIntoView = vi.fn()
+  line.getBoundingClientRect = () => new DOMRect(0, innerHeight + 40, 300, 20)
+  await b.send()
+  expect(post).not.toHaveBeenCalled()
+  expect(line.scrollIntoView).toHaveBeenCalled()
+  expect(b.changed()).toBe('The question was corrected since you opened it. Your answer is not sent yet: post it again to send it.')
+  await b.send()
   expect(sent()).toMatchObject({ type: 'answer', fields: { target: 'e_q1' } })
 })

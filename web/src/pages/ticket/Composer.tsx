@@ -21,7 +21,7 @@
 // verified tag without evidence shows the fix before anything is sent.
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
 import { Link } from 'react-router'
-import { api, call } from '../../api/client'
+import { api, ApiError, call } from '../../api/client'
 import { openQuestions } from '../../api/queries'
 import type { Config, DecisionBrief, EntryAppendBody, EntryRow, HandoffWriteBody, MemberView } from '../../api/types'
 import { Fork, Reply } from '../../icons'
@@ -646,7 +646,18 @@ export function InlineComposer({
       },
     })
   }, [handle])
-  const post = () => add.run()
+  // An answer sent while the line that says the question changed is out of
+  // sight, by the keyboard in a long text, waits: the line comes into view
+  // and says so, and the next press sends it (BAT-325).
+  const changeLine = useRef<HTMLParagraphElement>(null)
+  const [unsent, setUnsent] = useState<string>()
+  const change = changed && `${named?.id} ${fix?.id ?? ''}`
+  const post = () => {
+    const at = aimed && change && change !== unsent ? changeLine.current?.getBoundingClientRect() : undefined
+    if (!at || (at.top >= 0 && at.bottom <= window.innerHeight)) return add.run()
+    setUnsent(change)
+    changeLine.current?.scrollIntoView({ block: 'center' })
+  }
   function onKeyDown(e: KeyboardEvent<HTMLFormElement>) {
     if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) {
       e.preventDefault()
@@ -711,8 +722,9 @@ export function InlineComposer({
                 switch between them (replies-compose.html view 2). */}
             <div role="status">
               {open && changed && (
-                <p className={s.questionChanged} data-testid="composer-question-changed">
+                <p ref={changeLine} className={s.questionChanged} data-testid="composer-question-changed">
                   {changed}
+                  {change === unsent && ' Your answer is not sent yet: post it again to send it.'}
                 </p>
               )}
             </div>
@@ -828,6 +840,9 @@ export function changesQuestions(e: { type: string; data?: unknown }): boolean {
   return !d.type || d.type === 'question' || d.type === 'answer' || d.type === 'correction' || !!d.supersedes
 }
 
+/** How long after a read of the open questions was lost it is made again. */
+const QUESTIONS_RETRY_MS = 3000
+
 /**
  * The ticket's open questions to the writer, oldest first, read again
  * whenever the ticket is read at a later event (`as_of_seq`): a question
@@ -845,21 +860,27 @@ export function useQuestionsToMe(read: { ticket: { key: string }; as_of_seq?: nu
   const seqRef = useRef(seq)
   seqRef.current = seq
   const when = heard ?? seq
+  const [again, setAgain] = useState(0)
   const { handle } = viewer
   const roles = viewer.roles.join(',')
   useEffect(() => {
     if (!ticket || !handle) return
     let live = true
+    let retry: ReturnType<typeof setTimeout> | undefined
     const at = Math.max(seqRef.current ?? 0, when ?? 0) || undefined
     // A redaction is one of what it is read again for, with the rest of the page.
     afterRedaction(() => openQuestions(ticket)).then(
       (qs) => live && setRows({ rows: questionsToMe(qs, { handle, roles: roles ? roles.split(',') : [] }), open: qs, at, read: true }),
-      () => undefined,
+      // An event is heard once: a read that the network or a busy server lost is made again, or the box would keep a corrected question's old words (BAT-325).
+      (e) => {
+        if (live && !(e instanceof ApiError && !e.problem.retryable)) retry = setTimeout(() => setAgain((n) => n + 1), QUESTIONS_RETRY_MS)
+      },
     )
     return () => {
       live = false
+      clearTimeout(retry)
     }
-  }, [ticket, handle, roles, when])
+  }, [ticket, handle, roles, when, again])
   return rows
 }
 
