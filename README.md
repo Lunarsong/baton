@@ -319,6 +319,8 @@ baton call entry.set_state key=PA-7 id=e_01JA6Z3E4M7Q8R2S5T6V7W8X9Y --body '{"id
 
 `answer` names an entry of the ticket written since the question, by anyone but its asker. An answered question goes back to open with `"state":"open"` (Reopen on the web): its asker may at any time, and whoever marked it answered, or answered it, within 10 minutes (Undo). A ticket moved to done or closed closes its open questions ("closed with the ticket"), and reopening the ticket opens them again.
 
+**Correcting a question.** A `correction` entry whose `fields.target` names the question (Correct this entry… on the web) changes what it asks. The question stays open and keeps its place in every list; whoever has it to answer, or has answered it, is told once. `baton needs`, the Dashboard, the ticket page and the box that answers it have the correction's words, and the last two also those it was asked in; `entry.list` and `entry.get` give the newest correction as the question's `correction`. A box open when the correction comes says so and keeps what is typed. Its writer withdraws a correction with `entry.set_state`: the words before it hold again, whoever was told of it is told, and a note, an answer or another entry whose place it took is current again.
+
 **Sending a result someone waits for.** A wait on the agent, or on the role its session acts in, blocks its ticket until it closes, and is in `baton needs` with the command that sends the result. `satisfies` names the waits the entry is the result of, and they close with it:
 
 ```sh
