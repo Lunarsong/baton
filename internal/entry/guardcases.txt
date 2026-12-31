@@ -367,3 +367,14 @@ fail sqlite taken_back_fyi ./internal/needs TestTakenBack
 fail postgres taken_back_fyi ./internal/needs TestTakenBack
 fail sqlite taken_back_newest ./internal/needs TestTakenBack
 fail postgres taken_back_newest ./internal/needs TestTakenBack
+
+# BAT-325: a withdrawn correction gives the entry it corrected its place
+# back, and a ticket's entries say which words of an open question hold.
+fail sqlite taken_back_current ./internal/needs TestTakenBackTicket
+fail postgres taken_back_current ./internal/needs TestTakenBackTicket
+fail sqlite list_correction ./internal/needs TestCorrectionListed
+fail postgres list_correction ./internal/needs TestCorrectionListed
+fail sqlite corrected_question_audience ./internal/entry TestCorrectedUnnamed
+fail postgres corrected_question_audience ./internal/entry TestCorrectedUnnamed
+fail sqlite corrected_question_audience ./internal/pickup TestCorrectedQuestionSentOn
+fail postgres corrected_question_audience ./internal/pickup TestCorrectedQuestionSentOn

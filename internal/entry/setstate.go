@@ -387,6 +387,11 @@ func setStateHandler() core.Write[api.EntrySetStateIn, setTarget, api.EntrySetSt
 			if err := ticket.Touch(c, t.ref.ID, seq, false); err != nil {
 				return nil, err
 			}
+			if b.State == api.EntryWithdrawn && e.Type == api.EntryCorrection {
+				if err := currentAgain(c, t.ref.Key, e); err != nil {
+					return nil, err
+				}
+			}
 			// A current entry that leaves current, or one that returns to
 			// it, changes its ticket's profile.
 			if err := ticket.Index(c, t.ref.ID); err != nil {

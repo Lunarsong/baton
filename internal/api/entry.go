@@ -197,6 +197,19 @@ type EntryRow struct {
 	// in its text, fields or evidence, or a file it cites: its version stays
 	// as it was, so this is how one who read it whole learns to read it again.
 	Redacted bool `json:"redacted,omitempty" doc:"Words of its text, fields or evidence, or a file it cites, were redacted, which leaves its version as it was: if you keep the entry from an earlier read, read it again"`
+	// Correction is beside the row's budget: few rows have one.
+	Correction *CorrectionLine `json:"correction,omitempty" doc:"An open question's newest correction: answer its words, which hold now; excerpt keeps those it was asked in"`
+}
+
+// CorrectionLine is what holds of an open question since it was corrected
+// (BAT-325): its newest correction that is not withdrawn.
+type CorrectionLine struct {
+	ID        string `json:"id" doc:"The correction's entry id" example:"e_01JA6Z3E4M7Q8R2S5T6V7W8X9Z"`
+	Seq       int64  `json:"seq" doc:"The event that appended it"`
+	CreatedAt int64  `json:"created_at" doc:"When it was written, in UTC milliseconds"`
+	Author    string `json:"author" doc:"Its author's handle" example:"lead"`
+	Excerpt   string `json:"excerpt" doc:"Its text's start, on one line" example:"I mean Thursday: shall I send it then?"`
+	Truncated bool   `json:"truncated,omitempty" doc:"The excerpt is cut; entry.get returns the correction whole"`
 }
 
 // EntryView is one entry, whole.
@@ -229,8 +242,10 @@ type EntryView struct {
 	Closed  *Changed `json:"closed,omitempty" doc:"When and by whom it left its current or open state"`
 	// Corrections, Answers and Replies are the entries pointing at it.
 	Corrections []string `json:"corrections" doc:"Corrections of this entry, oldest first"`
-	Answers     []string `json:"answers" doc:"Answers to this question, oldest first"`
-	Replies     []string `json:"replies" doc:"Notes that reply to this entry, oldest first"`
+	// Correction is the one whose words hold, of an open question.
+	Correction *CorrectionLine `json:"correction,omitempty" doc:"An open question's newest correction: answer its words, which hold now; body keeps those it was asked in"`
+	Answers    []string        `json:"answers" doc:"Answers to this question, oldest first"`
+	Replies    []string        `json:"replies" doc:"Notes that reply to this entry, oldest first"`
 	// Moves are the moves its state allows, and who may make each.
 	Moves []EntryMove `json:"moves"`
 	// Refs are the attachments its body and evidence cite, as

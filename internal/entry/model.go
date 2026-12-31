@@ -8,8 +8,10 @@ import (
 	"sort"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"baton/internal/api"
+	"baton/internal/core"
 	"baton/internal/store"
 	"baton/internal/workflow"
 )
@@ -235,6 +237,9 @@ type view struct {
 	// lastHandoff is the newest current hand-off, or nil.
 	lastHandoff *entry
 	now         int64
+	// corrections are the ticket's, by the entry each corrects, once
+	// correction has read them.
+	corrections map[string][]*entry
 }
 
 func newView(list []*entry, now int64) *view {
@@ -307,6 +312,44 @@ func (v *view) why(e *entry) *api.CollapseWhy {
 		}
 	}
 	return nil
+}
+
+// correction is open question e's newest correction that is not withdrawn,
+// or a correction of one of its corrections, as Corrections finds it: the
+// entry whose words hold. It is nil for any other entry, and when there is
+// none.
+func (v *view) correction(e *entry) *entry {
+	if e.Type != api.EntryQuestion || e.State != api.EntryOpen || guardListCorrection.Off() {
+		return nil
+	}
+	if v.corrections == nil {
+		v.corrections = map[string][]*entry{}
+		for _, x := range v.list {
+			if x.Type == api.EntryCorrection && x.Target != "" {
+				v.corrections[x.Target] = append(v.corrections[x.Target], x)
+			}
+		}
+	}
+	var newest *entry
+	for next := []string{e.ID}; len(next) > 0; next = next[1:] {
+		for _, x := range v.corrections[next[0]] {
+			if next = append(next, x.ID); x.State != api.EntryWithdrawn && (newest == nil || x.CreatedSeq > newest.CreatedSeq) {
+				newest = x
+			}
+		}
+	}
+	return newest
+}
+
+// correctionOf is what a row says of correction x, whose details are d.
+func correctionOf(x *entry, d *details) *api.CorrectionLine {
+	c := &api.CorrectionLine{ID: x.ID, Seq: x.CreatedSeq, CreatedAt: x.CreatedAt}
+	if d != nil {
+		c.Author = handleOf(d.actor)
+		c.Excerpt, c.Truncated = cutBytes(oneLine(d.body), core.RowBudget)
+		c.Truncated = c.Truncated || d.bodyLength > utf8.RuneCountInString(d.body)
+	}
+	return c
 }
 
 // closer is the answer that closed a question, or "".

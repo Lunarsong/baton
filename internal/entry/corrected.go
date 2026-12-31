@@ -46,6 +46,10 @@ var (
 		"a corrected question is told to nobody: neither whoever has it to answer nor whoever answered it")
 	guardCorrectedQuestionOnce = guard.Declare("corrected_question_once",
 		"FYI shows a corrected question that stands in Answer")
+	guardListCorrection = guard.Declare("list_correction",
+		"a ticket's entries give an open question's words without saying that they were corrected")
+	guardTakenBackCurrent = guard.Declare("taken_back_current",
+		"an entry stays marked as corrected once its correction is withdrawn")
 	guardTakenBackAudience = guard.Declare("taken_back_audience",
 		"a correction withdrawn after it was told is told to nobody")
 	guardTakenBackFyi = guard.Declare("taken_back_fyi",
@@ -261,6 +265,9 @@ func questionHas(c *core.Cmd, e *entry) ([]string, error) {
 		return to, err
 	}
 	x := &openQuestion{ws: c.WS, id: e.ID, ticketID: e.TicketID, author: e.AuthorID, authorKind: e.AuthorKind, createdAt: e.CreatedAt}
+	if err := x.responsibleFor(c, "(SELECT author_connection_id FROM entry WHERE id = ?)", e.ID); err != nil {
+		return nil, err
+	}
 	if err := unnamed(c.Ctx, c.Q, []*openQuestion{x}); err != nil {
 		return nil, err
 	}
@@ -294,6 +301,40 @@ func takenBackAudience(c *core.Cmd, e *entry) ([]string, error) {
 		return nil, err
 	}
 	return correctedAudience(c, e)
+}
+
+// currentAgain gives the entry that e, a correction just withdrawn, took the
+// place of its place back: it is current again, with an event of its own.
+// It stays superseded where another correction of it holds, or where a
+// status, or evidence of its key, was written meanwhile, and names that.
+func currentAgain(c *core.Cmd, key string, e *entry) error {
+	if guardTakenBackCurrent.Off() || e.Target == "" {
+		return nil
+	}
+	was, err := loadOne(c.Ctx, c.Q, c.WS, e.TicketID, e.Target)
+	if err != nil || was == nil || was.State != api.EntrySuperseded || was.SupersededBy != e.ID {
+		return err
+	}
+	var by string
+	err = c.Q.QueryRowContext(c.Ctx, `SELECT id FROM entry WHERE workspace_id = ? AND target_entry_id = ? AND type = ? AND state <> ?
+		ORDER BY created_seq DESC LIMIT 1`, c.WS, was.ID, api.EntryCorrection, api.EntryWithdrawn).Scan(&by)
+	if err != nil && !store.IsNoRows(err) {
+		return err
+	}
+	if by == "" && (was.Type == api.EntryStatus || was.Type == api.EntryEvidence && was.EvidenceKey != "") {
+		newer, err := currentOf(c.Ctx, c.Q, c.WS, e.TicketID, was.Type, was.EvidenceKey)
+		if err != nil {
+			return err
+		}
+		if newer != nil {
+			by = newer.ID
+		}
+	}
+	to := api.EntryCurrent
+	if by != "" {
+		to = api.EntrySuperseded
+	}
+	return restate(c, key, was, to, by)
 }
 
 // Correction is an entry's newest correction that is not withdrawn: its id,

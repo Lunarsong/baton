@@ -5470,6 +5470,35 @@ export interface components {
             /** @description Role labels an agent acts with, none of them default_role; at most 10, each at most 40 characters */
             roles?: string[] | null;
         };
+        CorrectionLine: {
+            /**
+             * @description Its author's handle
+             * @example lead
+             */
+            author: string;
+            /**
+             * Format: int64
+             * @description When it was written, in UTC milliseconds
+             */
+            created_at: number;
+            /**
+             * @description Its text's start, on one line
+             * @example I mean Thursday: shall I send it then?
+             */
+            excerpt: string;
+            /**
+             * @description The correction's entry id
+             * @example e_01JA6Z3E4M7Q8R2S5T6V7W8X9Z
+             */
+            id: string;
+            /**
+             * Format: int64
+             * @description The event that appended it
+             */
+            seq: number;
+            /** @description The excerpt is cut; entry.get returns the correction whole */
+            truncated?: boolean;
+        };
         CurrentApproval: {
             /**
              * @description On a project's plan or outcome that waits on the person who asked for the plan: who asked, by handle, that person or an agent they are responsible for
@@ -8445,6 +8474,8 @@ export interface components {
             author_kind: "human" | "agent" | "system";
             /** @enum {string} */
             confidence?: "verified" | "inferred" | "assumed";
+            /** @description An open question's newest correction: answer its words, which hold now; excerpt keeps those it was asked in */
+            correction?: components["schemas"]["CorrectionLine"];
             /**
              * Format: int64
              * @description When it was appended, in UTC milliseconds
@@ -8549,6 +8580,8 @@ export interface components {
             closed?: components["schemas"]["Changed"];
             /** @enum {string} */
             confidence?: "verified" | "inferred" | "assumed";
+            /** @description An open question's newest correction: answer its words, which hold now; body keeps those it was asked in */
+            correction?: components["schemas"]["CorrectionLine"];
             /** @description Corrections of this entry, oldest first */
             corrections: string[] | null;
             created: components["schemas"]["Changed"];

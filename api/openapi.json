@@ -5646,6 +5646,54 @@
         },
         "type": "object"
       },
+      "CorrectionLine": {
+        "additionalProperties": false,
+        "properties": {
+          "author": {
+            "description": "Its author's handle",
+            "examples": [
+              "lead"
+            ],
+            "type": "string"
+          },
+          "created_at": {
+            "description": "When it was written, in UTC milliseconds",
+            "format": "int64",
+            "type": "integer"
+          },
+          "excerpt": {
+            "description": "Its text's start, on one line",
+            "examples": [
+              "I mean Thursday: shall I send it then?"
+            ],
+            "type": "string"
+          },
+          "id": {
+            "description": "The correction's entry id",
+            "examples": [
+              "e_01JA6Z3E4M7Q8R2S5T6V7W8X9Z"
+            ],
+            "type": "string"
+          },
+          "seq": {
+            "description": "The event that appended it",
+            "format": "int64",
+            "type": "integer"
+          },
+          "truncated": {
+            "description": "The excerpt is cut; entry.get returns the correction whole",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "seq",
+          "created_at",
+          "author",
+          "excerpt"
+        ],
+        "type": "object"
+      },
       "CurrentApproval": {
         "additionalProperties": false,
         "properties": {
@@ -12927,6 +12975,10 @@
             ],
             "type": "string"
           },
+          "correction": {
+            "$ref": "#/components/schemas/CorrectionLine",
+            "description": "An open question's newest correction: answer its words, which hold now; excerpt keeps those it was asked in"
+          },
           "created_at": {
             "description": "When it was appended, in UTC milliseconds",
             "format": "int64",
@@ -13146,6 +13198,10 @@
               "assumed"
             ],
             "type": "string"
+          },
+          "correction": {
+            "$ref": "#/components/schemas/CorrectionLine",
+            "description": "An open question's newest correction: answer its words, which hold now; body keeps those it was asked in"
           },
           "corrections": {
             "description": "Corrections of this entry, oldest first",
