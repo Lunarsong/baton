@@ -18,6 +18,14 @@ func NameTickets(t *testing.T, n int) {
 	t.Cleanup(func() { ticketsNamedMax = was })
 }
 
+// NoTimeForRules has no time left to look for what expressions match, until
+// the test ends.
+func NoTimeForRules(t *testing.T) {
+	was := ruleLook
+	ruleLook = 0
+	t.Cleanup(func() { ruleLook = was })
+}
+
 // PlanSearches runs redaction.plan's searches for the targets' words
 // elsewhere, in rows and in event payloads, through q, and returns how
 // many places each found: a test counts their queries (FC-G2).

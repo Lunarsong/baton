@@ -12152,7 +12152,7 @@ export interface components {
             lint_rules?: string[] | null;
             /**
              * Format: int64
-             * @description How many those are; absent for none
+             * @description How many were found; absent for none. Looking for them in very long texts stops after a second
              */
             lint_rules_count?: number;
             /**

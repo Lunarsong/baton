@@ -10,6 +10,7 @@ import (
 	"baton/internal/api"
 	"baton/internal/apitest"
 	"baton/internal/core"
+	"baton/internal/redact"
 	"baton/internal/store"
 	"baton/internal/testenv"
 )
@@ -62,6 +63,26 @@ func TestWordsALintRuleKeeps(t *testing.T) {
 		}
 		if ack, _ := redact("notes"); len(ack.LintRules) != 0 || ack.LintRulesCount != 0 {
 			t.Errorf("a redaction of what no rule holds names %d, %v", ack.LintRulesCount, ack.LintRules)
+		}
+	})
+}
+
+// With no time left for the expressions of a workspace's rules, a redaction
+// goes on, and names the literals.
+func TestRulesPastTheirTime(t *testing.T) {
+	redact.NoTimeForRules(t)
+	testenv.ForEach(t, func(t *testing.T, engine store.Engine) {
+		w := apitest.New(t, engine)
+		target := busyTicket(t, w, "Receipts")[0]
+		for kind, pattern := range map[string]string{"literal": "fjörd", "re2": `(?i)fjörd`} {
+			w.Lead().Call("lint_rule.add", apitest.P{"ws": apitest.PA}, body{"rule": "a-" + kind, "kind": kind, "pattern": pattern, "reason": "A name", "idempotency_key": kind}).WantStatus(t, http.StatusCreated)
+		}
+		var plan api.RedactionPlanOut
+		w.Lead().Call("redaction.plan", apitest.P{"ws": apitest.PA}, body{"targets": []any{target}}).WantStatus(t, http.StatusOK).JSON(t, &plan)
+		var out api.RedactionApplyOut
+		w.Lead().Call("redaction.apply", apitest.P{"ws": apitest.PA}, body{"targets": []any{target}, "reason": "a name", "idempotency_key": "x", "as_of_seq": plan.AsOfSeq}).WantStatus(t, http.StatusCreated).JSON(t, &out)
+		if got := out.Redaction.LintRules; !slices.Equal(got, []string{"a-literal"}) {
+			t.Errorf("the redaction names %v, want the literal alone", got)
 		}
 	})
 }

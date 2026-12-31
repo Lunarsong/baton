@@ -21679,7 +21679,7 @@
             ]
           },
           "lint_rules_count": {
-            "description": "How many those are; absent for none",
+            "description": "How many were found; absent for none. Looking for them in very long texts stops after a second",
             "format": "int64",
             "type": "integer"
           },

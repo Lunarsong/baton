@@ -211,5 +211,5 @@ type RedactionAck struct {
 	OldText RedactionOldText `json:"old_text" doc:"What becomes of the old text in the database's own files: this redaction is not cleared yet"`
 	// LintRules are named, never quoted: a pattern may be confidential.
 	LintRules      []string `json:"lint_rules,omitempty" doc:"The ids of active lint rules, at most 5, whose own pattern holds words this redaction took out, so the database keeps them there. Change such a rule's pattern to be rid of them: a removed rule keeps its own" example:"partner-name"`
-	LintRulesCount int      `json:"lint_rules_count,omitempty" doc:"How many those are; absent for none"`
+	LintRulesCount int      `json:"lint_rules_count,omitempty" doc:"How many were found; absent for none. Looking for them in very long texts stops after a second"`
 }
