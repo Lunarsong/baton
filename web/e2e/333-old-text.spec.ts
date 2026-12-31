@@ -68,9 +68,9 @@ test('a redaction is cleared from the database file by itself, and Server admin 
   await expect(dialog(page)).toContainText('The whole text is redacted, not only the part that partner matched.')
   await expect(dialog(page).getByTestId('redact-old-text')).toHaveText('Baton clears what you redact from its database file too, usually within a minute; whoever saves at that moment waits a little.')
   await redact(page)
-  const rule = 'The lint rule partner: its pattern holds words that you redacted. If they have to go from there too, edit the rule: a removed rule keeps its pattern.'
+  const rule = 'The lint rule partner: its pattern holds some words of the text you redacted. If they have to go too, edit the rule: a removed rule keeps its pattern.'
   await look(page, 'dialog-real-rule', '[data-testid="redact-dialog"]')
-  await expect(dialog(page).getByTestId('redact-still').getByRole('listitem')).toHaveText([rule, 'Baton’s database file: cleared on its own, usually within a minute. Server admin says when none is left.', COPIES])
+  await expect(dialog(page).getByTestId('redact-still').getByRole('listitem')).toHaveText([rule, 'Baton’s database file: Baton clears it on its own, usually within a minute. Server admin says when none is left.', COPIES])
   await dialog(page).getByRole('link', { name: 'partner' }).click()
   await expect(dialog(page)).toHaveCount(0)
   await expect(page.locator('[data-testid="lint-rule"][data-rule="partner"]')).toBeInViewport()
@@ -152,7 +152,7 @@ for (const theme of ['light', 'dark'] as const) {
     const states: [string, Schemas['RedactionOldText'], RegExp | null][] = [
       ['none', { state: 'soon', not_cleared: 0 }, null],
       ['server', { state: 'server' }, null],
-      ['soon', { state: 'soon', not_cleared: 1 }, /^The old text of 1 redaction is still in Baton’s database file: cleared on its own, usually within a minute\.$/],
+      ['soon', { state: 'soon', not_cleared: 1 }, /^The old text of 1 redaction is still in Baton’s database file: Baton clears it on its own, usually within a minute\.$/],
       ['by-hand', { state: 'by_hand', not_cleared: 2 }, /too large to clear while people work\. Ask a person who runs this server/],
       ['no-space', { state: 'no_space', not_cleared: 2 }, /too little room to clear it\. Ask a person who runs this server/],
       ['failing', { state: 'failing', not_cleared: 2, failing_since: Date.now() }, /has failed since \d\d:\d\d\. Baton goes on trying; a person who runs this server can clear it/],

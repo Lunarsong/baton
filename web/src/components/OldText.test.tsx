@@ -54,8 +54,8 @@ describe('Lint on the old text of redactions', () => {
   it.each<[Old, string, string]>([
     [
       { state: 'soon', not_cleared: 1 },
-      'The old text of 1 redaction is still in Baton’s database file: cleared on its own, usually within a minute.',
-      'The old text of 1 redaction is still in Baton’s database file: cleared on its own, usually within a minute. Server admin says when none is left.',
+      'The old text of 1 redaction is still in Baton’s database file: Baton clears it on its own, usually within a minute.',
+      'The old text of 1 redaction is still in Baton’s database file: Baton clears it on its own, usually within a minute. Server admin says when none is left.',
     ],
     [
       { state: 'by_hand', not_cleared: 2 },

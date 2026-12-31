@@ -40,7 +40,7 @@ function FileHolds({ old, runsServer }: { old: Old; runsServer: boolean }) {
   const admin = <Link to="/admin#workspaces">Server admin</Link>
   switch (old.state) {
     case 'soon':
-      return <>cleared on its own, usually within a minute.{runsServer && <> {admin} says when none is left.</>}</>
+      return <>Baton clears it on its own, usually within a minute.{runsServer && <> {admin} says when none is left.</>}</>
     case 'by_hand':
       return runsServer ? (
         <>too large to clear while people work. Stop the server and run the command that {admin} shows.</>
@@ -113,7 +113,7 @@ export function StillHeld({ ws, left, rules = [], ruleCount = 0, old, runsServer
                 </Fragment>
               ))}
               {more > 0 && ` and ${more} more`}
-              {ruleCount === 1 ? ': its pattern holds words that you redacted. If they have to go from there too, edit the rule: a removed rule keeps its pattern.' : ': their patterns hold words that you redacted. If they have to go from there too, edit the rules: a removed rule keeps its pattern.'}
+              {ruleCount === 1 ? ': its pattern holds some words of the text you redacted. If they have to go too, edit the rule: a removed rule keeps its pattern.' : ': their patterns hold some words of the text you redacted. If they have to go too, edit the rules: a removed rule keeps its pattern.'}
             </span>
           </li>
         )}

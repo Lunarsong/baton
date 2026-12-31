@@ -281,13 +281,13 @@ describe('RedactDialog, where the old text may still be (BAT-32)', () => {
       'soon',
       'does not',
       'Baton clears what you redact from its database file too, usually within a minute; whoever saves at that moment waits a little.',
-      'Baton’s database file: cleared on its own, usually within a minute. Until then, Lint says that it is still there.',
+      'Baton’s database file: Baton clears it on its own, usually within a minute. Until then, Lint says that it is still there.',
     ],
     [
       'soon',
       'runs the server',
       'Baton clears what you redact from its database file too, usually within a minute; whoever saves at that moment waits a little.',
-      'Baton’s database file: cleared on its own, usually within a minute. Server admin says when none is left.',
+      'Baton’s database file: Baton clears it on its own, usually within a minute. Server admin says when none is left.',
     ],
     [
       'by_hand',
@@ -371,9 +371,9 @@ describe('RedactDialog, where the old text may still be (BAT-32)', () => {
   })
 
   it.each<[string[], number, string]>([
-    [['partner-name'], 1, 'The lint rule partner-name: its pattern holds words that you redacted. If they have to go from there too, edit the rule: a removed rule keeps its pattern.'],
-    [['a', 'b'], 2, 'The lint rules a and b: their patterns hold words that you redacted. If they have to go from there too, edit the rules: a removed rule keeps its pattern.'],
-    [['a', 'b', 'c', 'd', 'e'], 7, 'The lint rules a, b, c, d, e and 2 more: their patterns hold words that you redacted. If they have to go from there too, edit the rules: a removed rule keeps its pattern.'],
+    [['partner-name'], 1, 'The lint rule partner-name: its pattern holds some words of the text you redacted. If they have to go too, edit the rule: a removed rule keeps its pattern.'],
+    [['a', 'b'], 2, 'The lint rules a and b: their patterns hold some words of the text you redacted. If they have to go too, edit the rules: a removed rule keeps its pattern.'],
+    [['a', 'b', 'c', 'd', 'e'], 7, 'The lint rules a, b, c, d, e and 2 more: their patterns hold some words of the text you redacted. If they have to go too, edit the rules: a removed rule keeps its pattern.'],
   ])('names the lint rules made of the words, and leads to each: %o', async (rules, count, want) => {
     plan.old_text = { state: 'soon', not_cleared: 0 }
     ack = { id: 'rd_1', at: 1, marker: 'redacted by lead, 12 Oct: a key', counts: plan.counts, old_text: { state: 'soon', not_cleared: 1 }, lint_rules: rules, lint_rules_count: count }
@@ -437,7 +437,7 @@ describe('RedactDialog, where the old text may still be (BAT-32)', () => {
       host.remove()
       return lines
     }
-    const file = 'Baton’s database file: cleared on its own, usually within a minute. Until then, Lint says that it is still there.'
+    const file = 'Baton’s database file: Baton clears it on its own, usually within a minute. Until then, Lint says that it is still there.'
     expect(await still([])).toEqual(['4 places in Baton left as they are: they may still show the same words, and each has to be redacted on its own.', file, COPIES])
     expect(await still([0, 2])).toEqual(['1 place in Baton left as it is: it may still show the same words, and has to be redacted on its own.', file, COPIES])
     expect(await still([0, 2, 4])).toEqual([file, COPIES])
