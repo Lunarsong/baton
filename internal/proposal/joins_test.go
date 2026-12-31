@@ -59,7 +59,7 @@ func (w *wsWorld) scopes(who *apitest.Client, scopes ...string) {
 func TestWorkspaceJoin(t *testing.T) {
 	testenv.ForEach(t, func(t *testing.T, engine store.Engine) {
 		w := newWSWorld(t, engine)
-		all := []string{"read", "write", "decide", "propose", "provision", "arcs_propose", "arcs", "arcs_approve"}
+		all := []string{"arcs_approve", "decide", "propose", "provision", "read", "write"} // in the order a connection keeps them
 		bot := w.Agent("bot-1", "box-r", "implementer", apitest.WithScopes(all...))
 		key := w.proposed(bot, apitest.PA, "workspace.create", nil, joining("NEW", "ops", "implementer", "reviewer"))
 		later := w.proposed(bot, apitest.PA, "workspace.create", nil, joining("NEXT", "ops", "implementer"))
@@ -195,7 +195,7 @@ func TestWorkspaceJoinChanged(t *testing.T) {
 				t.Errorf("%s: ops's card says %+v", what, f)
 			}
 			p := w.ops.Call("workspace.create", nil, w.approval(key)).WantProblem(t, http.StatusConflict, problem.CodeRequestClosed)
-			if !strings.Contains(p.Detail, "coord-1 into the new workspace with read, write, propose") {
+			if !strings.Contains(p.Detail, "coord-1 into the new workspace with propose, read, write") {
 				t.Errorf("%s: %s", what, p.Detail)
 			}
 			if n := w.count("SELECT COUNT(*) FROM workspace WHERE key = 'NEW'"); n != 0 {
