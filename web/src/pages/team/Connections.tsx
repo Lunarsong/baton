@@ -644,6 +644,9 @@ export function AddConnectionDialog({
   // Whether the name is one of an agent on show, so Add adds that one; the server is asked again when it is pressed.
   const listed = (useAgents(other).data?.agents ?? []).some((a) => a.handle === handle)
   const made = other && done.current.some((d) => d.handle === handle && d.joined.includes(ws))
+  // A new agent is made for ws and is in no other: a connection for a second one would be refused, the agent already made (BAT-322).
+  const startsIn = other && (made || !listed)
+  const chosenWss = startsIn ? wss.filter((k) => k === ws) : wss
 
   /** Makes the agent in the workspace, or adds one that has an account; the name is one or the other's when the server is asked. */
   const join = async (step: Step, exists: boolean) => {
@@ -688,7 +691,7 @@ export function AddConnectionDialog({
             params: { path: { handle } },
             body: {
               host_label: host,
-              workspaces: wss,
+              workspaces: chosenWss,
               scopes: scopes as (typeof SCOPE_ORDER)[number][],
               confirm: connectionConfirm(scopes),
               address_binding: binding,
@@ -699,7 +702,7 @@ export function AddConnectionDialog({
           }),
         ),
       undefined,
-      () => tell(lateCode(handle, host), ...wss),
+      () => tell(lateCode(handle, host), ...chosenWss),
     )
     onAdded(r, host, handle)
   }
@@ -711,14 +714,14 @@ export function AddConnectionDialog({
         return rereadTeam(...done.current.flatMap((d) => d.joined))
       }
       onClose()
-      if (submit.unanswered) tell(notKnown(submit.unanswered), ...wss)
+      if (submit.unanswered) tell(notKnown(submit.unanswered), ...chosenWss)
     })
 
   function onSubmit(e: FormEvent) {
     e.preventDefault()
     if (waits) return
     setChecked(true)
-    if (!ws || !handle || handleError || roleError || hostError || daysError || wss.length === 0 || scopes.length === 0 || !responsible) return
+    if (!ws || !handle || handleError || roleError || hostError || daysError || chosenWss.length === 0 || scopes.length === 0 || !responsible) return
     if (powers.length && !confirming) setConfirming(true)
     else run()
   }
@@ -848,11 +851,11 @@ export function AddConnectionDialog({
         />
         <CheckList
           legend="Workspaces"
-          items={choosable.map((w) => ({ value: w.key, label: `${w.key} · ${w.name}` }))}
-          value={wss}
+          items={choosable.filter((w) => !startsIn || w.key === ws).map((w) => ({ value: w.key, label: `${w.key} · ${w.name}` }))}
+          value={chosenWss}
           onChange={setWss}
-          hint="The agent must be a member of each."
-          error={checked && wss.length === 0 ? 'Choose at least one workspace.' : undefined}
+          hint={startsIn && choosable.length > 1 ? 'A new agent starts in one workspace: you can add it to another afterwards.' : 'The agent must be a member of each.'}
+          error={checked && chosenWss.length === 0 ? 'Choose at least one workspace.' : undefined}
         />
         <div className={f.row}>
           <CheckList

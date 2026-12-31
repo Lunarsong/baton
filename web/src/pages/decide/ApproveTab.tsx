@@ -16,7 +16,8 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { Link } from 'react-router'
 import type { EnrolmentRequestView, OwedRow, ProposalRow, ProposalView } from '../../api/types'
 import { ProblemNotice } from '../../components/ProblemNotice'
-import { proposalTitle, approveBody, approveProblem, approveQueue, batchOutcomeText, initialGrant, moveConfirms, operationLabel, proposalApproveProblem, proposalLine, type ApproveItem } from '../../lib/approvals'
+import { proposalRefused } from '../../lib/newAgent'
+import { proposalTitle, approveBody, approveProblem, approveQueue, batchOutcomeText, initialGrant, operationLabel, proposalApproveProblem, proposalAsks, proposalLine, type ApproveItem } from '../../lib/approvals'
 import { ApiError } from '../../api/client'
 import { cx } from '../../lib/cx'
 import { guard } from '../../lib/guard'
@@ -528,7 +529,7 @@ function ApproveBatch({ items, now, onDone }: { items: ApproveItem[]; now: numbe
       ) : of && r.error instanceof ApiError && saidRedacted(r.error) ? (
         <RedactedSince p={of} problem={r.error.problem} />
       ) : (
-        <ProblemNotice error={r.error} title="Refused; nothing changed." />
+        <ProblemNotice error={r.error} title="Refused; nothing changed." brief={of && proposalRefused(of, r.error)} />
       )
     ) : undefined
 
@@ -554,7 +555,7 @@ function ApproveBatch({ items, now, onDone }: { items: ApproveItem[]; now: numbe
             )
           ) : c.p ? (
             <ProposalCard mode="batch" p={c.p} draft={c.draft} onDraft={(d) => setCards((cs) => cs.map((x) => (x.id === c.id && x.kind === 'proposal' ? { ...x, draft: d } : x)))} now={now} locked={undo.waiting || busy || !!c.result?.ok} result={resultNode(c.result, c.result?.ok && c.p.operation === 'workspace.create' && c.p.state === 'approved' ? c.p : undefined, c.p)}
-              asks={c.p.operation === 'ticket.transition' && c.result && !c.result.ok && c.result.error instanceof ApiError ? moveConfirms(c.result.error.problem) : undefined}
+              asks={c.result && !c.result.ok && c.result.error instanceof ApiError ? proposalAsks(c.p, c.result.error.problem) : undefined}
             />
           ) : (
             <Loading what={`Loading ${c.id}`} />

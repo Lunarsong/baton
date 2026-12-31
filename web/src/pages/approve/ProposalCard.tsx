@@ -24,7 +24,7 @@ import { proposalLink } from '../../lib/docProposal'
 import { proposalHeading, scopesWas } from '../../lib/proposalWhy'
 import { newWorkspace, workspaceDenial, workspaceStop } from '../../lib/newWorkspace'
 import { ApprovalWhy, whole } from './ApprovalWhy'
-import { bodyCut, bodyFields, confirmWords, FIELD_WORDS, focusFields, leftText, operationLabel, paramsText, POWER_WORDS, powerName, proposalApproveProblem, SCOPE_WORDS, sortScopes, type MoveConfirm } from '../../lib/approvals'
+import { bodyCut, bodyFields, confirmWords, FIELD_WORDS, focusFields, leftText, operationLabel, paramsText, POWER_WORDS, powerName, proposalApproveProblem, SCOPE_WORDS, sortScopes, type ProposalConfirm } from '../../lib/approvals'
 import { Checkbox } from '../../ui/Check'
 import { cx } from '../../lib/cx'
 import { actorShort, ago, plural } from '../../lib/format'
@@ -42,8 +42,8 @@ import { KeyText } from '../../components/KeyText'
 export interface ProposalDraft {
   choice: '' | 'approve' | 'deny'
   reason: string
-  /** A move's confirms, given by the person approving it (R246). */
-  confirms?: MoveConfirm[]
+  /** The confirms given by the person approving it: a move's (R246), or a new agent's name (BAT-322). */
+  confirms?: ProposalConfirm[]
   /** An arcs.move's moves its person unticked, left out of the approval (BAT-231). */
   skip?: string[]
 }
@@ -78,8 +78,8 @@ export interface ProposalCardProps {
    * (round 1, R1-26).
    */
   footer?: ReactNode | ((deny: ReactNode) => ReactNode)
-  /** The confirms a refused approval of a move asks for (R246): the card offers them, as the move dialog does. */
-  asks?: MoveConfirm[]
+  /** The confirms a refused approval asks for (proposalAsks): the card offers them. */
+  asks?: ProposalConfirm[]
 }
 
 /** Whether a pending proposal can be approved at all: not stale, its proposer still there, and a new workspace's admin there and its key free. */

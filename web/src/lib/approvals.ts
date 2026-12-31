@@ -546,6 +546,14 @@ export const PROPOSAL_ROUTES: Record<string, { method: 'POST' | 'PUT' | 'PATCH';
 /** A confirm a move takes from a person (R246): past its open waits, or into a column at its WIP limit. */
 export type MoveConfirm = 'confirm_open_waits' | 'confirm_wip'
 
+/** What a refused approval of a proposal asks its person to tick: a move's confirms, or that a new agent's name, which reads like another one, is meant (BAT-322). */
+export type ProposalConfirm = MoveConfirm | 'like_handle'
+
+export function proposalAsks(p: Pick<ProposalView, 'operation'>, problem: (Parameters<typeof moveConfirms>[0] & { like?: unknown }) | undefined): ProposalConfirm[] {
+  if (p.operation === 'ticket.transition') return moveConfirms(problem)
+  return p.operation === 'agent.create' && problem?.code === 'confirmation_required' && problem.like ? ['like_handle'] : []
+}
+
 /**
  * The confirms a refused approval of a move's proposal asks for (R246), as
  * the move dialog offers them: a move held only by open waits or the
@@ -581,7 +589,8 @@ export function reviewConfirmable(
 }
 
 /** "Move anyway, past its open waits and the WIP limit": the confirm's box, in the move dialog's words. */
-export function confirmWords(cs: readonly MoveConfirm[]): string {
+export function confirmWords(cs: readonly ProposalConfirm[]): string {
+  if (cs.includes('like_handle')) return 'Make it anyway'
   const past = [cs.includes('confirm_open_waits') ? 'its open waits' : '', cs.includes('confirm_wip') ? 'the WIP limit' : ''].filter(Boolean).join(' and ')
   return `Move anyway, past ${past} (recorded as yours)`
 }
@@ -631,14 +640,15 @@ export function powersGiven(scopes: readonly string[], held: readonly string[] =
  * give, the arcs level too, which the card states as its consequence
  * (R95(a), R273); the hash leaves confirm out too. A move's approval adds
  * the confirms the person gave (R246), which its hash leaves out, as it
- * does over_redacted: the approver was told that a redaction took words out
+ * does the like_handle of a new agent's name (BAT-322) and over_redacted:
+ * the approver was told that a redaction took words out
  * of what the change writes over, and approves it again.
  */
 export function approvalRequest(
   p: Pick<ProposalView, 'key' | 'operation' | 'params' | 'body'>,
   idempotencyKey: string,
   current?: { version?: number },
-  confirms: readonly MoveConfirm[] = [],
+  confirms: readonly ProposalConfirm[] = [],
   over = false,
 ): { method: string; path: string; body: Record<string, unknown> } {
   const route = PROPOSAL_ROUTES[p.operation]
@@ -656,6 +666,7 @@ export function approvalRequest(
     if (confirm) body.confirm = confirm
   }
   if (p.operation === 'ticket.transition') for (const c of confirms) body[c] = true
+  if (p.operation === 'agent.create' && confirms.includes('like_handle')) body.confirm = ['like_handle']
   if (over && !overRedacted.off()) body.over_redacted = true
   // The rewrite the guard stands for: the version brought up to date, so
   // the approval "just works" against a config that moved.

@@ -2,8 +2,8 @@
 // form says before, and what each refusal says to do next, in one sentence.
 // The server's own words are for programs. Who may, and how many, is the
 // server's to judge (agent.create, enrolment.approve).
-import type { ProblemDoc } from '../api/client'
-import type { CheckRow } from '../api/types'
+import { ApiError, type ProblemDoc } from '../api/client'
+import type { CheckRow, ProposalView } from '../api/types'
 import { orList } from './addAgent'
 import { dayClock } from './format'
 
@@ -47,6 +47,20 @@ export function refusedWords(p: ProblemDoc, x: { name: string; ws: string; wsNam
   if (p.code === 'access_required' && !x.operator) return { at: 'form', text: `You don’t look after ${x.wsName} now: ask ${ask(p.who_can?.actors ?? [])} to add ${x.name}.` }
   if (p.code === 'workspace_archived') return { at: 'form', text: `${x.wsName} is archived: restore it first.` }
   return undefined
+}
+
+/** A proposed agent whose name reads like another one, refused until the operator who approves it says it is meant. */
+export function proposalRefused(of: Pick<ProposalView, 'operation' | 'body'>, error: unknown): string | undefined {
+  if (of.operation !== 'agent.create' || !(error instanceof ApiError)) return undefined
+  const p = error.problem
+  return p.code === 'confirmation_required' && typeof p.like === 'string' ? `${(of.body as { handle?: string } | null)?.handle ?? 'Its name'} reads like ${p.like}: people may take one for the other. Deny it, or tick “Make it anyway” and approve it again.` : undefined
+}
+
+/** A new agent's request refused for what changed after its card was read, which is then read again and says it; undefined for a refusal the card shows as it comes. */
+export function requestRefused(p: ProblemDoc, ws: string): string | undefined {
+  if ((p.code === 'access_required' && typeof p.next_at !== 'number') || p.code === 'not_found') return `You don’t look after ${ws} now: ask ${ask(p.who_can?.actors ?? [])} to approve it.`
+  const told = p.code === 'agent_exists' || p.code === 'access_required' || (p.code === 'validation_failed' && p.field === 'agent') || (p.code === 'confirmation_required' && typeof p.like === 'string')
+  return told ? 'Something changed while this card was open. It is read again, and says above what you can do now.' : undefined
 }
 
 /** Check's row of an agent a workspace's admin made, without the server's word on how to undo it, which Undo… is. */
