@@ -72,7 +72,7 @@ it('starts at Deny when the month is full, and names whom to ask', async () => {
   h.now = { workspaces: [{ workspace: 'PA', role: 'reviewer', next_agent_at: Date.now() + 86_400_000 }] }
   const { q } = await draw()
   expect([q('send')!.textContent, q('request-agent-case')!.textContent, q('copy-operator-link')!.textContent]).toEqual(['Deny', 'You can’t approve it now.', 'Copy link for lead'])
-  expect(q('request-only-deny')!.textContent).toContain('ask lead to approve it now')
+  expect(q('request-only-deny')!.textContent).toMatch(/ask lead to approve it now, .+ The link leaves out the code: lead types the one the device shows\./)
 })
 
 it('is read again when its name was taken meanwhile, and starts at Deny', async () => {

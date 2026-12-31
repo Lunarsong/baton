@@ -109,6 +109,7 @@ export function RequestCard({ v, draft, onDraft, now, me, locked, focused, resul
   // Approving is the Send bar's on a page; a batch's card chooses.
   const barSends = mode !== 'batch'
   const onlyDeny = open && !blocked && barSends ? onlyDenyText(v, who) : ''
+  const linkTo = who?.runs?.length === 1 ? who.runs[0] : 'an operator'
   const readOnly = !!blocked || !!onlyDeny
   const editable = open && !locked && !readOnly
   const root = useRef<HTMLElement>(null)
@@ -276,9 +277,9 @@ export function RequestCard({ v, draft, onDraft, now, me, locked, focused, resul
             tone="neutral"
             testid="request-only-deny"
             // Whom to ask, given a means: this request's link, to send them (R3-33).
-            action={<CopyLink path={`/approve/${v.id}`} to={who?.runs?.length === 1 ? who.runs[0] : 'an operator'} />}
+            action={<CopyLink path={`/approve/${v.id}`} to={linkTo} />}
           >
-            {onlyDeny}
+            {onlyDeny} The link leaves out the code: {linkTo} types the one the device shows.
           </Alert>
         )}
 
