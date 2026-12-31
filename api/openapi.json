@@ -3209,7 +3209,7 @@
             "type": "integer"
           },
           "by": {
-            "description": "For claim_forced: who took the claim over, by handle",
+            "description": "For claim_forced: who took the claim over; for agent_made: who made the agent; by handle",
             "examples": [
               "ops"
             ],
@@ -3267,7 +3267,7 @@
             "type": "boolean"
           },
           "object": {
-            "description": "The decision's key, the wait's or item's id, a reply's or mention's entry, or for fixed_by the fixed-by link, which link.remove takes to say it was not fixed",
+            "description": "The decision's key, the wait's or item's id, a reply's or mention's entry, for agent_made the agent, or for fixed_by the fixed-by link, which link.remove takes to say it was not fixed",
             "examples": [
               "PA-D7"
             ],
@@ -3324,6 +3324,7 @@
               "connection_mismatch",
               "grant_used",
               "workspace_made",
+              "agent_made",
               "pickup_refused",
               "moot",
               "superseded",

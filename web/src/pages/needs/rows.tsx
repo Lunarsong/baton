@@ -1531,6 +1531,8 @@ function checkSource(r: CheckRow): string {
       return 'a grant was used'
     case 'workspace_made':
       return 'you were made its admin'
+    case 'agent_made':
+      return 'a workspace’s admin made an agent'
     // A refused agent's row says why in its own words (refusedWords).
     // FYI: news about the viewer's own work (needs.html's FYI rows).
     case 'moot':

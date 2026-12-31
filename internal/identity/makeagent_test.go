@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"net/http"
+	"net/url"
 	"slices"
 	"strings"
 	"sync"
@@ -11,6 +12,7 @@ import (
 
 	"baton/internal/api"
 	"baton/internal/apitest"
+	"baton/internal/core"
 	"baton/internal/identity"
 	"baton/internal/problem"
 	"baton/internal/store"
@@ -372,6 +374,68 @@ func TestAuditVerifyAgentMakers(t *testing.T) {
 		}
 		if n := found(); n != 0 {
 			t.Errorf("%d checks fail on the accounts as made", n)
+		}
+	})
+}
+
+// TestAgentMadeChecked: each operator's Check, and no one else's, has a row
+// for each agent a workspace's admin made or approved, with who made it and
+// for which workspace, until it is acknowledged or its account is disabled;
+// none for an agent an operator made (guard agent_make_check).
+func TestAgentMadeChecked(t *testing.T) {
+	testenv.ForEach(t, func(t *testing.T, engine store.Engine) {
+		w := realWorld(t, engine)
+		lead, other, pat := w.Lead(), w.Human("ops", apitest.Member, apitest.PB), w.Human("pat", apitest.Admin, apitest.PA)
+		setPerson(t, lead, "ops", body{"operator": true})
+		long := w.Human(strings.Repeat("p", 40), apitest.Admin, apitest.PA)
+		makes(pat, "rev-13", apitest.PA, nil).WantStatus(t, http.StatusCreated)
+		approve(t, pat, asksNew(t, w, 1, "rev-14", apitest.PA), body{"confirm": newTicks}).WantStatus(t, http.StatusOK)
+		makes(long, strings.Repeat("r", 40), apitest.PA, nil).WantStatus(t, http.StatusCreated)
+		makes(lead, "rev-16", apitest.PA, nil).WantStatus(t, http.StatusCreated)
+		approve(t, lead, asksNew(t, w, 2, "rev-17", apitest.PA), body{"confirm": newTicks}).WantStatus(t, http.StatusOK)
+		read := func(c *apitest.Client) []api.CheckRow {
+			t.Helper()
+			var n api.NeedsGetOut
+			c.CallQuery("needs.get", nil, url.Values{"section": {"check"}}, nil).WantStatus(t, http.StatusOK).JSON(t, &n)
+			var out []api.CheckRow
+			for _, sec := range n.Sections {
+				for _, r := range sec.Checks {
+					if r.Source == api.CheckAgentMade {
+						out = append(out, r)
+					}
+				}
+			}
+			return out
+		}
+		rows := read(lead)
+		if len(rows) != 3 {
+			t.Fatalf("lead's Check: %+v", rows)
+		}
+		for i, handle := range []string{"rev-13", "rev-14"} {
+			r, want := rows[i], "pat made the agent "+handle+" for PA; to undo it, disable the account"
+			if r.What != want || r.Workspace != "PA" || r.Object != handle || r.By != "pat" || r.Read != "agent.get" || r.At == 0 {
+				t.Errorf("lead's Check: %+v, want %q", r, want)
+			}
+		}
+		if n := core.EncodedLen(&rows[2]); n > core.RowBudget || !strings.HasSuffix(rows[2].What, "disable the account") {
+			t.Errorf("the longest handles' row, %d bytes: %+v", n, rows[2])
+		}
+		if got := read(other); len(got) != 3 || got[0].Workspace != "" || got[0].What != rows[0].What {
+			t.Errorf("the Check of an operator who isn't in PA: %+v", got)
+		}
+		if got := read(pat); len(got) != 0 {
+			t.Errorf("pat's Check: %+v", got)
+		}
+		lead.Call("agent.update", apitest.P{"handle": "rev-13"}, body{"expected_version": 1, "disabled": true}).WantStatus(t, http.StatusOK)
+		if got := read(other); len(got) != 2 || got[0].Object != "rev-14" {
+			t.Errorf("once rev-13 is disabled: %+v", got)
+		}
+		lead.Call("read_marker.set", nil, body{"scope": "check", "id": rows[1].ID, "at": rows[1].At}).WantSuccess(t)
+		if got := read(lead); len(got) != 1 || got[0].Object != rows[2].Object {
+			t.Errorf("once lead acknowledged rev-14: %+v", got)
+		}
+		if got := read(other); len(got) != 2 {
+			t.Errorf("another operator's Check once lead acknowledged theirs: %+v", got)
 		}
 	})
 }

@@ -303,6 +303,11 @@ const CheckReply = "reply"
 // under the person's workspace grant (BAT-4); its object is the grant.
 const CheckWorkspaceMade = "workspace_made"
 
+// CheckAgentMade is a Check row's source, for each operator, for an agent a
+// workspace's admin made for it (BAT-D140 A), until its account is disabled,
+// which undoes it; its object is the agent, and by its maker.
+const CheckAgentMade = "agent_made"
+
 // CheckMention is an FYI row's source for an entry by someone else that
 // mentions the person (BAT-67), shown for ReplyDays (R254).
 const CheckMention = "mention"
@@ -381,10 +386,10 @@ type CheckRow struct {
 	ID string `json:"id" doc:"The row's id, opaque: what read_marker.set takes to acknowledge through it, for a person on the web; an agent marks its FYI read with fyi.read and the workspace's head from heads" example:"e3.1203"`
 	At int64  `json:"at" doc:"When, in UTC milliseconds"`
 	// Source says what the row is.
-	Source    string `json:"source" enum:"default_applied,delegation_resolved,agent_answer,answered_for_you,human_only_refused,connection_mismatch,grant_used,workspace_made,pickup_refused,moot,superseded,overridden,stood,wait_satisfied,item_dropped,behind,claim_forced,claim_stranded,claim_stopped,stale,steps_without_tickets,tickets_closed,merged,fixed_by,not_duplicate,reply,mention,replied,answered,delegated,ratified,withdrawn,reclassified,question_answered,wait_closed,wait_cancelled,claim_lost,claim_lapsing" doc:"What the row is. News alone gives answered, delegated, ratified, withdrawn, reclassified, question_answered, wait_closed, wait_cancelled and claim_lost, on the caller's own decision, question, wait or claim; claim_lost in an agent's Check is a ticket it held until its claim ran out or its session ended, until someone holds it, it moves on or its agent hands it off; claim_lapsing is the session's own claim in the last third of its lease, in Check on a read with since" example:"default_applied"`
+	Source    string `json:"source" enum:"default_applied,delegation_resolved,agent_answer,answered_for_you,human_only_refused,connection_mismatch,grant_used,workspace_made,agent_made,pickup_refused,moot,superseded,overridden,stood,wait_satisfied,item_dropped,behind,claim_forced,claim_stranded,claim_stopped,stale,steps_without_tickets,tickets_closed,merged,fixed_by,not_duplicate,reply,mention,replied,answered,delegated,ratified,withdrawn,reclassified,question_answered,wait_closed,wait_cancelled,claim_lost,claim_lapsing" doc:"What the row is. News alone gives answered, delegated, ratified, withdrawn, reclassified, question_answered, wait_closed, wait_cancelled and claim_lost, on the caller's own decision, question, wait or claim; claim_lost in an agent's Check is a ticket it held until its claim ran out or its session ended, until someone holds it, it moves on or its agent hands it off; claim_lapsing is the session's own claim in the last third of its lease, in Check on a read with since" example:"default_applied"`
 	Workspace string `json:"workspace,omitempty" example:"PA"`
 	Ticket    string `json:"ticket,omitempty" example:"PA-7"`
-	Object    string `json:"object,omitempty" doc:"The decision's key, the wait's or item's id, a reply's or mention's entry, or for fixed_by the fixed-by link, which link.remove takes to say it was not fixed" example:"PA-D7"`
+	Object    string `json:"object,omitempty" doc:"The decision's key, the wait's or item's id, a reply's or mention's entry, for agent_made the agent, or for fixed_by the fixed-by link, which link.remove takes to say it was not fixed" example:"PA-D7"`
 	// Arc and TicketType are the row's project or effort and its ticket's
 	// type, as an owed row's (R465).
 	Arc        string `json:"arc,omitempty" doc:"The project or effort the row belongs to, by key: its ticket's nearest arc, or the arc itself on an arc's own row. The read's arcs list gives its title and steps" example:"PA-2"`
@@ -406,7 +411,7 @@ type CheckRow struct {
 	Actor  string `json:"actor,omitempty" doc:"The agent concerned, who answered or acted (none on a lapsed claim or for what the server did by itself, as a default), or who wrote a reply or a mention, by handle; for steps_without_tickets and tickets_closed in a person's Check, the agent that planned or holds the arc, or the person themselves, as when it is assigned to them or they asked for its plan" example:"impl-1"`
 	// By, Reason and ProgressAt say who took an agent's claim over by
 	// force, why, and when the agent last reported progress before it.
-	By         string `json:"by,omitempty" doc:"For claim_forced: who took the claim over, by handle" example:"ops"`
+	By         string `json:"by,omitempty" doc:"For claim_forced: who took the claim over; for agent_made: who made the agent; by handle" example:"ops"`
 	Reason     string `json:"reason,omitempty" doc:"For claim_forced: the takeover's reason; for withdrawn: why; cut to fit, marked truncated" example:"Needed for today's release."`
 	ProgressAt int64  `json:"progress_at,omitempty" doc:"For claim_forced: when the agent last reported progress before it, in UTC milliseconds"`
 	// State is the state of a row's ticket, when its subject is one: a

@@ -4411,7 +4411,7 @@ export interface components {
              */
             at: number;
             /**
-             * @description For claim_forced: who took the claim over, by handle
+             * @description For claim_forced: who took the claim over; for agent_made: who made the agent; by handle
              * @example ops
              */
             by?: string;
@@ -4453,7 +4453,7 @@ export interface components {
             /** @description With since, on a Check or FYI row: it began after its workspace's cursor. A hint for order; a row without it still waits */
             new?: boolean;
             /**
-             * @description The decision's key, the wait's or item's id, a reply's or mention's entry, or for fixed_by the fixed-by link, which link.remove takes to say it was not fixed
+             * @description The decision's key, the wait's or item's id, a reply's or mention's entry, for agent_made the agent, or for fixed_by the fixed-by link, which link.remove takes to say it was not fixed
              * @example PA-D7
              */
             object?: string;
@@ -4492,7 +4492,7 @@ export interface components {
              * @example default_applied
              * @enum {string}
              */
-            source: "default_applied" | "delegation_resolved" | "agent_answer" | "answered_for_you" | "human_only_refused" | "connection_mismatch" | "grant_used" | "workspace_made" | "pickup_refused" | "moot" | "superseded" | "overridden" | "stood" | "wait_satisfied" | "item_dropped" | "behind" | "claim_forced" | "claim_stranded" | "claim_stopped" | "stale" | "steps_without_tickets" | "tickets_closed" | "merged" | "fixed_by" | "not_duplicate" | "reply" | "mention" | "replied" | "answered" | "delegated" | "ratified" | "withdrawn" | "reclassified" | "question_answered" | "wait_closed" | "wait_cancelled" | "claim_lost" | "claim_lapsing";
+            source: "default_applied" | "delegation_resolved" | "agent_answer" | "answered_for_you" | "human_only_refused" | "connection_mismatch" | "grant_used" | "workspace_made" | "agent_made" | "pickup_refused" | "moot" | "superseded" | "overridden" | "stood" | "wait_satisfied" | "item_dropped" | "behind" | "claim_forced" | "claim_stranded" | "claim_stopped" | "stale" | "steps_without_tickets" | "tickets_closed" | "merged" | "fixed_by" | "not_duplicate" | "reply" | "mention" | "replied" | "answered" | "delegated" | "ratified" | "withdrawn" | "reclassified" | "question_answered" | "wait_closed" | "wait_cancelled" | "claim_lost" | "claim_lapsing";
             /**
              * Format: int64
              * @description For stale: how long, in seconds, the ticket has stood unchanged, the workspace's stale_active_s; for behind: how long, in seconds, it has been behind

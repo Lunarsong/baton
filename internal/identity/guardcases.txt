@@ -537,3 +537,5 @@ fail sqlite agent_make_person ./internal/identity TestAdminAgentApprovesNoNewAge
 fail postgres agent_make_person ./internal/identity TestAdminAgentApprovesNoNewAgent
 fail sqlite agent_make_limit ./internal/identity TestAgentLimitRace
 fail postgres agent_make_limit ./internal/identity TestAgentLimitRace
+fail sqlite agent_make_check ./internal/identity TestAgentMadeChecked
+fail postgres agent_make_check ./internal/identity TestAgentMadeChecked

@@ -441,6 +441,7 @@ export function checkHref(r: CheckRow): string | undefined {
   if (r.read === 'enrolment.get' && r.object) return `/approve/${r.object}`
   if (r.read === 'grant.get' && r.workspace) return `/w/${r.workspace}/admin/grants`
   if (r.source === 'workspace_made' && r.workspace) return `/w/${r.workspace}`
+  if (r.source === 'agent_made' && r.object) return `/team?${new URLSearchParams({ open: r.object })}`
   return undefined
 }
 

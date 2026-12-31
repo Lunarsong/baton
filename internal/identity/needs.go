@@ -94,9 +94,9 @@ func administers(cs *callerScope, all map[int64]workspace, key string) bool {
 // Check lists the person's Check rows here (slice 2c plan, section 2):
 // each use of a grant they made, from the instance stream, when it names a
 // workspace they still administer (grant_used); each workspace an agent
-// made under their workspace grant (workspace_made); and each refused
-// pickup of a request they approved, from the security events
-// (pickup_refused).
+// made under their workspace grant (workspace_made); for an operator, each
+// agent a workspace's admin made (agent_made); and each refused pickup of a
+// request they approved, from the security events (pickup_refused).
 func Check(ctx context.Context, q store.Queryer, human string, workspaces []int64, since api.CheckCursor) ([]api.CheckRow, error) {
 	var out []api.CheckRow
 	ms, err := membershipsOf(ctx, q, human)
@@ -144,6 +144,10 @@ func Check(ctx context.Context, q store.Queryer, human string, workspaces []int6
 	}
 	made, err := workspacesMade(ctx, q, human, keys, since)
 	if err != nil {
+		return nil, err
+	}
+	out = append(out, made...)
+	if made, err = agentsMade(ctx, q, human, keys, since); err != nil {
 		return nil, err
 	}
 	out = append(out, made...)
