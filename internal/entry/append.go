@@ -831,6 +831,11 @@ func appendApply(c *core.Cmd, in *api.EntryAppendIn, t *appendTarget) (*api.Entr
 		out.Warnings = append(out.Warnings, choices...)
 	}
 	out.Warnings = append(out.Warnings, ment.warning(c.WSKey, "body")...)
+	unheard, err := t.unheard(c, b.Type, ment.unknown)
+	if err != nil {
+		return nil, err
+	}
+	out.Warnings = append(out.Warnings, unheard...)
 	return out, nil
 }
 

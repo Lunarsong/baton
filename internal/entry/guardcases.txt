@@ -318,6 +318,8 @@ fail sqlite reply_target ./internal/entry TestReplyTarget
 fail postgres reply_target ./internal/entry TestReplyTarget
 fail sqlite reply_quiet ./internal/entry TestReplyTarget
 fail postgres reply_quiet ./internal/entry TestReplyTarget
+fail sqlite reply_unheard ./internal/entry TestReplyUnheard
+fail postgres reply_unheard ./internal/entry TestReplyUnheard
 fail sqlite reply_audience ./internal/cli TestWaitSaysWhy
 fail postgres reply_audience ./internal/cli TestWaitSaysWhy
 fail sqlite fyi_replied ./internal/needs TestReplied
