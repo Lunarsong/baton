@@ -194,8 +194,15 @@ test('the asker sees their own corrected words; whoever answered is told, and th
   const back = fyi.getByTestId('needs-reply-words').filter({ hasText: ASKED })
   await expect(back.or(page.getByTestId('needs-new')).first()).toBeVisible()
   if (await page.getByTestId('needs-new').isVisible()) await page.getByTestId('needs-new').click()
-  await expect(fyi.getByTestId('needs-reply-words')).toHaveText(`lead’s question:${ASKED}`)
-  await expect.soft(fyi.getByTestId('needs-row-meta')).toContainText(/took back a correction of a question you answered at \d\d:\d\d$/)
+  await expect(fyi.getByTestId('needs-reply-words')).toHaveText(`This holds again:${ASKED}`)
+  await expect.soft(fyi.getByTestId('needs-row-meta')).toContainText(/lead took back a correction of a question you answered at \d\d:\d\d$/)
+  // Where the line wraps, as on a phone, no line of it begins with a dot in view.
+  const led = await fyi.getByTestId('needs-row-meta').evaluate((m) => {
+    const cut = Number(/ (\d+)px\)$/.exec(getComputedStyle(m).clipPath)?.[1] ?? 0)
+    const from = m.getBoundingClientRect().left
+    return [...m.children].filter((part) => part.getBoundingClientRect().left <= from + 1 && (part.querySelector('[data-meta-dot]')?.getBoundingClientRect().left ?? -1) >= from + cut).length
+  })
+  expect.soft(led, 'lines led by a dot').toBe(0)
   await look(page, as, 'told-taken-back', fyi, 'main')
 })
 

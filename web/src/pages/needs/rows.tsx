@@ -99,9 +99,9 @@ function Face({ handle, kind }: { handle: string; kind: WhoKind }) {
  * so the line's words read without it), so the dot wraps with the part
  * after it and a line never ends with one.
  */
-function Meta({ children }: { children: ReactNode[] }) {
+function Meta({ children, noLead }: { children: ReactNode[]; /** A line never begins with a dot either. */ noLead?: boolean }) {
   return (
-    <span className={s.meta} data-testid="needs-row-meta">
+    <span className={cx(s.meta, noLead && s.noLead)} data-testid="needs-row-meta">
       {parts(children).map((p, i) => (
         <span key={i} className={s.part}>
           {i > 0 && <span className={s.dot} aria-hidden="true" data-meta-dot="" />}
@@ -628,7 +628,7 @@ function AnswerLine({ r }: { r: OwedRow }) {
 function toldAs(r: CheckRow): string {
   if (!r.corrects) return r.source === 'mention' ? 'mentioned you' : 'replied to you'
   const type = typeWord(r.corrects)
-  const did = r.taken_back ? 'took back a correction of' : 'corrected'
+  const did = r.taken_back ? `${r.actor ?? 'Someone'} took back a correction of` : 'corrected'
   if (r.source === 'mention') return `${did} ${/^[aeiou]/.test(type) ? 'an' : 'a'} ${type} that mentions you`
   return `${did} ${r.corrects === 'question' ? 'a question you answered' : r.corrects === 'answer' ? 'an answer to you' : 'a reply to you'}`
 }
@@ -1487,12 +1487,14 @@ function ReplyRowView({ r, now, fresh, testid, onChanged }: { r: CheckRow; now: 
           {r.ticket && <span className={s.key}>{r.ticket}</span>}
           <span className={s.txt}>{r.title ?? plainText(r.what, { cut: r.truncated })}</span>
         </Link>
-        <Meta>{[type.meta, ...(r.source === 'mention' || r.source === 'replied' ? [`${toldAs(r)} ${atDayClock(r.at, now)}`] : ['you filed it', `${byBaton ? 'a note' : 'a reply'} ${atDayClock(r.at, now)}`])]}</Meta>
+        <Meta noLead>{[type.meta, ...(r.source === 'mention' || r.source === 'replied' ? [`${toldAs(r)} ${atDayClock(r.at, now)}`] : ['you filed it', `${byBaton ? 'a note' : 'a reply'} ${atDayClock(r.at, now)}`])]}</Meta>
         <span className={s.latest} data-testid="needs-reply-words">
           <Note size={14} className={s.latestIcon} />
           <span className={s.latestWho}>
             {byBaton
               ? 'Baton:'
+              : r.taken_back
+              ? 'This holds again:' // the words of whoever wrote them, not of who took the correction back
               : r.entry_type === 'summary'
               ? `${r.actor ?? 'Someone'} in the ${summaryFieldWord(r.section)}:`
               : r.entry_type === 'step'
