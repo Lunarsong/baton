@@ -21,6 +21,8 @@ const JobClear = "redaction_clear"
 var (
 	guardClearOwed = guard.Declare("clear_owed",
 		"a redaction counts as cleared from the database's files whatever is still in the log")
+	guardClearPassed = guard.Declare("clear_passed",
+		"the rest after a clear is measured by the clock as it is set, so one set back by an hour holds the next clear up for that hour")
 	guardClearTogether = guard.Declare("clear_together",
 		"each redaction is cleared from the database's files at once, so ten of them in a minute stop everybody's saves ten times")
 )
@@ -47,8 +49,11 @@ const (
 // is null for as long as that is owed, so a crash, a stop or a full disk
 // leaves it owed, and the job does it after the next start.
 type clearer struct {
-	mu   sync.Mutex
-	next int64
+	mu sync.Mutex
+	// passed is the engine's time that has passed, in milliseconds, to which
+	// a clock set back adds nothing; seen is when it was last counted, and
+	// next is when in it the next clear may begin.
+	passed, seen, next int64
 	// start is when the server started.
 	start int64
 	// written are the redactions whose old text is out of the file and may
@@ -75,10 +80,21 @@ func (cl *clearer) jobs(d deps.Deps) []deps.Job {
 	return []deps.Job{{Name: JobClear, Every: time.Second, Run: func(ctx context.Context) error { return cl.run(ctx, d) }}}
 }
 
+// now is the engine's time, up to which it counts what has passed.
+func (cl *clearer) now(d deps.Deps) int64 {
+	now := d.Clock.NowMs()
+	if now > cl.seen || guardClearPassed.Off() {
+		cl.passed += now - cl.seen
+	}
+	cl.seen = now
+	return now
+}
+
 // run is the job, each second.
 func (cl *clearer) run(ctx context.Context, d deps.Deps) error {
 	cl.mu.Lock()
 	defer cl.mu.Unlock()
+	now := cl.now(d)
 	if len(cl.written) > 0 {
 		empty, err := d.Store.EmptyLog(ctx)
 		if err != nil || !empty {
@@ -86,8 +102,7 @@ func (cl *clearer) run(ctx context.Context, d deps.Deps) error {
 		}
 		return cl.cleared(ctx, d)
 	}
-	now := d.Clock.NowMs()
-	if now < cl.next {
+	if cl.passed < cl.next {
 		return nil
 	}
 	o, err := uncleared(ctx, d.Store.R)
@@ -102,11 +117,11 @@ func (cl *clearer) run(ctx context.Context, d deps.Deps) error {
 	}
 	st, err := d.Store.ClearState(ctx, d.Store.R)
 	if err != nil {
-		cl.next = now + clearAgain
+		cl.next = cl.passed + clearAgain
 		return err
 	}
 	if st.ByHand || st.Short != nil {
-		cl.next = now + clearAgain
+		cl.next = cl.passed + clearAgain
 		cl.tell(d, st)
 		return nil
 	}
@@ -130,20 +145,20 @@ func (cl *clearer) clear(ctx context.Context, d deps.Deps) error {
 	began := time.Now()
 	ids, empty, err := clearFiles(ctx, d.Store, false)
 	took := time.Since(began).Milliseconds()
-	now := d.Clock.NowMs()
-	cl.next = now + clearRest*took
+	cl.now(d)
+	cl.next = cl.passed + clearRest*took
 	var short *store.SpaceError
 	switch {
 	case errors.As(err, &short):
-		cl.next = now + clearAgain
+		cl.next = cl.passed + clearAgain
 		cl.tell(d, store.ClearState{Short: short})
 		return nil
 	case errors.Is(err, store.ErrClearStopped):
-		cl.next = now + clearAgain
+		cl.next = cl.passed + clearAgain
 		cl.tell(d, store.ClearState{ByHand: true})
 		return nil
 	case err != nil:
-		cl.next = now + max(clearAgain<<min(cl.failed, clearFails), clearRest*took)
+		cl.next = cl.passed + max(clearAgain<<min(cl.failed, clearFails), clearRest*took)
 		cl.failed++
 		return err
 	}

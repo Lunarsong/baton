@@ -128,6 +128,7 @@ fail sqlite clear_file ./internal/redact TestRedactedTextLeavesTheFiles
 fail sqlite clear_log ./internal/redact TestRedactedTextLeavesTheFiles
 fail sqlite clear_owed ./internal/redact TestRedactedTextLeavesTheFiles
 fail sqlite clear_together ./internal/redact TestRedactionsClearedTogether
+fail sqlite clear_passed ./internal/redact TestClearAfterTheClockIsSetBack
 fail sqlite clear_by_hand ./internal/redact TestOldTextStates
 fail sqlite clear_hold ./internal/redact TestOldTextStates
 fail sqlite clear_wait ./internal/redact TestSavesBesideAClear

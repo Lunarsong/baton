@@ -274,6 +274,30 @@ func TestClearAfterAStartWithTheClockSetBack(t *testing.T) {
 	})
 }
 
+// A clock set back after a clear does not hold up the next one for as long as
+// it was set back: only what passes counts. Guard clear_passed.
+func TestClearAfterTheClockIsSetBack(t *testing.T) {
+	t.Run(string(store.SQLite), func(t *testing.T) {
+		w := apitest.New(t, store.SQLite)
+		w.Store().SetClearLimits(store.ClearLimits{Hold: 5 * time.Minute}) // a busy computer may take longer than people should wait
+		targets := busyTicket(t, w, "Receipts")
+		redacts(t, w, "x1", targets[0])
+		w.Clock.Advance(3 * time.Second)
+		w.RunJob(t, redact.JobClear)
+		if n := one[int](t, w.Store().R, stillOwed); n != 0 {
+			t.Fatalf("%d are not cleared before the clock is set back, want none", n)
+		}
+		w.Clock.Advance(-10 * time.Hour)
+		redacts(t, w, "x2", targets[1])
+		w.RunJob(t, redact.JobClear)
+		w.Clock.Advance(3 * time.Hour) // more than the longest rest, and less than it was set back
+		w.RunJob(t, redact.JobClear)
+		if n := one[int](t, w.Store().R, stillOwed); n != 0 {
+			t.Errorf("three hours after the clock was set back %d are not cleared, want none", n)
+		}
+	})
+}
+
 // A redaction made while a reader keeps the log of the clear before it is not
 // among those that clear reached: it counts as not cleared, with its text in
 // the files, until the next.
