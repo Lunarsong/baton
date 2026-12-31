@@ -122,9 +122,10 @@ test('an answer that got lost: the agent it made has its command at the next pre
   const pat = await projectA(lead)
   await as(page, pat, baton)
   const add = await fillNew(page, 'rev-13')
+  let lost = false
   await page.route('**/v1/agents', async (route) => {
-    if (route.request().method() !== 'POST') return route.fallback()
-    await page.unroute('**/v1/agents')
+    if (lost || route.request().method() !== 'POST') return route.fallback()
+    lost = true
     await route.fetch()
     await route.abort()
   })
