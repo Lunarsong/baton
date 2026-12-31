@@ -200,7 +200,7 @@ test('the asker sees their own corrected words; whoever answered is told, and th
   const led = await fyi.getByTestId('needs-row-meta').evaluate((m) => {
     const cut = Number(/ (\d+)px\)$/.exec(getComputedStyle(m).clipPath)?.[1] ?? 0)
     const from = m.getBoundingClientRect().left
-    return [...m.children].filter((part) => part.getBoundingClientRect().left <= from + 1 && (part.querySelector('[data-meta-dot]')?.getBoundingClientRect().left ?? -1) >= from + cut).length
+    return Array.from(m.children).filter((part) => part.getBoundingClientRect().left <= from + 1 && (part.querySelector('[data-meta-dot]')?.getBoundingClientRect().left ?? -1) >= from + cut).length
   })
   expect.soft(led, 'lines led by a dot').toBe(0)
   await look(page, as, 'told-taken-back', fyi, 'main')

@@ -840,7 +840,7 @@ export function changesQuestions(e: { type: string; data?: unknown }): boolean {
   return !d.type || d.type === 'question' || d.type === 'answer' || d.type === 'correction' || !!d.supersedes
 }
 
-/** How long after a read of the open questions was lost it is made again. */
+/** How long after a read of the open questions was lost it is made again: twice as long after each more in a row, up to 48 seconds. */
 const QUESTIONS_RETRY_MS = 3000
 
 /**
@@ -861,6 +861,7 @@ export function useQuestionsToMe(read: { ticket: { key: string }; as_of_seq?: nu
   seqRef.current = seq
   const when = heard ?? seq
   const [again, setAgain] = useState(0)
+  const lost = useRef(0)
   const { handle } = viewer
   const roles = viewer.roles.join(',')
   useEffect(() => {
@@ -870,10 +871,14 @@ export function useQuestionsToMe(read: { ticket: { key: string }; as_of_seq?: nu
     const at = Math.max(seqRef.current ?? 0, when ?? 0) || undefined
     // A redaction is one of what it is read again for, with the rest of the page.
     afterRedaction(() => openQuestions(ticket)).then(
-      (qs) => live && setRows({ rows: questionsToMe(qs, { handle, roles: roles ? roles.split(',') : [] }), open: qs, at, read: true }),
+      (qs) => {
+        if (!live) return
+        lost.current = 0
+        setRows({ rows: questionsToMe(qs, { handle, roles: roles ? roles.split(',') : [] }), open: qs, at, read: true })
+      },
       // An event is heard once: a read that the network or a busy server lost is made again, or the box would keep a corrected question's old words (BAT-325).
       (e) => {
-        if (live && !(e instanceof ApiError && !e.problem.retryable)) retry = setTimeout(() => setAgain((n) => n + 1), QUESTIONS_RETRY_MS)
+        if (live && !(e instanceof ApiError && !e.problem.retryable)) retry = setTimeout(() => setAgain((n) => n + 1), QUESTIONS_RETRY_MS * 2 ** Math.min(lost.current++, 4))
       },
     )
     return () => {

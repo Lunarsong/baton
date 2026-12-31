@@ -155,6 +155,19 @@ it('one corrected while its row stands still has the new words all the same, and
   expect(b.area().value).toBe('The oldest.')
 })
 
+it('a server that stays away is asked for the questions less and less often', async () => {
+  let reads = 0
+  asks.read = () => (reads++, Promise.reject(new Error('the network went away')))
+  vi.useFakeTimers()
+  try {
+    await open()
+    for (let second = 0; second < 60; second++) await act(async () => vi.advanceTimersByTimeAsync(1000))
+    expect(reads).toBe(5) // at once, then after 3, 6, 12 and 24 seconds
+  } finally {
+    vi.useRealTimers()
+  }
+})
+
 it('an answer sent while the line that says so is out of sight waits for a second press', async () => {
   asks.read = async () => [listed('e_q1', 5, 'Which code comes first?')]
   const b = await open()
