@@ -3,6 +3,7 @@
 // The server's own words are for programs. Who may, and how many, is the
 // server's to judge (agent.create, enrolment.approve).
 import type { ProblemDoc } from '../api/client'
+import type { CheckRow } from '../api/types'
 import { orList } from './addAgent'
 import { dayClock } from './format'
 
@@ -46,4 +47,9 @@ export function refusedWords(p: ProblemDoc, x: { name: string; ws: string; wsNam
   if (p.code === 'access_required' && !x.operator) return { at: 'form', text: `You don’t look after ${x.wsName} now: ask ${ask(p.who_can?.actors ?? [])} to add ${x.name}.` }
   if (p.code === 'workspace_archived') return { at: 'form', text: `${x.wsName} is archived: restore it first.` }
   return undefined
+}
+
+/** Check's row of an agent a workspace's admin made, without the server's word on how to undo it, which Undo… is. */
+export function madeAgentWords(r: Pick<CheckRow, 'by' | 'object' | 'what'>, wsName?: string): string {
+  return wsName ? `${r.by} made the agent ${r.object} for ${wsName}` : (r.what ?? '').split('; to undo it')[0]
 }

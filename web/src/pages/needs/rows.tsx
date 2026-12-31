@@ -14,6 +14,7 @@ import { api, ApiError, call } from '../../api/client'
 import { getEntry, needsKeys, needsSection, useConfig, useMembers, useTeamMembers, useTicket } from '../../api/queries'
 import type { CheckRow, Config, EnrolmentRequestRow, EnrolmentRequestView, EntryView, ItemRow, MemberView, OwedLatest, OwedRow, Target, TicketView } from '../../api/types'
 import { MadeActions } from '../../components/EndAllowed'
+import { MadeAgentUndo, MadeAgentWords } from '../../components/MadeAgent'
 import { useMoveFlow, type MoveSubject } from '../../components/MoveFlow'
 import { invalidate, useApi } from '../../api/useApi'
 import { Markdown } from '../../components/Markdown'
@@ -906,6 +907,7 @@ export function CheckRowView({ r, now, fresh, testid = 'needs-check-row', member
   // agent's row says what it tried and on what; its line, why, and where a
   // person can do it or that there is nothing to do.
   const satisfied = r.source === 'wait_satisfied'
+  const made = r.source === 'agent_made'
   // A ticket filed as distinct from the person's leads with the ticket
   // filed and quotes the agent's because, or that ticket's title.
   const distinct = r.source === 'not_duplicate'
@@ -915,7 +917,7 @@ export function CheckRowView({ r, now, fresh, testid = 'needs-check-row', member
     <>
       {key && <span className={s.key}>{key}</span>}
       <span className={s.txt} title={chose ? r.what : undefined}>
-        {satisfied ? satisfiedWords(r) : distinct ? notDuplicateWords(r) : (chose ?? refused?.title ?? r.what)}
+        {satisfied ? satisfiedWords(r) : distinct ? notDuplicateWords(r) : made ? <MadeAgentWords r={r} /> : (chose ?? refused?.title ?? r.what)}
       </span>
     </>
   )
@@ -928,7 +930,7 @@ export function CheckRowView({ r, now, fresh, testid = 'needs-check-row', member
   )
   const source = refused
     ? [why, ...(refused.notes ?? []), refused.where]
-    : [satisfied || (chose && r.source === 'answered_for_you') ? null : distinct ? (r.what ? `“${r.what}”` : null) : checkSource(r)]
+    : [satisfied || made || (chose && r.source === 'answered_for_you') ? null : distinct ? (r.what ? `“${r.what}”` : null) : checkSource(r)]
   return (
     <li className={cx(s.row, member && s.member)} data-testid={testid} data-source={r.source} data-id={r.id} data-key={member ? r.ticket : undefined} data-fresh={fresh ? '' : undefined}>
       {member ? <span className={s.tileBox} aria-hidden="true" /> : <RowTile ws={r.workspace} />}
@@ -958,6 +960,8 @@ export function CheckRowView({ r, now, fresh, testid = 'needs-check-row', member
         <MergedUndo r={r} onChanged={onChanged} />
       ) : r.source === 'workspace_made' ? (
         <MadeActions r={r} href={href} className={s.acts} rest={href && <Go />} />
+      ) : r.source === 'agent_made' && r.object ? (
+        <MadeAgentUndo r={r} className={s.acts} onChanged={onChanged} />
       ) : (
         href && <Go />
       )}
@@ -1531,8 +1535,6 @@ function checkSource(r: CheckRow): string {
       return 'a grant was used'
     case 'workspace_made':
       return 'you were made its admin'
-    case 'agent_made':
-      return 'a workspace’s admin made an agent'
     // A refused agent's row says why in its own words (refusedWords).
     // FYI: news about the viewer's own work (needs.html's FYI rows).
     case 'moot':

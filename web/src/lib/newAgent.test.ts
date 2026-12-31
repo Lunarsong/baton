@@ -1,7 +1,7 @@
 // What an admin who makes an agent reads, before and when it is refused (BAT-322).
 import { describe, expect, it } from 'vitest'
 import type { ProblemDoc } from '../api/client'
-import { newNameHint, refusedWords, runners } from './newAgent'
+import { madeAgentWords, newNameHint, refusedWords, runners } from './newAgent'
 
 const now = new Date(2026, 11, 31, 12).getTime()
 const x = { name: 'rev-l3', ws: 'PA', wsName: 'Project A', operator: false, now }
@@ -35,6 +35,10 @@ describe('a new agent for a workspace', () => {
     const full = refusal('access_required', { limit: 10, next_at: new Date(2027, 0, 12, 16, 5).getTime(), who_can: { actors: ['lead'] } })
     expect(refusedWords(full, x)).toEqual({ at: 'name', text: 'PA’s admins have made 10 new agents in 30 days, the most they may: make the next one from 12\u00a0Jan\u00a02027, or ask lead to make it now.' })
     expect(refusedWords({ ...full, who_can: undefined }, x)!.text).toContain('or ask the person who runs this server to make it now.')
+  })
+  it('says who made which agent, for which workspace, by its key to one who does not see it', () => {
+    const r = { by: 'pat', object: 'rev-13', what: 'pat made the agent rev-13 for PA; to undo it, disable the account' }
+    expect([madeAgentWords(r, 'Project A'), madeAgentWords(r)]).toEqual(['pat made the agent rev-13 for Project A', 'pat made the agent rev-13 for PA'])
   })
   it('tells one who lost the role whom to ask, and an operator to restore an archived workspace', () => {
     expect(refusedWords(refusal('access_required', { who_can: { actors: ['lead', 'ops'] } }), x)).toEqual({ at: 'form', text: 'You don’t look after Project A now: ask lead or ops to add rev-l3.' })
