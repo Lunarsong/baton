@@ -80,6 +80,7 @@ const DIALOG: Record<State, { before: [RegExp, RegExp]; after: [RegExp, RegExp] 
   soon: { before: [/usually within a minute/, /usually within a minute/], after: [/Server admin says when none is left\.$/, /usually within a minute\.$/] },
   by_hand: { before: [/until you stop the server and run the command/, /until a person who runs this server clears it\.$/], after: [/Stop the server and run the command that Server admin shows\.$/, /Ask a person who runs this server to clear it/] },
   no_space: { before: [/until you make room/, /until a person who runs this server makes room\.$/], after: [/Make the room that Server admin names/, /Ask a person who runs this server to make room/] },
+  failing: { before: [/until a later try succeeds or you clear it yourself; once you redact, Server admin shows how\.$/, /until a later try succeeds or a person who runs this server clears it\.$/], after: [/clearing it has failed since \d\d:\d\d\. Baton goes on trying; Server admin shows how to clear it yourself\.$/, /clearing it has failed since \d\d:\d\d\. Baton goes on trying; a person who runs this server can clear it, and Server admin shows them how\.$/] },
   server: { before: [/README says how you can/, /A person who runs this server can shorten it\.$/], after: [/README says how you can/, /A person who runs this server can shorten it\.$/] },
 }
 
@@ -89,7 +90,7 @@ for (const theme of ['light', 'dark'] as const) {
     await hit(lead.web)
     let state: State = 'soon'
     let runsServer = true
-    const old = (n: number): Schemas['RedactionOldText'] => (state === 'server' ? { state } : { state, not_cleared: n })
+    const old = (n: number): Schemas['RedactionOldText'] => (state === 'server' ? { state } : { state, not_cleared: n, ...(state === 'failing' ? { failing_since: Date.now() } : {}) })
     await page.route('**/v1/auth/session', async (route) => {
       const r = await route.fetch()
       const json = await r.json()
@@ -145,6 +146,7 @@ for (const theme of ['light', 'dark'] as const) {
       ['server', { old_text: 'server' }, /^PostgreSQL’s own files may keep redacted text/, false],
       ['by-hand', { old_text: 'by_hand', size_bytes: 700e6, not_cleared: 3, command }, /old text of 3 redactions is still in the database file.*Stop the server/, true],
       ['by-hand-no-room', { old_text: 'by_hand', size_bytes: 700e6, not_cleared: 3, command, need_bytes: 1.4e9, free_bytes: 0.9e9, folder: '/srv/baton/data-of-the-office-server' }, /First make room: .* 500 MB more than there is/, true],
+      ['failing', { old_text: 'failing', size_bytes: 318e6, not_cleared: 2, failing_since: Date.now(), command }, /old text of 2 redactions is still.*Clearing it has failed since \d\d:\d\d\. Baton goes on trying.*To clear it now, stop the server/, true],
       ['no-space', { old_text: 'no_space', size_bytes: 318e6, not_cleared: 1, need_bytes: 636e6, free_bytes: 400e6, folder: '/srv/baton' }, /old text of 1 redaction is still.*636 MB free on the disk that holds \/srv\/baton, 236 MB more/, true],
     ]
     for (const [name, d, words, notice] of states) {

@@ -6,9 +6,11 @@
 // is, and only a count of 0 (not_cleared) says so later, in Server admin.
 import { Link } from 'react-router'
 import type { components } from '../api/schema'
+import { dayClock } from '../lib/format'
 import s from './RedactDialog.module.css'
 
-type State = components['schemas']['RedactionOldText']['state']
+type Old = components['schemas']['RedactionOldText']
+type State = Old['state']
 
 /** Before Redact, in one sentence or two: what becomes of the old text in the database's files. */
 export function oldTextBefore(state: State, runsServer: boolean): string {
@@ -19,6 +21,8 @@ export function oldTextBefore(state: State, runsServer: boolean): string {
       return `Baton’s database file is too large to clear while people work: it keeps what you redact until ${runsServer ? 'you stop the server and run the command that Server admin then shows' : 'a person who runs this server clears it'}.`
     case 'no_space':
       return `The disk has too little room to clear Baton’s database file: it keeps what you redact until ${runsServer ? 'you make room; once you redact, Server admin says how much' : 'a person who runs this server makes room'}.`
+    case 'failing':
+      return `Clearing Baton’s database file fails at present: it keeps what you redact until a later try succeeds or ${runsServer ? 'you clear it yourself; once you redact, Server admin shows how' : 'a person who runs this server clears it'}.`
     case 'server':
       return `PostgreSQL’s own files may keep what you redact for a time that Baton can’t see or shorten. ${shortenPostgres(runsServer)}`
   }
@@ -28,7 +32,8 @@ export function oldTextBefore(state: State, runsServer: boolean): string {
 const shortenPostgres = (runsServer: boolean) => (runsServer ? 'Baton’s README says how you can, under Security notes.' : 'A person who runs this server can shorten it.')
 
 /** After it: each place that may still hold the old text, and what to do there; first the left places in Baton that the plan offered and nobody ticked. */
-export function StillHeld({ left, state, runsServer }: { left: number; state: State; runsServer: boolean }) {
+export function StillHeld({ left, old, runsServer }: { left: number; old: Old; runsServer: boolean }) {
+  const { state } = old
   const admin = <Link to="/admin#workspaces">Server admin</Link>
   return (
     <>
@@ -59,6 +64,12 @@ export function StillHeld({ left, state, runsServer }: { left: number; state: St
               ) : (
                 'the disk has too little room to clear it. Ask a person who runs this server to make room; Baton then clears it on its own.'
               ))}
+            {state === 'failing' && (
+              <>
+                clearing it has failed{old.failing_since ? ` since ${dayClock(old.failing_since, Date.now())}` : ''}. Baton goes on trying;{' '}
+                {runsServer ? <>{admin} shows how to clear it yourself.</> : 'a person who runs this server can clear it, and Server admin shows them how.'}
+              </>
+            )}
             {state === 'server' && `for a time that Baton can’t see or shorten. ${shortenPostgres(runsServer)}`}
           </span>
         </li>

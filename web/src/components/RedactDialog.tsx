@@ -228,7 +228,7 @@ export function RedactDialog({ ws, targets: first, subject, about, onClose, onDo
             . The record still verifies.
           </p>
         </Alert>
-        <StillHeld left={left} state={done.old_text.state} runsServer={!!me.person.operator} />
+        <StillHeld left={left} old={done.old_text} runsServer={!!me.person.operator} />
       </Dialog>
     )
   }

@@ -311,6 +311,18 @@ describe('RedactDialog, where the old text may still be (BAT-32)', () => {
       'Baton’s database file: the disk has too little room to clear it. Make the room that Server admin names; Baton then clears it on its own.',
     ],
     [
+      'failing',
+      'does not',
+      'Clearing Baton’s database file fails at present: it keeps what you redact until a later try succeeds or a person who runs this server clears it.',
+      'Baton’s database file: clearing it has failed since 1\u00a0Oct. Baton goes on trying; a person who runs this server can clear it, and Server admin shows them how.',
+    ],
+    [
+      'failing',
+      'runs the server',
+      'Clearing Baton’s database file fails at present: it keeps what you redact until a later try succeeds or you clear it yourself; once you redact, Server admin shows how.',
+      'Baton’s database file: clearing it has failed since 1\u00a0Oct. Baton goes on trying; Server admin shows how to clear it yourself.',
+    ],
+    [
       'server',
       'does not',
       'PostgreSQL’s own files may keep what you redact for a time that Baton can’t see or shorten. A person who runs this server can shorten it.',
@@ -326,7 +338,7 @@ describe('RedactDialog, where the old text may still be (BAT-32)', () => {
   it.each(cases)('%s, to somebody who %s', async (state, who, before, after) => {
     person.operator = who === 'runs the server'
     plan.old_text = state === 'server' ? { state } : { state, not_cleared: 0 }
-    ack = { id: 'rd_1', at: 1, marker: 'redacted by lead, 12 Oct: a key', counts: plan.counts, old_text: state === 'server' ? { state } : { state, not_cleared: 1 } }
+    ack = { id: 'rd_1', at: 1, marker: 'redacted by lead, 12 Oct: a key', counts: plan.counts, old_text: state === 'server' ? { state } : { state, not_cleared: 1, ...(state === 'failing' ? { failing_since: new Date(new Date().getFullYear(), 9, 1, 9, 5).getTime() } : {}) } }
     const host = document.createElement('div')
     document.body.append(host)
     const root = createRoot(host)
