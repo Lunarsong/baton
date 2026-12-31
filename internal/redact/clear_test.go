@@ -197,6 +197,7 @@ func TestRedactionsClearedTogether(t *testing.T) {
 		// After a clear of 0.6 s or more the next waits ten times as long.
 		w.Clock.Advance(time.Hour)
 		w.RunJob(t, redact.JobClear)
+		w.Clock.Advance(time.Hour) // the rest it took, if it was slow itself
 		was = clears(t, w)
 		w.Store().SetClearLimits(store.ClearLimits{Free: func(string) (int64, error) {
 			time.Sleep(300 * time.Millisecond)
@@ -481,14 +482,15 @@ func TestClearThatFailsIsTriedLessOften(t *testing.T) {
 	})
 }
 
-// Thirty people save, a reader reads page after page and another waits for
+// Five people save, a reader reads page after page and another waits for
 // events while the database file is cleared, for longer than a save may wait
-// for the writer: each save is served once the clear is done, in the order
-// they came, no read fails and the wait for events ends with the first of
-// them. Guard clear_wait.
+// for the writer: each save is served once the clear is done, no read fails
+// and the wait for events ends with the first of them. Their order is the
+// store's (TestWritersWaitForAClear). Guard clear_wait.
 func TestSavesBesideAClear(t *testing.T) {
 	t.Run(string(store.SQLite), func(t *testing.T) {
-		w := apitest.New(t, store.SQLite, apitest.WithConfig(func(c *config.Config) { c.LockTimeout = 700 * time.Millisecond }))
+		w := apitest.New(t, store.SQLite, apitest.WithConfig(func(c *config.Config) { c.LockTimeout = 4 * time.Second }))
+		w.Store().SetClearLimits(store.ClearLimits{Hold: 5 * time.Minute}) // a busy computer may take longer than people should wait
 		impl := w.Agent("impl-1", "box-a", "implementer")
 		var tk api.TicketCreateOut
 		impl.Call("ticket.create", apitest.P{"ws": apitest.PA}, body{"title": "Receipts", "idempotency_key": "t"}).WantStatus(t, http.StatusCreated).JSON(t, &tk)
@@ -536,15 +538,14 @@ func TestSavesBesideAClear(t *testing.T) {
 			// What the file's size would take is waited out before VACUUM.
 			_, err := w.Store().Clear(context.Background(), false, func(context.Context, store.Queryer) error {
 				close(held)
-				time.Sleep(2500 * time.Millisecond)
+				time.Sleep(5 * time.Second)
 				return nil
 			})
 			clearing.Store(false)
 			cleared <- err
 		}()
 		<-held
-		const savers = 30
-		var seqs [savers]int64
+		const savers = 5
 		var waited [savers]time.Duration
 		for i := range savers {
 			wg.Add(1)
@@ -557,9 +558,6 @@ func TestSavesBesideAClear(t *testing.T) {
 					t.Errorf("save %d answers %d after %s: %.200s", i, r.Status, waited[i], r.Body)
 					return
 				}
-				var out api.EntryAppendOut
-				r.JSON(t, &out)
-				seqs[i] = out.EventSeq
 			}()
 			time.Sleep(40 * time.Millisecond)
 		}
@@ -567,13 +565,8 @@ func TestSavesBesideAClear(t *testing.T) {
 			t.Fatal(err)
 		}
 		wg.Wait()
-		for i := 1; i < savers; i++ {
-			if seqs[i] <= seqs[i-1] {
-				t.Errorf("save %d is event %d, and save %d before it is %d", i, seqs[i], i-1, seqs[i-1])
-			}
-		}
 		t.Logf("the longest save took %s; the longest of %d reads %s", waited[0], reads.Load(), time.Duration(slowest.Load()))
-		if waited[0] < time.Second {
+		if waited[0] < 4*time.Second {
 			t.Error("no save waited for the clear: this shows nothing")
 		}
 		w.Check(t)

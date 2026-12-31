@@ -371,6 +371,7 @@ func TestMappedReadsBesideClears(t *testing.T) {
 		const keep, more, rounds = 200, 2000, 25
 		body := func(i int) string { return strings.Repeat(fmt.Sprintf("ledger %d ", i), 200) }
 		st := scrap(t, keep, body, func(o *store.Options) { o.MapSize = 1 << 30 })
+		st.SetClearLimits(store.ClearLimits{Hold: 5 * time.Minute}) // a busy computer may take longer than people should wait
 		size := func() int64 {
 			fi, err := os.Stat(st.DSN())
 			must(t, err)
@@ -379,6 +380,10 @@ func TestMappedReadsBesideClears(t *testing.T) {
 		var stop atomic.Bool
 		var reads atomic.Int64
 		var wg sync.WaitGroup
+		defer func() {
+			stop.Store(true)
+			wg.Wait()
+		}()
 		for range 6 {
 			wg.Add(1)
 			go func() {
