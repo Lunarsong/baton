@@ -434,8 +434,9 @@ export function PeekText({ ticket, row: r, refs }: { ticket: string; row: EntryR
     }
   }, [open, r.truncated, whole, ticket, r.id, tries])
   // A hand-off's row carries its stopped_at, so its whole is that field.
+  // A corrected question's words are those that hold (BAT-325).
   const full = whole && (r.type === 'handoff' ? whole.fields?.stopped_at : whole.body)
-  const text = open && full ? full : `${r.excerpt}${r.truncated ? '…' : ''}`
+  const text = r.correction ? `${r.correction.excerpt}${r.correction.truncated ? '…' : ''}` : open && full ? full : `${r.excerpt}${r.truncated ? '…' : ''}`
   return (
     <>
       <div ref={box} className={cx(s.excerpt, open && s.excerptOpen)} data-testid="peek-entry-text">

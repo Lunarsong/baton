@@ -8,7 +8,7 @@ import { MemoryRouter } from 'react-router'
 import { afterEach, expect, it, vi } from 'vitest'
 import type { EntryRow } from '../../api/types'
 import { ToastProvider } from '../../ui/Toast'
-import { OpenTicket } from './OpenTicket'
+import { OpenTicket, type RowQuestion } from './OpenTicket'
 
 const { asks, post } = vi.hoisted(() => ({
   asks: { read: (): Promise<unknown[]> => new Promise(() => undefined) },
@@ -38,7 +38,7 @@ afterEach(() => {
 
 const listed = (id: string, seq: number, excerpt: string): EntryRow => ({ id, type: 'question', state: 'open', version: 1, seq, created_at: seq, author: 'impl-1', author_kind: 'agent', addressee: 'ines', excerpt })
 
-async function open() {
+async function open(row: Partial<RowQuestion> = {}) {
   const host = document.createElement('div')
   document.body.append(host)
   const root = createRoot(host)
@@ -46,10 +46,15 @@ async function open() {
     act(() => root.unmount())
     host.remove()
   }
-  await act(async () => root.render(<MemoryRouter><ToastProvider><OpenTicket id="r1" ticket="PA-1" ws="PA" question={{ id: 'e_q1', asker: 'impl-1', at: 1_790_000_000_000, text: 'Which code comes first?' }} /></ToastProvider></MemoryRouter>))
+  const show = (more: Partial<RowQuestion>) =>
+    act(async () => root.render(<MemoryRouter><ToastProvider><OpenTicket id="r1" ticket="PA-1" ws="PA" question={{ id: 'e_q1', asker: 'impl-1', at: 1_790_000_000_000, text: 'Which code comes first?', ...more }} /></ToastProvider></MemoryRouter>))
+  await show(row)
   const area = () => host.querySelector<HTMLTextAreaElement>('textarea[name="body"]')!
   return {
     area,
+    show,
+    was: () => host.querySelector('[data-testid="composer-question"] del')?.textContent,
+    changed: () => host.querySelector('[data-testid="composer-question-changed"]')?.textContent,
     write: (text: string) =>
       act(async () => {
         area().focus()
@@ -91,4 +96,37 @@ it('once they are read and the row’s own is closed, the box answers it no more
   await b.write('Too late.')
   await b.send()
   expect(sent()!.type).toBe('note')
+})
+
+// BAT-325: the ticket's entries keep the words a question was asked in, and
+// its row in Answer has those that hold. The box says the row's, first.
+const thursday = { text: 'Which code comes first on Thursday?', correction: 'e_c1', corrected: 1_790_000_060_000 }
+
+it('a question corrected before its row opened: the box has the words that hold, over those it was asked in', async () => {
+  asks.read = async () => [listed('e_q1', 5, 'Which code comes first?')]
+  const b = await open(thursday)
+  await b.write('The oldest.')
+  expect(b.line()).toMatch(/^Answers impl-1’s question of .*, corrected .*: Which code comes first on Thursday\?Asked as: /)
+  expect(b.was()).toBe('Which code comes first?')
+  expect(b.changed()).toBeUndefined()
+})
+
+it('one corrected, and taken back, while its answer is being written says so, and what is typed stays', async () => {
+  asks.read = async () => [listed('e_q1', 5, 'Which code comes first?')]
+  const b = await open()
+  await b.write('The oldest.')
+  await b.show(thursday)
+  expect(b.line()).toContain('Which code comes first on Thursday?')
+  expect(b.changed()).toBe('The question was corrected since you opened it.')
+  expect(b.area().value).toBe('The oldest.')
+  done()
+  const c = await open(thursday)
+  await c.write('The oldest.')
+  await c.show({})
+  expect(c.line()).toContain('Which code comes first?')
+  expect(c.line()).not.toContain('Thursday')
+  expect(c.changed()).toBe('The question’s correction was taken back since you opened it.')
+  expect(c.area().value).toBe('The oldest.')
+  await c.send()
+  expect(sent()).toMatchObject({ type: 'answer', fields: { target: 'e_q1' } })
 })

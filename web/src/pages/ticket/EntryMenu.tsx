@@ -11,7 +11,7 @@ import { entriesSince, getEntry, openQuestions } from '../../api/queries'
 import type { DecisionBrief, EntryMove, EntryRow, EntryView } from '../../api/types'
 import { ProblemNotice } from '../../components/ProblemNotice'
 import { cap } from '../../lib/decisions'
-import { aimedElsewhere, entryTitle, mayMake, moveCandidates, MOVE_LABELS, moveWhoText, questionsAnswered, TYPE_LABELS, type Candidate, type Viewer } from '../../lib/entries'
+import { aimedElsewhere, entryTitle, mayMake, moveCandidates, MOVE_LABELS, moveWhoText, questionsAnswered, TYPE_LABELS, type Candidate, type Viewer, wordsNow } from '../../lib/entries'
 import { plainText } from '../../lib/markdown'
 import { dayClock, limitText } from '../../lib/format'
 import { useIdemKey, useSubmit } from '../../lib/useSubmit'
@@ -168,7 +168,7 @@ export function EntryMenu({ ticket, row, viewer, rows, onDone, onClose, onCorrec
               ...answering.map((q) => ({
                 id: ANSWERS_ITEM + q.id,
                 label: q.author === viewer.handle ? `This answers your question of ${dayClock(q.created_at, Date.now())}` : `This answers ${q.author}’s question of ${dayClock(q.created_at, Date.now())}`,
-                detail: `“${plainText(q.excerpt, { cut: q.truncated })}${q.truncated ? '…' : ''}”`,
+                detail: `“${wordsNow(q)}${(q.correction ?? q).truncated ? '…' : ''}”`,
               })),
               ...moves.map((m) => {
                 const ok = mayMake(m.who_can, viewer)

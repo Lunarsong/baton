@@ -35,7 +35,7 @@ import { ANY_HUMAN } from '../../lib/raiseAddressee'
 import { afterRedaction, saidRedacted } from '../../lib/redacted'
 import { GroupedPicker } from '../../ui/picker/Picker'
 import { AUTOMATIC } from '../../ui/picker/types'
-import { appendBody, checkEntry, COMPOSER_TYPES, emptyDraft, ENTRY_BODY_MAX, entryTitle, questionsToMe, TYPE_LABELS, type ComposerType, type EntryDraft, type Viewer } from '../../lib/entries'
+import { appendBody, checkEntry, COMPOSER_TYPES, emptyDraft, ENTRY_BODY_MAX, entryTitle, questionsToMe, TYPE_LABELS, type ComposerType, type EntryDraft, type Viewer, wordsNow } from '../../lib/entries'
 import { plainText } from '../../lib/markdown'
 import { mentionable, noteUnknownMentions } from '../../lib/mentions'
 import { useUploads } from '../../lib/uploads'
@@ -50,7 +50,7 @@ import { TextArea, TextField } from '../../ui/TextField'
 import { useToast } from '../../ui/Toast'
 import { AgentTag } from '../../ui/Who'
 import s from './Composer.module.css'
-import { atDayClock, limitText } from '../../lib/format'
+import { atDayClock, dayClock, limitText } from '../../lib/format'
 import { EVIDENCE_HINT, EVIDENCE_PLACEHOLDER, NEXT_STEPS_HINT, PATHS_HINT } from '../../lib/summary'
 import { CiteAttachment } from './CiteAttachment'
 import { DECISIONS_WAITING_PAGE } from './DecisionsBlock'
@@ -454,7 +454,7 @@ export function Composer({ ticket, start, config, members, asker, defaultTo, onT
             <span className={s.muted}>
               {start.type === 'answer' ? 'Answering' : start.type === 'correction' ? 'Correcting' : 'Replying to'} {entryTitle(start.target)} by {start.target.author}:
             </span>{' '}
-            {plainText(start.target.excerpt, { cut: start.target.truncated })}
+            {start.type === 'correction' ? plainText(start.target.excerpt, { cut: start.target.truncated }) : wordsNow(start.target)}
           </blockquote>
         )}
         {start.target && !fixed && !replies && (
@@ -558,6 +558,20 @@ export function InlineComposer({
     else if (draft.type === 'note' && asked.length && !switched.current && !dirty) aim(asked[0].id)
   }, [asked, aimed, draft.type, dirty, aim, switched])
   const named = aimed ?? asked.find((q) => q.id === draft.target) ?? asked[0]
+  // Each question's correction as this box first had it: another one since,
+  // or none, is said beside what is typed, which stays (BAT-325).
+  const [first] = useState(() => new Map<string, EntryRow['correction']>())
+  useEffect(() => {
+    for (const q of questions) if (!first.has(q.id)) first.set(q.id, q.correction)
+  }, [questions, first])
+  const had = named && first.get(named.id)
+  const fix = named?.correction
+  const changed =
+    !named || !first.has(named.id) || had?.id === fix?.id
+      ? undefined
+      : fix && fix.created_at >= (had?.created_at ?? 0)
+        ? 'The question was corrected since you opened it.'
+        : 'The question’s correction was taken back since you opened it.'
   const chooseType = (type: ComposerType) => {
     switched.current = true
     if (type === 'answer') aim(named?.id)
@@ -695,12 +709,28 @@ export function InlineComposer({
             {/* The question the entry answers, or, posted as something
                 else, the question still open to the writer, with the one
                 switch between them (replies-compose.html view 2). */}
+            <div role="status">
+              {open && changed && (
+                <p className={s.questionChanged} data-testid="composer-question-changed">
+                  {changed}
+                </p>
+              )}
+            </div>
             {open && named && (
               <div className={s.decisionLine} data-testid="composer-question" data-id={named.id}>
                 <Reply size={14} />
                 <span className={s.decisionQ}>
-                  <b>{aimed ? `Answers ${questionName(aimed)}:` : `${named.author} asked you ${atDayClock(named.created_at, Date.now())}:`}</b>{' '}
-                  <span className={s.decisionText}>{plainText(named.excerpt, { cut: named.truncated })}</span>
+                  <b>
+                    {aimed ? `Answers ${questionName(aimed)}` : `${named.author} asked you ${atDayClock(named.created_at, Date.now())}`}
+                    {named.correction ? `, corrected ${dayClock(named.correction.created_at, Date.now())}` : ''}:
+                  </b>{' '}
+                  <span className={s.decisionText}>{wordsNow(named)}</span>
+                  {/* Corrected (BAT-325): the words it was asked in, once read, below those that hold. */}
+                  {named.correction && named.excerpt && (
+                    <span className={s.questionWas}>
+                      Asked as: <del>{plainText(named.excerpt, { cut: named.truncated })}</del>
+                    </span>
+                  )}
                 </span>
                 <Button type="button" variant="link" size="sm" onClick={() => chooseType(aimed ? 'note' : 'answer')} data-testid="composer-question-switch">
                   {aimed ? 'Post as a note instead' : 'Post as its answer instead'}
@@ -788,14 +818,14 @@ export function InlineComposer({
 
 /**
  * Whether a live event may ask, answer, reopen or withdraw a question: an
- * entry's move, a question or an answer appended, an entry superseded, a
- * redaction (BAT-160).
+ * entry's move, a question, an answer or a correction appended, an entry
+ * superseded, a redaction (BAT-160).
  */
 export function changesQuestions(e: { type: string; data?: unknown }): boolean {
   if (e.type === 'entry.state_set' || e.type === 'redaction.applied') return true
   if (e.type !== 'entry.appended') return false
   const d = (e.data ?? {}) as { type?: string; supersedes?: string }
-  return !d.type || d.type === 'question' || d.type === 'answer' || !!d.supersedes
+  return !d.type || d.type === 'question' || d.type === 'answer' || d.type === 'correction' || !!d.supersedes
 }
 
 /**
@@ -805,11 +835,11 @@ export function changesQuestions(e: { type: string; data?: unknown }): boolean {
  * moves neither the ticket's entries, state nor version. A page whose feed
  * hears the ticket's events passes heard, the newest event that changesQuestions
  * says may change them, and they are read again only when it moves.
- * None until read, which `read` tells. `at` is the as_of_seq or event the rows were read at or
+ * None until read, which `read` tells; `open` is each open question, whoever it is to. `at` is the as_of_seq or event the rows were read at or
  * past (InlineComposer's questionsAt).
  */
-export function useQuestionsToMe(read: { ticket: { key: string }; as_of_seq?: number } | undefined, viewer: Pick<Viewer, 'handle' | 'roles'>, heard?: number): { rows: EntryRow[]; at?: number; read?: boolean } {
-  const [rows, setRows] = useState<{ rows: EntryRow[]; at?: number; read?: boolean }>({ rows: [] })
+export function useQuestionsToMe(read: { ticket: { key: string }; as_of_seq?: number } | undefined, viewer: Pick<Viewer, 'handle' | 'roles'>, heard?: number): { rows: EntryRow[]; open?: EntryRow[]; at?: number; read?: boolean } {
+  const [rows, setRows] = useState<{ rows: EntryRow[]; open?: EntryRow[]; at?: number; read?: boolean }>({ rows: [] })
   const ticket = read?.ticket.key
   const seq = read?.as_of_seq
   const seqRef = useRef(seq)
@@ -823,7 +853,7 @@ export function useQuestionsToMe(read: { ticket: { key: string }; as_of_seq?: nu
     const at = Math.max(seqRef.current ?? 0, when ?? 0) || undefined
     // A redaction is one of what it is read again for, with the rest of the page.
     afterRedaction(() => openQuestions(ticket)).then(
-      (qs) => live && setRows({ rows: questionsToMe(qs, { handle, roles: roles ? roles.split(',') : [] }), at, read: true }),
+      (qs) => live && setRows({ rows: questionsToMe(qs, { handle, roles: roles ? roles.split(',') : [] }), open: qs, at, read: true }),
       () => undefined,
     )
     return () => {

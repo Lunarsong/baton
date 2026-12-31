@@ -229,7 +229,7 @@ function rowMeta(
           <span className={s.nw}>{asker} asked,</span> {unnamedWords(r.why)}
         </span>
       )
-      return [...cost, asked, ago(r.since, now)]
+      return [...cost, asked, ago(r.since, now), correctedWords(r, now)]
     }
     case 'items':
       return [r.title ?? null, `the oldest ${sinceText(r.since, now)}`]
@@ -242,6 +242,12 @@ function rowMeta(
     default:
       return [...cost, sinceText(r.since, now)]
   }
+}
+
+/** When a question's words last changed since it was asked: corrected, or a correction taken back (BAT-325). */
+function correctedWords(r: OwedRow, now: number): string | null {
+  if (r.taken_back) return `correction taken back ${dayClock(r.taken_back, now)}`
+  return r.corrected ? `corrected ${dayClock(r.corrected, now)}` : null
 }
 
 /** Why a question that names no one is in this list (needs.get's why), after who asked it. */
@@ -356,7 +362,7 @@ export function OwedRowView({
         {asked && answered && <AnswerLine r={r} />}
         {opens && (isOpen || leaving || drafted) && (
           <RowOpen id={id} kind={SECTION_NAMES[r.section as SectionName] ?? 'Open'} label={[key, String(title)].filter(Boolean).join(' ')} href={rowHref(r)} hidden={!isOpen}>
-            {opens === 'decision' ? <OpenDecision id={id} decisionKey={r.object ?? ''} /> : <OpenTicket id={id} ticket={r.ticket ?? ''} ws={r.workspace} question={opens === 'question' && r.object ? { id: r.object, asker: r.by, at: r.since, text: r.what, cut: r.truncated } : undefined} approve={r.kind === 'approval'} />}
+            {opens === 'decision' ? <OpenDecision id={id} decisionKey={r.object ?? ''} /> : <OpenTicket id={id} ticket={r.ticket ?? ''} ws={r.workspace} question={opens === 'question' && r.object ? { id: r.object, asker: r.by, at: r.since, text: r.what, cut: r.truncated, correction: r.correction, corrected: r.corrected } : undefined} approve={r.kind === 'approval'} />}
           </RowOpen>
         )}
       </div>
@@ -543,6 +549,7 @@ function askedMeta(r: OwedRow, now: number, me: string): ReactNode[] {
   return [
     r.owed_by ? `to ${partyWords(r.owed_by, me)}` : null,
     `asked ${dayClock(r.since, now)}`,
+    correctedWords(r, now),
     r.state === 'answered' && r.answer ? (
       <span className={s.ans} key="ans">
         <Check size={14} />
@@ -617,12 +624,13 @@ function AnswerLine({ r }: { r: OwedRow }) {
   )
 }
 
-/** How a mention or a reply, or its correction (BAT-316), was for the viewer. */
+/** How a mention or a reply, its correction (BAT-316), or that being taken back (BAT-325), was for the viewer. */
 function toldAs(r: CheckRow): string {
   if (!r.corrects) return r.source === 'mention' ? 'mentioned you' : 'replied to you'
   const type = typeWord(r.corrects)
-  if (r.source === 'mention') return `corrected ${/^[aeiou]/.test(type) ? 'an' : 'a'} ${type} that mentions you`
-  return r.corrects === 'answer' ? 'corrected an answer to you' : 'corrected a reply to you'
+  const did = r.taken_back ? 'took back a correction of' : 'corrected'
+  if (r.source === 'mention') return `${did} ${/^[aeiou]/.test(type) ? 'an' : 'a'} ${type} that mentions you`
+  return `${did} ${r.corrects === 'question' ? 'a question you answered' : r.corrects === 'answer' ? 'an answer to you' : 'a reply to you'}`
 }
 
 /** An entry type in a sentence: "status", "hand-off". */

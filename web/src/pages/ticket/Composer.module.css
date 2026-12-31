@@ -114,6 +114,21 @@
   color: var(--text-muted);
 }
 
+/* The words a corrected question was asked in, below those that hold. */
+.questionWas {
+  display: block;
+  color: var(--text-muted);
+}
+
+/* The question's words changed while its answer was being written. */
+.questionChanged {
+  margin: 10px 0 -2px;
+  color: var(--warning);
+  font-size: 14px;
+  font-weight: 650;
+  line-height: 20px;
+}
+
 /* More than two decisions waiting: one line to Decide's queue for the ticket. */
 .decisionMore {
   margin: -4px 0 10px;

@@ -35,6 +35,9 @@ export interface RowQuestion {
   at: number
   text: string
   cut?: boolean
+  /** Its correction whose words text has, and when that was written (BAT-325). */
+  correction?: string
+  corrected?: number
 }
 
 export function OpenTicket({ id, ticket: key, ws, question, approve }: { id: string; ticket: string; ws: string; question?: RowQuestion; approve?: boolean }) {
@@ -75,12 +78,15 @@ export function OpenTicket({ id, ticket: key, ws, question, approve }: { id: str
   // it. Until they are read, or when they cannot be, the row's own stands
   // as the row shows it: what is typed meanwhile is its answer, not a note.
   const toMe = useQuestionsToMe(question && canWrite ? read.data : undefined, asker)
-  const { id: asks, asker: by = '', at, text, cut } = question ?? {}
+  // The row's words are those that hold now, its question corrected or not:
+  // the box says the same, and the ticket's read adds those it was asked in.
+  const { id: asks, asker: by = '', at, text = '', cut, correction, corrected = 0 } = question ?? {}
   const questions = useMemo(() => {
     if (!asks) return []
-    if (toMe.read) return [...toMe.rows.filter((q) => q.id === asks), ...toMe.rows.filter((q) => q.id !== asks)]
-    return [{ id: asks, type: 'question', state: 'open', version: 0, seq: 0, created_at: at ?? 0, author: by, author_kind: 'agent', excerpt: text ?? '', truncated: cut } satisfies EntryRow]
-  }, [toMe, asks, by, at, text, cut])
+    const fix = correction ? { id: correction, seq: 0, created_at: corrected, author: by, excerpt: text, truncated: cut } : undefined
+    if (toMe.read) return [...toMe.rows.filter((q) => q.id === asks).map((q) => ({ ...q, correction: fix })), ...toMe.rows.filter((q) => q.id !== asks)]
+    return [{ id: asks, type: 'question', state: 'open', version: 0, seq: 0, created_at: at ?? 0, author: by, author_kind: 'agent', excerpt: fix ? '' : text, truncated: cut, correction: fix } satisfies EntryRow]
+  }, [toMe, asks, by, at, text, cut, correction, corrected])
   useOpenReady(!!t && !!cur)
   // A reply or a leaning typed and not sent: the row keeps it when it closes.
   const [replying, setReplying] = useState(false)

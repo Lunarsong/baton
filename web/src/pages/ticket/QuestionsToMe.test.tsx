@@ -61,6 +61,8 @@ it('the ticket page reads them again on each event that may ask, answer, mark, r
   const asks = (type: string, data?: object) => changesQuestions({ type, data })
   // Marking, reopening and a move's closing or reopening are each an entry.state_set.
   expect([asks('entry.state_set'), asks('redaction.applied'), asks('entry.appended', { type: 'question' }), asks('entry.appended', { type: 'answer' })]).toEqual([true, true, true, true])
+  // A corrected question stays open and is superseded by nothing (BAT-325).
+  expect(asks('entry.appended', { type: 'correction' })).toBe(true)
   expect(asks('entry.appended', { type: 'status', supersedes: 'e_s1' })).toBe(true)
   expect([asks('entry.appended', { type: 'note' }), asks('ticket.transitioned'), asks('claim.taken')]).toEqual([false, false, false])
 })
