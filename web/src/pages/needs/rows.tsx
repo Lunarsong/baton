@@ -547,9 +547,10 @@ function askedMeta(r: OwedRow, now: number, me: string): ReactNode[] {
       <span className={s.ans} key="ans">
         <Check size={14} />
         answered {dayClock(r.answer.written || r.answer.at, now)}
+        {r.answer.corrected ? `, corrected ${dayClock(r.answer.corrected, now)}` : ''}
       </span>
     ) : replyAsk(r) && r.answer ? (
-      `replied ${dayClock(r.answer.written || r.answer.at, now)}`
+      `replied ${dayClock(r.answer.written || r.answer.at, now)}${r.answer.corrected ? `, corrected ${dayClock(r.answer.corrected, now)}` : ''}`
     ) : null,
   ]
 }
@@ -566,23 +567,26 @@ function AnswerLine({ r }: { r: OwedRow }) {
   const a = r.answer!
   // An open question's newest reply (R306), read whole by its own entry.
   const reply = replyAsk(r) ? a.entry : undefined
+  // Corrected (BAT-316), it is read by its correction.
+  const by = a.correction ?? reply
   const [open, setOpen] = useState(false)
   const [whole, setWhole] = useState<EntryView>()
   const [error, setError] = useState<unknown>()
   const line = useRef<HTMLSpanElement>(null)
   const cut = useOverflow(line, [open, a.text])
   useOnRedaction(() => setWhole(undefined))
+  useEffect(() => setWhole(undefined), [by])
   useEffect(() => {
     if (!open || whole || !r.ticket || !r.object) return
     let live = true
-    readAnswer(r.ticket, r.object, reply).then(
+    readAnswer(r.ticket, r.object, by).then(
       (e) => live && setWhole(e),
       (e) => live && setError(e),
     )
     return () => {
       live = false
     }
-  }, [open, whole, r.ticket, r.object, reply])
+  }, [open, whole, r.ticket, r.object, by])
   return (
     <div className={s.answer}>
       <div className={s.answerHead}>
@@ -611,6 +615,14 @@ function AnswerLine({ r }: { r: OwedRow }) {
       {error !== undefined && <ProblemNotice error={error} title="The answer could not be read." />}
     </div>
   )
+}
+
+/** How a mention or a reply, or its correction (BAT-316), was for the viewer. */
+function toldAs(r: CheckRow): string {
+  if (!r.corrects) return r.source === 'mention' ? 'mentioned you' : 'replied to you'
+  const type = typeWord(r.corrects)
+  if (r.source === 'mention') return `corrected ${/^[aeiou]/.test(type) ? 'an' : 'a'} ${type} that mentions you`
+  return r.corrects === 'answer' ? 'corrected an answer to you' : 'corrected a reply to you'
 }
 
 /** An entry type in a sentence: "status", "hand-off". */
@@ -1467,7 +1479,7 @@ function ReplyRowView({ r, now, fresh, testid, onChanged }: { r: CheckRow; now: 
           {r.ticket && <span className={s.key}>{r.ticket}</span>}
           <span className={s.txt}>{r.title ?? plainText(r.what, { cut: r.truncated })}</span>
         </Link>
-        <Meta>{[type.meta, ...(r.source === 'mention' ? [`mentioned you ${atDayClock(r.at, now)}`] : r.source === 'replied' ? [`replied to you ${atDayClock(r.at, now)}`] : ['you filed it', `${byBaton ? 'a note' : 'a reply'} ${atDayClock(r.at, now)}`])]}</Meta>
+        <Meta>{[type.meta, ...(r.source === 'mention' || r.source === 'replied' ? [`${toldAs(r)} ${atDayClock(r.at, now)}`] : ['you filed it', `${byBaton ? 'a note' : 'a reply'} ${atDayClock(r.at, now)}`])]}</Meta>
         <span className={s.latest} data-testid="needs-reply-words">
           <Note size={14} className={s.latestIcon} />
           <span className={s.latestWho}>

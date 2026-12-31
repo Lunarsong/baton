@@ -125,8 +125,9 @@ func questionMoved(c *core.Cmd, questionID, to string, seq int64) error {
 // appendAudience addresses an entry beyond its ticket's assignees (A9): a
 // question to its addressee (an actor, a role or any_human), or, when it
 // names no one, to the coordinators it goes to (unnamedAudience), an
-// answer to the question's asker, and a note that names the entry it
-// replies to (fields.target) to that entry's writer.
+// answer to the question's asker, a note that names the entry it replies to
+// (fields.target) to that entry's writer, and a correction to whoever the
+// entry it corrects was for (correctedAudience).
 func appendAudience(c *core.Cmd, typ string, t *appendTarget) ([]string, error) {
 	switch {
 	case typ == api.EntryQuestion && t.fields.Addressee != "":
@@ -137,6 +138,8 @@ func appendAudience(c *core.Cmd, typ string, t *appendTarget) ([]string, error) 
 		return []string{core.AudienceActor + t.target.AuthorID}, nil
 	case typ == api.EntryNote && !guardReplyAudience.Off():
 		return t.repliesTo(c), nil
+	case typ == api.EntryCorrection:
+		return correctedAudience(c, t.target)
 	}
 	return nil, nil
 }

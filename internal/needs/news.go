@@ -405,7 +405,28 @@ func (s *newsSpace) read(ctx context.Context, q store.Queryer, a *core.Actor, li
 		}
 		s.rows[i].Object, s.rows[i].What = id, mdref.OwnWordsFirst(body)
 	}
-	return true, nil
+	return true, s.corrected(ctx, q)
+}
+
+// corrected gives the rows of answers that were corrected since their
+// newest correction's words (BAT-316).
+func (s *newsSpace) corrected(ctx context.Context, q store.Queryer) error {
+	var ids []string
+	for _, r := range s.rows {
+		if r.Source == api.NewsQuestionAnswered && r.What != "" {
+			ids = append(ids, r.Object)
+		}
+	}
+	newer, err := entry.Corrections(ctx, q, ids)
+	if err != nil {
+		return fmt.Errorf("news of %s: %w", s.key, err)
+	}
+	for i, r := range s.rows {
+		if c, ok := newer[r.Object]; ok && r.Source == api.NewsQuestionAnswered && r.What != "" {
+			s.rows[i].What = mdref.OwnWordsFirst(c.Body)
+		}
+	}
+	return nil
 }
 
 // lost puts, in the rows of claims that died, by row, what became of each

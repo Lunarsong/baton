@@ -335,3 +335,16 @@ fail sqlite reply_lines_whole ./internal/entry TestReplyLines
 fail postgres reply_lines_whole ./internal/entry TestReplyLines
 fail sqlite reply_lines_fit ./internal/entry TestReplyLinesFitThePage
 fail postgres reply_lines_fit ./internal/entry TestReplyLinesFitThePage
+
+# BAT-316: a correction reaches whoever the entry it corrects was for, in
+# its place under FYI, and only them; You asked and news have its words.
+fail sqlite corrected_audience ./internal/needs TestCorrected
+fail postgres corrected_audience ./internal/needs TestCorrected
+fail sqlite corrected_fyi ./internal/needs TestCorrected
+fail postgres corrected_fyi ./internal/needs TestCorrected
+fail sqlite corrected_once ./internal/needs TestCorrected
+fail postgres corrected_once ./internal/needs TestCorrected
+fail sqlite corrected_for_me ./internal/needs TestCorrected
+fail postgres corrected_for_me ./internal/needs TestCorrected
+fail sqlite corrected_asked ./internal/needs TestCorrected
+fail postgres corrected_asked ./internal/needs TestCorrected

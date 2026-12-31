@@ -4397,6 +4397,11 @@ export interface components {
              */
             code?: string;
             /**
+             * @description For a correction of an entry that was for the caller: that entry's type. The row stands in the entry's place, with the correction's words: source replied for a reply to the caller's entry (note) or an answer to its question (answer), mention for an entry that mentions it
+             * @example answer
+             */
+            corrects?: string;
+            /**
              * Format: int64
              * @description How many the row stands for: refused attempts on one day, a group's tickets, or an arc's open steps with no ticket made from them (steps_without_tickets)
              */
@@ -8605,7 +8610,7 @@ export interface components {
              */
             version?: number;
             /**
-             * @description With addressed_to=me, why the event concerns the caller: a question to you, a question to any person, which you may answer (a coordinator that answers for people), an answer (to your question), a reply to you (a note that replies to your entry), a mention, an assignment, a review for you (a ticket that entered review and waits on you), passed to you (an item an agent did not pick up in time, sent on to you, its person), not picked up (your item, or one you asked, that its agent did not pick up in time), your claim on a ticket lapsed (with where the ticket is and what to do); else your ticket, a decision, a wait, an item or a proposal
+             * @description With addressed_to=me, why the event concerns the caller: a question to you, a question to any person, which you may answer (a coordinator that answers for people), an answer (to your question), a reply to you (a note that replies to your entry), a correction of an answer or a reply to you or of an entry that mentions you, a mention, an assignment, a review for you (a ticket that entered review and waits on you), passed to you (an item an agent did not pick up in time, sent on to you, its person), not picked up (your item, or one you asked, that its agent did not pick up in time), your claim on a ticket lapsed (with where the ticket is and what to do); else your ticket, a decision, a wait, an item or a proposal
              * @example a mention
              */
             why?: string;
@@ -11026,12 +11031,22 @@ export interface components {
              */
             by: string;
             /**
+             * Format: int64
+             * @description When that correction was written, in UTC milliseconds
+             */
+            corrected?: number;
+            /**
+             * @description When the answer was corrected: its newest correction's entry id, whose words text has; entry stays the answer's, which Accept and Reopen name; never cut
+             * @example e_01JA6Z3E4M7Q8R2S5T6V7W8X9Z
+             */
+            correction?: string;
+            /**
              * @description The answer's entry id, the one the question's resolution names, or an open question's reply; never cut
              * @example e_01JA6Z3E4M7Q8R2S5T6V7W8X9Y
              */
             entry?: string;
             /**
-             * @description The answer's words, at most 160 bytes; cut to fit, marked truncated
+             * @description The answer's words, at most 160 bytes; cut to fit, marked truncated. When it was corrected, its newest correction's
              * @example Yes: 214 refunds, in the same file.
              */
             text?: string;
