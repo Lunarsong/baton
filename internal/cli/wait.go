@@ -432,10 +432,9 @@ func (w *waiter) run(ctx context.Context) error {
 			if !heard {
 				wait = 0
 			} else if came = w.look(ctx, &cur); len(came) == 0 {
-				// Saved now, as the next call may hold for long.
-				if err := w.saveCursor(cur); err != nil {
-					return err
-				}
+				// Saved now, as the next call may hold for long. A place that
+				// cannot be saved ends the wait after that call, not before it.
+				_ = w.saveCursor(cur)
 				continue
 			}
 		}
@@ -565,6 +564,9 @@ func (w *waiter) run(ctx context.Context) error {
 		}
 		if len(p.Events) == 0 {
 			cur.After = p.NextAfter
+			if w.due() {
+				continue // the look saves it
+			}
 			if err := w.saveCursor(cur); err != nil {
 				return err
 			}

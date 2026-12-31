@@ -3,6 +3,7 @@ package cli_test
 import (
 	"encoding/json"
 	"net/http"
+	"os"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -294,6 +295,28 @@ func TestWaitLookRefused(t *testing.T) {
 	}
 	if at, _ := cursors(t, cfg)["addressed-to-me"]["look"].(float64); at < float64(time.Now().Add(10*time.Minute).UnixMilli()) {
 		t.Errorf("refused, it looks again at %.0f, want a quarter of an hour on", at)
+	}
+}
+
+// TestWaitPlaceUnsaved: a wait whose place cannot be saved still holds, and
+// prints what happens before it ends on that.
+func TestWaitPlaceUnsaved(t *testing.T) {
+	f := newWaitFake(t)
+	f.head = 40
+	f.answer = func(w http.ResponseWriter, r *http.Request, n int) bool {
+		if r.URL.Query().Get("wait") == "0" {
+			return false
+		}
+		listPage(w, 41, 1, false)
+		return true
+	}
+	cfg := waitConfig(t, f.URL, "bt_s_fake", "")
+	if err := os.Chmod(cfg, 0o500); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = os.Chmod(cfg, 0o700) })
+	if r := run(t, "--config-dir", cfg, "wait", "--timeout", "20s"); r.code != cli.ExitFailure || len(outLines(r.stdout)) != 1 || !strings.Contains(r.stderr, "locking") {
+		t.Errorf("exit %d: %s%s, want the event, then why its place is not saved", r.code, r.stdout, r.stderr)
 	}
 }
 
