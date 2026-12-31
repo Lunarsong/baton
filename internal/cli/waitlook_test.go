@@ -248,8 +248,13 @@ func TestWaitStartedAgain(t *testing.T) {
 			t.Fatalf("a quiet wait: exit %d: %s", r.code, r.stderr)
 		}
 	}
-	if n, calls := f.lookCount(), f.seen(); n != 1 || calls[len(calls)-1].query.Get("wait") == "0" {
-		t.Errorf("three waits looked %d times, want once; the last one's call asked wait=%s, want it held", n, calls[len(calls)-1].query.Get("wait"))
+	if n := f.lookCount(); n != 1 {
+		t.Errorf("three waits looked %d times, want once", n)
+	}
+	for i, c := range f.seen()[1:] {
+		if c.query.Get("wait") == "0" {
+			t.Errorf("call %d of three waits asked wait=0, want all but the first held", i+2)
+		}
 	}
 
 	// Its look finds a question, and the feed then holds another event.
@@ -345,8 +350,8 @@ func TestWaitLooksAtEveryPage(t *testing.T) {
 func TestListenLooksOnce(t *testing.T) {
 	f := newListenFake(t)
 	l := startListen(t, listenArgs(enrolledConfig(t, f.URL))...) // slices of 2 s
-	// The first slice calls the feed twice at least, the others once.
-	until(t, "three slices", func() bool { _, polls := f.snapshot(); return len(polls) >= 5 })
+	// The first slice calls the feed twice, holding nothing at first, and each other once.
+	until(t, "a third slice", func() bool { _, polls := f.snapshot(); return len(polls) >= 4 })
 	l.end(t)
 	if n := f.looks.Load(); n != 1 {
 		t.Errorf("in three slices the listener looked %d times, want once", n)
