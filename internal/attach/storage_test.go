@@ -11,6 +11,7 @@ import (
 
 	"baton/internal/api"
 	"baton/internal/apitest"
+	"baton/internal/attach"
 	"baton/internal/core"
 	"baton/internal/store"
 	"baton/internal/testenv"
@@ -114,6 +115,25 @@ func TestAdminStorage(t *testing.T) {
 			}
 		}
 	})
+}
+
+// TestOldTextStateNamesWhatStandsFirst: what somebody has to do is named before
+// the last failure, which it may have followed and which no later try mends.
+func TestOldTextStateNamesWhatStandsFirst(t *testing.T) {
+	short := &store.SpaceError{}
+	for _, c := range []struct {
+		state store.ClearState
+		want  string
+	}{
+		{store.ClearState{}, api.OldTextSoon},
+		{store.ClearState{FailingSince: 1}, api.OldTextFailing},
+		{store.ClearState{FailingSince: 1, Short: short}, api.OldTextNoSpace},
+		{store.ClearState{FailingSince: 1, Short: short, ByHand: true}, api.OldTextByHand},
+	} {
+		if got := attach.OldTextState(c.state); got != c.want {
+			t.Errorf("%+v: %s, want %s", c.state, got, c.want)
+		}
+	}
 }
 
 // TestWorkspaceStorage: workspace.storage gives a workspace's admin its
