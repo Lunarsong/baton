@@ -308,6 +308,8 @@ fail sqlite unnamed_other_role ./internal/entry TestUnnamedQuestionOtherRole
 fail postgres unnamed_other_role ./internal/entry TestUnnamedQuestionOtherRole
 fail sqlite unnamed_person ./internal/entry TestUnnamedQuestionPersonGone
 fail postgres unnamed_person ./internal/entry TestUnnamedQuestionPersonGone
+fail sqlite unnamed_look ./internal/entry TestUnnamedQuestionLook
+fail postgres unnamed_look ./internal/entry TestUnnamedQuestionLook
 
 # BAT-78: a note may name the entry it replies to (fields.target), any of its
 # ticket. Whoever wrote that entry is told, their needs.get lists it, and it

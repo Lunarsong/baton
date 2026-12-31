@@ -126,6 +126,10 @@ type Party struct {
 	// to it, and to the others once it is gone (entry.ToldSession). Empty
 	// for a person, and when no session is read.
 	Session string `json:"-"`
+	// MovesAt is where entry.Owed puts when the first open question that
+	// names no one, in Workspaces, may move on to someone else by time, in
+	// ms, and 0 for never. Nil when the reader does not ask.
+	MovesAt *int64 `json:"-"`
 }
 
 // Why a question that names no one goes to whom it does (OwedRow.Why).
@@ -526,6 +530,10 @@ type NeedsGetOut struct {
 	// runs out is not read. An unread section counts 0, so the one count
 	// leaves it out.
 	Unread []string `json:"unread,omitempty" enum:"decide,ratify,approve,answer,unblock,review,check,fyi,asked,finished,news" doc:"Sections not read in time because the server is busy: each counts 0 and is left out of counts.total; read one again with section="`
+	// LookAgainS is for a reader that waits for events: a question that
+	// names no one moves on by the clock, with none (BAT-313). It is a
+	// length of time, as the reader's clock may differ from the server's.
+	LookAgainS int64 `json:"look_again_s,omitempty" doc:"Read again after this many seconds, if no event has you read before: a question that names no one may have come to you by then, with no event, as the agent that has it was not there. Absent when none may move on, with fields=counts, and when what waits on you was not read in time"`
 	// Redactions tells an open page that a redaction took words out since
 	// it last read the counts; the bar of every page reads them.
 	Redactions int64 `json:"redactions,omitempty" doc:"With fields=counts: how many redactions have been applied in the caller's workspaces, absent while there is none. When it has grown, read again what you show or keep: a redaction took words out of it"`

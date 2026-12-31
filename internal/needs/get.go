@@ -217,6 +217,8 @@ func needsGet(ctx context.Context, c *core.ReadCmd, in *api.NeedsGetIn) (*api.Ne
 		acts := actsOnce(c.Actor, spaces, days)
 		read := map[string]func(ctx context.Context, q store.Queryer) error{
 			partOwed: func(ctx context.Context, q store.Queryer) (err error) {
+				p, movesAt := p, int64(0)
+				p.MovesAt = &movesAt
 				if rows, err = owedRows(ctx, q, p, api.OwedDirBy, c.Now); err != nil {
 					return errorf("needs.get", err)
 				}
@@ -224,6 +226,10 @@ func needsGet(ctx context.Context, c *core.ReadCmd, in *api.NeedsGetIn) (*api.Ne
 					return errorf("needs.get: coordinator", err)
 				}
 				if in.Fields != "counts" {
+					if movesAt > 0 {
+						// Rounded up, so that the time has come when it is read again.
+						out.LookAgainS = max((movesAt-c.Now+999)/1000, 1)
+					}
 					if err = mayTake(ctx, q, c.Actor, spaces, rows, c.Now); err != nil {
 						return errorf("needs.get: may take", err)
 					}

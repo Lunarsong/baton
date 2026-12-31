@@ -39,6 +39,10 @@ import (
 // until it has been gone for awayMs. So none waits long on an agent that is
 // gone, and one that comes back has it again.
 //
+// It moves on by the clock alone, with no event: movesAt says when to look
+// again, for an open page and a waiting session (needs.get's look_again_s;
+// BAT-313).
+//
 // Never to its asker. unnamed works it out for every reader: the owed
 // lists, needs.get, the board, the digest, the question's event and
 // entry.append's reply. Whoever it goes to, anyone but its asker may answer
@@ -56,6 +60,8 @@ var (
 		"a question that names no one waits for days on an agent that has not been there since it was asked, so nobody reads it")
 	guardUnnamedAway = guard.Declare("unnamed_away",
 		"a question that names no one waits for a week on an agent that was there once since it was asked and is gone")
+	guardUnnamedLook = guard.Declare("unnamed_look",
+		"nothing says when a question that names no one may move on by time, so an open page and a waiting session do not have it until they are asked for again")
 	guardUnnamedOtherRole = guard.Declare("unnamed_other_role",
 		"a question that waits on a coordinator is on no list of its while its session acts in another role")
 	guardUnnamedPerson = guard.Declare("unnamed_person",
@@ -72,6 +78,14 @@ var (
 // question was asked still has it: a day, so that one asked in the evening
 // has not gone to a person when its coordinator is back in the morning.
 const awayMs = 24 * 60 * 60 * 1000
+
+// A live session nobody uses is ended api.SessionUnseen after it was last
+// there, by a sweep that runs once a minute (sweepMs); one that holds a
+// claim is not, and is looked at again after heldMs.
+const (
+	sweepMs = 60 * 1000
+	heldMs  = 5 * 60 * 1000
+)
 
 // recipient is a member a question that names no one goes to.
 type recipient struct {
@@ -151,6 +165,13 @@ func toAgents(ctx context.Context, q store.Queryer, list []*openQuestion) error 
 			}
 		}
 	}
+	for _, x := range list {
+		for _, r := range x.to {
+			if at := d.until(r.id, x); !r.human && !guardUnnamedLook.Off() && (x.movesAt == 0 || at < x.movesAt) {
+				x.movesAt = at
+			}
+		}
+	}
 	return nil
 }
 
@@ -191,6 +212,9 @@ type desk struct {
 type presence struct {
 	live bool
 	seen int64 // when one was last there
+	// expires and spoke are, of its live sessions, the last to reach its
+	// limit and when one was last there, and started when any last began.
+	expires, spoke, started int64
 	// acts are the roles its live sessions act in, acted those of any.
 	acts, acted []string
 }
@@ -205,6 +229,28 @@ func (d *desk) reads(id string, x *openQuestion) bool {
 	}
 	was := p.seen >= x.createdAt && (d.now-p.seen < awayMs || guardUnnamedAway.Off())
 	return p.live || was || d.now-x.createdAt < d.back[x.ws] || guardUnnamedUnread.Off()
+}
+
+// until is when agent id, which reads question x now, stops, unless it is
+// there again before: reads, worked out ahead. The end of a live session is
+// the soonest it can be.
+func (d *desk) until(id string, x *openQuestion) int64 {
+	p := d.there[id][x.ws]
+	if p == nil {
+		return 0
+	}
+	at := min(x.createdAt+d.back[x.ws], p.started+ticket.RecentSessionMs)
+	if p.seen >= x.createdAt {
+		at = max(at, p.seen+awayMs)
+	}
+	if p.live {
+		end := p.spoke + api.SessionUnseen.Milliseconds() + sweepMs
+		if end <= d.now {
+			end = d.now + heldMs
+		}
+		at = max(at, min(end, p.expires))
+	}
+	return at
 }
 
 // readDesk reads the workspaces of list, which agents asked: its
@@ -320,14 +366,14 @@ func (d *desk) readSessions(ctx context.Context, q store.Queryer, ids []string) 
 	if guardUnnamedReach.Off() {
 		since = 0
 	}
-	return store.EachIn(ctx, q, `SELECT s.actor_id, s.acting_roles, MAX(CASE WHEN s.ended_at IS NULL AND s.expires_at > ? THEN 1 ELSE 0 END),
-		MAX(COALESCE(v.last_seen_at, s.started_at)) FROM session s LEFT JOIN session_seen v ON v.session_id = s.id
+	return store.EachIn(ctx, q, `SELECT s.actor_id, s.acting_roles, MAX(CASE WHEN s.ended_at IS NULL AND s.expires_at > ? THEN s.expires_at ELSE 0 END),
+		MAX(CASE WHEN s.ended_at IS NULL AND s.expires_at > ? THEN COALESCE(v.last_seen_at, s.started_at) ELSE 0 END),
+		MAX(COALESCE(v.last_seen_at, s.started_at)), MAX(s.started_at) FROM session s LEFT JOIN session_seen v ON v.session_id = s.id
 		WHERE (s.ended_at IS NULL OR s.ended_at >= ?) AND (s.started_at >= ? OR (s.ended_at IS NULL AND s.expires_at > ?))
-		AND s.actor_id IN (?...) GROUP BY s.actor_id, s.acting_roles ORDER BY s.actor_id, s.acting_roles`, []any{d.now, since, since, d.now}, ids, func(rows *sql.Rows) error {
+		AND s.actor_id IN (?...) GROUP BY s.actor_id, s.acting_roles ORDER BY s.actor_id, s.acting_roles`, []any{d.now, d.now, since, since, d.now}, ids, func(rows *sql.Rows) error {
 		var id, text string
-		var live bool
-		var seen int64
-		if err := rows.Scan(&id, &text, &live, &seen); err != nil {
+		var expires, spoke, seen, started int64
+		if err := rows.Scan(&id, &text, &expires, &spoke, &seen, &started); err != nil {
 			return err
 		}
 		var acting map[string]string
@@ -347,8 +393,9 @@ func (d *desk) readSessions(ctx context.Context, q store.Queryer, ids []string) 
 				p = &presence{}
 				d.there[id][ws] = p
 			}
-			p.live, p.seen, p.acted = p.live || live, max(p.seen, seen), append(p.acted, role)
-			if live {
+			p.live, p.seen, p.acted = p.live || expires > 0, max(p.seen, seen), append(p.acted, role)
+			p.expires, p.spoke, p.started = max(p.expires, expires), max(p.spoke, spoke), max(p.started, started)
+			if expires > 0 {
 				p.acts = append(p.acts, role)
 			}
 		}

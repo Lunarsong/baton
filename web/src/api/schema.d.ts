@@ -10880,6 +10880,11 @@ export interface components {
             /** @description With since: the workspaces since names that the caller may not read now, or that do not exist, by key; next_since keeps the place of each, so its news goes on from there once the caller may read it */
             left_out?: string[] | null;
             /**
+             * Format: int64
+             * @description Read again after this many seconds, if no event has you read before: a question that names no one may have come to you by then, with no event, as the agent that has it was not there. Absent when none may move on, with fields=counts, and when what waits on you was not read in time
+             */
+            look_again_s?: number;
+            /**
              * @description With since: send it as since on the next read. It passes only the news this answer gives: a workspace with more news stands at its last row given, and one whose news this read does not show, or did not read in time, stays where it was
              * @example PA:1290-5e6f7a8b,PB:91-0a1b2c3d,PC:9-7d6e5f4a
              */
