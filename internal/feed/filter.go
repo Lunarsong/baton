@@ -25,6 +25,8 @@ var (
 		"addressed_to=me leaves out the events addressed to the arcs approvers, so an approver misses an arc's approval wait")
 	feedCoordQuestions = guard.Declare("audience_coord_questions",
 		"addressed_to=me leaves out, for a coordinator that answers for people, the questions asked of any person, so its baton wait sleeps on while needs.get lists them")
+	feedOwnCorrection = guard.Declare("corrected_own_class",
+		"whoever corrects a question to any person, or to a role they hold, is told of their own correction, and of taking it back")
 	feedFocusByTicket = guard.Declare("feed_focus_by_ticket",
 		"event.read by ticket leaves out the versions of the focus that move the project, so its page never says that it was paused")
 	feedNewest = guard.Declare("feed_newest",
@@ -281,6 +283,15 @@ func (fl *filter) where(ws, after, head int64, ticketID, ticketKey, self string,
 				args = append(args, ws, core.AudienceAnyHuman, after, head, self, self)
 			}
 			b.WriteString(")")
+			if !feedOwnCorrection.Off() {
+				// A correction, and its withdrawal, addressed to any person
+				// or to a role is no news to its own writer (BAT-325). Only
+				// the caller's own entry events are looked up.
+				b.WriteString(` AND (actor_id <> ? OR type NOT IN ('entry.appended', 'entry.state_set')
+					OR NOT EXISTS (SELECT 1 FROM entry n WHERE n.workspace_id = event.workspace_id AND n.id = event.object_id AND n.type = 'correction')
+					OR EXISTS (SELECT 1 FROM event_audience a WHERE a.workspace_id = event.workspace_id AND a.seq = event.seq AND a.party = ?))`)
+				args = append(args, self, core.AudienceActor+self)
+			}
 		}
 	}
 	return b.String(), args
