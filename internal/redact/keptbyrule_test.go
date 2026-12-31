@@ -6,6 +6,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"baton/internal/api"
 	"baton/internal/apitest"
@@ -22,6 +23,7 @@ import (
 // redact_kept_by_rule.
 func TestWordsALintRuleKeeps(t *testing.T) {
 	const word = "Partner-Staging.7"
+	redact.RuleLook(t, time.Hour) // whatever the computer's speed
 	testenv.ForEach(t, func(t *testing.T, engine store.Engine) {
 		w := apitest.New(t, engine)
 		lead := w.Lead()
@@ -70,7 +72,7 @@ func TestWordsALintRuleKeeps(t *testing.T) {
 // With no time left for the expressions of a workspace's rules, a redaction
 // goes on, and names the literals.
 func TestRulesPastTheirTime(t *testing.T) {
-	redact.NoTimeForRules(t)
+	redact.RuleLook(t, 0)
 	testenv.ForEach(t, func(t *testing.T, engine store.Engine) {
 		w := apitest.New(t, engine)
 		target := busyTicket(t, w, "Receipts")[0]

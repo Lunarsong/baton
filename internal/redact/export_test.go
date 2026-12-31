@@ -3,6 +3,7 @@ package redact
 import (
 	"context"
 	"testing"
+	"time"
 
 	"baton/internal/store"
 )
@@ -18,11 +19,11 @@ func NameTickets(t *testing.T, n int) {
 	t.Cleanup(func() { ticketsNamedMax = was })
 }
 
-// NoTimeForRules has no time left to look for what expressions match, until
-// the test ends.
-func NoTimeForRules(t *testing.T) {
+// RuleLook has a redaction look for what expressions match for d, until the
+// test ends.
+func RuleLook(t *testing.T, d time.Duration) {
 	was := ruleLook
-	ruleLook = 0
+	ruleLook = d
 	t.Cleanup(func() { ruleLook = was })
 }
 
