@@ -21,6 +21,8 @@ const JobClear = "redaction_clear"
 var (
 	guardClearOwed = guard.Declare("clear_owed",
 		"a redaction counts as cleared from the database's files whatever is still in the log")
+	guardClearFailing = guard.Declare("clear_failing",
+		"a clear that fails, or whose log a reader keeps, is told to nobody but the log: every page goes on saying that the old text is cleared soon")
 	guardClearPassed = guard.Declare("clear_passed",
 		"the rest after a clear is measured by the clock as it is set, so one set back by an hour holds the next clear up for that hour")
 	guardClearTogether = guard.Declare("clear_together",
@@ -32,6 +34,7 @@ var (
 // before clearRest times as long as it took, so that saves wait a tenth of
 // the time at most. A clear that failed is tried again after clearAgain, and
 // after twice as long at each failure that follows, up to clearFails times.
+// A log that a reader has kept for clearKept counts as a failure too.
 // What an earlier run of the server left owed waits for clearStart after the
 // start, when the whole database file is read and each connection is new: a
 // clear beside that is slow, and one that meets its hold is not tried again.
@@ -41,6 +44,7 @@ const (
 	clearRest   = 10
 	clearAgain  = 60_000
 	clearFails  = 6
+	clearKept   = 10 * 60_000
 	clearStart  = 60_000
 )
 
@@ -57,10 +61,13 @@ type clearer struct {
 	// start is when the server started.
 	start int64
 	// written are the redactions whose old text is out of the file and may
-	// be in the log, which a reader kept.
-	written []string
-	// failed counts the clears that failed since one succeeded.
+	// be in the log, which a reader kept, since writtenAt in passed.
+	written   []string
+	writtenAt int64
+	// failed counts the failures in a row, and since is when, in the
+	// engine's time, the first came after the last clear that was finished.
 	failed int
+	since  int64
 	// said is what the log was last told stands in the way.
 	said string
 }
@@ -95,15 +102,24 @@ func (cl *clearer) run(ctx context.Context, d deps.Deps) error {
 	cl.mu.Lock()
 	defer cl.mu.Unlock()
 	now := cl.now(d)
+	// What is written waits for its log alone, and for no rest but a failure's.
+	if cl.passed < cl.next && (len(cl.written) == 0 || cl.failed > 0) {
+		return nil
+	}
 	if len(cl.written) > 0 {
 		empty, err := d.Store.EmptyLog(ctx)
-		if err != nil || !empty {
-			return err
+		if err != nil {
+			return cl.fails(ctx, d, err, 0)
+		}
+		if !empty {
+			if kept := cl.passed - cl.writtenAt; kept >= clearKept && cl.said != "kept" {
+				cl.said = "kept"
+				cl.failing(d, now-kept)
+				logOf(d).Warn("the old text of redactions stays in the database's log for as long as a program reads an earlier state of the database: end that program, such as a backup or baton audit verify", "minutes", kept/60_000)
+			}
+			return nil
 		}
 		return cl.cleared(ctx, d)
-	}
-	if cl.passed < cl.next {
-		return nil
 	}
 	o, err := uncleared(ctx, d.Store.R)
 	if err != nil || o.n == 0 {
@@ -117,8 +133,7 @@ func (cl *clearer) run(ctx context.Context, d deps.Deps) error {
 	}
 	st, err := d.Store.ClearState(ctx, d.Store.R)
 	if err != nil {
-		cl.next = cl.passed + clearAgain
-		return err
+		return cl.fails(ctx, d, err, 0)
 	}
 	if st.ByHand || st.Short != nil {
 		cl.next = cl.passed + clearAgain
@@ -140,6 +155,26 @@ func (cl *clearer) tell(d deps.Deps, st store.ClearState) {
 	}
 }
 
+// fails has a failure tried again later, and told until a clear succeeds. One
+// cut short because the server stops is none.
+func (cl *clearer) fails(ctx context.Context, d deps.Deps, err error, took int64) error {
+	if ctx.Err() != nil {
+		return err
+	}
+	cl.failing(d, cl.seen)
+	cl.next = cl.passed + max(clearAgain<<min(cl.failed, clearFails), clearRest*took)
+	cl.failed++
+	return err
+}
+
+// failing has whoever asks told that clears fail, since the first time.
+func (cl *clearer) failing(d deps.Deps, since int64) {
+	if cl.since == 0 && !guardClearFailing.Off() {
+		cl.since = since
+		d.Store.SetClearFailing(since)
+	}
+}
+
 // clear clears all that is owed, beside people.
 func (cl *clearer) clear(ctx context.Context, d deps.Deps) error {
 	began := time.Now()
@@ -158,12 +193,10 @@ func (cl *clearer) clear(ctx context.Context, d deps.Deps) error {
 		cl.tell(d, store.ClearState{ByHand: true})
 		return nil
 	case err != nil:
-		cl.next = cl.passed + max(clearAgain<<min(cl.failed, clearFails), clearRest*took)
-		cl.failed++
-		return err
+		return cl.fails(ctx, d, err, took)
 	}
 	cl.said, cl.failed = "", 0
-	cl.written = ids
+	cl.written, cl.writtenAt = ids, cl.passed
 	if !empty && !guardClearOwed.Off() {
 		logOf(d).Info("the database file is written anew without the redacted text; its log still holds it for a reader of an earlier state", "redactions", len(ids), "ms", took)
 		return nil
@@ -175,9 +208,10 @@ func (cl *clearer) clear(ctx context.Context, d deps.Deps) error {
 // cleared records that the redactions in cl.written are.
 func (cl *clearer) cleared(ctx context.Context, d deps.Deps) error {
 	if err := markCleared(ctx, d.Store, d.Clock.NowMs(), cl.written); err != nil {
-		return err
+		return cl.fails(ctx, d, err, 0)
 	}
-	cl.written = nil
+	cl.said, cl.written, cl.failed, cl.since = "", nil, 0, 0
+	d.Store.SetClearFailing(0)
 	return nil
 }
 

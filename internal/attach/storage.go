@@ -33,6 +33,8 @@ func OldTextState(c store.ClearState) string {
 		return api.OldTextByHand
 	case c.Short != nil:
 		return api.OldTextNoSpace
+	case c.FailingSince != 0:
+		return api.OldTextFailing
 	}
 	return api.OldTextSoon
 }
@@ -53,13 +55,16 @@ func databaseFigures(ctx context.Context, st *store.Store, q store.Queryer) (api
 		return api.DatabaseFigures{}, err
 	}
 	out := api.DatabaseFigures{OldText: OldTextState(c), SizeBytes: c.Size, NotCleared: &n}
+	if out.OldText == api.OldTextFailing {
+		out.FailingSince = c.FailingSince
+	}
 	if n == 0 {
 		return out, nil
 	}
 	if c.Short != nil {
 		out.NeedBytes, out.FreeBytes, out.Folder = c.Short.Need, &c.Short.Free, c.Short.Dir
 	}
-	if c.ByHand {
+	if c.ByHand || out.OldText == api.OldTextFailing {
 		out.Command = clearCommand(filepath.Dir(st.DSN()))
 	}
 	return out, nil

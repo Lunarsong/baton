@@ -23,5 +23,9 @@ func oldText(ctx context.Context, st *store.Store, q store.Queryer, ws int64) (a
 	if err != nil {
 		return api.RedactionOldText{}, err
 	}
-	return api.RedactionOldText{State: attach.OldTextState(c), NotCleared: &n}, nil
+	out := api.RedactionOldText{State: attach.OldTextState(c), NotCleared: &n}
+	if out.State == api.OldTextFailing {
+		out.FailingSince = c.FailingSince
+	}
+	return out, nil
 }

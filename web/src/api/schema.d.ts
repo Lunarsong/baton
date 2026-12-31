@@ -5572,10 +5572,15 @@ export interface components {
         };
         DatabaseFigures: {
             /**
-             * @description With by_hand and something not cleared: what to run in a shell on the server's computer, with the server stopped
+             * @description With by_hand or failing, and something not cleared: what to run in a shell on the server's computer, with the server stopped
              * @example baton redaction clear --data /srv/baton
              */
             command?: string;
+            /**
+             * Format: int64
+             * @description With failing: since when no clear has succeeded, in UTC milliseconds; why is in the server's log
+             */
+            failing_since?: number;
             /** @description The folder whose disk is short of space; present with need_bytes */
             folder?: string;
             /**
@@ -5597,7 +5602,7 @@ export interface components {
              * @description How the old text of a redaction leaves the database's files, as redaction.plan says it
              * @enum {string}
              */
-            old_text: "soon" | "by_hand" | "no_space" | "server";
+            old_text: "soon" | "by_hand" | "no_space" | "failing" | "server";
             /**
              * Format: int64
              * @description The SQLite database's size; absent on PostgreSQL
@@ -12277,14 +12282,19 @@ export interface components {
         RedactionOldText: {
             /**
              * Format: int64
+             * @description With failing: since when no clear has succeeded, in UTC milliseconds
+             */
+            failing_since?: number;
+            /**
+             * Format: int64
              * @description The workspace's redactions whose old text may still be in the database's files; absent on PostgreSQL, where Baton cannot tell
              */
             not_cleared?: number;
             /**
-             * @description soon: Baton clears its database file, usually within a minute, and a save meanwhile waits a moment; by_hand: the file is so large that saves would wait too long, so it stays there until the person who runs the server stops it and runs the command that admin.storage gives; no_space: it is cleared once the disk has room for that, and admin.storage says how much; server: on PostgreSQL, whose files and log (pg_wal) keep the text for a time that Baton neither shortens nor knows
+             * @description soon: Baton clears its database file, usually within a minute, and a save meanwhile waits a moment; by_hand: the file is so large that saves would wait too long, so it stays there until the person who runs the server stops it and runs the command that admin.storage gives; no_space: it is cleared once the disk has room for that, and admin.storage says how much; failing: clearing it has failed since failing_since, and Baton goes on trying, after an hour or so at the longest, or the person who runs the server clears it as with by_hand; server: on PostgreSQL, whose files and log (pg_wal) keep the text for a time that Baton neither shortens nor knows
              * @enum {string}
              */
-            state: "soon" | "by_hand" | "no_space" | "server";
+            state: "soon" | "by_hand" | "no_space" | "failing" | "server";
         };
         RedactionPlace: {
             /** @example comment */

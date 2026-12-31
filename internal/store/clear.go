@@ -194,7 +194,15 @@ type ClearState struct {
 	// baton redaction clear: the file is larger than ClearLimits.Live, or a
 	// clear was stopped after its hold since this store was opened.
 	ByHand bool
+	// FailingSince is since when none has succeeded for a reason of its own,
+	// in the engine's milliseconds, as SetClearFailing was told; 0 for none.
+	FailingSince int64
 }
+
+// SetClearFailing notes since when clears beside people fail, for ClearState
+// to tell; 0 once one has succeeded. Whoever has the file cleared says it,
+// since a clear may be finished only later (EmptyLog).
+func (s *Store) SetClearFailing(since int64) { s.clearFailing.Store(since) }
 
 // ClearState reads it through q. A clear needs twice the file's size free
 // beside it, for the log that holds the file anew and room to go on, and
@@ -209,6 +217,7 @@ func (s *Store) ClearState(ctx context.Context, q Queryer) (ClearState, error) {
 	if c.Size, err = fileSize(ctx, q); err != nil {
 		return c, fmt.Errorf("clear: %w", err)
 	}
+	c.FailingSince = s.clearFailing.Load()
 	c.ByHand = !clearHand.Off() && (c.Size > s.clear.Live || s.clearSlow.Load())
 	c.Needs = []Space{{Dir: filepath.Dir(s.dsn), Need: 2 * c.Size}, {Dir: sqliteTempDir(), Need: c.Size}}
 	for i := range c.Needs {

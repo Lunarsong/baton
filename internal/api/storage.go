@@ -37,13 +37,14 @@ type StoreFigures struct {
 // DatabaseFigures say whether the text of redactions is still in the
 // database's own files, and what an operator can do about it.
 type DatabaseFigures struct {
-	OldText    string `json:"old_text" enum:"soon,by_hand,no_space,server" doc:"How the old text of a redaction leaves the database's files, as redaction.plan says it"`
-	SizeBytes  int64  `json:"size_bytes,omitempty" doc:"The SQLite database's size; absent on PostgreSQL"`
-	NotCleared *int   `json:"not_cleared,omitempty" doc:"Redactions, of every workspace, whose old text may still be in the database's files; absent on PostgreSQL, where Baton cannot tell"`
-	NeedBytes  int64  `json:"need_bytes,omitempty" doc:"The free space that clearing them needs in folder, where there is less; with no_space, free it, and they are cleared within a minute"`
-	FreeBytes  *int64 `json:"free_bytes,omitempty" doc:"The space free there; present with need_bytes"`
-	Folder     string `json:"folder,omitempty" doc:"The folder whose disk is short of space; present with need_bytes"`
-	Command    string `json:"command,omitempty" doc:"With by_hand and something not cleared: what to run in a shell on the server's computer, with the server stopped" example:"baton redaction clear --data /srv/baton"`
+	OldText      string `json:"old_text" enum:"soon,by_hand,no_space,failing,server" doc:"How the old text of a redaction leaves the database's files, as redaction.plan says it"`
+	SizeBytes    int64  `json:"size_bytes,omitempty" doc:"The SQLite database's size; absent on PostgreSQL"`
+	NotCleared   *int   `json:"not_cleared,omitempty" doc:"Redactions, of every workspace, whose old text may still be in the database's files; absent on PostgreSQL, where Baton cannot tell"`
+	FailingSince int64  `json:"failing_since,omitempty" doc:"With failing: since when no clear has succeeded, in UTC milliseconds; why is in the server's log"`
+	NeedBytes    int64  `json:"need_bytes,omitempty" doc:"The free space that clearing them needs in folder, where there is less; with no_space, free it, and they are cleared within a minute"`
+	FreeBytes    *int64 `json:"free_bytes,omitempty" doc:"The space free there; present with need_bytes"`
+	Folder       string `json:"folder,omitempty" doc:"The folder whose disk is short of space; present with need_bytes"`
+	Command      string `json:"command,omitempty" doc:"With by_hand or failing, and something not cleared: what to run in a shell on the server's computer, with the server stopped" example:"baton redaction clear --data /srv/baton"`
 }
 
 // WorkspaceStorage is one workspace's figures: at most 360 bytes, its

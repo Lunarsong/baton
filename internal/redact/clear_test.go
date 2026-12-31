@@ -460,9 +460,79 @@ func TestOldTextStates(t *testing.T) {
 	})
 }
 
+// saysOldText asks what is said of the old text of PA's redactions and since
+// when it fails, as redaction.plan says it to whoever redacts and
+// admin.storage to the operator, who alone reads the command.
+func saysOldText(t *testing.T, w *apitest.World) func() string {
+	t.Helper()
+	var tk api.TicketCreateOut
+	w.Lead().Call("ticket.create", apitest.P{"ws": apitest.PA}, body{"title": "Invoices", "summary": body{"goal": "Pay once"}}).
+		WantStatus(t, http.StatusCreated).JSON(t, &tk)
+	return func() string {
+		t.Helper()
+		var plan api.RedactionPlanOut
+		w.Lead().Call("redaction.plan", apitest.P{"ws": apitest.PA}, body{"targets": []any{body{"object": "summary", "id": tk.Ticket.Key, "field": "goal"}}}).
+			WantStatus(t, http.StatusOK).JSON(t, &plan)
+		var out api.AdminStorageOut
+		r := w.Lead().Call("admin.storage", nil, nil).WantStatus(t, http.StatusOK)
+		r.JSON(t, &out)
+		o, f := plan.OldText, out.Database
+		if o.State != f.OldText || *o.NotCleared != *f.NotCleared || o.FailingSince != f.FailingSince || (o.State == "failing" && *o.NotCleared > 0) != (f.Command != "") {
+			t.Errorf("redaction.plan says %+v, and admin.storage %s", o, r.Body)
+		}
+		return fmt.Sprint(o.State, " ", *o.NotCleared, " ", o.FailingSince)
+	}
+}
+
+// A log that a reader keeps for minutes is as a clear that fails: the old text
+// is still in the files, and is said to be. It ends with that reader. Guard
+// clear_failing.
+func TestLogKeptForLongIsSaid(t *testing.T) {
+	t.Run(string(store.SQLite), func(t *testing.T) {
+		var log bytes.Buffer
+		w := apitest.New(t, store.SQLite, apitest.WithLog(&log))
+		said, target := saysOldText(t, w), busyTicket(t, w, "Receipts")[0]
+		reader, err := w.OpenReadOnly(t).R.BeginTx(context.Background(), nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer reader.Rollback()
+		one[int](t, reader, "SELECT COUNT(*) FROM summary")
+		redacts(t, w, "x1", target)
+		w.Clock.Advance(3 * time.Second)
+		w.RunJob(t, redact.JobClear)
+		wrote := w.Clock.NowMs()
+		for range 9 {
+			w.Clock.Advance(time.Minute)
+			w.RunJob(t, redact.JobClear)
+		}
+		if got := said(); got != "soon 1 0" {
+			t.Errorf("nine minutes after the file was written: %s, want soon 1 0", got)
+		}
+		for range 2 {
+			w.Clock.Advance(time.Minute)
+			w.RunJob(t, redact.JobClear)
+		}
+		if got, want := said(), fmt.Sprint("failing 1 ", wrote); got != want {
+			t.Errorf("eleven minutes after it: %s, want %s", got, want)
+		}
+		if n := strings.Count(log.String(), "end that program"); n != 1 {
+			t.Errorf("the log names the reader %d times, want once", n)
+		}
+		reader.Rollback()
+		w.RunJob(t, redact.JobClear)
+		if got := said(); got != "soon 0 0" {
+			t.Errorf("once that reader has ended: %s, want soon 0 0", got)
+		}
+	})
+}
+
 // A clear that fails is tried again, after a longer time at each failure, so
 // that one that can never succeed does not hold up saves each minute; and
-// what it leaves counts as not cleared until one succeeds.
+// what it leaves counts as not cleared until one succeeds. Until then the
+// page that redacts, the workspace's and the operator's all say that it
+// fails, since when, and never SQLite's words, which the log has. Guard
+// clear_failing.
 func TestClearThatFailsIsTriedLessOften(t *testing.T) {
 	t.Run(string(store.SQLite), func(t *testing.T) {
 		w := apitest.New(t, store.SQLite)
@@ -473,15 +543,17 @@ func TestClearThatFailsIsTriedLessOften(t *testing.T) {
 				run = m.Jobs(w.App.Deps)[0].Run
 			}
 		}
+		var why error
 		failures := func(d time.Duration) (n int) {
 			for range d / (10 * time.Second) {
 				w.Clock.Advance(10 * time.Second)
-				if run(context.Background()) != nil {
-					n++
+				if err := run(context.Background()); err != nil {
+					n, why = n+1, err
 				}
 			}
 			return n
 		}
+		said := saysOldText(t, w)
 		// SQLite writes no file anew inside a transaction, and the writer has
 		// one connection.
 		exec := func(q string) {
@@ -491,8 +563,21 @@ func TestClearThatFailsIsTriedLessOften(t *testing.T) {
 			}
 		}
 		exec("BEGIN")
+		stopped, stop := context.WithCancel(context.Background())
+		stop()
+		w.Clock.Advance(3 * time.Second)
+		if err := run(stopped); err == nil {
+			t.Error("a clear that the server's stop cut short went on")
+		}
+		if got := said(); got != "soon 1 0" {
+			t.Errorf("once the server's stop cut a clear short: %s, want soon 1 0", got)
+		}
+		first := w.Clock.NowMs() + 10_000
 		if n := failures(3 * time.Hour); n < 5 || n > 12 {
 			t.Errorf("a clear that fails is tried %d times in three hours, want 5 to 12", n)
+		}
+		if want := fmt.Sprint("failing 1 ", first); said() != want || why == nil || !strings.Contains(why.Error(), "VACUUM") {
+			t.Errorf("while it fails: %s, want %s; the log's %v, want SQLite's words", said(), want, why)
 		}
 		exec("ROLLBACK")
 		if n := one[int](t, w.Store().R, stillOwed); n != 1 {
@@ -500,6 +585,9 @@ func TestClearThatFailsIsTriedLessOften(t *testing.T) {
 		}
 		if n := failures(2 * time.Hour); n != 0 || one[int](t, w.Store().R, stillOwed) != 0 {
 			t.Errorf("once it can succeed: %d failures, %d not cleared", n, one[int](t, w.Store().R, stillOwed))
+		}
+		if got := said(); got != "soon 0 0" {
+			t.Errorf("once it succeeded: %s, want soon 0 0", got)
 		}
 		if in := onDisk(t, w.Store().DSN()); len(in) > 0 {
 			t.Errorf("once cleared, %v", in)

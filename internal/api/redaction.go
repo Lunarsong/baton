@@ -157,6 +157,7 @@ const (
 	OldTextSoon    = "soon"
 	OldTextByHand  = "by_hand"
 	OldTextNoSpace = "no_space"
+	OldTextFailing = "failing"
 	OldTextServer  = "server"
 )
 
@@ -165,8 +166,10 @@ const (
 // another takes its place. It is never said to be gone before it is: a
 // redaction counts in not_cleared until then.
 type RedactionOldText struct {
-	State      string `json:"state" enum:"soon,by_hand,no_space,server" doc:"soon: Baton clears its database file, usually within a minute, and a save meanwhile waits a moment; by_hand: the file is so large that saves would wait too long, so it stays there until the person who runs the server stops it and runs the command that admin.storage gives; no_space: it is cleared once the disk has room for that, and admin.storage says how much; server: on PostgreSQL, whose files and log (pg_wal) keep the text for a time that Baton neither shortens nor knows"`
+	State      string `json:"state" enum:"soon,by_hand,no_space,failing,server" doc:"soon: Baton clears its database file, usually within a minute, and a save meanwhile waits a moment; by_hand: the file is so large that saves would wait too long, so it stays there until the person who runs the server stops it and runs the command that admin.storage gives; no_space: it is cleared once the disk has room for that, and admin.storage says how much; failing: clearing it has failed since failing_since, and Baton goes on trying, after an hour or so at the longest, or the person who runs the server clears it as with by_hand; server: on PostgreSQL, whose files and log (pg_wal) keep the text for a time that Baton neither shortens nor knows"`
 	NotCleared *int   `json:"not_cleared,omitempty" doc:"The workspace's redactions whose old text may still be in the database's files; absent on PostgreSQL, where Baton cannot tell"`
+	// FailingSince is absent with every other state.
+	FailingSince int64 `json:"failing_since,omitempty" doc:"With failing: since when no clear has succeeded, in UTC milliseconds"`
 }
 
 // redaction.apply
