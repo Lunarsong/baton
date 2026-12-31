@@ -215,7 +215,7 @@ func (s *svc) loadAgentCreate(c *core.Cmd, in *api.AgentCreateIn) (*agentMake, e
 	b := &in.Body
 	t := &agentMake{}
 	var err error
-	if t.cs, t.all, err = s.callerOf(c.Ctx, c.Q, c.Actor); err != nil {
+	if t.all, err = workspaces(c.Ctx, c.Q); err != nil {
 		return nil, err
 	}
 	if ids, _ := byKey(t.all, []string{b.Workspace}); len(ids) == 1 {
@@ -223,6 +223,10 @@ func (s *svc) loadAgentCreate(c *core.Cmd, in *api.AgentCreateIn) (*agentMake, e
 		if err := c.LockWorkspaces(ids); err != nil {
 			return nil, err
 		}
+	}
+	// Under the workspace's lock, so that a role taken while it waited counts.
+	if t.cs, err = scopeOf(c.Ctx, c.Q, c.Actor); err != nil {
+		return nil, err
 	}
 	t.admin = !t.cs.operator
 	p, err := actorBy(c.Ctx, c.Q, "handle", b.Handle)

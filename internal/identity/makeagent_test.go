@@ -9,6 +9,7 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	"baton/internal/api"
 	"baton/internal/apitest"
@@ -315,6 +316,50 @@ func TestAgentLimitRace(t *testing.T) {
 			t.Errorf("%d made at once, %d in all: %v", made, n, statuses)
 		}
 		w.Check(t)
+	})
+}
+
+// TestNewAgentAfterRoleTaken: an admin whose role is taken while their new
+// agent, or their approval of one, waits for the workspace's lock is refused
+// it. SQLite holds one writer for the whole file, so there it waits sooner.
+func TestNewAgentAfterRoleTaken(t *testing.T) {
+	testenv.ForEach(t, func(t *testing.T, engine store.Engine) {
+		w := realWorld(t, engine)
+		pat := w.Human("pat", apitest.Admin, apitest.PA)
+		d := asksNew(t, w, 1, "rev-13", apitest.PA)
+		v := card(t, pat, d.out.Request.ID)
+		ctx, id := context.Background(), w.ActorID("pat")
+		for name, call := range map[string]func() *apitest.Response{
+			"agent.create": func() *apitest.Response { return makes(pat, "rev-14", apitest.PA, nil) },
+			"enrolment.approve": func() *apitest.Response {
+				return pat.Call("enrolment.approve", apitest.P{"id": v.ID}, body{"expected_version": v.Version, "user_code": d.out.UserCode, "confirm": newTicks})
+			},
+		} {
+			exec(t, w, "UPDATE membership SET access = 'admin' WHERE actor_id = ?", id)
+			tx, err := w.Store().W.BeginTx(ctx, nil)
+			if err != nil {
+				t.Fatal(err)
+			}
+			for _, q := range []string{"UPDATE workspace SET lock_count = lock_count + 1 WHERE key = 'PA' AND ? <> ''", "UPDATE membership SET access = 'member' WHERE actor_id = ?"} {
+				if _, err := tx.ExecContext(ctx, q, id); err != nil {
+					t.Fatal(err)
+				}
+			}
+			done := make(chan *apitest.Response, 1)
+			go func() { done <- call() }()
+			for end := time.Now().Add(10 * time.Second); engine == store.Postgres && time.Now().Before(end) &&
+				count(t, w, "pg_stat_activity WHERE wait_event_type = 'Lock' AND datname = current_database()") == 0; {
+				time.Sleep(5 * time.Millisecond)
+			}
+			if err := tx.Commit(); err != nil {
+				t.Fatal(err)
+			}
+			if r := <-done; r.Status != http.StatusForbidden && r.Status != http.StatusNotFound {
+				t.Errorf("%s once pat's role is taken: %d %s", name, r.Status, r.Body)
+			}
+		}
+		noneMade(t, w, "rev-13")
+		noneMade(t, w, "rev-14")
 	})
 }
 

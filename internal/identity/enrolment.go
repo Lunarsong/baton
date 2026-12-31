@@ -1452,6 +1452,10 @@ func (s *svc) loadApprove(c *core.Cmd, in *api.EnrolmentApproveIn) (*approveTarg
 		if err := c.LockWorkspaces(t.ws); err != nil {
 			return nil, err
 		}
+		// Again, so that a role taken while it waited for the lock counts.
+		if t.cs, err = scopeOf(c.Ctx, c.Q, c.Actor); err != nil {
+			return nil, err
+		}
 	}
 	defaults, err := defaultRoles(c.Ctx, c.Q, t.all, &callerScope{operator: true}, t.grant.Workspaces)
 	if err != nil {
