@@ -95,6 +95,7 @@ func TestWaitLooks(t *testing.T) {
 		q := ask("@rev-1 is it half even?")
 		quiet("a question with the agent it mentions", cfg)
 		w.Clock.Advance(30 * time.Minute)
+		lookDue(t, cfg) // the server's half an hour, on this computer
 		found("one that moved while none waited", q, "@rev-1 is it half even?", wait(cfg, "5s"))
 		quiet("the same at the next wait", cfg)
 
@@ -212,6 +213,115 @@ func lookPlace(t *testing.T, f *waitFake, cfg string, ids ...string) {
 	writePrivate(t, filepath.Join(cfg, "wait-cursors.json"), string(b))
 }
 
+// lookDue has the next wait of cfg's saved place look at once.
+func lookDue(t *testing.T, cfg string) {
+	t.Helper()
+	all := cursors(t, cfg)
+	if at, _ := all["addressed-to-me"]["look"].(float64); at <= float64(time.Now().UnixMilli()) {
+		t.Errorf("the saved place looks next at %v, want a time to come", all["addressed-to-me"]["look"])
+	}
+	delete(all["addressed-to-me"], "look")
+	b, err := json.Marshal(all)
+	if err != nil {
+		t.Fatal(err)
+	}
+	writePrivate(t, filepath.Join(cfg, "wait-cursors.json"), string(b))
+}
+
+// lookCount is how many looks f has had.
+func (f *waitFake) lookCount() int {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return f.looks
+}
+
+// TestWaitStartedAgain: a wait started again looks no sooner than the one
+// before it would have: its first call holds, and the server reads Answer
+// once, not at every start. One that found a question and told of an event
+// instead looks at once when started again. Guard: wait_look_saved.
+func TestWaitStartedAgain(t *testing.T) {
+	f := newWaitFake(t)
+	f.head = 40
+	cfg := waitConfig(t, f.URL, "bt_s_fake", "")
+	for range 3 {
+		if r := run(t, "--config-dir", cfg, "wait", "--timeout", "2s"); r.code != cli.ExitNothing {
+			t.Fatalf("a quiet wait: exit %d: %s", r.code, r.stderr)
+		}
+	}
+	if n, calls := f.lookCount(), f.seen(); n != 1 || calls[len(calls)-1].query.Get("wait") == "0" {
+		t.Errorf("three waits looked %d times, want once; the last one's call asked wait=%s, want it held", n, calls[len(calls)-1].query.Get("wait"))
+	}
+
+	// Its look finds a question, and the feed then holds another event.
+	lookPlace(t, f, cfg)
+	from := len(f.seen())
+	f.mu.Lock()
+	f.asked = []api.OwedRow{askedRow("A")}
+	f.answer = func(w http.ResponseWriter, r *http.Request, n int) bool {
+		if n != from+2 {
+			return false
+		}
+		listPage(w, 41, 1, false)
+		return true
+	}
+	f.mu.Unlock()
+	if r := run(t, "--config-dir", cfg, "wait", "--timeout", "5s"); r.code != 0 || strings.Contains(r.stdout, askedRow("A").Object) {
+		t.Fatalf("with an event there: exit %d: %s%s", r.code, r.stdout, r.stderr)
+	}
+	if r := run(t, "--config-dir", cfg, "wait", "--timeout", "5s"); r.code != 0 || !strings.Contains(r.stdout, askedRow("A").Object) {
+		t.Errorf("the next wait: exit %d: %s%s, want the question found before", r.code, r.stdout, r.stderr)
+	}
+}
+
+// TestWaitLookRefused: a server that refuses the look is not asked again
+// each minute.
+func TestWaitLookRefused(t *testing.T) {
+	f := newWaitFake(t)
+	f.head = 40
+	feed := f.Config.Handler
+	f.Config.Handler = http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Query().Get("section") == api.SectionAnswer {
+			http.NotFound(w, r)
+			return
+		}
+		feed.ServeHTTP(w, r)
+	})
+	cfg := waitConfig(t, f.URL, "bt_s_fake", "")
+	if r := run(t, "--config-dir", cfg, "wait", "--timeout", "2s"); r.code != cli.ExitNothing {
+		t.Fatalf("exit %d: %s", r.code, r.stderr)
+	}
+	if at, _ := cursors(t, cfg)["addressed-to-me"]["look"].(float64); at < float64(time.Now().Add(10*time.Minute).UnixMilli()) {
+		t.Errorf("refused, it looks again at %.0f, want a quarter of an hour on", at)
+	}
+}
+
+// TestWaitBeside: of two waits of one agent side by side, the one that
+// began first saves its place after the other told of a question: the next
+// wait is quiet about it. Guard: wait_look_beside.
+func TestWaitBeside(t *testing.T) {
+	f := newWaitFake(t)
+	f.head = 40
+	cfg := waitConfig(t, f.URL, "bt_s_fake", "")
+	lookPlace(t, f, cfg)
+	first := make(chan result, 1)
+	go func() { first <- run(t, "--config-dir", cfg, "wait", "--timeout", "6s") }()
+	until(t, "the first wait's hold", func() bool { return len(f.seen()) == 2 })
+	f.mu.Lock()
+	f.asked = []api.OwedRow{askedRow("A")}
+	f.mu.Unlock()
+	lookDue(t, cfg)
+	if r := run(t, "--config-dir", cfg, "wait", "--timeout", "5s"); r.code != 0 || !strings.Contains(r.stdout, askedRow("A").Object) {
+		t.Fatalf("the second wait: exit %d: %s%s", r.code, r.stdout, r.stderr)
+	}
+	if r := <-first; r.code != cli.ExitNothing {
+		t.Fatalf("the first wait: exit %d: %s%s", r.code, r.stdout, r.stderr)
+	}
+	lookDue(t, cfg)
+	if r := run(t, "--config-dir", cfg, "wait", "--timeout", "2s"); r.code != cli.ExitNothing {
+		t.Errorf("the next wait told of it again: exit %d: %s", r.code, r.stdout)
+	}
+}
+
 // TestWaitLooksAtEveryPage: Answer has its oldest first, so where more wait
 // than a page holds, one that just came is past the first page: it wakes the
 // wait all the same, and those that left Answer leave the saved place.
@@ -235,7 +345,8 @@ func TestWaitLooksAtEveryPage(t *testing.T) {
 func TestListenLooksOnce(t *testing.T) {
 	f := newListenFake(t)
 	l := startListen(t, listenArgs(enrolledConfig(t, f.URL))...) // slices of 2 s
-	time.Sleep(5 * time.Second)
+	// The first slice calls the feed twice at least, the others once.
+	until(t, "three slices", func() bool { _, polls := f.snapshot(); return len(polls) >= 5 })
 	l.end(t)
 	if n := f.looks.Load(); n != 1 {
 		t.Errorf("in three slices the listener looked %d times, want once", n)

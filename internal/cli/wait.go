@@ -182,9 +182,9 @@ func newWait(g *Globals) *cobra.Command {
 		Short: "Wait until something that concerns this agent happens, print it and exit",
 		Long: `Wait until something happens, print it and exit 0. Run in the background,
 its exit is what wakes an agent; it holds a long-poll on the server. With
---addressed-to-me it also reads what waits for your answer, when it starts and
-every 15 minutes at the latest: a question that names no one may come to you by
-time, as the agent that had it is gone, with no event.
+--addressed-to-me it also reads what waits for your answer, every 15 minutes at
+the latest: a question that names no one may come to you by time, as the agent
+that had it is gone, with no event.
 
 It waits on one of:
 
@@ -308,8 +308,10 @@ type waiter struct {
 	// told, when set, takes each line tell says: baton listen's agent reads
 	// its inbox, not its log.
 	told func(line string)
-	// lookAt is when it next looks for what comes by time (look).
+	// lookAt is when it next looks for what comes by time (look), and looked
+	// whether it did since it last saved its place.
 	lookAt time.Time
+	looked bool
 	// ended is the answer that ended the wait, when one did.
 	ended *client.Response
 	// epochChanged is whether the wait ended because the server's epoch
@@ -365,6 +367,10 @@ type savedCursor struct {
 	// (look), and nil until it first looks: a question that comes when it
 	// holds none is new, and one there at the first look is not.
 	Asked *[]string `json:"asked,omitempty"`
+	// Look is when the next look is due, in UTC milliseconds. looked says
+	// that Asked and Look are from a look since the last save (beside).
+	Look   int64 `json:"look,omitempty"`
+	looked bool
 	// Used is when the cursor was last saved, in UTC milliseconds.
 	Used int64 `json:"used"`
 }
@@ -396,6 +402,7 @@ func (w *waiter) run(ctx context.Context) error {
 				w.mode.key, what, w.owedHint(ctx))
 		}
 	}
+	w.lookNext(cur)
 	backoff := time.Duration(0)
 	var lastFail string
 	narrowed := false    // the cursor dropped workspaces the session does not act in
@@ -406,7 +413,7 @@ func (w *waiter) run(ctx context.Context) error {
 		left := time.Duration(-1)
 		if !deadline.IsZero() {
 			left = max(time.Until(deadline), 0)
-			if left < time.Second && (found || lastFail != "") {
+			if left < time.Second && (found || lastFail != "") && !(heard && w.due()) {
 				// Too little is left for a call: wait it out, then end. A
 				// first run's first call is still made, though starting took
 				// all its time, so that it leaves a cursor to carry on from.
@@ -419,13 +426,17 @@ func (w *waiter) run(ctx context.Context) error {
 			}
 		}
 		wait := w.callWait(left)
-		if w.mode.looks() && !time.Now().Before(w.lookAt) {
+		if w.due() {
 			// The feed is read first, at once: it says whether the server
 			// answers, and an event it holds is told of before a look.
-			if heard {
-				came = w.look(ctx, &cur)
-			} else {
+			if !heard {
 				wait = 0
+			} else if came = w.look(ctx, &cur); len(came) == 0 {
+				// Saved now, as the next call may hold for long.
+				if err := w.saveCursor(cur); err != nil {
+					return err
+				}
+				continue
 			}
 		}
 		if len(came) > 0 && !guardWaitLookEvent.Off() {
@@ -579,6 +590,9 @@ func (w *waiter) run(ctx context.Context) error {
 		}
 		if w.mode.looks() && cur.Asked == nil {
 			w.look(ctx, &cur)
+		}
+		if len(came) > 0 {
+			w.lookAt = time.Time{} // found, and not told of: the next wait looks
 		}
 		return w.tellOf(events, &cur, before)
 	}
@@ -1115,6 +1129,9 @@ func (w *waiter) saveCursor(c savedCursor) error {
 	if w.mode.op == "event.read" {
 		c.After, c.Mark, _ = strings.Cut(c.After, "-")
 	}
+	if w.mode.looks() {
+		c.Look, c.looked, w.looked = max(w.lookAt.UnixMilli(), 0), w.looked, false
+	}
 	return w.dir.keepCursor(cursorsFile, w.mode.key, c)
 }
 
@@ -1127,6 +1144,7 @@ func (w *waiter) forgetCursor() error {
 // the cursorsKept used last.
 func (d *configDir) keepCursor(file, key string, c savedCursor) error {
 	return d.editCursors(file, func(all map[string]savedCursor) {
+		c.beside(all[key])
 		c.Used = time.Now().UnixMilli()
 		all[key] = c
 		if len(all) > cursorsKept {

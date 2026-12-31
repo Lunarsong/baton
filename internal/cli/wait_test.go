@@ -630,11 +630,7 @@ func TestWaitThroughTheEdge(t *testing.T) {
 		t.Fatalf("after error pages: exit %d\nstdout: %s\nstderr: %s", r.code, r.stdout, r.stderr)
 	}
 
-	// Access's refusal, and a 524 on the long-poll: a wait for some types
-	// holds from its first call.
-	if r := run(t, "--config-dir", cfg, "wait", "--types", "ticket.*", "--timeout", "20s"); r.code != 0 {
-		t.Fatalf("a wait for some types: exit %d: %s", r.code, r.stderr)
-	}
+	// Access's refusal, and a 524 on the long-poll.
 	setEvent(false)
 	for _, c := range []struct {
 		status, code int
@@ -644,7 +640,7 @@ func TestWaitThroughTheEdge(t *testing.T) {
 		{524, cli.ExitFailure, "Cloudflare cut the long-poll GET /v1/events"},
 	} {
 		px.Fail(c.status, 1, edgetest.Before)
-		r := run(t, "--config-dir", cfg, "wait", "--types", "ticket.*", "--timeout", "20s")
+		r := run(t, "--config-dir", cfg, "wait", "--timeout", "20s")
 		if r.code != c.code || !strings.Contains(r.stderr, c.want) {
 			t.Fatalf("a %d page: exit %d, want %d: %s", c.status, r.code, c.code, r.stderr)
 		}

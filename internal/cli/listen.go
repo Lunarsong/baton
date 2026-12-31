@@ -158,9 +158,6 @@ type listener struct {
 	// is that as its state file last held it, so that a listener run again
 	// does not tell its agent a second time.
 	without, told string
-	// lookAt is when its waits next look for what comes by time (look): each
-	// slice is a wait of its own.
-	lookAt time.Time
 }
 
 func runListen(cmd *cobra.Command, g *Globals, o *listenOptions) error {
@@ -272,7 +269,7 @@ func (l *listener) run(ctx context.Context) error {
 			}
 		}
 		w := &waiter{g: l.g, mode: l.mode, c: c, dir: l.d, server: cred.server, stdout: io.Discard, stderr: l.stderr,
-			timeout: l.o.slice, sink: l.keep, lookAt: l.lookAt}
+			timeout: l.o.slice, sink: l.keep}
 		if rotate > 0 && rotate < w.timeout {
 			w.timeout = rotate
 		}
@@ -285,7 +282,6 @@ func (l *listener) run(ctx context.Context) error {
 		w.self = l.d.selfHandle(cred.kind)
 		l.writeState("listening")
 		err = w.run(ctx)
-		l.lookAt = w.lookAt
 		switch {
 		case ctx.Err() != nil:
 		case err == nil, ExitCode(err) == ExitNothing:
