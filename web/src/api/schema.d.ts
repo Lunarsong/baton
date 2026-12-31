@@ -10881,7 +10881,7 @@ export interface components {
             left_out?: string[] | null;
             /**
              * Format: int64
-             * @description Read again after this many seconds, if no event has you read before: a question that names no one may have come to you by then, with no event, as the agent that has it was not there. Absent when none may move on, with fields=counts, and when what waits on you was not read in time
+             * @description Read again after this many seconds, if no event has you read before: a question that names no one may have come to you by then, with no event, as the agent that has it was not there. Absent when none may move on now; one asked later may, so read from time to time besides
              */
             look_again_s?: number;
             /**

@@ -533,7 +533,9 @@ type NeedsGetOut struct {
 	// LookAgainS is for a reader that waits for events: a question that
 	// names no one moves on by the clock, with none (BAT-313). It is a
 	// length of time, as the reader's clock may differ from the server's.
-	LookAgainS int64 `json:"look_again_s,omitempty" doc:"Read again after this many seconds, if no event has you read before: a question that names no one may have come to you by then, with no event, as the agent that has it was not there. Absent when none may move on, with fields=counts, and when what waits on you was not read in time"`
+	// One asked since is not in it, so a reader asks from time to time
+	// besides: the bar of every page does, for the counts.
+	LookAgainS int64 `json:"look_again_s,omitempty" doc:"Read again after this many seconds, if no event has you read before: a question that names no one may have come to you by then, with no event, as the agent that has it was not there. Absent when none may move on now; one asked later may, so read from time to time besides"`
 	// Redactions tells an open page that a redaction took words out since
 	// it last read the counts; the bar of every page reads them.
 	Redactions int64 `json:"redactions,omitempty" doc:"With fields=counts: how many redactions have been applied in the caller's workspaces, absent while there is none. When it has grown, read again what you show or keep: a redaction took words out of it"`

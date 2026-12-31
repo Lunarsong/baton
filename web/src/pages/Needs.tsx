@@ -23,7 +23,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { Link } from 'react-router'
 import { api, ApiError, call, isAbort } from '../api/client'
-import { needsKeys, needsSection, useNeeds, useNeedsSection, type NeedsQuery } from '../api/queries'
+import { needsKeys, needsSection, useNeeds, useNeedsCounts, useNeedsSection, type NeedsQuery } from '../api/queries'
 import type { CheckRow, EnrolmentRequestRow, EnrolmentRequestView, FeedEvent, NeedsGet, NeedsSection, OwedRow } from '../api/types'
 import { invalidate } from '../api/useApi'
 import { Page } from '../components/Page'
@@ -212,8 +212,8 @@ export function NeedsPage() {
   // The live feed: one stream of what is addressed to me, from the heads the
   // read saw, falling back to event.list's long-poll (ruling 14).
   const [status, setStatus] = useState<FeedStatus>({ state: 'connecting' })
-  // What comes by time has no event: the page looks for it when its read says to, as it does for news.
-  useLookAgain(read, () => {
+  // What comes by time has no event: the page looks for it when the bar's counts say to, as it does for news.
+  useLookAgain(useNeedsCounts(), () => {
     holdNext.current = true
     void reload()
     invalidate(needsKeys.counts)

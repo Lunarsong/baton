@@ -14,7 +14,8 @@ import (
 )
 
 // lookAgain is needs.get's look_again_s as the lead reads it, after how
-// long to read again; 0 for never. Its counts never say.
+// long to read again; 0 for never. The whole read, Answer alone and the
+// counts say the same.
 func (w *world) lookAgain() time.Duration {
 	w.T.Helper()
 	read := func(q url.Values) time.Duration {
@@ -24,11 +25,10 @@ func (w *world) lookAgain() time.Duration {
 		return time.Duration(out.LookAgainS) * time.Second
 	}
 	whole := read(nil)
-	if answer := read(url.Values{"section": {api.SectionAnswer}, "limit": {"50"}}); answer != whole {
-		w.T.Errorf("needs.get says to look again in %v, and its Answer alone in %v", whole, answer)
-	}
-	if counts := read(url.Values{"fields": {"counts"}}); counts != 0 {
-		w.T.Errorf("needs.get's counts say to look again in %v", counts)
+	for what, q := range map[string]url.Values{"Answer alone": {"section": {api.SectionAnswer}, "limit": {"50"}}, "counts": {"fields": {"counts"}}} {
+		if got := read(q); got != whole {
+			w.T.Errorf("needs.get says to look again in %v, and its %s in %v", whole, what, got)
+		}
 	}
 	return whole
 }

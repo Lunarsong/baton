@@ -225,11 +225,11 @@ func needsGet(ctx context.Context, c *core.ReadCmd, in *api.NeedsGetIn) (*api.Ne
 				if rows, err = coordinatorRows(ctx, q, c.Actor, p, rows, c.Now); err != nil {
 					return errorf("needs.get: coordinator", err)
 				}
+				if movesAt > 0 {
+					// Rounded up, so that the time has come when it is read again.
+					out.LookAgainS = max((movesAt-c.Now+999)/1000, 1)
+				}
 				if in.Fields != "counts" {
-					if movesAt > 0 {
-						// Rounded up, so that the time has come when it is read again.
-						out.LookAgainS = max((movesAt-c.Now+999)/1000, 1)
-					}
 					if err = mayTake(ctx, q, c.Actor, spaces, rows, c.Now); err != nil {
 						return errorf("needs.get: may take", err)
 					}

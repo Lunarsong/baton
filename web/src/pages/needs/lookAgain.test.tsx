@@ -2,14 +2,14 @@
 import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { LOOK_AFTER_ERROR, useLookAgain } from './lookAgain'
+import { useLookAgain } from './lookAgain'
 
-type Read = Parameters<typeof useLookAgain>[0]
+type Counts = Parameters<typeof useLookAgain>[0]
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
 
 const look = vi.fn()
-function Page({ read }: { read: Read }) {
-  useLookAgain(read, look)
+function Page({ counts }: { counts: Counts }) {
+  useLookAgain(counts, look)
   return null
 }
 
@@ -24,17 +24,16 @@ describe('looking again when a question may have come by time', () => {
     act(() => root.unmount())
     vi.useRealTimers()
   })
-  const show = (read: Read) => act(() => root.render(<Page read={read} />))
+  const show = (counts: Counts) => act(() => root.render(<Page counts={counts} />))
   const wait = (ms: number) => act(() => vi.advanceTimersByTime(ms))
 
-  it('looks once when the time the read gave is over, counted from when it came (ui_needs_look_again)', () => {
-    const at = Date.now() - 10_000
-    show({ at, data: { look_again_s: 60 } })
+  it('looks once when the time the counts gave is over, counted from when they came (ui_needs_look_again)', () => {
+    show({ at: Date.now() - 10_000, data: { look_again_s: 60 } })
     wait(49_000)
     expect(look).toHaveBeenCalledTimes(0)
     wait(1_000)
     expect(look).toHaveBeenCalledTimes(1)
-    // The same answer again, as the next question's time is as long: it counts from its own arrival.
+    // The next question's time is as long: it counts from its own arrival.
     show({ at: Date.now(), data: { look_again_s: 60 } })
     wait(59_000)
     expect(look).toHaveBeenCalledTimes(1)
@@ -45,15 +44,18 @@ describe('looking again when a question may have come by time', () => {
     expect(look).toHaveBeenCalledTimes(2)
   })
 
-  it('looks again a while after a read that failed, not at once', () => {
-    const read = { at: Date.now(), data: { look_again_s: 5 } }
-    show(read)
-    wait(5_000)
+  it('keeps the soonest time said, also when counts read as it comes say another or none (ui_needs_look_kept)', () => {
+    show({ at: Date.now(), data: { look_again_s: 60 } })
+    wait(45_000)
+    show({ at: Date.now(), data: { look_again_s: 86_400 } })
+    wait(14_500)
+    show({ at: Date.now(), data: {} })
+    wait(500)
     expect(look).toHaveBeenCalledTimes(1)
-    show({ ...read, error: new Error('away') })
-    wait(LOOK_AFTER_ERROR - 1_000)
-    expect(look).toHaveBeenCalledTimes(1)
-    wait(1_000)
+    show({ at: Date.now(), data: { look_again_s: 86_400 } })
+    wait(15_000)
+    show({ at: Date.now(), data: { look_again_s: 30 } })
+    wait(30_000)
     expect(look).toHaveBeenCalledTimes(2)
   })
 })

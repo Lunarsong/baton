@@ -47,8 +47,9 @@ type waitFake struct {
 	calls  []waitCall
 	head   int64
 	epoch  string
-	review int  // needs.get's counts.review, which the owed hint reads (R358)
-	since  bool // needs.get takes since, as an older server's does not
+	review int           // needs.get's counts.review, which the owed hint reads (R358)
+	since  bool          // needs.get takes since, as an older server's does not
+	asked  []api.OwedRow // needs.get's Answer, which a look reads
 	answer func(w http.ResponseWriter, r *http.Request, n int) bool
 }
 
@@ -63,8 +64,12 @@ func newWaitFake(t *testing.T) *waitFake {
 func (f *waitFake) serve(w http.ResponseWriter, r *http.Request) {
 	if r.URL.Path == "/v1/needs" { // the owed hint's read, not an event call
 		f.mu.Lock()
-		review, since := f.review, f.since
+		review, since, asked := f.review, f.since, f.asked
 		f.mu.Unlock()
+		if r.URL.Query().Get("section") == api.SectionAnswer {
+			writeWaitJSON(w, http.StatusOK, api.NeedsGetOut{Sections: []api.NeedsSection{{Section: api.SectionAnswer, Count: len(asked), Rows: asked}}})
+			return
+		}
 		if r.URL.Query().Has("since") && !since {
 			w.Header().Set("Content-Type", "application/problem+json")
 			w.WriteHeader(http.StatusBadRequest)
@@ -416,6 +421,9 @@ func TestWaitFirstRun(t *testing.T) {
 		t.Fatalf("saved cursor %v", got)
 	}
 	n := len(f.seen())
+	f.mu.Lock()
+	f.head = 41 // where the empty pages stand
+	f.mu.Unlock()
 	r = run(t, "--config-dir", cfg, "wait", "--timeout", "2s")
 	if c := f.seen()[n]; r.code != cli.ExitNothing || c.query.Get("after") != "PA:41,PB:7" || strings.Contains(r.stderr, "head") {
 		t.Fatalf("the second run asked after=%q, exit %d: %s", c.query.Get("after"), r.code, r.stderr)
@@ -558,7 +566,7 @@ func TestWaitThroughTheEdge(t *testing.T) {
 	up.answer = func(w http.ResponseWriter, r *http.Request, n int) bool {
 		mu.Lock()
 		defer mu.Unlock()
-		if event {
+		if event && r.URL.Query().Get("wait") != "0" { // a wait's first call, which holds nothing
 			listPage(w, 41, 1, false)
 			return true
 		}
@@ -588,8 +596,8 @@ func TestWaitThroughTheEdge(t *testing.T) {
 			t.Fatalf("a call asked wait=%d, past Cloudflare's limit", w)
 		}
 	}
-	if w := up.seen()[0].query.Get("wait"); w != strconv.Itoa(int(cli.WaitCallMax/time.Second)) {
-		t.Fatalf("the first call asked wait=%s; want 90", w)
+	if w := up.seen()[1].query.Get("wait"); w != strconv.Itoa(int(cli.WaitCallMax/time.Second)) {
+		t.Fatalf("the call after the first, which holds nothing, asked wait=%s; want 90", w)
 	}
 
 	// Error pages while Baton is away: the client's own retries spent, the
@@ -600,7 +608,11 @@ func TestWaitThroughTheEdge(t *testing.T) {
 		t.Fatalf("after error pages: exit %d\nstdout: %s\nstderr: %s", r.code, r.stdout, r.stderr)
 	}
 
-	// Access's refusal, and a 524 on the long-poll.
+	// Access's refusal, and a 524 on the long-poll: a wait for some types
+	// holds from its first call.
+	if r := run(t, "--config-dir", cfg, "wait", "--types", "ticket.*", "--timeout", "20s"); r.code != 0 {
+		t.Fatalf("a wait for some types: exit %d: %s", r.code, r.stderr)
+	}
 	setEvent(false)
 	for _, c := range []struct {
 		status, code int
@@ -610,7 +622,7 @@ func TestWaitThroughTheEdge(t *testing.T) {
 		{524, cli.ExitFailure, "Cloudflare cut the long-poll GET /v1/events"},
 	} {
 		px.Fail(c.status, 1, edgetest.Before)
-		r := run(t, "--config-dir", cfg, "wait", "--timeout", "20s")
+		r := run(t, "--config-dir", cfg, "wait", "--types", "ticket.*", "--timeout", "20s")
 		if r.code != c.code || !strings.Contains(r.stderr, c.want) {
 			t.Fatalf("a %d page: exit %d, want %d: %s", c.status, r.code, c.code, r.stderr)
 		}

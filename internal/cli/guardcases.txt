@@ -105,6 +105,14 @@ fail sqlite wait_answer ./internal/cli TestWaitReturnsOnAnswer
 fail postgres wait_answer ./internal/cli TestWaitReturnsOnAnswer
 fail sqlite wait_cursor ./internal/cli TestWaitResumesFromCursor
 fail postgres wait_cursor ./internal/cli TestWaitResumesFromCursor
+# BAT-313: a question that names no one and comes by time, with no event,
+# wakes a wait once, also when it moved while none ran; one there at the
+# first look wakes nothing.
+fail sqlite wait_look ./internal/cli TestWaitLooks
+fail sqlite wait_look_once ./internal/cli TestWaitLooks
+fail none wait_look_event ./internal/cli TestWaitLooksAfterTheFeed
+fail sqlite wait_look_first ./internal/cli TestWaitLooks
+fail postgres wait_look ./internal/cli TestWaitLooks
 # With no filter it waits on what is addressed to the caller; a burst gives
 # at most 20 lines and a count; --timeout with nothing to come exits 8.
 fail none wait_default ./internal/cli TestWaitDefaultIsAddressedToMe
