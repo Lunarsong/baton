@@ -642,6 +642,14 @@ func TestClearThatFailsIsTriedLessOften(t *testing.T) {
 		if in := onDisk(t, w.Store().DSN()); len(in) > 0 {
 			t.Errorf("once cleared, %v", in)
 		}
+		// What fails after that is told anew.
+		redacts(t, w, "x2", busyTicket(t, w, "Ledgers")[0])
+		exec("BEGIN")
+		first = w.Clock.NowMs() + 10_000
+		if n := failures(5 * time.Minute); said() != fmt.Sprint("failing 1 ", first) {
+			t.Errorf("once %d more have failed: %s, want failing 1 %d", n, said(), first)
+		}
+		exec("ROLLBACK")
 	})
 }
 
