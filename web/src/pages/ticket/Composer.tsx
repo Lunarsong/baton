@@ -840,7 +840,7 @@ export function changesQuestions(e: { type: string; data?: unknown }): boolean {
   return !d.type || d.type === 'question' || d.type === 'answer' || d.type === 'correction' || !!d.supersedes
 }
 
-/** How long after a read of the open questions was lost it is made again: twice as long after each more in a row, up to 48 seconds. */
+/** How long after a read of the open questions was lost it is made again: twice as long after each more in a row, up to 48 seconds, and from the start for each new event. */
 const QUESTIONS_RETRY_MS = 3000
 
 /**
@@ -864,6 +864,10 @@ export function useQuestionsToMe(read: { ticket: { key: string }; as_of_seq?: nu
   const lost = useRef(0)
   const { handle } = viewer
   const roles = viewer.roles.join(',')
+  // Whatever has them read anew starts the pauses again at the shortest: an event heard says that the server is there.
+  useEffect(() => {
+    lost.current = 0
+  }, [ticket, handle, roles, when])
   useEffect(() => {
     if (!ticket || !handle) return
     let live = true
@@ -871,11 +875,7 @@ export function useQuestionsToMe(read: { ticket: { key: string }; as_of_seq?: nu
     const at = Math.max(seqRef.current ?? 0, when ?? 0) || undefined
     // A redaction is one of what it is read again for, with the rest of the page.
     afterRedaction(() => openQuestions(ticket)).then(
-      (qs) => {
-        if (!live) return
-        lost.current = 0
-        setRows({ rows: questionsToMe(qs, { handle, roles: roles ? roles.split(',') : [] }), open: qs, at, read: true })
-      },
+      (qs) => live && setRows({ rows: questionsToMe(qs, { handle, roles: roles ? roles.split(',') : [] }), open: qs, at, read: true }),
       // An event is heard once: a read that the network or a busy server lost is made again, or the box would keep a corrected question's old words (BAT-325).
       (e) => {
         if (live && !(e instanceof ApiError && !e.problem.retryable)) retry = setTimeout(() => setAgain((n) => n + 1), QUESTIONS_RETRY_MS * 2 ** Math.min(lost.current++, 4))

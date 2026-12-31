@@ -155,14 +155,23 @@ it('one corrected while its row stands still has the new words all the same, and
   expect(b.area().value).toBe('The oldest.')
 })
 
-it('a server that stays away is asked for the questions less and less often', async () => {
+it('a server that stays away is asked for the questions less and less often, and from the start once an event is heard', async () => {
   let reads = 0
   asks.read = () => (reads++, Promise.reject(new Error('the network went away')))
   vi.useFakeTimers()
   try {
-    await open()
-    for (let second = 0; second < 60; second++) await act(async () => vi.advanceTimersByTimeAsync(1000))
+    const b = await open()
+    const pass = async (seconds: number) => {
+      for (let second = 0; second < seconds; second++) await act(async () => vi.advanceTimersByTimeAsync(1000))
+    }
+    await pass(60)
     expect(reads).toBe(5) // at once, then after 3, 6, 12 and 24 seconds
+    await pass(130)
+    expect(reads).toBe(8) // and then every 48
+    await b.show({}, 9)
+    expect(reads).toBe(9)
+    await pass(3)
+    expect(reads).toBe(10)
   } finally {
     vi.useRealTimers()
   }
