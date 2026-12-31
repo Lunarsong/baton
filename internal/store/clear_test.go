@@ -279,13 +279,14 @@ func TestClearStoppedAfterItsHold(t *testing.T) {
 func TestWritersWaitForAClear(t *testing.T) {
 	t.Run(string(store.SQLite), func(t *testing.T) {
 		st := scrap(t, 10, func(int) string { return "plain" })
-		const budget, hold = 300 * time.Millisecond, 1200 * time.Millisecond
-		held := make(chan struct{})
+		const budget = 300 * time.Millisecond
+		held, queued := make(chan struct{}), make(chan struct{})
 		cleared := make(chan error, 1)
 		go func() {
 			_, err := st.Clear(ctx, false, func(context.Context, store.Queryer) error {
 				close(held)
-				time.Sleep(hold)
+				<-queued // however long the ten take to come
+				time.Sleep(2 * budget)
 				return nil
 			})
 			cleared <- err
@@ -311,8 +312,9 @@ func TestWritersWaitForAClear(t *testing.T) {
 				defer mu.Unlock()
 				order = append(order, i)
 			}()
-			time.Sleep(30 * time.Millisecond)
+			time.Sleep(100 * time.Millisecond)
 		}
+		close(queued)
 		wg.Wait()
 		must(t, <-cleared)
 		if got := fmt.Sprint(order); got != "[0 1 2 3 4 5 6 7 8 9]" {
