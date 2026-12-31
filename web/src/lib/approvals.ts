@@ -249,7 +249,10 @@ export function agentCase(v: Pick<EnrolmentRequestView, 'new_agent' | 'agent_exi
 }
 
 /** Why a request cannot be approved as it stands, or "" (ruling R54). */
-export function blockedText(v: Pick<EnrolmentRequestView, 'new_agent' | 'agent_exists' | 'agent_unknown' | 'agent'>): string {
+export function blockedText(v: Pick<EnrolmentRequestView, 'new_agent' | 'agent_exists' | 'agent_unknown' | 'agent' | 'handle_refused' | 'looks_like'>): string {
+  // Nobody who reads this card may give the new agent that name (BAT-322).
+  if (agentCase(v) === 'creates' && v.handle_refused)
+    return `${v.looks_like ? `${v.agent} reads like ${v.looks_like}` : `${v.agent}, or a name that reads like it, is in use on this server`}, so it cannot be approved. Deny it, and have the device ask again with another name.`
   switch (agentCase(v)) {
     case 'unknown':
       return `No agent called ${v.agent} is in a workspace you administer, and whether one exists elsewhere is not shown to you, so you cannot approve it. Deny it, or ask an operator.`
@@ -283,6 +286,7 @@ export function warnings(v: EnrolmentRequestView, g: Grant, prefilled: boolean):
   if (v.label_in_use) out.push({ tick: 'label_in_use', title: 'The label is in use', text: `A live connection is already called ${v.host_label}. The label is the device's own claim and cannot be changed here.` })
   const c = agentCase(v)
   if (c === 'creates') out.push({ tick: 'new_agent', title: 'A new agent', text: `Approving creates the agent ${v.agent}.` })
+  if (c === 'creates' && v.looks_like) out.push({ tick: 'like_handle', title: 'A name like another’s', text: `${v.agent} reads like ${v.looks_like}: people may take one for the other.` })
   if (c === 'adds' && v.extends) out.push({ tick: 'existing_agent', title: 'An existing agent', text: `${v.agent} already exists; approving adds the workspaces to its connection on ${v.extends.host_label}, which this host already holds.` })
   else if (c === 'adds') out.push({ tick: 'existing_agent', title: 'An existing agent', text: `${v.agent} already exists; approving adds a connection to it${v.agent_connections?.length ? ` beside ${connectionsText(v)}` : ''}.` })
   // A connection extended keeps its own binding (BAT-25), which applies in
@@ -354,17 +358,43 @@ export function mayGrant(who: Approver | undefined, ws: string): boolean {
   return !who || who.operator || who.admin(ws) || approverAuthority.off()
 }
 
+type Asked = Pick<EnrolmentRequestView, 'new_agent' | 'agent_exists' | 'agent_unknown' | 'agent' | 'workspaces'>
+
+/** The workspaces asked for whose admin this is, for a new agent they may approve for one of them (BAT-322); none for an operator, who approves it for all. */
+export function oneOf(v: Asked, who?: Approver): string[] {
+  if (!who || who.operator || agentCase(v) !== 'creates') return []
+  return (v.workspaces ?? []).map((w) => w.workspace).filter((w) => who.admin(w))
+}
+
+const monthFull = (ws: string, from: number) => `${ws}’s admins have made as many new agents as they may in 30 days: ask an operator to approve it now, or have the device ask again from ${dayClock(from, Date.now())}.`
+
+/** Why this admin can only deny a request for a new agent, whichever workspace they pick, or "": the month is full in each. */
+export function onlyDenyText(v: Asked, who?: Approver): string {
+  const mine = oneOf(v, who)
+  const full = (v.workspaces ?? []).filter((w) => mine.includes(w.workspace) && w.next_agent_at)
+  return full.length && full.length === mine.length ? monthFull(full.map((w) => w.workspace).join(' and '), Math.min(...full.map((w) => w.next_agent_at!))) : ''
+}
+
 /**
- * What the approver lacks the authority for, or "" (finding r-35): creating
- * an agent needs an operator, and each workspace granted its admin, as the
+ * What the approver lacks the authority for, or undefined (finding r-35):
+ * each workspace granted needs its admin, and a new agent is an admin's for
+ * one workspace, within its admins' limit for the month (BAT-322), as the
  * server will check; the page says so before the 10-second undo, not after.
  */
-export function approverProblem(v: Pick<EnrolmentRequestView, 'new_agent' | 'agent_exists' | 'agent_unknown' | 'agent'>, g: Grant, who?: Approver): string {
-  if (!who || who.operator || approverAuthority.off()) return ''
-  if (agentCase(v) === 'creates') return `Creating the agent ${v.agent} needs an operator: deny it, or ask an operator to approve it.`
-  const notMine = g.workspaces.filter((w) => w.on && !who.admin(w.workspace)).map((w) => w.workspace)
-  if (notMine.length) return `You do not administer ${notMine.join(', ')}: leave ${notMine.length === 1 ? 'it' : 'them'} out.`
-  return ''
+function approverStop(v: Asked, g: Grant, who?: Approver): { text: string; short: string } | undefined {
+  if (!who || who.operator || approverAuthority.off()) return undefined
+  const on = g.workspaces.filter((w) => w.on).map((w) => w.workspace)
+  const notMine = on.filter((w) => !who.admin(w))
+  if (notMine.length) return { text: `You do not administer ${notMine.join(', ')}: leave ${notMine.length === 1 ? 'it' : 'them'} out.`, short: 'Leave out what you do not administer.' }
+  if (agentCase(v) !== 'creates') return undefined
+  if (on.length > 1) return { text: `Approve ${v.agent} for one of ${on.join(', ')}, and leave the others out: you can add it to them afterwards.`, short: 'Approve it for one workspace.' }
+  const from = v.workspaces?.find((w) => w.workspace === on[0])?.next_agent_at
+  return from ? { text: monthFull(on[0], from), short: 'The month is full: ask an operator.' } : undefined
+}
+
+/** What the approver lacks the authority for, as a sentence, or "". */
+export function approverProblem(v: Asked, g: Grant, who?: Approver): string {
+  return approverStop(v, g, who)?.text ?? ''
 }
 
 /**
@@ -377,8 +407,8 @@ export function approverProblem(v: Pick<EnrolmentRequestView, 'new_agent' | 'age
 export function approveStop(v: EnrolmentRequestView, g: Grant, code: string, prefilled: boolean, ticked: ReadonlySet<string>, who?: Approver): { text: string; short?: string } | undefined {
   const blocked = blockedText(v)
   if (blocked) return { text: 'It cannot be approved: deny it.' }
-  const authority = approverProblem(v, g, who)
-  if (authority) return { text: authority, short: agentCase(v) === 'creates' ? 'An operator must approve it.' : 'Leave out what you do not administer.' }
+  const authority = approverStop(v, g, who)
+  if (authority) return authority
   if (!codeTyped.off() && !normalizeCode(code)) return { text: 'Type the code the device shows.' }
   if (!g.workspaces.some((w) => w.on)) return { text: 'Grant at least one workspace.' }
   if (g.workspaces.some((w) => w.on && !w.role.trim())) return { text: 'Give each workspace granted a role.' }
