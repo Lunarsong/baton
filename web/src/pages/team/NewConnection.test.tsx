@@ -236,6 +236,22 @@ describe('Add connection', () => {
     operator = false
     expect(await hint()).toContain('A new name makes a new agent, for PA only. You answer for it, and lead sees that you made it.')
   })
+  it('makes a new agent for the one workspace, and offers an agent that exists every one (BAT-322)', async () => {
+    const one = answers['/v1/workspaces']
+    answers['/v1/workspaces'] = () => ({ workspaces: [{ key: 'PA', name: 'Project A' }, { key: 'PB', name: 'Project B' }] })
+    cleanup.push(() => (answers['/v1/workspaces'] = one))
+    const host = await mount(<AddConnectionDialog ws="PA" title="Enrol an agent" onClose={() => {}} onAdded={() => {}} />)
+    await click(host, 'PB')
+    expect([box(host, 'PA').checked, box(host, 'PB').checked, host.textContent]).toEqual([true, true, expect.stringContaining('The agent must be a member of each.')])
+    // Another agent, by a name nobody has: PB, ticked before, is neither offered nor sent.
+    await choose(host, 'agent', '*other')
+    await fill(host, 'agent_handle', 'rev-14')
+    await fill(host, 'agent_role', 'reviewer')
+    await label(host)
+    expect([box(host, 'PB'), host.textContent]).toEqual([undefined, expect.stringContaining('A new agent starts in one workspace: you can add it to another afterwards.')])
+    await press(host, 'Make the agent')
+    expect((connectionSent() as { workspaces?: string[] }).workspaces).toEqual(['PA'])
+  })
   // The refusals' words are lib/newAgent.test.ts's; here, where each shows and what the next press sends (BAT-322).
   const refusal = (code: string, more: object) => () => new ApiError({ status: 400, code, detail: 'The server’s words.', fix: 'Its fix.', ...more } as ApiError['problem'])
   const underName = (host: HTMLElement) => {

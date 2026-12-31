@@ -7,11 +7,12 @@
 // the send.
 import { useEffect, useMemo, useState, type Dispatch, type SetStateAction, useRef } from 'react'
 import { ApiError } from '../../api/client'
+import { usePeople } from '../../api/queries'
 import type { EnrolmentRequestView, ProposalView } from '../../api/types'
 import { ProblemNotice } from '../../components/ProblemNotice'
 import { agentCase, approveBody, approveStop, blockedText, initialGrant, isArcScope, levelOf, onlyDenyText, powerName, proposalApproveProblem, proposalAsks, requestLine, requestState, sortScopes, warnings, type ApprovalEdit, type Approver } from '../../lib/approvals'
 import { actorShort, clock, clockSeconds, plural } from '../../lib/format'
-import { proposalRefused, requestRefused } from '../../lib/newAgent'
+import { proposalRefused, requestRefused, runners } from '../../lib/newAgent'
 import { newKey } from '../../lib/useSubmit'
 import { useSession } from '../../session'
 import { Alert } from '../../ui/Alert'
@@ -36,12 +37,14 @@ export type After = { kind: 'approved'; at: number; connection: string } | { kin
 /** Who approves, from the session. */
 export function useApprover(): Approver {
   const { me, isAdmin } = useSession()
+  const people = usePeople().data?.people
   return useMemo(
     () => ({
       operator: !!me?.person.operator,
       admin: isAdmin,
+      runs: runners(people ?? []),
     }),
-    [me, isAdmin],
+    [me, isAdmin, people],
   )
 }
 

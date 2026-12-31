@@ -12,13 +12,19 @@ export function runners(people: readonly { handle: string; operator?: boolean; d
   return people.filter((p) => p.operator && !p.disabled).map((p) => p.handle)
 }
 
-const ask = (names: readonly string[]) => orList(names) || 'the person who runs this server'
+/** Whom to ask for what an admin can't do: "lead", "lead or ops", or, with none seen, who it is. */
+export const ask = (names: readonly string[]) => orList(names) || 'the person who runs this server'
+
+/** What making a new agent means for an admin: they answer for it, and who runs the server sees it. */
+export function answersFor(runs: readonly string[]): string {
+  const some = runs.slice(0, 5)
+  const who = some.length > 1 ? `${some.slice(0, -1).join(', ')} and ${some.at(-1)} see` : `${some[0] ?? 'the person who runs this server'} sees`
+  return `You answer for it, and ${who} that you made it.`
+}
 
 /** Under the name, for an admin: what a new name does, who answers for the agent, and who sees it. */
 export function newNameHint(ws: string, runs: readonly string[]): string {
-  const some = runs.slice(0, 5)
-  const who = some.length > 1 ? `${some.slice(0, -1).join(', ')} and ${some.at(-1)} see` : `${some[0] ?? 'the person who runs this server'} sees`
-  return `A new name makes a new agent, for ${ws || 'this workspace'} only. You answer for it, and ${who} that you made it.`
+  return `A new name makes a new agent, for ${ws || 'this workspace'} only. ${answersFor(runs)}`
 }
 
 /** What a refusal of a new agent says, and where: under the name, or above the form. */

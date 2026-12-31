@@ -21,6 +21,7 @@ import { useEffect, useRef, type ReactNode } from 'react'
 import { useConfig, useMembers } from '../../api/queries'
 import type { EnrolmentRequestView } from '../../api/types'
 import { addedText, agentCase, ARC_SCOPES, isArcScope, LEVEL_WORDS, levelOf, powerName, retick, type ArcsLevel, BINDING_FACT, BINDING_LABEL, BINDING_WORDS, bindingChoices, blockedText, consequences, heldPowers, initialGrant, isNarrowed, lackedScopes, leftText, mayGrant, namedRoles, normalizeCode, oneOf, onlyDenyText, requestState, roleWords, SCOPE_ORDER, SCOPE_WORDS, sortScopes, unheldRoleText, warnings, type Approver, type Binding, type Grant } from '../../lib/approvals'
+import { answersFor } from '../../lib/newAgent'
 import { cx } from '../../lib/cx'
 import { clock, dateTime, plural } from '../../lib/format'
 import { Markdown } from '../../components/Markdown'
@@ -259,8 +260,10 @@ export function RequestCard({ v, draft, onDraft, now, me, locked, focused, resul
               ? `Denied by ${v.decided?.by?.handle ?? 'a human'} at ${clock(v.decided?.at ?? v.expires_at)}.`
               : state === 'expired'
                 ? `Expired at ${clock(v.expires_at)}, unanswered: nothing was granted.`
-                : c === 'creates'
-                  ? `Approving creates the agent ${v.agent} and its connection ${v.host_label}.`
+                : onlyDeny
+                  ? 'You can’t approve it now.'
+                : c === 'creates' && !blocked
+                  ? `Approving creates the agent ${v.agent} and its connection ${v.host_label}.${who && !who.operator ? ` ${answersFor(who.runs ?? [])}` : ''}`
                   : c === 'adds' && v.extends
                     ? `${v.agent} already exists; approving adds the workspaces to its connection on ${v.extends.host_label}.`
                     : c === 'adds'
@@ -272,8 +275,8 @@ export function RequestCard({ v, draft, onDraft, now, me, locked, focused, resul
           <Alert
             tone="neutral"
             testid="request-only-deny"
-            // "Ask an operator" given a means: this request's link, to send them (R3-33).
-            action={<CopyLink path={`/approve/${v.id}`} />}
+            // Whom to ask, given a means: this request's link, to send them (R3-33).
+            action={<CopyLink path={`/approve/${v.id}`} to={who?.runs?.length === 1 ? who.runs[0] : 'an operator'} />}
           >
             {onlyDeny}
           </Alert>
@@ -616,21 +619,21 @@ export function useDenyFocus(root: { current: HTMLElement | null }, denying: boo
  * reason and turns the Send bar into Deny; then Don't deny, to approve
  * after all, unless approving cannot be done.
  */
-/** Copies a page's link for someone else to open (an operator, R3-33). */
-function CopyLink({ path }: { path: string }) {
+/** Copies a page's link for someone else to open: who runs the server (R3-33). */
+function CopyLink({ path, to }: { path: string; to: string }) {
   const toast = useToast()
   const url = `${window.location.origin}${path}`
   const copy = async () => {
     try {
       await navigator.clipboard.writeText(url)
-      toast('Copied the link: send it to an operator.', 'success')
+      toast(`Copied the link: send it to ${to}.`, 'success')
     } catch {
       toast(`Copy it from here: ${url}`, 'info')
     }
   }
   return (
     <Button variant="ghost" onClick={() => void copy()} data-testid="copy-operator-link">
-      Copy link for an operator
+      Copy link for {to}
     </Button>
   )
 }

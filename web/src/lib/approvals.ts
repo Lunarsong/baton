@@ -14,6 +14,7 @@
 // narrows what was asked. A proposal is approved by sending its operation with the body
 // exactly as stored; adding a connection or changing its permissions also
 // confirms each power it adds (R95(a)).
+import { ask } from './newAgent'
 import { workspaceOthers, workspaceStop } from './newWorkspace'
 import type { Config, EnrolmentApproveBody, EnrolmentRequestRow, EnrolmentRequestView, EnrolmentWorkspace, GrantCreateBody, GrantUse, GrantView, MemberView, ProposalRow, ProposalView } from '../api/types'
 import { dayClock, fieldLabel } from './format'
@@ -351,6 +352,8 @@ export function unticked(ws: Warning[], ticked: ReadonlySet<string>): Warning[] 
 export interface Approver {
   operator: boolean
   admin: (ws: string) => boolean
+  /** Who runs the server, as far as this one sees them: whom to ask for what an admin can't do (BAT-322). */
+  runs?: readonly string[]
 }
 
 /** Whether the approver may grant a workspace: an operator any, an admin its own. */
@@ -366,13 +369,13 @@ export function oneOf(v: Asked, who?: Approver): string[] {
   return (v.workspaces ?? []).map((w) => w.workspace).filter((w) => who.admin(w))
 }
 
-const monthFull = (ws: string, from: number) => `${ws}’s admins have made as many new agents as they may in 30 days: ask an operator to approve it now, or have the device ask again from ${dayClock(from, Date.now())}.`
+const monthFull = (ws: string, from: number, who?: Approver) => `${ws}’s admins have made as many new agents as they may in 30 days: ask ${ask(who?.runs ?? [])} to approve it now, or have the device ask again from ${dayClock(from, Date.now())}.`
 
 /** Why this admin can only deny a request for a new agent, whichever workspace they pick, or "": the month is full in each. */
 export function onlyDenyText(v: Asked, who?: Approver): string {
   const mine = oneOf(v, who)
   const full = (v.workspaces ?? []).filter((w) => mine.includes(w.workspace) && w.next_agent_at)
-  return full.length && full.length === mine.length ? monthFull(full.map((w) => w.workspace).join(' and '), Math.min(...full.map((w) => w.next_agent_at!))) : ''
+  return full.length && full.length === mine.length ? monthFull(full.map((w) => w.workspace).join(' and '), Math.min(...full.map((w) => w.next_agent_at!)), who) : ''
 }
 
 /**
@@ -389,7 +392,7 @@ function approverStop(v: Asked, g: Grant, who?: Approver): { text: string; short
   if (agentCase(v) !== 'creates') return undefined
   if (on.length > 1) return { text: `Approve ${v.agent} for one of ${on.join(', ')}, and leave the others out: you can add it to them afterwards.`, short: 'Approve it for one workspace.' }
   const from = v.workspaces?.find((w) => w.workspace === on[0])?.next_agent_at
-  return from ? { text: monthFull(on[0], from), short: 'The month is full: ask an operator.' } : undefined
+  return from ? { text: monthFull(on[0], from, who), short: `The month is full: ask ${ask(who.runs ?? [])}.` } : undefined
 }
 
 /** What the approver lacks the authority for, as a sentence, or "". */
