@@ -139,6 +139,134 @@ func TestAgentLimit(t *testing.T) {
 	})
 }
 
+// asksNew has a new device ask for the new agent handle in the workspaces.
+func asksNew(t *testing.T, w *apitest.World, n int, handle string, ws ...string) *device {
+	t.Helper()
+	roles := map[string]string{}
+	for _, k := range ws {
+		roles[k] = "implementer"
+	}
+	d := newDevice(n, "box-"+itoa(n))
+	return ask(t, w, d, askBody(d, handle, true, roles))
+}
+
+// refusals is how many refusals with code the security events hold.
+func refusals(t *testing.T, w *apitest.World, code string) int {
+	t.Helper()
+	w.RunJob(t, "secevent.flush")
+	return one[int](t, w, "SELECT COALESCE(SUM(count), 0) FROM security_event WHERE code = ?", code)
+}
+
+// TestAdminApprovesNewAgent (BAT-D140 A): a person who administers one of
+// the workspaces a request for a new agent names approves it for that one,
+// which makes it as agent.create does, and not for several at once (guard
+// agent_make_one). A handle that could be taken for another's, and one
+// agent too many, are refused, each leaving a security event; the card says
+// so before (guard agent_make_card), and an operator may approve both.
+func TestAdminApprovesNewAgent(t *testing.T) {
+	testenv.ForEach(t, func(t *testing.T, engine store.Engine) {
+		w := realWorld(t, engine)
+		lead, pat, sam := w.Lead(), w.Human("pat", apitest.Admin, apitest.PA, apitest.PB), w.Human("sam", apitest.Admin, apitest.PA)
+		ticks := body{"confirm": newTicks}
+		d := asksNew(t, w, 1, "rev-21", apitest.PA, apitest.PB)
+		if v := card(t, pat, d.out.Request.ID); v.HandleRefused || v.LooksLike != "" || v.Workspaces[0].NextAgentAt != 0 {
+			t.Errorf("pat's card of rev-21: %+v", v)
+		}
+		if p := approve(t, pat, d, ticks).WantProblem(t, http.StatusForbidden, problem.CodeAccessRequired); !slices.Contains(p.WhoCan.Actors, "lead") {
+			t.Errorf("rev-21 for PA and PB is refused with %+v", p)
+		}
+		noneMade(t, w, "rev-21")
+		var out api.EnrolmentApproveOut
+		approve(t, pat, d, body{"confirm": newTicks, "workspaces": []body{{"workspace": apitest.PA, "role": "implementer"}}}).WantStatus(t, http.StatusOK).JSON(t, &out)
+		if !out.AgentCreated || out.MembersAdded != 1 {
+			t.Errorf("pat's approval: %+v", out)
+		}
+		if n := count(t, w, `actor a JOIN workspace w ON w.id = a.made_for WHERE a.handle = 'rev-21' AND w.key = 'PA' AND a.admin_made = 1 AND a.created_by = ?`, w.ActorID("pat")); n != 1 {
+			t.Error("the account doesn't say that pat made it for PA as its admin")
+		}
+
+		// A handle like another's: named only to who may see that one, and not before the code is typed.
+		makes(lead, "bot-0", apitest.PB, nil).WantStatus(t, http.StatusCreated)
+		like, hidden := asksNew(t, w, 2, "rev-2l", apitest.PA), asksNew(t, w, 3, "b0t-o", apitest.PA)
+		if v := card(t, sam, like.out.Request.ID); !v.HandleRefused || v.LooksLike != "rev-21" {
+			t.Errorf("sam's card of rev-2l: %+v", v)
+		}
+		if v := card(t, sam, hidden.out.Request.ID); !v.HandleRefused || v.LooksLike != "" {
+			t.Errorf("sam's card of b0t-o: %+v", v)
+		}
+		approve(t, sam, like, body{"confirm": newTicks, "user_code": "BBBB-BBBB"}).WantProblem(t, http.StatusUnprocessableEntity, problem.CodeConfirmationRequired)
+		if p := approve(t, sam, like, ticks).WantProblem(t, http.StatusBadRequest, problem.CodeValidationFailed); p.Field != "agent" || p.Extra["like"] != "rev-21" {
+			t.Errorf("rev-2l is refused with %+v", p)
+		}
+		r := approve(t, sam, hidden, ticks)
+		if r.WantProblem(t, http.StatusBadRequest, problem.CodeValidationFailed); strings.Contains(string(r.Body), "bot-0") {
+			t.Errorf("the refusal tells of bot-0: %s", r.Body)
+		}
+		noneMade(t, w, "rev-2l")
+		noneMade(t, w, "b0t-o")
+		if n := refusals(t, w, problem.CodeValidationFailed); n != 2 {
+			t.Errorf("%d security events of 2 handles refused", n)
+		}
+		if v := card(t, lead, like.out.Request.ID); v.HandleRefused || v.LooksLike != "rev-21" {
+			t.Errorf("lead's card of rev-2l: %+v", v)
+		}
+		if p := approve(t, lead, like, ticks).WantProblem(t, http.StatusUnprocessableEntity, problem.CodeConfirmationRequired); fmt.Sprint(p.Extra["needed"]) != "[like_handle]" {
+			t.Errorf("lead is asked for %v", p.Extra["needed"])
+		}
+		approve(t, lead, like, body{"confirm": append([]string{"like_handle"}, newTicks...)}).WantStatus(t, http.StatusOK)
+
+		// The limit, which an approval and agent.create share.
+		for i := 1; i < identity.AgentsMade; i++ {
+			makes(pat, fmt.Sprintf("n%c", 'a'+i), apitest.PA, nil).WantStatus(t, http.StatusCreated)
+		}
+		over, before := asksNew(t, w, 4, "nx", apitest.PA, apitest.PB), refusals(t, w, problem.CodeAccessRequired)
+		next := one[int64](t, w, "SELECT created_at FROM actor WHERE handle = 'rev-21'") + identity.AgentsWindow.Milliseconds()
+		if v := card(t, pat, over.out.Request.ID); v.HandleRefused || v.Workspaces[0].NextAgentAt != next || v.Workspaces[1].NextAgentAt != 0 {
+			t.Errorf("pat's card past PA's limit: %+v", v)
+		}
+		in := func(ws string) body {
+			return body{"confirm": newTicks, "workspaces": []body{{"workspace": ws, "role": "implementer"}}}
+		}
+		if p := approve(t, pat, over, in(apitest.PA)).WantProblem(t, http.StatusForbidden, problem.CodeAccessRequired); int64(p.Extra["next_at"].(float64)) != next {
+			t.Errorf("past PA's limit: %+v", p)
+		}
+		noneMade(t, w, "nx")
+		if n := refusals(t, w, problem.CodeAccessRequired); n != before+1 {
+			t.Errorf("%d security events of the limit's refusal", n-before)
+		}
+		approve(t, pat, over, in(apitest.PB)).WantStatus(t, http.StatusOK)
+		approve(t, lead, asksNew(t, w, 5, "ny", apitest.PA), ticks).WantStatus(t, http.StatusOK)
+		w.Check(t)
+	})
+}
+
+// TestAdminAgentApprovesNoNewAgent: an agent that holds Admin approves a
+// request to enrol an agent that exists, and none that makes a new one,
+// which a person does (guard agent_make_person).
+func TestAdminAgentApprovesNoNewAgent(t *testing.T) {
+	testenv.ForEach(t, func(t *testing.T, engine store.Engine) {
+		w := realWorld(t, engine)
+		lead, adm := w.Lead(), w.Agent("adm-1", "box-a", "implementer")
+		w.Agent("impl-1", "box-b", "implementer")
+		lead.Call("member.update", apitest.P{"ws": apitest.PA, "handle": "adm-1"}, body{"expected_version": 1, "access": "admin"}).WantSuccess(t)
+		approves := func(d *device) *apitest.Response {
+			return adm.Call("enrolment.approve", apitest.P{"id": d.out.Request.ID}, body{"expected_version": card(t, lead, d.out.Request.ID).Version,
+				"user_code": d.out.UserCode, "confirm": allTicks, "responsible": "lead"})
+		}
+		known := newDevice(1, "box-c")
+		approves(ask(t, w, known, askBody(known, "impl-1", false, map[string]string{apitest.PA: "implementer"}))).WantStatus(t, http.StatusOK)
+		before := refusals(t, w, problem.CodeAccessRequired)
+		if p := approves(asksNew(t, w, 2, "new-1", apitest.PA)).WantProblem(t, http.StatusForbidden, problem.CodeAccessRequired); !slices.Contains(p.WhoCan.Actors, "lead") {
+			t.Errorf("adm-1's approval of a new agent is refused with %+v", p)
+		}
+		noneMade(t, w, "new-1")
+		if n := refusals(t, w, problem.CodeAccessRequired); n != before+1 {
+			t.Errorf("%d security events of the refusal", n-before)
+		}
+		w.Check(t)
+	})
+}
+
 // TestAgentMakerTold: agent.get and agent.list tell who made an agent, and
 // for which workspace, to an operator and to that workspace's admins; to
 // an admin of another workspace the agent is in, neither (guard

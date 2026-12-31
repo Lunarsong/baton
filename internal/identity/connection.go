@@ -399,7 +399,7 @@ func (s *svc) bindConnection(r *registry.Registry) {
 			var agentNot, ownerNot []string
 			switch {
 			case t.agent == nil:
-				agentBad = problem.InvalidReference("No agent is called "+in.Handle+".", "Name an agent; an operator creates one with agent.create.")
+				agentBad = problem.InvalidReference("No agent is called "+in.Handle+".", "Name an agent; an operator, or an admin of the workspace it is for, creates one with agent.create.")
 			case t.agent.Kind != core.KindAgent:
 				agentBad = problem.InvalidReference(in.Handle+" is a person; a connection belongs to an agent.", "Name an agent.")
 			case t.agent.DisabledAt.Valid:

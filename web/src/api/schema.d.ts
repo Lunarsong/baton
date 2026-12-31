@@ -7833,8 +7833,8 @@ export interface components {
              * @enum {string}
              */
             address_binding?: "subnet" | "exact" | "off";
-            /** @description A tick for each warning shown: a new address, a label in use, a new or an existing agent, binding off, and each of decide, propose, provision, arcs_propose, arcs and arcs_approve granted. user_code_prefilled is recorded but never required: the server cannot know where a code came from */
-            confirm?: ("user_code_prefilled" | "new_address" | "label_in_use" | "new_agent" | "existing_agent" | "binding_off" | "decide" | "propose" | "provision" | "arcs_propose" | "arcs" | "arcs_approve")[] | null;
+            /** @description A tick for each warning shown: a new address, a label in use, a new or an existing agent, a new agent's handle that could be taken for looks_like's (an operator's tick), binding off, and each of decide, propose, provision, arcs_propose, arcs and arcs_approve granted. user_code_prefilled is recorded but never required: the server cannot know where a code came from */
+            confirm?: ("user_code_prefilled" | "new_address" | "label_in_use" | "new_agent" | "like_handle" | "existing_agent" | "binding_off" | "decide" | "propose" | "provision" | "arcs_propose" | "arcs" | "arcs_approve")[] | null;
             /**
              * Format: int64
              * @description The request's version as last read; required (428 without it)
@@ -8086,6 +8086,8 @@ export interface components {
             /** @description The agent's live connection enrolled from this install id, which the request proved it holds by sending its token: approving adds the workspaces and roles to it, and its permissions, binding, expiry and responsible human stay as they are; each of decide, propose and provision it holds then applies in the workspaces added, and needs its tick, as does a binding of off */
             extends?: components["schemas"]["ExtendedConnection"];
             granted?: components["schemas"]["EnrolmentGranted"];
+            /** @description You can only deny this request for a new agent: its handle is taken, reserved or, unless you are an operator, could be taken for another's. Absent when you can approve it: an operator for the workspaces asked for, an admin for one of those they administer */
+            handle_refused?: boolean;
             /**
              * @description The device's claim, not editable
              * @example box-k
@@ -8097,6 +8099,11 @@ export interface components {
             install_id: string;
             /** @description A live connection in a workspace you administer already uses this host label; approving needs a tick */
             label_in_use: boolean;
+            /**
+             * @description The handle, of an account you may see, that the new agent's could be taken for; an operator confirms it with like_handle
+             * @example rev-13
+             */
+            looks_like?: string;
             /** @description The request asks for a new agent */
             new_agent?: boolean;
             /** @description Plain text, as typed; cut last to fit, marked truncated */
@@ -8172,6 +8179,11 @@ export interface components {
              * @example implementer
              */
             default_role?: string;
+            /**
+             * Format: int64
+             * @description The workspace's admins have made as many new agents as they may: from when you can approve this one here, in UTC milliseconds; an operator can now. Absent when you can now
+             */
+            next_agent_at?: number;
             /**
              * @description The role asked for; absent when the request names none
              * @example coordinator

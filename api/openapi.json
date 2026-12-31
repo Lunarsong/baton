@@ -11442,13 +11442,14 @@
             "type": "string"
           },
           "confirm": {
-            "description": "A tick for each warning shown: a new address, a label in use, a new or an existing agent, binding off, and each of decide, propose, provision, arcs_propose, arcs and arcs_approve granted. user_code_prefilled is recorded but never required: the server cannot know where a code came from",
+            "description": "A tick for each warning shown: a new address, a label in use, a new or an existing agent, a new agent's handle that could be taken for looks_like's (an operator's tick), binding off, and each of decide, propose, provision, arcs_propose, arcs and arcs_approve granted. user_code_prefilled is recorded but never required: the server cannot know where a code came from",
             "items": {
               "enum": [
                 "user_code_prefilled",
                 "new_address",
                 "label_in_use",
                 "new_agent",
+                "like_handle",
                 "existing_agent",
                 "binding_off",
                 "decide",
@@ -12113,6 +12114,10 @@
           "granted": {
             "$ref": "#/components/schemas/EnrolmentGranted"
           },
+          "handle_refused": {
+            "description": "You can only deny this request for a new agent: its handle is taken, reserved or, unless you are an operator, could be taken for another's. Absent when you can approve it: an operator for the workspaces asked for, an admin for one of those they administer",
+            "type": "boolean"
+          },
           "host_label": {
             "description": "The device's claim, not editable",
             "examples": [
@@ -12135,6 +12140,13 @@
           "label_in_use": {
             "description": "A live connection in a workspace you administer already uses this host label; approving needs a tick",
             "type": "boolean"
+          },
+          "looks_like": {
+            "description": "The handle, of an account you may see, that the new agent's could be taken for; an operator confirms it with like_handle",
+            "examples": [
+              "rev-13"
+            ],
+            "type": "string"
           },
           "new_agent": {
             "description": "The request asks for a new agent",
@@ -12294,6 +12306,11 @@
               "implementer"
             ],
             "type": "string"
+          },
+          "next_agent_at": {
+            "description": "The workspace's admins have made as many new agents as they may: from when you can approve this one here, in UTC milliseconds; an operator can now. Absent when you can now",
+            "format": "int64",
+            "type": "integer"
           },
           "role": {
             "description": "The role asked for; absent when the request names none",

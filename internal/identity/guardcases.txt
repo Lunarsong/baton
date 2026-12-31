@@ -529,3 +529,9 @@ fail sqlite agent_maker_told ./internal/identity TestAgentMakerTold
 fail postgres agent_maker_told ./internal/identity TestAgentMakerTold
 fail sqlite agent_make_audit ./internal/identity TestAuditVerifyAgentMakers
 fail postgres agent_make_audit ./internal/identity TestAuditVerifyAgentMakers
+fail sqlite agent_make_one ./internal/identity TestAdminApprovesNewAgent
+fail postgres agent_make_one ./internal/identity TestAdminApprovesNewAgent
+fail sqlite agent_make_card ./internal/identity TestAdminApprovesNewAgent
+fail postgres agent_make_card ./internal/identity TestAdminApprovesNewAgent
+fail sqlite agent_make_person ./internal/identity TestAdminAgentApprovesNoNewAgent
+fail postgres agent_make_person ./internal/identity TestAdminAgentApprovesNoNewAgent

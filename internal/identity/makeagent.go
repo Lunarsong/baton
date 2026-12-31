@@ -9,6 +9,7 @@ import (
 
 	"baton/internal/api"
 	"baton/internal/check"
+	"baton/internal/clock"
 	"baton/internal/core"
 	"baton/internal/guard"
 	"baton/internal/problem"
@@ -21,6 +22,10 @@ import (
 // the workspace. An
 // operator makes one for any workspace, or none, without the limit, and may
 // confirm a handle that reads as another's.
+
+// Approving a request for a new agent (enrolment.approve) makes it by the
+// same rules: a person who administers the one workspace it is approved for
+// may, an agent that holds Admin may not.
 
 // AgentsMade is how many new agents a workspace's admins together make in
 // AgentsWindow: a handle, once used, is never free again.
@@ -42,6 +47,12 @@ var (
 		"an agent an operator makes counts towards the limit of the workspace's admins")
 	guardMakerTold = guard.Declare("agent_maker_told",
 		"agent.list and agent.get tell an admin of any workspace an agent is in who made it, and for which workspace")
+	guardMakePerson = guard.Declare("agent_make_person",
+		"an agent that holds Admin approves a request that makes a new agent")
+	guardMakeOne = guard.Declare("agent_make_one",
+		"an admin who doesn't run the server approves a new agent for several workspaces at once")
+	guardMakeCard = guard.Declare("agent_make_card",
+		"a request's card doesn't tell its reader that they can't approve its new agent, nor why")
 	guardMakeAudit = guard.Declare("agent_make_audit",
 		"audit verify misses an account whose maker or workspace no agent.created tells, or that keeps no word of what one tells")
 )
@@ -113,26 +124,27 @@ func (n *newAgent) likeOf(ctx context.Context, q store.Queryer, cs *callerScope,
 }
 
 // refuseLike refuses an admin a handle that could be taken for another's,
-// which it names only when they may see that account, or is nil.
-func (s *svc) refuseLike(c *core.Cmd, n *newAgent, handle string) *problem.Problem {
+// which it names only when they may see that account, or is nil. field is
+// what holds the handle, and fix what to do.
+func (s *svc) refuseLike(c *core.Cmd, n *newAgent, field, handle, fix string) *problem.Problem {
 	if n.like == "" {
 		return nil
 	}
-	p := problem.Validation("handle", fmt.Sprintf("The handle %s could be taken for one that exists.", handle))
+	p := problem.Validation(field, fmt.Sprintf("The handle %s could be taken for one that exists.", handle))
 	if n.seen {
-		p = problem.Validation("handle", fmt.Sprintf("The handle %s could be taken for %s.", handle, n.like)).With("like", n.like)
+		p = problem.Validation(field, fmt.Sprintf("The handle %s could be taken for %s.", handle, n.like)).With("like", n.like)
 	}
-	p.Fix = "Choose a handle that can't be mistaken for another: l, i and 1 read alike, as do o and 0, and -, _ and . are read over."
-	return c.Refuse(p)
+	p.Fix = fix + " that can't be mistaken for another: l, i and 1 read alike, as do o and 0, and -, _ and . are read over."
+	return s.refuse(c, p)
 }
 
-// overLimit refuses an admin one more agent than AgentsMade in AgentsWindow
-// for the workspace, made by any of its admins, or is nil. Disabled ones
-// count: their handles are spent. next_at says when the first of them is
-// AgentsWindow old, and who_can names operators, whose own don't count.
-func (s *svc) overLimit(c *core.Cmd, n *newAgent) error {
-	if !n.admin || guardMakeLimit.Off() {
-		return nil
+// nextAgentAt is when a workspace's admins may make their next new agent
+// for it, or 0 when they may now: they make at most AgentsMade in
+// AgentsWindow, all of them together. Disabled ones count: their handles
+// are spent. An operator's own don't.
+func nextAgentAt(ctx context.Context, q store.Queryer, ws, now int64) (int64, error) {
+	if guardMakeLimit.Off() {
+		return 0, nil
 	}
 	who := " AND admin_made = 1"
 	if guardMakeOwn.Off() {
@@ -141,16 +153,26 @@ func (s *svc) overLimit(c *core.Cmd, n *newAgent) error {
 	var made int
 	var first sql.NullInt64
 	window := AgentsWindow.Milliseconds()
-	if err := c.Q.QueryRowContext(c.Ctx, "SELECT COUNT(*), MIN(created_at) FROM actor WHERE made_for = ? AND created_at > ?"+who,
-		n.ws.ID, c.Now-window).Scan(&made, &first); err != nil {
-		return err
+	if err := q.QueryRowContext(ctx, "SELECT COUNT(*), MIN(created_at) FROM actor WHERE made_for = ? AND created_at > ?"+who,
+		ws, now-window).Scan(&made, &first); err != nil || made < AgentsMade {
+		return 0, err
 	}
-	if made < AgentsMade {
+	return first.Int64 + window, nil
+}
+
+// overLimit refuses an admin one more agent than nextAgentAt allows the
+// workspace, or is nil. next_at says when they can make the next, and
+// who_can names operators.
+func (s *svc) overLimit(c *core.Cmd, n *newAgent) error {
+	if !n.admin {
 		return nil
 	}
-	next := first.Int64 + window
+	next, err := nextAgentAt(c.Ctx, c.Q, n.ws.ID, c.Now)
+	if err != nil || next == 0 {
+		return err
+	}
 	p := problem.AccessRequired(fmt.Sprintf("%s's admins have made %d new agents in the last 30 days, the most they may. They can make the next one from %s; an operator can make one now.",
-		n.ws.Key, made, time.UnixMilli(next).UTC().Format("2 January 2006, 15:04 UTC")),
+		n.ws.Key, AgentsMade, time.UnixMilli(next).UTC().Format("2 January 2006, 15:04 UTC")),
 		c.WhoCan(core.WhoCanQuery{Operators: true, Credential: core.CredWebSession}))
 	return c.Refuse(p.With("limit", AgentsMade).With("next_at", next))
 }
@@ -245,11 +267,11 @@ func (s *svc) agentCreateRules(c *core.Cmd, in *api.AgentCreateIn, t *agentMake,
 	case p != nil:
 		v.Add(p)
 	case t.taken && t.admin:
-		v.Add(c.Refuse(handleTaken(b.Handle)))
+		v.Add(s.refuse(c, handleTaken(b.Handle)))
 	case t.taken:
 		v.Add(handleTaken(b.Handle))
 	case t.admin:
-		v.Add(s.refuseLike(c, &t.newAgent, b.Handle))
+		v.Add(s.refuseLike(c, &t.newAgent, "handle", b.Handle, "Choose a handle"))
 	case t.like != "" && !contains(b.Confirm, tickLikeHandle) && v.Len() == 0:
 		p := problem.ConfirmationRequired(fmt.Sprintf("The handle %s could be taken for %s. List %s in confirm to make it all the same.",
 			b.Handle, t.like, tickLikeHandle), []string{tickLikeHandle}).With("like", t.like)
@@ -272,6 +294,70 @@ func (s *svc) createAgent(c *core.Cmd, in *api.AgentCreateIn, t *agentMake) (*ap
 		}
 	}
 	return &api.AgentCreateOut{Agent: api.AgentCreated{Handle: p.Handle, Version: p.Version}, EventSeq: seq}, nil
+}
+
+// approvedAgent is what approving a request for the new agent handle, for
+// the workspaces ws, makes it with: for the one workspace, or for none in
+// particular when there are several.
+func approvedAgent(ctx context.Context, q store.Queryer, cs *callerScope, all map[int64]workspace, ws []int64, handle string) (newAgent, error) {
+	n := newAgent{admin: !cs.operator}
+	if len(ws) == 1 {
+		n.ws = all[ws[0]]
+	}
+	return n, n.likeOf(ctx, q, cs, handle)
+}
+
+// authorizeApprovedAgent: an operator approves any request that makes an
+// agent; anyone else must be a person, and approves it for one workspace.
+func (s *svc) authorizeApprovedAgent(c *core.Cmd, t *approveTarget) error {
+	if t.cs.operator {
+		return nil
+	}
+	makes := fmt.Sprintf("Approving enrolment request %s makes the agent %s", clock.ShortID(t.r.ID), t.r.Requested.Agent)
+	who := core.WhoCanQuery{Operators: true, Credential: core.CredWebSession}
+	switch {
+	case c.Actor.Kind != core.KindHuman && !guardMakePerson.Off():
+		if len(t.ws) == 1 {
+			who = core.WhoCanQuery{Workspace: t.ws[0], Kind: core.KindHuman, Credential: core.CredWebSession, Access: []string{"admin"}}
+		}
+		return s.refuse(c, problem.AccessRequired(makes+", which a person does: an admin of the workspace it is for, or an operator.", c.WhoCan(who)))
+	case len(t.ws) != 1 && !guardMakeOne.Off():
+		p := problem.AccessRequired(fmt.Sprintf("%s for %d workspaces, which needs an operator; an admin makes one for a workspace.", makes, len(t.ws)), c.WhoCan(who))
+		p.Fix = "Approve it for one workspace you administer, then add the agent to the others there."
+		return s.refuse(c, p)
+	}
+	return nil
+}
+
+// tellNewAgent puts on the card of a pending request for a new agent what
+// stops its reader, a person, from approving it, by the rules an approval
+// meets: the handle, and for each workspace they administer its admins'
+// limit. A handle that is taken and one that reads as another's are told
+// as one: neither is named to who may not see it.
+func (s *svc) tellNewAgent(ctx context.Context, q store.Queryer, cs *callerScope, all map[int64]workspace, f *requestFacts, v *api.EnrolmentRequestView, now int64) error {
+	if !v.NewAgent || v.State != reqPending || guardMakeCard.Off() {
+		return nil
+	}
+	n, err := approvedAgent(ctx, q, cs, all, nil, v.Agent)
+	if err != nil {
+		return err
+	}
+	if n.seen {
+		v.LooksLike = n.like
+	}
+	v.HandleRefused = f.agent != nil || reservedHandles[v.Agent] || (n.admin && n.like != "")
+	if !n.admin {
+		return nil
+	}
+	for i := range v.Workspaces {
+		w := &v.Workspaces[i]
+		if ids, _ := byKey(all, []string{w.Workspace}); len(ids) == 1 && cs.admin[ids[0]] {
+			if w.NextAgentAt, err = nextAgentAt(ctx, q, ids[0], now); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
 }
 
 // agentMaker is who made an agent and the workspace it was made for, by

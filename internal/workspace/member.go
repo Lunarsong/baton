@@ -210,7 +210,7 @@ func addHandler() core.Write[api.MemberAddIn, addTarget, api.MemberAddOut] {
 			switch {
 			case t.p == nil:
 				p := problem.InvalidReference(fmt.Sprintf("No person or agent has the handle %s.", b.Handle),
-					"Name an existing person or agent; an operator creates people with person.create and agents with agent.create.")
+					"Name an existing person or agent; an operator creates people with person.create, and an operator or an admin of the workspace agents with agent.create.")
 				p.Field = "handle"
 				v.Add(p)
 				return

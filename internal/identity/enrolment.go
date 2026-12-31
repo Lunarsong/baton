@@ -310,8 +310,8 @@ func bindingOr(b string) string {
 
 // requestVisible reports whether a web caller may see a request: an
 // operator every one, an admin those naming a workspace it administers,
-// which it may approve narrowed to its own (or, for a new agent, only
-// deny: creating an agent needs an operator).
+// which it may approve narrowed to its own (for a new agent, to one of
+// them, and only as a person: authorizeApprovedAgent).
 func requestVisible(cs *callerScope, all map[int64]workspace, r *enrolRequest) bool {
 	if cs.operator {
 		return true
@@ -1255,6 +1255,9 @@ func (s *svc) requestView(ctx context.Context, q store.Queryer, all map[int64]wo
 		}
 		v.Workspaces = append(v.Workspaces, a)
 	}
+	if err := s.tellNewAgent(ctx, q, cs, all, f, &v, now); err != nil {
+		return v, err
+	}
 	if m := f.extends; m != nil {
 		v.Extends = &api.ExtendedConnection{ID: m.ID, HostLabel: m.HostLabel, Scopes: nonNilList(m.Scopes), AddressBinding: bindingOr(m.Binding)}
 	}
@@ -1371,6 +1374,7 @@ type approveTarget struct {
 	ws      []int64  // the granted workspaces that exist, ascending
 	unknown []string
 	owner   *actorRow // the responsible human
+	make    newAgent  // the agent the approval makes, when it names none that exists
 }
 
 // grantOf is what an approval body gives: what was asked, narrowed by the
@@ -1457,6 +1461,11 @@ func (s *svc) loadApprove(c *core.Cmd, in *api.EnrolmentApproveIn) (*approveTarg
 	if t.facts, err = s.factsOf(c.Ctx, c.Q, rq, c.Now, t.cs); err != nil {
 		return nil, err
 	}
+	if t.facts.agent == nil {
+		if t.make, err = approvedAgent(c.Ctx, c.Q, t.cs, t.all, t.ws, rq.Requested.Agent); err != nil {
+			return nil, err
+		}
+	}
 	resp := in.Body.Responsible
 	if resp == "" {
 		resp = c.Actor.Handle
@@ -1475,10 +1484,10 @@ func (s *svc) authorizeApprove(c *core.Cmd, in *api.EnrolmentApproveIn, t *appro
 		if !t.cs.covers(t.ws) || (!t.cs.operator && len(t.unknown) > 0) {
 			return s.needAll(c, "The approval", t.keys, "Narrow it to the workspaces you administer, or ask an operator.")
 		}
-		if t.facts.agent == nil && !t.cs.operator {
-			who := c.WhoCan(core.WhoCanQuery{Operators: true, Credential: core.CredWebSession})
-			return s.refuse(c, problem.AccessRequired(fmt.Sprintf("Approving enrolment request %s creates the agent %s, which needs an operator.",
-				clock.ShortID(t.r.ID), t.r.Requested.Agent), who))
+		if t.facts.agent == nil {
+			if err := s.authorizeApprovedAgent(c, t); err != nil {
+				return err
+			}
 		}
 	}
 	scopes := in.Body.Scopes
@@ -1508,6 +1517,9 @@ func (s *svc) authorizeApprove(c *core.Cmd, in *api.EnrolmentApproveIn, t *appro
 		p := problem.RateLimited("Too many user codes or requests that name no request you can approve.", wait)
 		p.Fix = "Wait for retry_after_ms, then type the code exactly as the device shows it."
 		return s.refuse(c, p)
+	}
+	if t.facts.agent == nil {
+		return s.overLimit(c, &t.make)
 	}
 	return nil
 }
@@ -1558,6 +1570,12 @@ func (s *svc) approveRules(c *core.Cmd, in *api.EnrolmentApproveIn, t *approveTa
 	if agent == nil && reservedHandles[rq.Requested.Agent] {
 		v.Add(problem.InvalidReference(fmt.Sprintf("The handle %q is reserved.", rq.Requested.Agent), "Deny the request."))
 		return
+	}
+	if agent == nil && t.make.admin {
+		if p := s.refuseLike(c, &t.make, "agent", rq.Requested.Agent, "Deny it, and have the device ask again with a handle"); p != nil {
+			v.Add(p)
+			return
+		}
 	}
 	// A live connection of the agent took the install id after the request
 	// was made, so the request never proved it holds it (R202): approving
@@ -1642,6 +1660,7 @@ func (s *svc) approveRules(c *core.Cmd, in *api.EnrolmentApproveIn, t *approveTa
 	need(tickNewAddress, !t.facts.addressSeen)
 	need(tickLabelInUse, t.facts.labelInUse)
 	need(tickNewAgent, agent == nil)
+	need(tickLikeHandle, agent == nil && t.make.like != "")
 	need(tickExistingAgent, agent != nil)
 	// An approval that extends a connection grants none of the request's
 	// scopes or binding: the connection keeps its own, which applies in the
@@ -1756,12 +1775,8 @@ func (s *svc) approve(c *core.Cmd, in *api.EnrolmentApproveIn, t *approveTarget)
 	out := &api.EnrolmentApproveOut{}
 	agent := t.facts.agent
 	if agent == nil {
-		p, err := s.createActor(c, core.KindAgent, rq.Requested.Agent, "", false, "")
+		p, _, err := s.makeAgent(c, rq.Requested.Agent, "", &t.make, map[string]any{"request": rq.ID})
 		if err != nil {
-			return nil, err
-		}
-		if _, err := c.Emit(core.EventIn{Stream: core.Instance, Type: "agent.created", ObjectType: "agent", ObjectID: p.ID,
-			VersionAfter: p.Version, Payload: withRequest(createdPayload(p), rq.ID)}); err != nil {
 			return nil, err
 		}
 		agent, out.AgentCreated = p, true
@@ -1950,11 +1965,6 @@ func holdWorkspaces(c *core.Cmd, m *connection, all map[int64]workspace, ws []in
 	}
 	return c.Emit(core.EventIn{Stream: core.Instance, Type: "connection.updated", ObjectType: "connection", ObjectID: m.ID, VersionAfter: m.Version,
 		Payload: payload})
-}
-
-func withRequest(p map[string]any, request string) map[string]any {
-	p["request"] = request
-	return p
 }
 
 // insertConnection inserts a connection row at version 1, made by the command's
