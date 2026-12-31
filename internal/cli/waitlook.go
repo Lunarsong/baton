@@ -44,8 +44,13 @@ var (
 	lookRetry = time.Minute
 )
 
-// lookPage is how many of the caller's Answer rows one look reads.
-const lookPage = 50
+// lookPage is how many of the caller's Answer rows one read of a look asks
+// for, and lookPages how many reads it makes at most: the oldest stand
+// first, so one that just came is on the last page.
+const (
+	lookPage  = 50
+	lookPages = 20
+)
 
 // cameWhy is why a question the wait found woke it.
 const cameWhy = "a question that names no one, now yours to answer"
@@ -65,35 +70,40 @@ func (w *waiter) look(ctx context.Context, cur *savedCursor) []waitEvent {
 	w.lookAt = time.Now().Add(lookRetry)
 	cctx, cancel := context.WithTimeout(ctx, requestTimeout)
 	defer cancel()
-	res, err := w.c.Do(cctx, client.Request{Method: http.MethodGet, Path: "/v1/needs",
-		Query: url.Values{"section": {api.SectionAnswer}, "limit": {strconv.Itoa(lookPage)}}})
-	if err != nil || !res.OK() {
-		return nil
-	}
-	var out api.NeedsGetOut
-	if json.Unmarshal(res.Body, &out) != nil || slices.Contains(out.Unread, api.SectionAnswer) {
-		return nil
-	}
-	next := lookEvery
-	if s := time.Duration(out.LookAgainS) * time.Second; s > 0 {
-		next = min(next, s)
-	}
-	w.lookAt = time.Now().Add(next)
 	here := []string{} // never nil: a saved null reads as never looked
 	var came []waitEvent
-	whole := true
-	for _, s := range out.Sections {
-		whole = whole && s.NextCursor == ""
-		for _, r := range s.Rows {
-			if r.Kind != "question" || r.Why == "" {
-				continue
+	next, whole := lookEvery, false
+	query := url.Values{"section": {api.SectionAnswer}, "limit": {strconv.Itoa(lookPage)}}
+	for n := 0; n < lookPages && !whole; n++ {
+		res, err := w.c.Do(cctx, client.Request{Method: http.MethodGet, Path: "/v1/needs", Query: query})
+		if err != nil || !res.OK() {
+			return nil
+		}
+		var out api.NeedsGetOut
+		if json.Unmarshal(res.Body, &out) != nil || slices.Contains(out.Unread, api.SectionAnswer) {
+			return nil
+		}
+		if s := time.Duration(out.LookAgainS) * time.Second; s > 0 {
+			next = min(next, s)
+		}
+		whole = true
+		for _, s := range out.Sections {
+			if s.NextCursor != "" {
+				whole = false
+				query.Set("cursor", s.NextCursor)
 			}
-			here = append(here, r.Object)
-			if cur.Asked == nil || !slices.Contains(*cur.Asked, r.Object) {
-				came = append(came, cameEvent(r))
+			for _, r := range s.Rows {
+				if r.Kind != "question" || r.Why == "" {
+					continue
+				}
+				here = append(here, r.Object)
+				if cur.Asked == nil || !slices.Contains(*cur.Asked, r.Object) {
+					came = append(came, cameEvent(r))
+				}
 			}
 		}
 	}
+	w.lookAt = time.Now().Add(next)
 	if cur.Asked == nil && !guardWaitLookFirst.Off() {
 		cur.Asked = &here
 		return nil

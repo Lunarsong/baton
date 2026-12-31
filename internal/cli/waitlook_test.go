@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -192,6 +193,40 @@ func TestWaitLooksWhenTold(t *testing.T) {
 	r := run(t, "--config-dir", waitConfig(t, f.URL, "bt_s_fake", ""), "wait", "--timeout", "10s")
 	if r.code != 0 || !strings.Contains(r.stdout, id) || f.looks != 2 {
 		t.Errorf("told to look in a second, it looked %d times: exit %d: %s%s", f.looks, r.code, r.stdout, r.stderr)
+	}
+}
+
+// askedRow is a question that names no one, in Answer, by its id's last letter.
+func askedRow(last string) api.OwedRow {
+	return api.OwedRow{Section: api.SectionAnswer, Kind: "question", Workspace: "PA", Ticket: "PA-7", Object: "e_01JA6Z3E4M7Q8R2S5T6V7W8X9" + last, Why: api.AskedCoordinator,
+		What: "Is it half even?", By: "impl-1", Since: 1700000000000, Read: "entry.get"}
+}
+
+// lookPlace saves a place whose wait told of the questions ids.
+func lookPlace(t *testing.T, f *waitFake, cfg string, ids ...string) {
+	t.Helper()
+	b, err := json.Marshal(map[string]any{"addressed-to-me": map[string]any{"server": f.URL, "epoch": "ep1", "after": "PA:40,PB:7", "asked": append([]string{}, ids...), "used": 1}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	writePrivate(t, filepath.Join(cfg, "wait-cursors.json"), string(b))
+}
+
+// TestWaitLooksAtEveryPage: Answer has its oldest first, so where more wait
+// than a page holds, one that just came is past the first page: it wakes the
+// wait all the same, and those that left Answer leave the saved place.
+func TestWaitLooksAtEveryPage(t *testing.T) {
+	f := newWaitFake(t)
+	f.head, f.askedPage = 40, 2
+	f.asked = []api.OwedRow{askedRow("A"), askedRow("B"), askedRow("C"), askedRow("D"), askedRow("E")}
+	cfg := waitConfig(t, f.URL, "bt_s_fake", "")
+	lookPlace(t, f, cfg, askedRow("A").Object, askedRow("B").Object, askedRow("C").Object, askedRow("D").Object, askedRow("Z").Object)
+	r := run(t, "--config-dir", cfg, "wait", "--timeout", "5s")
+	if lines := outLines(r.stdout); r.code != 0 || len(lines) != 1 || !strings.Contains(lines[0], askedRow("E").Object) {
+		t.Errorf("one that came on the third page: exit %d: %s%s", r.code, r.stdout, r.stderr)
+	}
+	if ids, _ := cursors(t, cfg)["addressed-to-me"]["asked"].([]any); len(ids) != 5 || slices.Contains(ids, any(askedRow("Z").Object)) {
+		t.Errorf("the saved place holds %v, want the five that wait", ids)
 	}
 }
 
