@@ -279,9 +279,25 @@ func TestAdminAgentApprovesNoNewAgent(t *testing.T) {
 	})
 }
 
+// waiting returns once n statements wait for a lock on PostgreSQL. SQLite's
+// writers wait their turn before they read, so there it returns at once.
+func waiting(t *testing.T, w *apitest.World, engine store.Engine, n int) {
+	t.Helper()
+	for end := time.Now().Add(10 * time.Second); engine == store.Postgres; time.Sleep(5 * time.Millisecond) {
+		if count(t, w, "pg_stat_activity WHERE wait_event_type = 'Lock' AND datname = current_database()") >= n {
+			return
+		}
+		if time.Now().After(end) {
+			t.Fatalf("fewer than %d wait for a lock", n)
+		}
+	}
+}
+
 // TestAgentLimitRace: at one agent short of the limit, two admins who make
 // one each and approve a request for one, all at once, make one between
-// them (guard agent_make_limit).
+// them (guard agent_make_limit). On PostgreSQL no account is written until
+// all three are under way: what keeps them to one is the instance's lock,
+// which each takes before it counts, and then the workspace's.
 func TestAgentLimitRace(t *testing.T) {
 	testenv.ForEach(t, func(t *testing.T, engine store.Engine) {
 		w := realWorld(t, engine)
@@ -298,10 +314,21 @@ func TestAgentLimitRace(t *testing.T) {
 				return sam.Call("enrolment.approve", apitest.P{"id": v.ID}, body{"expected_version": v.Version, "user_code": d.out.UserCode, "confirm": newTicks})
 			},
 		}
+		hold, err := w.Store().W.BeginTx(context.Background(), nil)
+		if err == nil && engine == store.Postgres {
+			_, err = hold.ExecContext(context.Background(), "LOCK TABLE actor IN SHARE MODE")
+		}
+		if err != nil {
+			t.Fatal(err)
+		}
 		var wg sync.WaitGroup
 		statuses := make([]int, len(calls))
 		for i, call := range calls {
 			wg.Go(func() { statuses[i] = call().Status })
+		}
+		waiting(t, w, engine, len(calls))
+		if err := hold.Commit(); err != nil {
+			t.Fatal(err)
 		}
 		wg.Wait()
 		made := 0
@@ -347,10 +374,7 @@ func TestNewAgentAfterRoleTaken(t *testing.T) {
 			}
 			done := make(chan *apitest.Response, 1)
 			go func() { done <- call() }()
-			for end := time.Now().Add(10 * time.Second); engine == store.Postgres && time.Now().Before(end) &&
-				count(t, w, "pg_stat_activity WHERE wait_event_type = 'Lock' AND datname = current_database()") == 0; {
-				time.Sleep(5 * time.Millisecond)
-			}
+			waiting(t, w, engine, 1)
 			if err := tx.Commit(); err != nil {
 				t.Fatal(err)
 			}
