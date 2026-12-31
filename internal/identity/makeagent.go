@@ -136,7 +136,7 @@ func (s *svc) refuseLike(c *core.Cmd, n *newAgent, field, handle, fix string) *p
 	if n.seen {
 		p = problem.Validation(field, fmt.Sprintf("The handle %s could be taken for %s.", handle, n.like)).With("like", n.like)
 	}
-	p.Fix = fix + " that can't be mistaken for another: l, i and 1 read alike, as do o and 0, and -, _ and . are read over."
+	p.Fix = fix + " that can't be mistaken for another: l, i and 1 read alike, as do o and 0, and -, _ and . are read over, but for a dot between two digits."
 	return s.refuse(c, p)
 }
 

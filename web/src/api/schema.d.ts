@@ -3136,7 +3136,7 @@ export interface components {
             /** @description Defaults to the handle */
             display_name?: string;
             /**
-             * @description Unique among people and agents; "me" and "system" are reserved. One that could be taken for another's (l, i and 1 read alike, as do o and 0, and -, _ and . are read over) is refused to an admin, 400 naming it in like when they may see it, and an operator confirms it
+             * @description Unique among people and agents; "me" and "system" are reserved. One that could be taken for another's (l, i and 1 read alike, as do o and 0, and -, _ and . are read over, but for a dot between two digits) is refused to an admin, 400 naming it in like when they may see it, and an operator confirms it
              * @example impl-1
              */
             handle: string;
