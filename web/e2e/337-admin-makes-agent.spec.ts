@@ -118,6 +118,23 @@ test('a name that is another’s, or reads like it, says so under it, and what t
   for (const h of ['rev-l2', 'scout-l']) expect(await has(lead.web, h)).toBe(false)
 })
 
+test('an answer that got lost: the agent it made has its command at the next press, and no second one is made', async ({ page, baton, lead }) => {
+  const pat = await projectA(lead)
+  await as(page, pat, baton)
+  const add = await fillNew(page, 'rev-13')
+  await page.route('**/v1/agents', async (route) => {
+    if (route.request().method() !== 'POST') return route.fallback()
+    await page.unroute('**/v1/agents')
+    await route.fetch()
+    await route.abort()
+  })
+  await press(add, 'Make the agent')
+  await expect(add).toContainText('The server could not be reached')
+  expect(await has(lead.web, 'rev-13')).toBe(true)
+  await add.locator('button[type="submit"]').click()
+  await expect(page.getByRole('dialog', { name: 'Enrol box-b' })).toContainText('baton enroll --server')
+})
+
 test('a full month and a role just lost each say what to do next', async ({ page, baton, lead }) => {
   const pat = await projectA(lead)
   await fullMonth(pat)
@@ -130,7 +147,7 @@ test('a full month and a role just lost each say what to do next', async ({ page
   // While the form is open, pat stops being an admin.
   await loseRole(lead)
   await press(add, 'Make the agent')
-  await expect(add).toContainText('You don’t look after Project A now: ask lead to add rev-13.')
+  await expect(add).toContainText('You don’t look after Project A now, or it is archived: ask lead to add rev-13.')
   await axe(page, 'dialog[open]')
   expect(await has(lead.web, 'rev-13')).toBe(false)
 })
@@ -180,7 +197,7 @@ test('an operator who creates an agent in Server admin is asked about its name t
   expect(await has(lead.web, 'rev-l2')).toBe(true)
 })
 
-test('Check tells who runs the server who made which agent, and Undo… disables it', async ({ leadPage: page, lead }) => {
+test('Check tells who runs the server who made which agent, and Undo… disables it', async ({ leadPage: page, baton, lead }) => {
   const pat = await projectA(lead)
   want(await make(pat, 'rev-13'), 201, 'agent.create')
   for (const theme of ['light', 'dark'] as const) {
@@ -198,6 +215,10 @@ test('Check tells who runs the server who made which agent, and Undo… disables
   await expect(ask).toBeHidden()
   await expect(page.locator('[data-source="agent_made"]')).toHaveCount(0)
   expect(want(await lead.web.call('GET', '/v1/agents/rev-13'), 200, 'agent.get').agent.disabled).toBe(true)
+  // pat, who made it, reads that on Team.
+  await as(page, pat, baton)
+  await page.goto('/team?ws=PA')
+  await expect(page.locator('[data-testid="team-row"][data-row="rev-13"]')).toContainText('disabled')
 })
 
 /** The card of a request, opened from its device's link. */
@@ -291,7 +312,7 @@ test('a role lost while the card was open: it says whom to ask', async ({ page, 
   await tickAll(card)
   await loseRole(lead)
   await page.getByTestId('approve-send-bar').getByTestId('send').click()
-  await expect(card).toContainText(/You don’t look after PA now: ask (lead|the person who runs this server) to approve it\./)
+  await expect(card).toContainText('You don’t look after PA now, or it is archived: ask lead to approve it.')
   expect(await has(lead.web, 'rev-13')).toBe(false)
 })
 

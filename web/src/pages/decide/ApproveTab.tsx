@@ -540,7 +540,7 @@ function ApproveBatch({ items, now, onDone }: { items: ApproveItem[]; now: numbe
       ) : of && r.error instanceof ApiError && saidRedacted(r.error) ? (
         <RedactedSince p={of} problem={r.error.problem} />
       ) : (
-        <ProblemNotice error={r.error} title="Refused; nothing changed." brief={of ? proposalRefused(of, r.error) : request && requestRefused(request, r.error)} />
+        <ProblemNotice error={r.error} title="Refused; nothing changed." brief={of ? proposalRefused(of, r.error) : request && requestRefused(request, r.error, who.runs)} />
       )
     ) : undefined
 

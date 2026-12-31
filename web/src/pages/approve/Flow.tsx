@@ -197,7 +197,7 @@ export function RequestFlow({ view, setView, draft, setDraft, after, setAfter, n
       who={who}
       mode="page"
       locked={undo.waiting || busy || !!after}
-      result={<RequestOutcome v={view} after={after} now={now} error={sendError} />}
+      result={<RequestOutcome v={view} after={after} now={now} error={sendError} runs={who.runs} />}
       footer={(deny) =>
         state === 'pending' && !after ? (
           <SendBar
@@ -225,9 +225,9 @@ export function RequestFlow({ view, setView, draft, setDraft, after, setAfter, n
 }
 
 /** What became of the request: approved and waiting, collected, denied, expired, or a refusal. */
-function RequestOutcome({ v, after, now, error }: { v: EnrolmentRequestView; after?: After; now: number; error: unknown }) {
+function RequestOutcome({ v, after, now, error, runs }: { v: EnrolmentRequestView; after?: After; now: number; error: unknown; runs?: readonly string[] }) {
   const state = requestState(v, now)
-  if (error) return <ProblemNotice error={error} title={v.state === 'pending' ? 'Nothing was granted.' : undefined} brief={requestRefused(v, error)} />
+  if (error) return <ProblemNotice error={error} title={v.state === 'pending' ? 'Nothing was granted.' : undefined} brief={requestRefused(v, error, runs)} />
   if (state === 'pickup_expired')
     return (
       <Alert tone="warning" testid="request-pickup-expired">

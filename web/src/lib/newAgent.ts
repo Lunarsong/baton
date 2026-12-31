@@ -39,18 +39,21 @@ export interface Refused {
   taken?: boolean
 }
 
-/** member.add's refusal of the agent itself, which has an account: it is in the workspace already, a person, or disabled. runs: who runs the server. */
-function notAdded(p: ProblemDoc, x: { name: string; ws: string; operator: boolean }, runs: readonly string[]): Refused | undefined {
+/** Whom to ask, as the refusal names them, or else as this page read them before. */
+const askWho = (p: ProblemDoc, runs: readonly string[] = []) => ask(p.who_can?.actors?.length ? p.who_can.actors : runs)
+
+/** member.add's refusal of the agent itself, which has an account: it is in the workspace already, a person, or disabled. */
+function notAdded(p: ProblemDoc, x: { name: string; ws: string; operator: boolean; runs?: readonly string[] }): Refused | undefined {
   const say = (text: string): Refused => ({ at: 'name', name: x.name, text })
   if (p.code === 'validation_failed' && p.field === 'handle') return say(`${x.name} is in ${x.ws} already: choose it under Agent to add a connection for it.`)
   if (p.code === 'validation_failed' && p.field === 'access') return say(`${x.name} is a person: choose a different name for the agent.`)
-  if (p.code === 'invalid_reference' && p.field === 'handle') return say(`${x.name} is disabled: ${x.operator ? 'enable it on Server admin' : `ask ${ask(runs)} to enable it`}, or choose a different name.`)
+  if (p.code === 'invalid_reference' && p.field === 'handle') return say(`${x.name} is disabled: ${x.operator ? 'enable it on Server admin' : `ask ${askWho(p, x.runs)} to enable it`}, or choose a different name.`)
   return undefined
 }
 
-/** agent.create's, member.add's or connection.add's refusal in the form's words; undefined for one the form shows as it comes. adding: who runs the server, when member.add answered it. */
-export function refusedWords(p: ProblemDoc, x: { name: string; ws: string; wsName: string; operator: boolean; now: number; adding?: readonly string[] }): Refused | undefined {
-  const not = x.adding && notAdded(p, x, x.adding)
+/** agent.create's, member.add's or connection.add's refusal in the form's words; undefined for one the form shows as it comes. runs: who runs the server; adding: member.add answered it. */
+export function refusedWords(p: ProblemDoc, x: { name: string; ws: string; wsName: string; operator: boolean; now: number; runs?: readonly string[]; adding?: boolean }): Refused | undefined {
+  const not = x.adding ? notAdded(p, x) : undefined
   if (not) return not
   const like = typeof p.like === 'string' ? p.like : ''
   if (p.code === 'confirmation_required' && like) return { at: 'name', name: x.name, like, text: `${x.name} reads like ${like}: choose a different name, or make it anyway.` }
@@ -60,8 +63,8 @@ export function refusedWords(p: ProblemDoc, x: { name: string; ws: string; wsNam
     return { at: 'name', name: x.name, text: `A name that reads like ${x.name} is in use on this server: choose a different one.` }
   }
   if (p.code === 'access_required' && typeof p.next_at === 'number')
-    return { at: 'name', text: `${x.ws}’s admins have made ${p.limit} new agents in 30 days, the most they may: make the next one from ${dayClock(p.next_at, x.now)}, or ask ${ask(p.who_can?.actors ?? [])} to make it now.` }
-  if (p.code === 'access_required' && !x.operator) return { at: 'form', text: `You don’t look after ${x.wsName} now: ask ${ask(p.who_can?.actors ?? [])} to add ${x.name}.` }
+    return { at: 'name', text: `${x.ws}’s admins have made ${p.limit} new agents in 30 days, the most they may: make the next one from ${dayClock(p.next_at, x.now)}, or ask ${askWho(p, x.runs)} to make it now.` }
+  if (p.code === 'access_required' && !x.operator) return { at: 'form', text: `You don’t look after ${x.wsName} now, or it is archived: ask ${askWho(p, x.runs)} to add ${x.name}.` }
   if (p.code === 'workspace_archived') return { at: 'form', text: `${x.wsName} is archived: restore it first.` }
   return undefined
 }
@@ -74,11 +77,11 @@ export function proposalRefused(of: Pick<ProposalView, 'operation' | 'body'>, er
 }
 
 /** A new agent's request refused for what changed after its card was read, which is then read again and says it; undefined for a refusal the card shows as it comes. */
-export function requestRefused(v: Pick<EnrolmentRequestView, 'new_agent' | 'workspaces'>, error: unknown): string | undefined {
+export function requestRefused(v: Pick<EnrolmentRequestView, 'new_agent' | 'workspaces'>, error: unknown, runs: readonly string[] = []): string | undefined {
   if (!v.new_agent || !(error instanceof ApiError)) return undefined
   const p = error.problem
   const ws = (v.workspaces ?? []).map((w) => w.workspace).join(' or ')
-  if ((p.code === 'access_required' && typeof p.next_at !== 'number') || p.code === 'not_found') return `You don’t look after ${ws} now: ask ${ask(p.who_can?.actors ?? [])} to approve it.`
+  if ((p.code === 'access_required' && typeof p.next_at !== 'number') || p.code === 'not_found') return `You don’t look after ${ws} now, or it is archived: ask ${askWho(p, runs)} to approve it.`
   const told = p.code === 'agent_exists' || p.code === 'access_required' || (p.code === 'validation_failed' && p.field === 'agent') || (p.code === 'confirmation_required' && typeof p.like === 'string')
   return told ? 'Something changed while this card was open. It was read again, and says what you can do now.' : undefined
 }

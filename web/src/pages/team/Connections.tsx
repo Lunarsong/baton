@@ -684,7 +684,7 @@ export function AddConnectionDialog({
     try {
       await steps(step, exists)
     } catch (e) {
-      const words = e instanceof ApiError ? refusedWords(e.problem, { name: handle, ws, wsName, operator, now: Date.now(), adding: adding.current ? runs : undefined }) : undefined
+      const words = e instanceof ApiError ? refusedWords(e.problem, { name: handle, ws, wsName, operator, now: Date.now(), runs, adding: adding.current }) : undefined
       if (!words || (words.at === 'name' && !other)) throw e
       setRefused(words)
       if (words.at === 'form') throw new ApiError({ ...(e as ApiError).problem, detail: words.text, fix: '', who_can: undefined })

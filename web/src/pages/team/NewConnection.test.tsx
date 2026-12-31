@@ -343,7 +343,7 @@ describe('Add connection', () => {
   it('tells one who has just lost the role whom to ask', async () => {
     operator = false
     const host = await refusing('rev-42', refusal('access_required', { status: 403, who_can: { actors: ['lead'] } }))
-    expect(host.querySelector('[role="alert"]')!.textContent).toMatch(/^You don’t look after Project A now: ask lead to add rev-42\.Details/)
+    expect(host.querySelector('[role="alert"]')!.textContent).toMatch(/^You don’t look after Project A now, or it is archived: ask lead to add rev-42\.Details/)
   })
   it('gives an agent that has an account no second one, when the list of agents does not name it', async () => {
     accounts = ['impl-9', 'rev-1']

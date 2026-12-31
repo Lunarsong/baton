@@ -53,13 +53,16 @@ describe('a new agent for a workspace', () => {
     const again = 'Something changed while this card was open. It was read again, and says what you can do now.'
     const changed = [refusal('agent_exists'), refusal('validation_failed', { field: 'agent', like: 'rev-13' }), refusal('access_required', { next_at: now }), refusal('confirmation_required', { like: 'rev-13' })]
     expect(changed.map(says)).toEqual([again, again, again, again])
-    expect([refusal('access_required', { who_can: { actors: ['lead'] } }), refusal('not_found')].map(says)).toEqual(['You don’t look after PA now: ask lead to approve it.', 'You don’t look after PA now: ask the person who runs this server to approve it.'])
+    expect([refusal('access_required', { who_can: { actors: ['lead'] } }), refusal('not_found')].map(says)).toEqual(['You don’t look after PA now, or it is archived: ask lead to approve it.', 'You don’t look after PA now, or it is archived: ask the person who runs this server to approve it.'])
+    // A refusal that names nobody: whom the page read before.
+    expect(requestRefused(of, new ApiError(refusal('not_found')), ['ops'])).toContain('ask ops to approve it.')
     // What did not change with the card is shown as it comes.
     expect([refusal('validation_failed', { field: 'scopes' }), refusal('confirmation_required'), refusal('internal')].map(says)).toEqual([undefined, undefined, undefined])
     expect(requestRefused({ ...of, new_agent: false }, new ApiError(changed[0]))).toBeUndefined()
   })
   it('tells one who lost the role whom to ask, and an operator to restore an archived workspace', () => {
-    expect(refusedWords(refusal('access_required', { who_can: { actors: ['lead', 'ops'] } }), x)).toEqual({ at: 'form', text: 'You don’t look after Project A now: ask lead or ops to add rev-l3.' })
+    expect(refusedWords(refusal('access_required', { who_can: { actors: ['lead', 'ops'] } }), x)).toEqual({ at: 'form', text: 'You don’t look after Project A now, or it is archived: ask lead or ops to add rev-l3.' })
+    expect(refusedWords(refusal('access_required'), { ...x, runs: ['lead'] })!.text).toContain('ask lead to add rev-l3.')
     expect(refusedWords(refusal('access_required'), { ...x, operator: true })).toBeUndefined()
     expect(refusedWords(refusal('workspace_archived'), { ...x, operator: true })!.text).toBe('Project A is archived: restore it first.')
   })
