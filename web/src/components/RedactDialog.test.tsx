@@ -367,6 +367,38 @@ describe('RedactDialog, where the old text may still be (BAT-32)', () => {
     expect(link?.getAttribute('href') ?? null).toBe(state === 'server' ? null : person.operator ? '/admin#workspaces' : '/w/PA/admin/lint')
   })
 
+  it.each<[string[], number, string]>([
+    [['partner-name'], 1, 'The lint rule partner-name: its pattern holds words that you redacted. If they have to go from there too, edit the rule: a removed rule keeps its pattern.'],
+    [['a', 'b'], 2, 'The lint rules a and b: their patterns hold words that you redacted. If they have to go from there too, edit the rules: a removed rule keeps its pattern.'],
+    [['a', 'b', 'c', 'd', 'e'], 7, 'The lint rules a, b, c, d, e and 2 more: their patterns hold words that you redacted. If they have to go from there too, edit the rules: a removed rule keeps its pattern.'],
+  ])('names the lint rules made of the words, and leads to each: %o', async (rules, count, want) => {
+    plan.old_text = { state: 'soon', not_cleared: 0 }
+    ack = { id: 'rd_1', at: 1, marker: 'redacted by lead, 12 Oct: a key', counts: plan.counts, old_text: { state: 'soon', not_cleared: 1 }, lint_rules: rules, lint_rules_count: count }
+    const closed = vi.fn()
+    const host = document.body.appendChild(document.createElement('div'))
+    const root = createRoot(host)
+    await act(async () =>
+      root.render(
+        <MemoryRouter>
+          <RedactDialog ws="PA" targets={[{ object: 'entry', id: 'e_1', field: 'body' }]} subject="PA-9’s note" onClose={closed} />
+        </MemoryRouter>,
+      ),
+    )
+    cleanup.push(() => {
+      act(() => root.unmount())
+      host.remove()
+    })
+    type(document.querySelector<HTMLInputElement>('[data-testid="redact-reason"]')!, 'a key')
+    type(document.querySelector<HTMLInputElement>('[data-testid="redact-confirm"]')!, 'redact')
+    await act(async () => document.querySelector<HTMLButtonElement>('[data-testid="redact-apply"]')!.click())
+    const line = document.querySelector('[data-testid="redact-rules"]')!
+    expect(line.textContent).toBe(want)
+    expect([...line.querySelectorAll('a')].map((a) => a.getAttribute('href'))).toEqual(rules.map((r) => `/w/PA/admin/lint#rule-${r}`))
+    // Opened on Lint itself, the dialog would hide the rule it leads to.
+    await act(async () => line.querySelector('a')!.click())
+    expect(closed).toHaveBeenCalledOnce()
+  })
+
   it('names first the places that nobody ticked, which people can still read', async () => {
     plan.earlier = [{ target: 0, seq: 4, type: 'ticket.created', at: 1_790_000_000_000, place: 'title', excerpt: 'Deploy notes for the old host' }]
     plan.earlier_count = 1

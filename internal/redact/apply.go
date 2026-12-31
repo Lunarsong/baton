@@ -827,10 +827,18 @@ func applyHandler() core.Write[api.RedactionApplyIn, applyState, api.RedactionAp
 			if st.offer != nil {
 				offered = st.offer.texts
 			}
+			// The words that go, for the lint rules that hold them too.
+			var gone []string
+			for _, seq := range b.Events {
+				gone = append(gone, offered[seq]...)
+			}
 			var targets []Target
-			for _, rt := range b.Targets {
+			for i, rt := range b.Targets {
 				t := target(rt)
 				targets = append(targets, t)
+				if s := st.spots[i]; s != nil && !rt.EarlierOnly && s.text != "" {
+					gone = append(gone, s.text)
+				}
 				// Its text now stays as it is: only its ticked earlier
 				// values change, below.
 				if rt.EarlierOnly && !guardEarlierOnly.Off() {
@@ -927,6 +935,12 @@ func applyHandler() core.Write[api.RedactionApplyIn, applyState, api.RedactionAp
 			if out.Redaction.OldText, err = attach.OldText(c.Ctx, c.Engine().Store(), c.Q, c.WS); err != nil {
 				return nil, err
 			}
+			rules, err := keptByRules(c.Ctx, c.Q, c.WS, gone)
+			if err != nil {
+				return nil, err
+			}
+			out.Redaction.LintRulesCount = len(rules)
+			out.Redaction.LintRules = rules[:min(len(rules), api.RedactionRulesMax)]
 			for core.EncodedLen(out) > api.RedactionAckMax && len(out.Redaction.Observers) > 0 {
 				out.Redaction.Observers = out.Redaction.Observers[:len(out.Redaction.Observers)-1]
 			}

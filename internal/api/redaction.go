@@ -23,6 +23,8 @@ const (
 	RedactionAckMax       = 1 << 10
 	RedactionPlacesMax    = 20
 	RedactionObserversMax = 5
+	// RedactionRulesMax is the most lint rules redaction.apply names.
+	RedactionRulesMax = 5
 	// RedactionMarkerMax is the most bytes a marker takes: no response
 	// grows by more when text becomes one.
 	RedactionMarkerMax = 120
@@ -207,4 +209,7 @@ type RedactionAck struct {
 	Observers []string        `json:"observers,omitempty" doc:"At most 5 lines, from what keeps copies outside Baton"`
 	// OldText counts this redaction too: nothing is cleared before the answer.
 	OldText RedactionOldText `json:"old_text" doc:"What becomes of the old text in the database's own files: this redaction is not cleared yet"`
+	// LintRules are named, never quoted: a pattern may be confidential.
+	LintRules      []string `json:"lint_rules,omitempty" doc:"The ids of active lint rules, at most 5, whose own pattern holds words this redaction took out, so the database keeps them there. Change such a rule's pattern to be rid of them: a removed rule keeps its own" example:"partner-name"`
+	LintRulesCount int      `json:"lint_rules_count,omitempty" doc:"How many those are; absent for none"`
 }

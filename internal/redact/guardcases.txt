@@ -131,6 +131,8 @@ fail sqlite clear_together ./internal/redact TestRedactionsClearedTogether
 fail sqlite clear_passed ./internal/redact TestClearAfterTheClockIsSetBack
 fail sqlite clear_failing ./internal/redact TestClearThatFailsIsTriedLessOften
 fail sqlite clear_failing ./internal/redact TestLogKeptForLongIsSaid
+fail sqlite redact_kept_by_rule ./internal/redact TestWordsALintRuleKeeps
+fail postgres redact_kept_by_rule ./internal/redact TestWordsALintRuleKeeps
 fail sqlite clear_by_hand ./internal/redact TestOldTextStates
 fail sqlite clear_hold ./internal/redact TestOldTextStates
 fail sqlite clear_wait ./internal/redact TestSavesBesideAClear

@@ -21663,6 +21663,26 @@
             ],
             "type": "string"
           },
+          "lint_rules": {
+            "description": "The ids of active lint rules, at most 5, whose own pattern holds words this redaction took out, so the database keeps them there. Change such a rule's pattern to be rid of them: a removed rule keeps its own",
+            "examples": [
+              [
+                "partner-name"
+              ]
+            ],
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "lint_rules_count": {
+            "description": "How many those are; absent for none",
+            "format": "int64",
+            "type": "integer"
+          },
           "marker": {
             "description": "What now stands in each place",
             "examples": [

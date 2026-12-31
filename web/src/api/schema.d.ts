@@ -12144,6 +12144,18 @@ export interface components {
             /** @example rd_01JA6Z3E4M7Q8R2S5T6V7W8X9Y */
             id: string;
             /**
+             * @description The ids of active lint rules, at most 5, whose own pattern holds words this redaction took out, so the database keeps them there. Change such a rule's pattern to be rid of them: a removed rule keeps its own
+             * @example [
+             *       "partner-name"
+             *     ]
+             */
+            lint_rules?: string[] | null;
+            /**
+             * Format: int64
+             * @description How many those are; absent for none
+             */
+            lint_rules_count?: number;
+            /**
              * @description What now stands in each place
              * @example redacted by lead, 12 Oct: token in screenshot
              */

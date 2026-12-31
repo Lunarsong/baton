@@ -230,7 +230,7 @@ export function RedactDialog({ ws, targets: first, subject, about, onClose, onDo
             . The record still verifies.
           </p>
         </Alert>
-        <StillHeld ws={ws} left={left} old={done.old_text} runsServer={!!me.person.operator} onLeave={onClose} />
+        <StillHeld ws={ws} left={left} rules={done.lint_rules ?? []} ruleCount={done.lint_rules_count} old={done.old_text} runsServer={!!me.person.operator} onLeave={onClose} />
       </Dialog>
     )
   }

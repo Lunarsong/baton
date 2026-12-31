@@ -15,14 +15,15 @@
 // - Baton's rules, always on and read only.
 //
 // One primary: Add a rule.
-import { useMemo, useState } from 'react'
-import { Link, useParams } from 'react-router'
+import { useMemo, useState, type RefObject } from 'react'
+import { Link, useLocation, useParams } from 'react-router'
 import { api, ApiError, call } from '../api/client'
 import type { components } from '../api/schema'
 import { useApi, invalidate } from '../api/useApi'
 import { Page } from '../components/Page'
 import { ProblemNotice } from '../components/ProblemNotice'
 import { OldTextLine } from '../components/OldText'
+import { useNamedSection } from '../lib/hooks'
 import { fieldName, RedactDialog, type RedactionTarget } from '../components/RedactDialog'
 import { Lock, Plus, Scan } from '../icons'
 import { cx } from '../lib/cx'
@@ -346,6 +347,9 @@ export function AdminLintPage() {
   const waiting = (proposals.data?.proposals ?? []).filter((p) => p.operation === 'lint_allow.add')
   const ruleName = useMemo(() => new Map((rules.data?.rules ?? []).map((r) => [r.rule, r.reason ?? ''])), [rules.data])
   const ruleset = rules.data?.ruleset
+  // The rule a redaction led here for: /w/PA/admin/lint#rule-partner-name.
+  const named = useLocation().hash.slice(1)
+  const namedRule = useNamedSection(named.startsWith('rule-') ? named : 'rule-', !!rules.data)
 
   if (!admin) {
     return (
@@ -392,7 +396,7 @@ export function AdminLintPage() {
             </thead>
             <tbody>
               {own.map((r) => (
-                <tr key={r.id} data-testid="lint-rule" data-rule={r.rule}>
+                <tr key={r.id} data-testid="lint-rule" data-rule={r.rule} ref={named === `rule-${r.rule}` ? (namedRule as RefObject<HTMLTableRowElement | null>) : undefined}>
                   <td>
                     <code className={s.pattern}>{r.pattern ?? '(confidential)'}</code>
                     <span className={s.meta}>

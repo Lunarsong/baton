@@ -1,11 +1,11 @@
 // Where the old text may still be after a redaction (BAT-32): in the places
-// the plan offered and nobody ticked, in the database's own files, for as
+// the plan offered and nobody ticked, in a lint rule made of the same words, in the database's own files, for as
 // long as the server's old_text says, and in every copy made before it. The words say who can do something about it: a
 // person who runs this server, who alone sees Server admin and its command.
 // Nothing here says the text is gone from the file: at the answer it never
 // is, and only a count of 0 (not_cleared) says so later: in Server admin, and
 // on Lint by its line's going.
-import { useEffect } from 'react'
+import { Fragment, useEffect } from 'react'
 import { Link } from 'react-router'
 import { api, call } from '../api/client'
 import type { components } from '../api/schema'
@@ -85,8 +85,9 @@ export function OldTextLine({ ws, runsServer }: { ws: string; runsServer: boolea
   )
 }
 
-/** After it: each place that may still hold the old text, and what to do there; first the left places in Baton that the plan offered and nobody ticked. */
-export function StillHeld({ ws, left, old, runsServer, onLeave }: { ws: string; left: number; old: Old; runsServer: boolean; onLeave: () => void }) {
+/** After it: each place that may still hold the old text, and what to do there; first the left places in Baton that the plan offered and nobody ticked, and the lint rules made of the words. */
+export function StillHeld({ ws, left, rules = [], ruleCount = 0, old, runsServer, onLeave }: { ws: string; left: number; rules?: string[]; ruleCount?: number; old: Old; runsServer: boolean; onLeave: () => void }) {
+  const more = ruleCount - rules.length
   return (
     <>
       <h3 className={s.sub}>Where it may still be</h3>
@@ -96,6 +97,23 @@ export function StillHeld({ ws, left, old, runsServer, onLeave }: { ws: string; 
             <span className={s.w}>
               <b>{left === 1 ? '1 place in Baton left as it is' : `${left} places in Baton left as they are`}</b>
               {left === 1 ? ': it may still show the same words, and has to be redacted on its own.' : ': they may still show the same words, and each has to be redacted on its own.'}
+            </span>
+          </li>
+        )}
+        {rules.length > 0 && (
+          <li data-testid="redact-rules">
+            <span className={s.w}>
+              <b>{ruleCount === 1 ? 'The lint rule' : 'The lint rules'}</b>{' '}
+              {rules.map((r, i) => (
+                <Fragment key={r}>
+                  {i > 0 && (i === rules.length - 1 && more === 0 ? ' and ' : ', ')}
+                  <Link to={`/w/${ws}/admin/lint#rule-${r}`} onClick={onLeave}>
+                    {r}
+                  </Link>
+                </Fragment>
+              ))}
+              {more > 0 && ` and ${more} more`}
+              {ruleCount === 1 ? ': its pattern holds words that you redacted. If they have to go from there too, edit the rule: a removed rule keeps its pattern.' : ': their patterns hold words that you redacted. If they have to go from there too, edit the rules: a removed rule keeps its pattern.'}
             </span>
           </li>
         )}
