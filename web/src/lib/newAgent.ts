@@ -39,8 +39,19 @@ export interface Refused {
   taken?: boolean
 }
 
-/** agent.create's, member.add's or connection.add's refusal in the form's words; undefined for one the form shows as it comes. */
-export function refusedWords(p: ProblemDoc, x: { name: string; ws: string; wsName: string; operator: boolean; now: number }): Refused | undefined {
+/** member.add's refusal of the agent itself, which has an account: it is in the workspace already, a person, or disabled. runs: who runs the server. */
+function notAdded(p: ProblemDoc, x: { name: string; ws: string; operator: boolean }, runs: readonly string[]): Refused | undefined {
+  const say = (text: string): Refused => ({ at: 'name', name: x.name, text })
+  if (p.code === 'validation_failed' && p.field === 'handle') return say(`${x.name} is in ${x.ws} already: choose it under Agent to add a connection for it.`)
+  if (p.code === 'validation_failed' && p.field === 'access') return say(`${x.name} is a person: choose a different name for the agent.`)
+  if (p.code === 'invalid_reference' && p.field === 'handle') return say(`${x.name} is disabled: ${x.operator ? 'enable it on Server admin' : `ask ${ask(runs)} to enable it`}, or choose a different name.`)
+  return undefined
+}
+
+/** agent.create's, member.add's or connection.add's refusal in the form's words; undefined for one the form shows as it comes. adding: who runs the server, when member.add answered it. */
+export function refusedWords(p: ProblemDoc, x: { name: string; ws: string; wsName: string; operator: boolean; now: number; adding?: readonly string[] }): Refused | undefined {
+  const not = x.adding && notAdded(p, x, x.adding)
+  if (not) return not
   const like = typeof p.like === 'string' ? p.like : ''
   if (p.code === 'confirmation_required' && like) return { at: 'name', name: x.name, like, text: `${x.name} reads like ${like}: choose a different name, or make it anyway.` }
   if (p.code === 'validation_failed' && p.field === 'handle') {

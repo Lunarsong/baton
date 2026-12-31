@@ -292,6 +292,30 @@ describe('Add connection', () => {
     await press(host, 'Add bot-7')
     expect(paths()).toEqual(joins)
   })
+  it('says of an agent it can’t add why, and what to do, not that its name is another’s', async () => {
+    operator = false
+    accounts = ['impl-9', 'rev-1']
+    for (const [code, field, text] of [
+      ['validation_failed', 'handle', 'rev-1 is in PA already: choose it under Agent to add a connection for it.'],
+      ['validation_failed', 'access', 'rev-1 is a person: choose a different name for the agent.'],
+      ['invalid_reference', 'handle', 'rev-1 is disabled: ask lead to enable it, or choose a different name.'],
+    ]) {
+      refuse = refusal(code, { field })
+      expect(await typed('rev-1')).toEqual([joins[0]])
+      expect(underName(document.body).text).toContain(text)
+      sent.length = 0
+      act(() => cleanup.pop()!())
+    }
+  })
+  it('asks again for an agent whose making got no answer, under the same key, and goes on to its connection', async () => {
+    operator = false
+    refuse = unanswered
+    expect(await typed('rev-13')).toEqual(['/v1/agents'])
+    const [first] = sent.splice(0)
+    accounts = ['impl-9', 'rev-13']
+    await press(document.body, 'Make the agent')
+    expect([paths(), sent[0].body]).toEqual([making, first.body])
+  })
   it('asks an operator about a name that reads like another, and makes it at the next press', async () => {
     const host = await refusing('rev-l3', refusal('confirmation_required', { needed: ['like_handle'], like: 'rev-13' }))
     expect([underName(host).text, sent]).toEqual([expect.stringContaining('rev-l3 reads like rev-13: choose a different name, or make it anyway.'), []])

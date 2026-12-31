@@ -42,7 +42,7 @@ import { asksFirst, givenWords, inUse, maySlots, withScope } from '../../lib/con
 import { listedSessions, sharedText, sharedWorkspaces } from '../../lib/team'
 import { ARC_SCOPES, LEVEL_WORDS, levelOf, scopeName } from '../../lib/grid'
 import { newNameHint, refusedWords, runners, type Refused } from '../../lib/newAgent'
-import { useIdemKey, useSteps, useSubmit, type Step } from '../../lib/useSubmit'
+import { mayHaveStored, useIdemKey, useSteps, useSubmit, type Step } from '../../lib/useSubmit'
 import { useMe, useSession } from '../../session'
 import { Badge } from '../../ui/Badge'
 import { Button } from '../../ui/Button'
@@ -648,28 +648,43 @@ export function AddConnectionDialog({
   const startsIn = other && (made || !listed)
   const chosenWss = startsIn ? wss.filter((k) => k === ws) : wss
 
+  // Whether the request on its way, or refused, adds an agent that has an account.
+  const adding = useRef(false)
+  // The new agent whose making got no answer.
+  const lost = useRef('')
+  const runs = runners(people.data?.people ?? [])
+
   /** Makes the agent in the workspace, or adds one that has an account; the name is one or the other's when the server is asked. */
   const join = async (step: Step, exists: boolean) => {
     const was = done.current.find((d) => d.handle === handle)
     if (was?.joined.includes(ws)) return
     const roles = [role.trim()]
-    if (was || exists || (await hasAccount('agent', handle))) {
+    // One whose making got no answer is asked for again, under the same key: it may be in the workspace already.
+    adding.current = !!was || exists || (lost.current !== handle && (await hasAccount('agent', handle)))
+    if (adding.current) {
       await step(handle, idemMember, (k) => call(() => api.POST('/v1/workspaces/{ws}/members', { params: { path: { ws } }, body: { handle, access: 'agent', roles, idempotency_key: k } })))
     } else {
       const body = { handle, workspace: ws, roles, ...(nameRefused?.like ? { confirm: ['like_handle' as const] } : {}) }
-      await step(handle, idemAgent, (k) => call(() => api.POST('/v1/agents', { body: { ...body, idempotency_key: k } })), JSON.stringify(body))
+      try {
+        await step(handle, idemAgent, (k) => call(() => api.POST('/v1/agents', { body: { ...body, idempotency_key: k } })), JSON.stringify(body))
+      } catch (e) {
+        if (mayHaveStored(e)) lost.current = handle
+        throw e
+      }
       doneFor(handle).account = true
     }
+    adding.current = false
     doneFor(handle).joined.push(ws)
   }
 
   const submit = useSteps(async (step) => {
     const exists = addsExisting.current
     addsExisting.current = false
+    adding.current = false
     try {
       await steps(step, exists)
     } catch (e) {
-      const words = e instanceof ApiError ? refusedWords(e.problem, { name: handle, ws, wsName, operator, now: Date.now() }) : undefined
+      const words = e instanceof ApiError ? refusedWords(e.problem, { name: handle, ws, wsName, operator, now: Date.now(), adding: adding.current ? runs : undefined }) : undefined
       if (!words || (words.at === 'name' && !other)) throw e
       setRefused(words)
       if (words.at === 'form') throw new ApiError({ ...(e as ApiError).problem, detail: words.text, fix: '', who_can: undefined })
@@ -826,7 +841,7 @@ export function AddConnectionDialog({
                   ? `${handle} is made, and is in ${ws}. What is left is its connection.`
                   : operator
                     ? `It joins ${ws || 'the workspace'} as an agent; a name no agent has yet makes a new one.`
-                    : newNameHint(ws, runners(people.data?.people ?? []))
+                    : newNameHint(ws, runs)
               }
               error={(checked && handleError) || nameRefused?.text}
             />
