@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"slices"
 	"strings"
+	"sync"
 	"testing"
 
 	"baton/internal/api"
@@ -262,6 +263,46 @@ func TestAdminAgentApprovesNoNewAgent(t *testing.T) {
 		noneMade(t, w, "new-1")
 		if n := refusals(t, w, problem.CodeAccessRequired); n != before+1 {
 			t.Errorf("%d security events of the refusal", n-before)
+		}
+		w.Check(t)
+	})
+}
+
+// TestAgentLimitRace: at one agent short of the limit, two admins who make
+// one each and approve a request for one, all at once, make one between
+// them (guard agent_make_limit).
+func TestAgentLimitRace(t *testing.T) {
+	testenv.ForEach(t, func(t *testing.T, engine store.Engine) {
+		w := realWorld(t, engine)
+		pat, sam := w.Human("pat", apitest.Admin, apitest.PA), w.Human("sam", apitest.Admin, apitest.PA)
+		for i := 1; i < identity.AgentsMade; i++ {
+			makes(pat, fmt.Sprintf("n%c", 'a'+i), apitest.PA, nil).WantStatus(t, http.StatusCreated)
+		}
+		d := asksNew(t, w, 1, "x-1", apitest.PA)
+		v := card(t, sam, d.out.Request.ID)
+		calls := []func() *apitest.Response{
+			func() *apitest.Response { return makes(pat, "x-2", apitest.PA, nil) },
+			func() *apitest.Response { return makes(sam, "x-3", apitest.PA, nil) },
+			func() *apitest.Response {
+				return sam.Call("enrolment.approve", apitest.P{"id": v.ID}, body{"expected_version": v.Version, "user_code": d.out.UserCode, "confirm": newTicks})
+			},
+		}
+		var wg sync.WaitGroup
+		statuses := make([]int, len(calls))
+		for i, call := range calls {
+			wg.Go(func() { statuses[i] = call().Status })
+		}
+		wg.Wait()
+		made := 0
+		for _, s := range statuses {
+			if s < 300 {
+				made++
+			} else if s != http.StatusForbidden {
+				t.Errorf("one answered %d", s)
+			}
+		}
+		if n := count(t, w, "actor WHERE admin_made = 1"); made != 1 || n != identity.AgentsMade {
+			t.Errorf("%d made at once, %d in all: %v", made, n, statuses)
 		}
 		w.Check(t)
 	})

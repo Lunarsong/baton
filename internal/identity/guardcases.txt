@@ -535,3 +535,5 @@ fail sqlite agent_make_card ./internal/identity TestAdminApprovesNewAgent
 fail postgres agent_make_card ./internal/identity TestAdminApprovesNewAgent
 fail sqlite agent_make_person ./internal/identity TestAdminAgentApprovesNoNewAgent
 fail postgres agent_make_person ./internal/identity TestAdminAgentApprovesNoNewAgent
+fail sqlite agent_make_limit ./internal/identity TestAgentLimitRace
+fail postgres agent_make_limit ./internal/identity TestAgentLimitRace
