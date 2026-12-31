@@ -4397,7 +4397,7 @@ export interface components {
              */
             code?: string;
             /**
-             * @description For a correction of an entry that was for the caller: that entry's type. The row stands in the entry's place, with the correction's words: source replied for a reply to the caller's entry (note) or an answer to its question (answer), mention for an entry that mentions it
+             * @description For a correction of an entry that was for the caller: that entry's type. The row stands in the entry's place, with the correction's words: source replied for a reply to the caller's entry (note), an answer to its question (answer) or a question it answered (question), mention for an entry that mentions it
              * @example answer
              */
             corrects?: string;
@@ -4495,6 +4495,8 @@ export interface components {
              * @example The receipt reads well
              */
             step?: string;
+            /** @description With corrects: the correction was withdrawn, at at. what, object and entry_type are those of the entry whose words hold since, an earlier correction or the entry itself */
+            taken_back?: boolean;
             /**
              * @description For superseded in news: the decision that superseded it, by key; for reclassified: the decision that takes its place, by key, none for one that was still open; for a satisfied, closed or cancelled wait: what it waited on, as people name it (a ticket's or decision's key, a handle, role:<label> or an external wait's reference), cut to 40 characters; for merged: the ticket the duplicate went into, or came out of in an unmerge, by key
              * @example PA-5
@@ -8615,7 +8617,7 @@ export interface components {
              */
             version?: number;
             /**
-             * @description With addressed_to=me, why the event concerns the caller: a question to you, a question to any person, which you may answer (a coordinator that answers for people), an answer (to your question), a reply to you (a note that replies to your entry), a correction of an answer or a reply to you or of an entry that mentions you, a mention, an assignment, a review for you (a ticket that entered review and waits on you), passed to you (an item an agent did not pick up in time, sent on to you, its person), not picked up (your item, or one you asked, that its agent did not pick up in time), your claim on a ticket lapsed (with where the ticket is and what to do); else your ticket, a decision, a wait, an item or a proposal
+             * @description With addressed_to=me, why the event concerns the caller: a question to you, a question to any person, which you may answer (a coordinator that answers for people), an answer (to your question), a reply to you (a note that replies to your entry), a correction of an answer or a reply to you, of a question to you or one you answered, or of an entry that mentions you, or that such a correction was taken back, a mention, an assignment, a review for you (a ticket that entered review and waits on you), passed to you (an item an agent did not pick up in time, sent on to you, its person), not picked up (your item, or one you asked, that its agent did not pick up in time), your claim on a ticket lapsed (with where the ticket is and what to do); else your ticket, a decision, a wait, an item or a proposal
              * @example a mention
              */
             why?: string;
@@ -11158,6 +11160,16 @@ export interface components {
              * @example rev-1
              */
             by?: string;
+            /**
+             * Format: int64
+             * @description When that correction was written, in UTC milliseconds; since stays when the question was asked
+             */
+            corrected?: number;
+            /**
+             * @description On a question row, when the question was corrected: its newest correction's entry id, whose words what has; object stays the question's, which an answer names; never cut
+             * @example e_01JA6Z3E4M7Q8R2S5T6V7W8X9Z
+             */
+            correction?: string;
             /** @description What waiting costs: blocks PA-42 · escalates Fri 17:00 */
             cost?: string;
             /**
@@ -11206,7 +11218,7 @@ export interface components {
              *     ]
              */
             may_take?: string[] | null;
-            /** @description With since: the row began after its workspace's cursor. A hint for order; a row without it still waits */
+            /** @description With since: the row began after its workspace's cursor, or its question was corrected after it, or that was taken back, by somebody else. A hint for order; a row without it still waits */
             new?: boolean;
             /** @example PA-D7 */
             object?: string;
@@ -11265,6 +11277,11 @@ export interface components {
              * @example awaiting-approval
              */
             state?: string;
+            /**
+             * Format: int64
+             * @description On a question row: when the question's newest correction was withdrawn, in UTC milliseconds; what has the words that hold since, an earlier correction's or the question's own
+             */
+            taken_back?: number;
             /** @example PA-9 */
             ticket?: string;
             /**

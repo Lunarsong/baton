@@ -209,8 +209,9 @@ verbatim; at most 20, then a count of the rest and where to read them. --all
 gathers a burst for up to 2 s first. With --addressed-to-me each line says why
 it woke (in JSON, "why"): a question to you, a question to any person, which
 you may answer, an answer to your question, a reply to you (a note that replies
-to your entry), a correction of an answer or a reply to you or of an entry that
-mentions you, a mention, an assignment, a review for you, a question that names
+to your entry), a correction of an answer or a reply to you, of a question to
+you or one you answered, or of an entry that mentions you, or that such a
+correction was taken back, a mention, an assignment, a review for you, a question that names
 no one and is now yours to answer (its line has no number in the feed); else
 your ticket, a decision, a wait, an item or a proposal. Each time it exits, exit 8 included,
 run baton needs: it says what is new and what waits, with the command for each.

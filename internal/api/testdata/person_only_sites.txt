@@ -213,7 +213,7 @@ identity/session.go svc.listSessions CredWebSession 1 closed
 needs/needs.go partyOf KindHuman 1 na
 entry/needs.go ActingRoles KindHuman 1 na
 entry/needs.go WaitingOn KindHuman 1 na
-entry/needs.go AnswersOf KindHuman 1 na
+entry/needs.go AnswersIn KindHuman 1 na
 # Owes: whether a decision reads as the reader's by name or as anyone's.
 decision/needs.go Owes KindHuman 1 na
 needs/notify.go partiesOf KindHuman 1 na
