@@ -140,6 +140,10 @@ test('the asker sees their own corrected words; whoever answered is told, and th
   await look(page, as, 'told-corrected', fyi, 'main')
   await expect.soft(fyi.getByTestId('needs-row-meta')).toContainText(/corrected a question you answered at \d\d:\d\d$/)
   await takeBack(lead.web, t, fix)
+  // To a reader who has scrolled down, "1 new" brings it.
+  const back = fyi.getByTestId('needs-reply-words').filter({ hasText: ASKED })
+  await expect(back.or(page.getByTestId('needs-new')).first()).toBeVisible()
+  if (await page.getByTestId('needs-new').isVisible()) await page.getByTestId('needs-new').click()
   await expect(fyi.getByTestId('needs-reply-words')).toHaveText(`lead’s question:${ASKED}`)
   await expect.soft(fyi.getByTestId('needs-row-meta')).toContainText(/took back a correction of a question you answered at \d\d:\d\d$/)
   await look(page, as, 'told-taken-back', fyi, 'main')

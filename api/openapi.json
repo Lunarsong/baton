@@ -13134,7 +13134,7 @@
               "open"
             ],
             "examples": [
-              "resolved"
+              "resolved; withdrawing a correction makes the entry it took the place of current again, unless another correction of it, or a newer status or evidence of its key, holds"
             ],
             "type": "string"
           },

@@ -433,7 +433,7 @@ type EntrySetStateIn struct {
 type EntrySetStateBody struct {
 	IdempotencyKey  string      `json:"idempotency_key,omitempty" lint:"identifier" maxLength:"128" pattern:"^[A-Za-z0-9._:-]{1,128}$" doc:"Makes a retry take effect once"`
 	ExpectedVersion *int64      `json:"expected_version,omitempty" minimum:"1" doc:"The entry's version as last read; required (428 without it)" example:"1"`
-	State           string      `json:"state" lint:"identifier" enum:"resolved,declined,withdrawn,superseded,answered,open" doc:"The new state; open takes an answered question back, by its asker or, within 10 minutes, whoever marked it answered" example:"resolved"`
+	State           string      `json:"state" lint:"identifier" enum:"resolved,declined,withdrawn,superseded,answered,open" doc:"The new state; open takes an answered question back, by its asker or, within 10 minutes, whoever marked it answered" example:"resolved; withdrawing a correction makes the entry it took the place of current again, unless another correction of it, or a newer status or evidence of its key, holds"`
 	Resolution      *Resolution `json:"resolution,omitempty" doc:"To resolved: what resolved the finding"`
 	Reason          string      `json:"reason,omitempty" lint:"text" maxLength:"200" doc:"To declined: why; to withdrawn, optionally; at most 200 characters"`
 	SupersededBy    string      `json:"superseded_by,omitempty" lint:"identifier" pattern:"^e_[0-9A-HJKMNP-TV-Z]{26}$" doc:"To superseded: the newer entry of the ticket that supersedes it" example:"e_01JA6Z3E4M7Q8R2S5T6V7W8X9Y"`

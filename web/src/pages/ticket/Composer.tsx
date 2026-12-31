@@ -724,7 +724,7 @@ export function InlineComposer({
                     {aimed ? `Answers ${questionName(aimed)}` : `${named.author} asked you ${atDayClock(named.created_at, Date.now())}`}
                     {named.correction ? `, corrected ${dayClock(named.correction.created_at, Date.now())}` : ''}:
                   </b>{' '}
-                  <span className={s.decisionText}>{wordsNow(named)}</span>
+                  <span className={named.correction ? undefined : s.decisionText}>{wordsNow(named)}</span>
                   {/* Corrected (BAT-325): the words it was asked in, once read, below those that hold. */}
                   {named.correction && named.excerpt && (
                     <span className={s.questionWas}>
