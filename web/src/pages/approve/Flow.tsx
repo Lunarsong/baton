@@ -10,7 +10,7 @@ import { ApiError } from '../../api/client'
 import { usePeople } from '../../api/queries'
 import type { EnrolmentRequestView, ProposalView } from '../../api/types'
 import { ProblemNotice } from '../../components/ProblemNotice'
-import { agentCase, approveBody, approveStop, blockedText, initialGrant, isArcScope, levelOf, onlyDenyText, powerName, proposalApproveProblem, proposalAsks, requestLine, requestState, sortScopes, warnings, type ApprovalEdit, type Approver } from '../../lib/approvals'
+import { approveBody, approveStop, blockedText, initialGrant, isArcScope, levelOf, onlyDenyText, powerName, proposalApproveProblem, proposalAsks, requestLine, requestState, sortScopes, warnings, type ApprovalEdit, type Approver } from '../../lib/approvals'
 import { actorShort, clock, clockSeconds, plural } from '../../lib/format'
 import { proposalRefused, requestRefused, runners } from '../../lib/newAgent'
 import { newKey } from '../../lib/useSubmit'
@@ -100,7 +100,7 @@ export function RequestFlow({ view, setView, draft, setDraft, after, setAfter, n
       if (!(h.error instanceof ApiError)) return
       // A request decided or moved meanwhile, or a new agent's that can't be approved as it was read (BAT-322): read it again.
       if (['version_conflict', 'request_closed'].includes(h.error.problem.code)) void readAgain()
-      else if (agentCase(view) === 'creates' && requestRefused(h.error.problem, ''))
+      else if (requestRefused(view, h.error))
         void readAgain().then((v) => {
           if (v?.state === 'pending' && onlyDenied(v, who)) setDraft({ ...draft, choice: 'deny' })
         })
@@ -226,10 +226,7 @@ export function RequestFlow({ view, setView, draft, setDraft, after, setAfter, n
 /** What became of the request: approved and waiting, collected, denied, expired, or a refusal. */
 function RequestOutcome({ v, after, now, error }: { v: EnrolmentRequestView; after?: After; now: number; error: unknown }) {
   const state = requestState(v, now)
-  if (error) {
-    const creates = v.new_agent && error instanceof ApiError
-    return <ProblemNotice error={error} title={v.state === 'pending' ? 'Nothing was granted.' : undefined} brief={creates ? requestRefused(error.problem, (v.workspaces ?? []).map((w) => w.workspace).join(' or ')) : undefined} />
-  }
+  if (error) return <ProblemNotice error={error} title={v.state === 'pending' ? 'Nothing was granted.' : undefined} brief={requestRefused(v, error)} />
   if (state === 'pickup_expired')
     return (
       <Alert tone="warning" testid="request-pickup-expired">

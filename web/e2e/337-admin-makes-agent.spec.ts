@@ -1,4 +1,4 @@
-// Playwright spec 334-admin-makes-agent (BAT-322, BAT-D140 A): pat looks
+// Playwright spec 337-admin-makes-agent (BAT-322, BAT-D140 A): pat looks
 // after Project A and doesn't run the server. In Enrol an agent they make a
 // new agent for it and have the command to run at once; a name that is
 // another's or reads like it, a full month and a role just lost each say in
@@ -164,6 +164,22 @@ test('an operator confirms a new name that reads like another one', async ({ lea
   expect(await has(lead.web, 'rev-l2')).toBe(true)
 })
 
+test('an operator who creates an agent in Server admin is asked about its name too @desktop', async ({ leadPage: page, lead }) => {
+  await projectA(lead)
+  await page.goto('/admin')
+  await page.getByRole('button', { name: 'Create account' }).click()
+  const create = page.getByRole('dialog', { name: 'Create an account' })
+  await create.getByLabel('Kind').selectOption('agent')
+  await create.getByLabel('Handle').fill('rev-l2')
+  await press(create, 'Create')
+  await expect(underName(create)).toHaveText('rev-l2 reads like rev-12: choose a different name, or make it anyway.')
+  await axe(page, 'dialog[open]')
+  expect(await has(lead.web, 'rev-l2')).toBe(false)
+  await press(create, 'Make it anyway')
+  await expect(create).toBeHidden()
+  expect(await has(lead.web, 'rev-l2')).toBe(true)
+})
+
 test('Check tells who runs the server who made which agent, and Undo… disables it', async ({ leadPage: page, lead }) => {
   const pat = await projectA(lead)
   want(await make(pat, 'rev-13'), 201, 'agent.create')
@@ -265,6 +281,33 @@ test('a name taken while the card was open: it is read again, and says so', asyn
   await expect(card).toContainText('Nothing was granted.')
   await expect(card).toContainText('Something changed while this card was open. It is read again, and says what you can do now.')
   await axe(page, '[data-testid="request-card"]')
+})
+
+test('answered together, a request whose name was taken meanwhile and a proposal of a name like another’s each say what to do', async ({ leadPage: page, baton, lead }) => {
+  await projectA(lead)
+  await undoWindow(page, 500)
+  const coord = await agentOn(lead.web, 'PA', 'coord-1', 'box-k', 'coordinator', ['read', 'write', 'propose'])
+  await propose(coord.session, 'PA', 'agent.create', { handle: 'rev-l2' })
+  const ask = await askToEnrol(baton, { agent: 'rev-13', newAgent: true, host: 'box-b' })
+  await page.goto('/decide?tab=approve')
+  await page.getByTestId('approve-batch-toggle').click()
+  const batch = page.getByTestId('approve-batch')
+  const [request, proposal] = [batch.getByTestId('request-card'), batch.getByTestId('proposal-card')]
+  await request.getByTestId('choose-approve').click()
+  await request.getByTestId('card-code').fill(ask.userCode)
+  await tickAll(request)
+  await proposal.getByTestId('choose-approve').click()
+  want(await make(lead.web, 'rev-13'), 201, 'agent.create')
+  const send = page.getByTestId('approve-batch-send-bar').getByTestId('send')
+  await send.click()
+  await expect(request).toContainText('Something changed while this card was open. It is read again, and says what you can do now.')
+  await expect(request.getByTestId('request-blocked')).toContainText('rev-13 already exists')
+  await expect(proposal).toContainText('rev-l2 reads like rev-12: people may take one for the other.')
+  await axe(page, '[data-testid="approve-batch"]')
+  await proposal.getByRole('checkbox', { name: 'Make it anyway' }).check()
+  await send.click()
+  await expect(proposal.getByTestId('batch-item-ok')).toBeVisible()
+  expect(await has(lead.web, 'rev-l2')).toBe(true)
 })
 
 test('an operator approves a proposed agent whose name reads like another one, once asked', async ({ leadPage: page, lead }) => {

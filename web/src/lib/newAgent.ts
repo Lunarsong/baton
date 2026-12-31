@@ -3,7 +3,7 @@
 // The server's own words are for programs. Who may, and how many, is the
 // server's to judge (agent.create, enrolment.approve).
 import { ApiError, type ProblemDoc } from '../api/client'
-import type { CheckRow, ProposalView } from '../api/types'
+import type { CheckRow, EnrolmentRequestView, ProposalView } from '../api/types'
 import { orList } from './addAgent'
 import { dayClock } from './format'
 
@@ -63,7 +63,10 @@ export function proposalRefused(of: Pick<ProposalView, 'operation' | 'body'>, er
 }
 
 /** A new agent's request refused for what changed after its card was read, which is then read again and says it; undefined for a refusal the card shows as it comes. */
-export function requestRefused(p: ProblemDoc, ws: string): string | undefined {
+export function requestRefused(v: Pick<EnrolmentRequestView, 'new_agent' | 'workspaces'>, error: unknown): string | undefined {
+  if (!v.new_agent || !(error instanceof ApiError)) return undefined
+  const p = error.problem
+  const ws = (v.workspaces ?? []).map((w) => w.workspace).join(' or ')
   if ((p.code === 'access_required' && typeof p.next_at !== 'number') || p.code === 'not_found') return `You don’t look after ${ws} now: ask ${ask(p.who_can?.actors ?? [])} to approve it.`
   const told = p.code === 'agent_exists' || p.code === 'access_required' || (p.code === 'validation_failed' && p.field === 'agent') || (p.code === 'confirmation_required' && typeof p.like === 'string')
   return told ? 'Something changed while this card was open. It is read again, and says what you can do now.' : undefined

@@ -16,8 +16,8 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { Link } from 'react-router'
 import type { EnrolmentRequestView, OwedRow, ProposalRow, ProposalView } from '../../api/types'
 import { ProblemNotice } from '../../components/ProblemNotice'
-import { proposalRefused } from '../../lib/newAgent'
-import { proposalTitle, approveBody, approveProblem, approveQueue, batchOutcomeText, initialGrant, operationLabel, proposalApproveProblem, proposalAsks, proposalLine, type ApproveItem } from '../../lib/approvals'
+import { proposalRefused, requestRefused } from '../../lib/newAgent'
+import { proposalTitle, approveBody, approveProblem, approveQueue, batchOutcomeText, blockedText, initialGrant, operationLabel, proposalApproveProblem, proposalAsks, proposalLine, type ApproveItem } from '../../lib/approvals'
 import { ApiError } from '../../api/client'
 import { cx } from '../../lib/cx'
 import { guard } from '../../lib/guard'
@@ -34,6 +34,7 @@ import { ErrorState } from '../../ui/ErrorState'
 import { Loading } from '../../ui/Spinner'
 import { useToast } from '../../ui/Toast'
 import { arcsOutcomeLine, arcsWithReply } from '../approve/ArcsProposal'
+import { useApprover } from '../approve/Flow'
 import { proposalLink } from '../../lib/docProposal'
 import { approvable, newProposalDraft, ProposalCard, proposalProblem, type ProposalDraft } from '../approve/ProposalCard'
 import { saidRedacted } from '../../lib/redacted'
@@ -359,9 +360,9 @@ interface ApprovalsSent {
 }
 
 function ApproveBatch({ items, now, onDone }: { items: ApproveItem[]; now: number; onDone: () => void }) {
-  const { me, isAdmin } = useSession()
+  const { me } = useSession()
   const meHandle = me?.person.handle ?? ''
-  const who = useMemo(() => ({ operator: !!me?.person.operator, admin: isAdmin }), [me, isAdmin])
+  const who = useApprover()
   const toast = useToast()
   const [last] = useState(() => heldDraft<KeptApprovals>(APPROVE_BATCH))
   useEffect(() => tookDraft(APPROVE_BATCH), [])
@@ -378,7 +379,17 @@ function ApproveBatch({ items, now, onDone }: { items: ApproveItem[]; now: numbe
       const ok = [...results.values()].filter((r) => r.ok).length
       setSummary(`${plural(ok, 'item')} done${results.size > ok ? `; ${results.size - ok} refused, each saying why` : ''}`)
       // A refused workspace is read again, as on its own page: its key may be used by now, or its admin gone.
-      for (const c of cards) if (c.kind === 'proposal' && c.p?.operation === 'workspace.create' && results.get(c.id)?.ok === false) void readAgain(c.id)
+      for (const c of cards) {
+        const r = results.get(c.id)
+        if (!r || r.ok) continue
+        if (c.kind === 'proposal' && c.p?.operation === 'workspace.create') void readAgain(c.id)
+        // So is a new agent's request: its name may be taken by now, or the month full (BAT-322).
+        if (c.kind === 'request' && c.v && requestRefused(c.v, r.error))
+          void getRequest(c.id).then(
+            (v) => setCards((cs) => cs.map((x) => (x.id === c.id && x.kind === 'request' && x.draft ? { ...x, v, draft: blockedText(v) ? { ...x.draft, choice: '' } : x.draft } : x))),
+            () => undefined,
+          )
+      }
     },
   })
   const busy = undo.busy
@@ -512,7 +523,7 @@ function ApproveBatch({ items, now, onDone }: { items: ApproveItem[]; now: numbe
     )
   }
 
-  const resultNode = (r?: Result, made?: ProposalView, of?: ProposalView) =>
+  const resultNode = (r?: Result, made?: ProposalView, of?: ProposalView, request?: EnrolmentRequestView) =>
     r ? (
       r.ok ? (
         <>
@@ -529,7 +540,7 @@ function ApproveBatch({ items, now, onDone }: { items: ApproveItem[]; now: numbe
       ) : of && r.error instanceof ApiError && saidRedacted(r.error) ? (
         <RedactedSince p={of} problem={r.error.problem} />
       ) : (
-        <ProblemNotice error={r.error} title="Refused; nothing changed." brief={of && proposalRefused(of, r.error)} />
+        <ProblemNotice error={r.error} title="Refused; nothing changed." brief={of ? proposalRefused(of, r.error) : request && requestRefused(request, r.error)} />
       )
     ) : undefined
 
@@ -549,7 +560,7 @@ function ApproveBatch({ items, now, onDone }: { items: ApproveItem[]; now: numbe
             <ProblemNotice error={c.error} title={`${c.id} could not be read.`} />
           ) : c.kind === 'request' ? (
             c.v && c.draft ? (
-              <RequestCard mode="batch" v={c.v} draft={c.draft} onDraft={(d) => setCards((cs) => cs.map((x) => (x.id === c.id && x.kind === 'request' ? { ...x, draft: d } : x)))} now={now} me={meHandle} who={who} locked={undo.waiting || busy || !!c.result?.ok} result={resultNode(c.result)} />
+              <RequestCard mode="batch" v={c.v} draft={c.draft} onDraft={(d) => setCards((cs) => cs.map((x) => (x.id === c.id && x.kind === 'request' ? { ...x, draft: d } : x)))} now={now} me={meHandle} who={who} locked={undo.waiting || busy || !!c.result?.ok} result={resultNode(c.result, undefined, undefined, c.v)} />
             ) : (
               <Loading what={`Loading ${c.id}`} />
             )

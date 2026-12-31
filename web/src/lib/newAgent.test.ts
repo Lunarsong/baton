@@ -48,12 +48,15 @@ describe('a new agent for a workspace', () => {
     expect(as).toEqual([undefined, undefined])
   })
   it('says of a request’s card what changed while it was open: it is read again, or is another’s to approve', () => {
+    const of = { new_agent: true, workspaces: [{ workspace: 'PA', role: 'reviewer' }] }
+    const says = (p: ProblemDoc) => requestRefused(of, new ApiError(p))
     const again = 'Something changed while this card was open. It is read again, and says what you can do now.'
     const changed = [refusal('agent_exists'), refusal('validation_failed', { field: 'agent', like: 'rev-13' }), refusal('access_required', { next_at: now }), refusal('confirmation_required', { like: 'rev-13' })]
-    expect(changed.map((p) => requestRefused(p, 'PA'))).toEqual([again, again, again, again])
-    expect([refusal('access_required', { who_can: { actors: ['lead'] } }), refusal('not_found')].map((p) => requestRefused(p, 'PA'))).toEqual(['You don’t look after PA now: ask lead to approve it.', 'You don’t look after PA now: ask the person who runs this server to approve it.'])
+    expect(changed.map(says)).toEqual([again, again, again, again])
+    expect([refusal('access_required', { who_can: { actors: ['lead'] } }), refusal('not_found')].map(says)).toEqual(['You don’t look after PA now: ask lead to approve it.', 'You don’t look after PA now: ask the person who runs this server to approve it.'])
     // What did not change with the card is shown as it comes.
-    expect([refusal('validation_failed', { field: 'scopes' }), refusal('confirmation_required'), refusal('internal')].map((p) => requestRefused(p, 'PA'))).toEqual([undefined, undefined, undefined])
+    expect([refusal('validation_failed', { field: 'scopes' }), refusal('confirmation_required'), refusal('internal')].map(says)).toEqual([undefined, undefined, undefined])
+    expect(requestRefused({ ...of, new_agent: false }, new ApiError(changed[0]))).toBeUndefined()
   })
   it('tells one who lost the role whom to ask, and an operator to restore an archived workspace', () => {
     expect(refusedWords(refusal('access_required', { who_can: { actors: ['lead', 'ops'] } }), x)).toEqual({ at: 'form', text: 'You don’t look after Project A now: ask lead or ops to add rev-l3.' })
