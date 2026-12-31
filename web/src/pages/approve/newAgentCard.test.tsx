@@ -86,7 +86,8 @@ it('is read again when its name was taken meanwhile, and starts at Deny', async 
   h.now = { handle_refused: true }
   const before = h.reads
   await act(async () => q('send')!.click())
-  await act(async () => new Promise((r) => setTimeout(r, 60)))
+  await act(async () => vi.waitFor(() => expect(h.reads).toBeGreaterThan(before), 5_000))
+  await vi.waitFor(() => expect(q('request-blocked')).not.toBeNull(), 5_000)
   expect(h.reads).toBeGreaterThan(before)
   expect(q('request-blocked')!.textContent).toContain('rev-13, or a name that reads like it, is in use on this server, so it cannot be approved.')
   expect([q('send')!.textContent, el.textContent]).toEqual(['Deny', expect.stringContaining('Something changed while this card was open.')])
