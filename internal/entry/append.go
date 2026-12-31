@@ -746,7 +746,7 @@ func appendApply(c *core.Cmd, in *api.EntryAppendIn, t *appendTarget) (*api.Entr
 		if err != nil {
 			return nil, err
 		}
-		if answer, target, err = ticket.AnswerAsNote(c, t.ref.ID, t.ref.Key, body); err != nil {
+		if answer, target, err = ticket.AnswerAsNote(c, t.ref.ID, t.ref.Key, body, wordsOf); err != nil {
 			return nil, err
 		}
 		if asked == "" || asked != target {

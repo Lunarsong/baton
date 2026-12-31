@@ -378,6 +378,8 @@ fail sqlite corrected_question_audience ./internal/entry TestCorrectedUnnamed
 fail postgres corrected_question_audience ./internal/entry TestCorrectedUnnamed
 fail sqlite event_unaddressed ./internal/needs TestTakenBackTicket
 fail postgres event_unaddressed ./internal/needs TestTakenBackTicket
+fail sqlite corrected_question ./internal/entry TestNoteQuotesACorrectedQuestion
+fail postgres corrected_question ./internal/entry TestNoteQuotesACorrectedQuestion
 fail sqlite corrected_own_class ./internal/entry TestCorrectedUnnamed
 fail postgres corrected_own_class ./internal/entry TestCorrectedUnnamed
 fail sqlite corrected_question_audience ./internal/pickup TestCorrectedQuestionSentOn

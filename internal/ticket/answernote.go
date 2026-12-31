@@ -27,8 +27,10 @@ var guardAnswerAsNote = guard.Declare("answer_as_note_warning",
 
 // AnswerAsNote is the answer_as_note warning of an agent's note on the
 // ticket ticketID, key, whose text is body, and the id of the question it
-// names: none when no person's question is open there.
-func AnswerAsNote(c *core.Cmd, ticketID, key, body string) ([]problem.Violation, string, error) {
+// names: none when no person's question is open there. wordsOf gives the
+// words that hold of the question it names, by its id and those it was
+// asked in.
+func AnswerAsNote(c *core.Cmd, ticketID, key, body string, wordsOf func(c *core.Cmd, id, own string) (string, error)) ([]problem.Violation, string, error) {
 	if c.Actor == nil || c.Actor.Kind != core.KindAgent || guardAnswerAsNote.Off() {
 		return nil, "", nil
 	}
@@ -56,6 +58,9 @@ func AnswerAsNote(c *core.Cmd, ticketID, key, body string) ([]problem.Violation,
 	err = rows.Err()
 	rows.Close()
 	if err != nil || open == 0 {
+		return nil, "", err
+	}
+	if words, err = wordsOf(c, id, words); err != nil {
 		return nil, "", err
 	}
 	q, _ := core.CutText(strings.Join(strings.Fields(words), " "), askQuoteMax)

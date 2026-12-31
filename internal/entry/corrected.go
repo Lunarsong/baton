@@ -421,6 +421,13 @@ func eachCorrection(ctx context.Context, q store.Queryer, ids []string, each fun
 	return nil
 }
 
+// wordsOf is the words that hold of open question id, asked as own.
+func wordsOf(c *core.Cmd, id, own string) (string, error) {
+	list := []openQuestion{{id: id, body: own}}
+	err := correctedQuestions(c.Ctx, c.Q, list)
+	return list[0].body, err
+}
+
 // correctedQuestions gives each of list that was corrected the words that
 // hold now, with when they were corrected, or when that was taken back.
 func correctedQuestions(ctx context.Context, q store.Queryer, list []openQuestion) error {

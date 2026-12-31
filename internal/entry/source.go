@@ -121,6 +121,11 @@ func (source) Current(ctx context.Context, q store.Queryer, ws int64, ticketID s
 			ids = append(ids, e.ID)
 		}
 	}
+	for _, e := range questions {
+		if x := v.correction(e); x != nil {
+			ids = append(ids, x.ID)
+		}
+	}
 	if h := v.lastHandoff; h != nil {
 		ids = append(ids, h.ID)
 	}
@@ -132,7 +137,11 @@ func (source) Current(ctx context.Context, q store.Queryer, ws int64, ticketID s
 		out.OpenFindings = append(out.OpenFindings, makeRow(e, ds[e.ID], nil))
 	}
 	for _, e := range questions {
-		out.OpenQuestions = append(out.OpenQuestions, makeRow(e, ds[e.ID], nil))
+		r := makeRow(e, ds[e.ID], nil)
+		if x := v.correction(e); x != nil {
+			r.Correction = correctionOf(x, ds[x.ID])
+		}
+		out.OpenQuestions = append(out.OpenQuestions, r)
 	}
 	for _, e := range evidence {
 		out.LatestEvidence = append(out.LatestEvidence, makeRow(e, ds[e.ID], nil))

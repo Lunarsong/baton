@@ -25,6 +25,13 @@ func (w asks) listed(id string) (api.EntryRow, api.EntryView) {
 			continue
 		}
 		e := got.Entry
+		var tk api.TicketGetOut
+		w.lead.CallQuery("ticket.get", apitest.P{"key": w.key}, url.Values{"view": {"current"}}, nil).WantStatus(w.t, http.StatusOK).JSON(w.t, &tk)
+		for _, x := range tk.Current.OpenQuestions {
+			if x.ID == id && ((x.Correction == nil) != (r.Correction == nil) || r.Correction != nil && *x.Correction != *r.Correction) {
+				w.t.Fatalf("ticket.get says %+v of %s and entry.list %+v", x.Correction, id, r.Correction)
+			}
+		}
 		if r.State != e.State || (r.Why == nil) != (e.Why == nil) || r.Why != nil && *r.Why != *e.Why ||
 			(r.Correction == nil) != (e.Correction == nil) || r.Correction != nil && *r.Correction != *e.Correction {
 			w.t.Fatalf("entry.list says %+v of %s and entry.get %+v", r, id, e)
