@@ -105,6 +105,10 @@ func TestAgentHandleReadsAsAnother(t *testing.T) {
 		if p := r.WantProblem(t, http.StatusBadRequest, problem.CodeValidationFailed); p.Field != "handle" || strings.Contains(string(r.Body), "bot-0") {
 			t.Errorf("the refusal tells of bot-0, or doesn't name the handle: %s", r.Body)
 		}
+		makes(pat, "rev-13", apitest.PA, nil).WantProblem(t, http.StatusBadRequest, problem.CodeValidationFailed)
+		if n := refusals(t, w, problem.CodeValidationFailed); n != 6 {
+			t.Errorf("%d security events of 6 handles refused", n)
+		}
 		makes(pat, "rev-14", apitest.PA, nil).WantStatus(t, http.StatusCreated)
 		p := makes(lead, "rev-l3", "", nil).WantProblem(t, http.StatusUnprocessableEntity, problem.CodeConfirmationRequired)
 		if p.Extra["like"] != "rev-13" {
@@ -178,6 +182,9 @@ func TestAdminApprovesNewAgent(t *testing.T) {
 		if p := approve(t, pat, d, ticks).WantProblem(t, http.StatusForbidden, problem.CodeAccessRequired); !slices.Contains(p.WhoCan.Actors, "lead") {
 			t.Errorf("rev-21 for PA and PB is refused with %+v", p)
 		}
+		if n := refusals(t, w, problem.CodeAccessRequired); n != 1 {
+			t.Errorf("%d security events of that refusal", n)
+		}
 		noneMade(t, w, "rev-21")
 		var out api.EnrolmentApproveOut
 		approve(t, pat, d, body{"confirm": newTicks, "workspaces": []body{{"workspace": apitest.PA, "role": "implementer"}}}).WantStatus(t, http.StatusOK).JSON(t, &out)
@@ -245,7 +252,7 @@ func TestAdminApprovesNewAgent(t *testing.T) {
 
 // TestAdminAgentApprovesNoNewAgent: an agent that holds Admin approves a
 // request to enrol an agent that exists, and none that makes a new one,
-// which a person does (guard agent_make_person).
+// which a person does (guard agent_make_person). It reads no request's card.
 func TestAdminAgentApprovesNoNewAgent(t *testing.T) {
 	testenv.ForEach(t, func(t *testing.T, engine store.Engine) {
 		w := realWorld(t, engine)
@@ -263,6 +270,7 @@ func TestAdminAgentApprovesNoNewAgent(t *testing.T) {
 			t.Errorf("adm-1's approval of a new agent is refused with %+v", p)
 		}
 		noneMade(t, w, "new-1")
+		adm.Call("enrolment.get", apitest.P{"id": known.out.Request.ID}, nil).WantProblem(t, http.StatusForbidden, problem.CodeHumanOnly)
 		if n := refusals(t, w, problem.CodeAccessRequired); n != before+1 {
 			t.Errorf("%d security events of the refusal", n-before)
 		}
@@ -385,7 +393,7 @@ func TestAuditVerifyAgentMakers(t *testing.T) {
 func TestAgentMadeChecked(t *testing.T) {
 	testenv.ForEach(t, func(t *testing.T, engine store.Engine) {
 		w := realWorld(t, engine)
-		lead, other, pat := w.Lead(), w.Human("ops", apitest.Member, apitest.PB), w.Human("pat", apitest.Admin, apitest.PA)
+		lead, other, pat := w.Lead(), w.Human("ops", apitest.Member), w.Human("pat", apitest.Admin, apitest.PA)
 		setPerson(t, lead, "ops", body{"operator": true})
 		long := w.Human(strings.Repeat("p", 40), apitest.Admin, apitest.PA)
 		makes(pat, "rev-13", apitest.PA, nil).WantStatus(t, http.StatusCreated)
@@ -421,7 +429,7 @@ func TestAgentMadeChecked(t *testing.T) {
 			t.Errorf("the longest handles' row, %d bytes: %+v", n, rows[2])
 		}
 		if got := read(other); len(got) != 3 || got[0].Workspace != "" || got[0].What != rows[0].What {
-			t.Errorf("the Check of an operator who isn't in PA: %+v", got)
+			t.Errorf("the Check of an operator who is in no workspace: %+v", got)
 		}
 		if got := read(pat); len(got) != 0 {
 			t.Errorf("pat's Check: %+v", got)

@@ -539,3 +539,9 @@ fail sqlite agent_make_limit ./internal/identity TestAgentLimitRace
 fail postgres agent_make_limit ./internal/identity TestAgentLimitRace
 fail sqlite agent_make_check ./internal/identity TestAgentMadeChecked
 fail postgres agent_make_check ./internal/identity TestAgentMadeChecked
+fail sqlite agent_make_likes ./internal/identity TestAdminApprovesNewAgent
+fail postgres agent_make_likes ./internal/identity TestAdminApprovesNewAgent
+fail sqlite agent_make_like_seen ./internal/identity TestAdminApprovesNewAgent
+fail postgres agent_make_like_seen ./internal/identity TestAdminApprovesNewAgent
+fail sqlite agent_make_limit ./internal/identity TestAdminApprovesNewAgent
+fail postgres agent_make_limit ./internal/identity TestAdminApprovesNewAgent
