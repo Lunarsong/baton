@@ -253,7 +253,8 @@ func TestAdminApprovesNewAgent(t *testing.T) {
 
 // TestAdminAgentApprovesNoNewAgent: an agent that holds Admin approves a
 // request to enrol an agent that exists, and none that makes a new one,
-// which a person does (guard agent_make_person). It reads no request's card.
+// which a person does (guard agent_make_person). Nor does it make one with
+// agent.create, by its session or its connection. It reads no request's card.
 func TestAdminAgentApprovesNoNewAgent(t *testing.T) {
 	testenv.ForEach(t, func(t *testing.T, engine store.Engine) {
 		w := realWorld(t, engine)
@@ -271,6 +272,10 @@ func TestAdminAgentApprovesNoNewAgent(t *testing.T) {
 			t.Errorf("adm-1's approval of a new agent is refused with %+v", p)
 		}
 		noneMade(t, w, "new-1")
+		for _, c := range []*apitest.Client{adm, adm.Connection()} {
+			makes(c, "new-2", apitest.PA, nil).WantProblem(t, http.StatusForbidden, problem.CodeHumanOnly)
+		}
+		noneMade(t, w, "new-2")
 		adm.Call("enrolment.get", apitest.P{"id": known.out.Request.ID}, nil).WantProblem(t, http.StatusForbidden, problem.CodeHumanOnly)
 		if n := refusals(t, w, problem.CodeAccessRequired); n != before+1 {
 			t.Errorf("%d security events of the refusal", n-before)
