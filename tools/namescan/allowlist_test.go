@@ -32,6 +32,7 @@ import (
 var textPlaces = map[string][]string{
 	"AgentCreateBody.display_name": {"row actor.display_name", "event agent.created display_name", "row proposal.body display_name", "event proposal.created body.display_name"},
 	"AgentCreateBody.handle":       {"row actor.handle", "event agent.created handle", "row proposal.body handle", "event proposal.created body.handle", "row idempotency.response_body agent.handle", "actor handle"},
+	"AgentCreateBody.roles":        {"row membership.role_labels", "event member.added roles[]"},
 	"AgentUpdateBody.display_name": {"row actor.display_name", "event agent.updated changes.display_name"},
 	"AgentUpdateIn.?handle":        {"row idempotency.target handle", "event agent.updated handle"},
 	"AuthLoginBody.handle":         {"row security_event.bucket"},
@@ -271,6 +272,7 @@ var textPlaces = map[string][]string{
 	// Names chosen as identifiers: workspace keys and the keys built from
 	// them, addressees and option keys (R117a).
 	"AgentCreateBody.proposal":             {"event agent.created proposal", "event proposal.approved key"},
+	"AgentCreateBody.workspace":            {"event agent.created made_for"},
 	"WorkspaceCreateBody.proposal":         {"event workspace.created proposal", "event proposal.approved key"},
 	"ConfigChangeBody.proposal":            {"event config.changed proposal", "event proposal.approved key"},
 	"FocusChangeBody.proposal":             {"row focus.proposal", "event focus.changed proposal", "event proposal.approved key"},

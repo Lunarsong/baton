@@ -46,6 +46,11 @@ func TestProposalsCheckedWhenFiled(t *testing.T) {
 		w.filedRefusal("reserved handle", "agent.create", nil, body{"handle": "system"}, http.StatusBadRequest,
 			problem.CodeValidationFailed, "body.handle", `The handle "system" is reserved.`)
 		w.proposed(w.coord, apitest.PA, "agent.create", nil, body{"handle": "impl-9"})
+		// No proposal makes an agent for a workspace: a person does (BAT-D140 A).
+		if p := w.propose(w.coord, apitest.PA, "agent.create", nil, body{"handle": "impl-10", "workspace": apitest.PA}).
+			WantProblem(t, http.StatusUnprocessableEntity, problem.CodeNotProposable); p.Field != "body.workspace" {
+			t.Errorf("a proposal of an agent for PA is refused with %+v", p)
+		}
 
 		add := func(scopes ...string) body {
 			return body{"host_label": "box-z", "workspaces": []string{apitest.PA}, "scopes": scopes, "responsible": apitest.LeadHandle}

@@ -131,6 +131,11 @@ export function teamRows(input: {
   return [...rows.values()].sort((a, b) => Number(a.kind === 'agent') - Number(b.kind === 'agent') || Number(!!a.asking) - Number(!!b.asking) || a.handle.localeCompare(b.handle))
 }
 
+/** Whether the account is disabled, as its own row or, for one who doesn't run the server, its membership says. */
+export function isDisabled(r: Pick<TeamRow, 'account' | 'memberships'>): boolean {
+  return !!r.account?.disabled || r.memberships.some((x) => x.member.disabled)
+}
+
 /** An invitation's state now: a pending one past its expiry is expired, as the server derives it on read. */
 export function invitationState(inv: Invitation | undefined, now: number): Invitation['state'] | undefined {
   if (!inv) return undefined

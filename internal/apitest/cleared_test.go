@@ -13,6 +13,9 @@ import (
 	"baton/internal/api"
 	"baton/internal/redact"
 	"baton/internal/store"
+	"baton/internal/store/migrations"
+
+	"github.com/pressly/goose/v3"
 )
 
 // The redactions that a database holds from an older build are cleared from
@@ -64,16 +67,13 @@ func TestOldRedactionsClearedAfterAStart(t *testing.T) {
 			return err
 		}
 		defer db.Close()
-		for _, q := range []string{
-			"DROP INDEX redaction_uncleared",
-			"ALTER TABLE redaction DROP COLUMN cleared_at",
-			"DELETE FROM goose_db_version WHERE version_id = 12014",
-		} {
-			if _, err := db.Exec(q); err != nil {
-				return err
-			}
+		// Every migration from 12014 on is undone, the newest first.
+		p, err := goose.NewProvider(goose.DialectSQLite3, db, migrations.SQL,
+			goose.WithGoMigrations(migrations.Go(migrations.Engine(store.SQLite))...), goose.WithDisableGlobalRegistry(true))
+		if err == nil {
+			_, err = p.DownTo(ctx, 12013)
 		}
-		return nil
+		return err
 	})
 	if n := number(owed); n != 2 || !holds(dsn) && !holds(dsn+"-wal") {
 		t.Fatalf("after the upgrade %d redactions wait to be cleared, want 2, with their text in the files", n)

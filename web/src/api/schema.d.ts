@@ -31,7 +31,7 @@ export interface paths {
         /** List agents: every one for an operator, those in the caller's workspaces for an admin */
         get: operations["agent.list"];
         put?: never;
-        /** Create an agent; an agent may propose it, for a person to approve */
+        /** Create an agent: an operator any, a workspace's admin one for that workspace, a member of it at once; an agent may propose one for no workspace, for an operator to approve */
         post: operations["agent.create"];
         delete?: never;
         options?: never;
@@ -3131,10 +3131,12 @@ export interface components {
             ticket?: string;
         };
         AgentCreateBody: {
+            /** @description An operator's tick: the handle could be taken for the one the refusal names in like, and the agent is made all the same */
+            confirm?: "like_handle"[] | null;
             /** @description Defaults to the handle */
             display_name?: string;
             /**
-             * @description Unique among people and agents; "me" and "system" are reserved
+             * @description Unique among people and agents; "me" and "system" are reserved. One that could be taken for another's (l, i and 1 read alike, as do o and 0, and -, _ and . are read over, but for a dot between two digits) is refused to an admin, 400 naming it in like when they may see it, and an operator confirms it; one in use is refused with taken true
              * @example impl-1
              */
             handle: string;
@@ -3145,6 +3147,18 @@ export interface components {
              * @example PA-P7
              */
             proposal?: string;
+            /**
+             * @description Its role labels in workspace, as member.add takes them
+             * @example [
+             *       "implementer"
+             *     ]
+             */
+            roles?: string[] | null;
+            /**
+             * @description The workspace it is made for, by key: the agent is a member there, with access agent, from the same write. A person who doesn't run the server must name one they administer, whose admins together make 10 agents in 30 days (403 access_required with limit and next_at past that; an operator's own don't count). No proposal names one
+             * @example PA
+             */
+            workspace?: string;
         };
         AgentCreateOut: {
             agent: components["schemas"]["AgentCreated"];
@@ -3212,6 +3226,16 @@ export interface components {
             hosts_count?: number;
             /** @description agent.list with in: whether the agent is a member of that workspace, whatever workspaces lists */
             in_workspace?: boolean;
+            /**
+             * @description Who made the agent, by handle, told to an operator and to an admin of made_for: they answer for it. An agent's handle is one that made it under a grant
+             * @example pat
+             */
+            made_by?: string;
+            /**
+             * @description The workspace it was made for, by key, told to an operator and to that workspace's admins; absent for one made for none or for several, or before Baton kept it
+             * @example PA
+             */
+            made_for?: string;
             /** @description The display name was cut to fit the row; agent.get returns it whole */
             truncated?: boolean;
             /** Format: int64 */
@@ -4387,7 +4411,7 @@ export interface components {
              */
             at: number;
             /**
-             * @description For claim_forced: who took the claim over, by handle
+             * @description For claim_forced: who took the claim over; for agent_made: who made the agent; by handle
              * @example ops
              */
             by?: string;
@@ -4434,7 +4458,7 @@ export interface components {
             /** @description With since, on a Check or FYI row: it began after its workspace's cursor. A hint for order; a row without it still waits */
             new?: boolean;
             /**
-             * @description The decision's key, the wait's or item's id, a reply's or mention's entry, or for fixed_by the fixed-by link, which link.remove takes to say it was not fixed
+             * @description The decision's key, the wait's or item's id, a reply's or mention's entry, for agent_made the agent, or for fixed_by the fixed-by link, which link.remove takes to say it was not fixed
              * @example PA-D7
              */
             object?: string;
@@ -4473,7 +4497,7 @@ export interface components {
              * @example default_applied
              * @enum {string}
              */
-            source: "default_applied" | "delegation_resolved" | "agent_answer" | "answered_for_you" | "human_only_refused" | "connection_mismatch" | "grant_used" | "workspace_made" | "pickup_refused" | "moot" | "superseded" | "overridden" | "stood" | "wait_satisfied" | "item_dropped" | "behind" | "claim_forced" | "claim_stranded" | "claim_stopped" | "stale" | "steps_without_tickets" | "tickets_closed" | "merged" | "fixed_by" | "not_duplicate" | "reply" | "mention" | "replied" | "answered" | "delegated" | "ratified" | "withdrawn" | "reclassified" | "question_answered" | "wait_closed" | "wait_cancelled" | "claim_lost" | "claim_lapsing";
+            source: "default_applied" | "delegation_resolved" | "agent_answer" | "answered_for_you" | "human_only_refused" | "connection_mismatch" | "grant_used" | "workspace_made" | "agent_made" | "pickup_refused" | "moot" | "superseded" | "overridden" | "stood" | "wait_satisfied" | "item_dropped" | "behind" | "claim_forced" | "claim_stranded" | "claim_stopped" | "stale" | "steps_without_tickets" | "tickets_closed" | "merged" | "fixed_by" | "not_duplicate" | "reply" | "mention" | "replied" | "answered" | "delegated" | "ratified" | "withdrawn" | "reclassified" | "question_answered" | "wait_closed" | "wait_cancelled" | "claim_lost" | "claim_lapsing";
             /**
              * Format: int64
              * @description For stale: how long, in seconds, the ticket has stood unchanged, the workspace's stale_active_s; for behind: how long, in seconds, it has been behind
@@ -7850,8 +7874,8 @@ export interface components {
              * @enum {string}
              */
             address_binding?: "subnet" | "exact" | "off";
-            /** @description A tick for each warning shown: a new address, a label in use, a new or an existing agent, binding off, and each of decide, propose, provision, arcs_propose, arcs and arcs_approve granted. user_code_prefilled is recorded but never required: the server cannot know where a code came from */
-            confirm?: ("user_code_prefilled" | "new_address" | "label_in_use" | "new_agent" | "existing_agent" | "binding_off" | "decide" | "propose" | "provision" | "arcs_propose" | "arcs" | "arcs_approve")[] | null;
+            /** @description A tick for each warning shown: a new address, a label in use, a new or an existing agent, a new agent's handle that could be taken for looks_like's (an operator's tick), binding off, and each of decide, propose, provision, arcs_propose, arcs and arcs_approve granted. user_code_prefilled is recorded but never required: the server cannot know where a code came from */
+            confirm?: ("user_code_prefilled" | "new_address" | "label_in_use" | "new_agent" | "like_handle" | "existing_agent" | "binding_off" | "decide" | "propose" | "provision" | "arcs_propose" | "arcs" | "arcs_approve")[] | null;
             /**
              * Format: int64
              * @description The request's version as last read; required (428 without it)
@@ -8103,6 +8127,8 @@ export interface components {
             /** @description The agent's live connection enrolled from this install id, which the request proved it holds by sending its token: approving adds the workspaces and roles to it, and its permissions, binding, expiry and responsible human stay as they are; each of decide, propose and provision it holds then applies in the workspaces added, and needs its tick, as does a binding of off */
             extends?: components["schemas"]["ExtendedConnection"];
             granted?: components["schemas"]["EnrolmentGranted"];
+            /** @description You can only deny this request for a new agent: its handle is taken, reserved or, unless you are an operator, could be taken for another's. Absent when you can approve it: an operator for the workspaces asked for, an admin for one of those they administer */
+            handle_refused?: boolean;
             /**
              * @description The device's claim, not editable
              * @example box-k
@@ -8114,6 +8140,11 @@ export interface components {
             install_id: string;
             /** @description A live connection in a workspace you administer already uses this host label; approving needs a tick */
             label_in_use: boolean;
+            /**
+             * @description The handle, of an account you may see, that the new agent's could be taken for; an operator confirms it with like_handle
+             * @example rev-13
+             */
+            looks_like?: string;
             /** @description The request asks for a new agent */
             new_agent?: boolean;
             /** @description Plain text, as typed; cut last to fit, marked truncated */
@@ -8189,6 +8220,11 @@ export interface components {
              * @example implementer
              */
             default_role?: string;
+            /**
+             * Format: int64
+             * @description The workspace's admins have made as many new agents as they may: from when you can approve this one here, in UTC milliseconds; an operator can now. Absent when you can now
+             */
+            next_agent_at?: number;
             /**
              * @description The role asked for; absent when the request names none
              * @example coordinator
@@ -15957,7 +15993,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["ProblemDocument"];
                 };
             };
-            /** @description Conflict: request_closed */
+            /** @description Conflict: request_closed, workspace_archived */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -15984,7 +16020,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["ProblemDocument"];
                 };
             };
-            /** @description Unprocessable Entity: idempotency_key_reused, invalid_reference, not_proposable, proposal_mismatch, redaction_lint */
+            /** @description Unprocessable Entity: confirmation_required, idempotency_key_reused, invalid_reference, not_proposable, proposal_mismatch, redaction_lint */
             422: {
                 headers: {
                     [name: string]: unknown;

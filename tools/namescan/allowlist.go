@@ -270,7 +270,7 @@ var Payloads = map[string][]string{
 	"member.updated":          {"handle", "roles[]", "was.roles[]", "roles_removed[]", "reason"},
 	"member.removed":          {"handle", "roles[]", "was.roles[]", "reason"},
 	"person.created":          {"handle", "display_name"},
-	"agent.created":           {"handle", "display_name"},
+	"agent.created":           {"handle", "display_name", "made_for"},
 	"person.updated":          {"handle", "changes.display_name"},
 	"agent.updated":           {"handle", "changes.display_name"},
 	"person.password_changed": {"handle"},

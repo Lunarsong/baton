@@ -168,5 +168,9 @@ func TestOwedProposalsMayApprove(t *testing.T) {
 				t.Errorf("%s's needs.get: row for %s, an agent.create, %v, want %v", who.Handle, k2, got, want)
 			}
 		}
+		// Nor does dan approve it, though an admin makes an agent for their own workspace (BAT-D140 A).
+		if r := dan.Call("agent.create", nil, w.approval(k2)); r.Status < 400 || w.count("SELECT COUNT(*) FROM actor WHERE handle = 'coord-2'") != 0 {
+			t.Errorf("dan's approval of %s: %d %s", k2, r.Status, r.Body)
+		}
 	})
 }

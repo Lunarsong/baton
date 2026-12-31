@@ -50,7 +50,7 @@ import { Agent as AgentIcon, Lock, Plus, User } from '../icons'
 import { orList } from '../lib/addAgent'
 import { ago, plural, shortId } from '../lib/format'
 import { useNow, useQuery } from '../lib/hooks'
-import {
+import { isDisabled,
   arcsHeld,
   chipCounts,
   CHIPS,
@@ -352,7 +352,7 @@ export function TeamPage() {
           {teamMarks(r, (ws) => coordSets.data?.get(ws)).coordinator && <CoordChip />}
           {teamMarks(r, (ws) => coordSets.data?.get(ws)).admin && <CoordChip admin />}
           {r.account?.operator && <AgentTag testid="team-operator">operator</AgentTag>}
-          {r.account?.disabled && <Badge tone="danger">disabled</Badge>}
+          {isDisabled(r) && <Badge tone="danger">disabled</Badge>}
           {/* What waits on the row, each part a badge of its own (R121b):
               the accent for what waits on the viewer, else the quiet one. */}
           {nameTags(r, now, me.person.handle).map((t) => (

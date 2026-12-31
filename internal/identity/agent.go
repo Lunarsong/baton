@@ -18,21 +18,11 @@ func (s *svc) bindAgent(r *registry.Registry) {
 	core.UseProposedCheck("agent.create", func(_ *core.Cmd, in any) ([]*problem.Problem, error) {
 		return proposedProblems(reservedHandle(in.(*api.AgentCreateIn).Body.Handle)), nil
 	})
-	core.BindWrite(r, "agent.create", core.Write[api.AgentCreateIn, struct{}, api.AgentCreateOut]{
-		Load: func(c *core.Cmd, in *api.AgentCreateIn) (*struct{}, error) {
-			return &struct{}{}, checkNewHandle(c, in.Body.Handle)
-		},
-		Apply: func(c *core.Cmd, in *api.AgentCreateIn, _ *struct{}) (*api.AgentCreateOut, error) {
-			p, err := s.createActor(c, core.KindAgent, in.Body.Handle, in.Body.DisplayName, false, "")
-			if err != nil {
-				return nil, err
-			}
-			seq, err := s.emitCreated(c, p, nil)
-			if err != nil {
-				return nil, err
-			}
-			return &api.AgentCreateOut{Agent: api.AgentCreated{Handle: p.Handle, Version: p.Version}, EventSeq: seq}, nil
-		},
+	core.BindWrite(r, "agent.create", core.Write[api.AgentCreateIn, agentMake, api.AgentCreateOut]{
+		Load:      s.loadAgentCreate,
+		Authorize: s.authorizeAgentCreate,
+		Rules:     s.agentCreateRules,
+		Apply:     s.createAgent,
 	})
 
 	core.BindRead(r, "agent.list", func(ctx context.Context, c *core.ReadCmd, in *api.AgentListIn) (*api.AgentListOut, error) {
@@ -58,6 +48,10 @@ func (s *svc) bindAgent(r *registry.Registry) {
 			if err != nil {
 				return err
 			}
+			makers, err := agentMakers(ctx, c, q, admin, rows...)
+			if err != nil {
+				return err
+			}
 			places, err := agentPlaces(ctx, c, q, admin, rows, inWS)
 			if err != nil {
 				return err
@@ -70,6 +64,7 @@ func (s *svc) bindAgent(r *registry.Registry) {
 			page := make([]api.AgentView, 0, len(rows))
 			for _, p := range rows {
 				v := p.agentView()
+				v.MadeBy, v.MadeFor = makers[p.ID].by, makers[p.ID].ws
 				if pl := places[p.ID]; pl != nil {
 					v.Hosts, v.Workspaces = pl.hosts, pl.workspaces
 					if inWS > 0 {
@@ -110,7 +105,12 @@ func (s *svc) bindAgent(r *registry.Registry) {
 			if err != nil {
 				return err
 			}
+			makers, err := agentMakers(ctx, c, q, admin, p)
+			if err != nil {
+				return err
+			}
 			out = &api.AgentGetOut{Agent: p.agentView()}
+			out.Agent.MadeBy, out.Agent.MadeFor = makers[p.ID].by, makers[p.ID].ws
 			return nil
 		})
 		return out, err

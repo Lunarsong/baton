@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { AgentView, ConnectionRow, ConnectionView, EnrolmentRequestRow, MemberView, PersonView, SessionRow } from '../api/types'
-import { keepOrder, arcsHeld, chipCounts, chipOf, chipText, connectionCount, filterRows, invitationState, invitationTo, lastSeenOf, listedSessions, nameTags, pendingOf, reachText, sharedText, sharedWorkspaces, sortOf, sortRows, teamRows, waitingInvitations, type TeamRow } from './team'
+import { keepOrder, arcsHeld, chipCounts, chipOf, chipText, connectionCount, filterRows, invitationState, invitationTo, isDisabled, lastSeenOf, listedSessions, nameTags, pendingOf, reachText, sharedText, sharedWorkspaces, sortOf, sortRows, teamRows, waitingInvitations, type TeamRow } from './team'
 
 const NOW = 1_000_000
 
@@ -28,6 +28,11 @@ function account(handle: string, over: Partial<AgentView> = {}): AgentView {
   return { handle, display_name: handle, version: 1, ...over }
 }
 
+it('says an account is disabled by its membership too, all that one who doesn’t run the server reads', () => {
+  const [row] = teamRows({ members: [{ ws: 'PA', members: [{ handle: 'rev-13', kind: 'agent', display_name: 'rev-13', access: 'agent', roles: [], version: 1, disabled: true }] }] })
+  expect([row.account, isDisabled(row), isDisabled({ ...row, memberships: [] })]).toEqual([undefined, true, false])
+})
+
 describe('teamRows (ruling R102)', () => {
   it('merges each workspace’s members by handle, people first, then agents, each by handle', () => {
     const rows = teamRows({
@@ -50,6 +55,7 @@ describe('teamRows (ruling R102)', () => {
     const loner = rows.find((r) => r.handle === 'loner')
     expect(loner?.memberships).toEqual([])
     expect(loner?.account?.disabled).toBe(true)
+    expect(loner && isDisabled(loner)).toBe(true)
     expect(rows.find((r) => r.handle === 'lead')?.account?.operator).toBe(true)
     expect(rows.find((r) => r.handle === 'spare-1')).toMatchObject({ kind: 'agent', memberships: [] })
     expect(rows.map((r) => r.handle)).toEqual(['lead', 'loner', 'spare-1'])

@@ -72,7 +72,7 @@ A credential of kind `enrolment_request` (`bt_r_`; no CHECK constrains kinds) ga
 | Path | Actor | Why the floor holds | Test · guard |
 |---|---|---|---|
 | Request a seat | None | One row and one inert credential: no principal, member, machine or token | `TestPendingGrantsNothing` · `request_inert` |
-| Approve a request | Human, web | Floor, with the authority of what it creates: admin of every workspace (as `machine.add`, `member.add`), an operator for a new agent (as `principal.create`) | `TestApproveNeedsCreatorsAuthority` · `approve_authority` |
+| Approve a request | Human, web | Floor, with the authority of what it creates: admin of every workspace (as `machine.add`, `member.add`), for a new agent an operator, or a person who administers the one workspace it is approved for (as `agent.create`) | `TestApproveNeedsCreatorsAuthority` · `approve_authority`; `TestAdminApprovesNewAgent` · `agent_make_one`; `TestAdminAgentApprovesNoNewAgent` · `agent_make_person` |
 | Pick up | Request code | Exchanges only what was approved, once, from where it asked | `TestPickupBound` · `pickup_bound` |
 | Propose | Session, `propose` | Writes a proposal and nothing else | `TestProposalChangesNothing` · `proposal_inert` |
 | Approve a proposal | Human, web | Approval is the target operation, whose spec is unchanged (`IsFloor`): an agent sending it gets `human_only`, a member `access_required`, before the proposal is read (stage 7). The hash is canonical JSON (RFC 8785) without `proposal` and `idempotency_key`; `expected_version` stays in, so a moved config applies nothing | `TestAgentCannotApproveWithProposal` · `proposal_floor`; `TestProposalBodyMustMatch` · `proposal_mismatch` |

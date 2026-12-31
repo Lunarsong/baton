@@ -340,10 +340,23 @@ type ProposalCollectOut struct {
 
 func (in *AgentCreateIn) ProposalKey() string { return in.Body.Proposal }
 
+// ProposalBody leaves out confirm, as connection.add's does.
 func (in *AgentCreateIn) ProposalBody() any {
 	b := in.Body
-	b.Proposal, b.IdempotencyKey = "", ""
+	b.Proposal, b.IdempotencyKey, b.Confirm = "", "", nil
 	return b
+}
+
+// NotProposable refuses an agent.create for a workspace: only a person
+// makes the account and its membership in one write. An agent proposes the
+// account, then member.add.
+func (in *AgentCreateIn) NotProposable() *problem.Problem {
+	if in.Body.Workspace == "" && len(in.Body.Roles) == 0 {
+		return nil
+	}
+	p := problem.NotProposable("A proposal of agent.create makes an account alone, in no workspace; propose member.add for the workspace.")
+	p.Field = "body.workspace"
+	return p
 }
 
 func (in *WorkspaceCreateIn) ProposalKey() string { return in.Body.Proposal }

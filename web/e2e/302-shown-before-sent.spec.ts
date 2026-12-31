@@ -167,7 +167,7 @@ test('a read that fails is offered again in the dialog, and nothing is sent unti
   for (const [agent, does] of [['impl-2', 'reviewer'], ['impl-3', 'implementer']]) expect(want(await lead.web.call('GET', `/v1/workspaces/ATLAS/members/${agent}`), 200, 'member.get').member.roles).toEqual([does])
 })
 
-test('Enrol an agent: Cancel while the account is being made sends nothing more, and says the account that was made', async ({ leadPage: page, lead }) => {
+test('Enrol an agent: Cancel while the account is being made sends nothing more, and says the agent that was made', async ({ leadPage: page, lead }) => {
   await page.goto('/team?ws=PA')
   const enrol = await openEnrol(page)
   await enrol.getByLabel('Agent', { exact: true }).selectOption({ label: 'Another agent, not in PA yet…' })
@@ -176,7 +176,7 @@ test('Enrol an agent: Cancel while the account is being made sends nothing more,
   await enrol.getByLabel('Host label').fill('box-r')
   const sent = writes(page)
   const account = await hold(page, /\/v1\/agents$/, 'POST')
-  await enrol.getByRole('button', { name: 'Add connection' }).click()
+  await enrol.getByRole('button', { name: 'Make the agent' }).click()
   await account.held
   await enrol.getByRole('button', { name: 'Cancel' }).dblclick()
   // Chrome closes a dialog itself at a second Escape with nothing pressed between: this one stays, to say what was made.
@@ -185,13 +185,13 @@ test('Enrol an agent: Cancel while the account is being made sends nothing more,
   await expect(enrol.getByTestId('foot-note')).toHaveText('Stopping: one request is on its way, and nothing more is sent.')
   account.release()
   const left = enrol.getByTestId('add-connection-left')
-  await expect(left).toHaveText('rev-9 now has an account, and is in no workspace. Add agent adds it to one.')
+  await expect(left).toHaveText('rev-9 is made, and is in PA, with no connection: none was made. Its row on Team adds one.')
   await expect(left).toBeFocused()
   await enrol.getByRole('button', { name: 'Close', exact: true }).last().click()
   await expect(enrol).toBeHidden()
   expect(sent).toEqual(['POST /v1/agents'])
   expect((await lead.web.call('GET', '/v1/agents/rev-9')).status).toBe(200)
-  expect((await lead.web.call('GET', '/v1/workspaces/PA/members/rev-9')).status).toBe(404)
+  expect((await lead.web.call('GET', '/v1/workspaces/PA/members/rev-9')).status).toBe(200)
 })
 
 /** Two quick presses in one place, as a hand makes them: a double click, or on a phone a double tap. */

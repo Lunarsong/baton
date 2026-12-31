@@ -7,10 +7,12 @@
 // the send.
 import { useEffect, useMemo, useState, type Dispatch, type SetStateAction, useRef } from 'react'
 import { ApiError } from '../../api/client'
+import { usePeople } from '../../api/queries'
 import type { EnrolmentRequestView, ProposalView } from '../../api/types'
 import { ProblemNotice } from '../../components/ProblemNotice'
-import { agentCase, approveBody, approveStop, blockedText, initialGrant, isArcScope, levelOf, moveConfirms, powerName, proposalApproveProblem, requestLine, requestState, sortScopes, warnings, type ApprovalEdit, type Approver } from '../../lib/approvals'
+import { approveBody, approveStop, blockedText, initialGrant, isArcScope, levelOf, onlyDenyText, powerName, proposalApproveProblem, proposalAsks, requestLine, requestState, sortScopes, warnings, type ApprovalEdit, type Approver } from '../../lib/approvals'
 import { actorShort, clock, clockSeconds, plural } from '../../lib/format'
+import { proposalRefused, requestRefused, runners } from '../../lib/newAgent'
 import { newKey } from '../../lib/useSubmit'
 import { useSession } from '../../session'
 import { Alert } from '../../ui/Alert'
@@ -35,25 +37,31 @@ export type After = { kind: 'approved'; at: number; connection: string } | { kin
 /** Who approves, from the session. */
 export function useApprover(): Approver {
   const { me, isAdmin } = useSession()
+  // Whom an admin asks for what they can't do; nobody else is told, and person.list refuses a plain member.
+  const people = usePeople(!!me && !me.person.operator && (me.memberships ?? []).some((m) => m.access === 'admin')).data?.people
   return useMemo(
     () => ({
       operator: !!me?.person.operator,
       admin: isAdmin,
+      runs: runners(people ?? []),
     }),
-    [me, isAdmin],
+    [me, isAdmin, people],
   )
 }
 
 /**
  * A request's first draft: approving is the Send bar's (ruling R92); one
- * that cannot be approved starts at Deny, and so does one only an operator
- * may approve, for a viewer who is not one (R3-33).
+ * that cannot be approved starts at Deny, and so does one this viewer can
+ * only deny (R3-33).
  */
 export function firstRequestDraft(v: EnrolmentRequestView, who: Approver, code: string, from: CodeFrom): RequestDraft {
   const last = heldDraft<RequestDraft>(`request:${v.id}`)
   if (last) return last.kept
-  return newRequestDraft(initialGrant(v, who), code, from, blockedText(v) || (agentCase(v) === 'creates' && !who?.operator) ? 'deny' : 'approve')
+  return newRequestDraft(initialGrant(v, who), code, from, onlyDenied(v, who) ? 'deny' : 'approve')
 }
+
+/** Whether all this viewer can do with the request is deny it. */
+const onlyDenied = (v: EnrolmentRequestView, who?: Approver) => !!(blockedText(v) || onlyDenyText(v, who))
 
 /** Whether a request is done, so its next step shows: collected or denied, or closed before any send. */
 export function requestDone(v: EnrolmentRequestView, after: After | undefined, now: number): boolean {
@@ -78,7 +86,11 @@ export function RequestFlow({ view, setView, draft, setDraft, after, setAfter, n
   const id = `request:${view.id}`
   const [sendError, setSendError] = useState<unknown>(() => heldDraft(id)?.error)
   useEffect(() => tookDraft(id), [id])
-  const readAgain = () => getRequest(view.id).then(setView, () => undefined)
+  const readAgain = () =>
+    getRequest(view.id).then(
+      (v) => (setView(v), v),
+      () => undefined,
+    )
   const undo = useUndoSend(id, {
     sent: (h) => {
       setAfter(h.reply as After)
@@ -86,8 +98,13 @@ export function RequestFlow({ view, setView, draft, setDraft, after, setAfter, n
     },
     refused: (h) => {
       setSendError(h.error)
-      // A request decided or moved meanwhile: read it again.
-      if (h.error instanceof ApiError && ['version_conflict', 'request_closed'].includes(h.error.problem.code)) void readAgain()
+      if (!(h.error instanceof ApiError)) return
+      // A request decided or moved meanwhile, or a new agent's that can't be approved as it was read (BAT-322): read it again.
+      if (['version_conflict', 'request_closed'].includes(h.error.problem.code)) void readAgain()
+      else if (requestRefused(view, h.error))
+        void readAgain().then((v) => {
+          if (v?.state === 'pending' && onlyDenied(v, who)) setDraft({ ...draft, choice: 'deny' })
+        })
     },
   })
   const busy = undo.busy
@@ -180,7 +197,7 @@ export function RequestFlow({ view, setView, draft, setDraft, after, setAfter, n
       who={who}
       mode="page"
       locked={undo.waiting || busy || !!after}
-      result={<RequestOutcome v={view} after={after} now={now} error={sendError} />}
+      result={<RequestOutcome v={view} after={after} now={now} error={sendError} runs={who.runs} />}
       footer={(deny) =>
         state === 'pending' && !after ? (
           <SendBar
@@ -208,9 +225,9 @@ export function RequestFlow({ view, setView, draft, setDraft, after, setAfter, n
 }
 
 /** What became of the request: approved and waiting, collected, denied, expired, or a refusal. */
-function RequestOutcome({ v, after, now, error }: { v: EnrolmentRequestView; after?: After; now: number; error: unknown }) {
+function RequestOutcome({ v, after, now, error, runs }: { v: EnrolmentRequestView; after?: After; now: number; error: unknown; runs?: readonly string[] }) {
   const state = requestState(v, now)
-  if (error) return <ProblemNotice error={error} title={v.state === 'pending' ? 'Nothing was granted.' : undefined} />
+  if (error) return <ProblemNotice error={error} title={v.state === 'pending' ? 'Nothing was granted.' : undefined} brief={requestRefused(v, error, runs)} />
   if (state === 'pickup_expired')
     return (
       <Alert tone="warning" testid="request-pickup-expired">
@@ -372,7 +389,7 @@ export function ProposalFlow({ p, setP, draft, setDraft, onActed, now }: Proposa
       linkKey={false}
       mode="page"
       cannotApprove={cannotApprove}
-      asks={p.operation === 'ticket.transition' && error instanceof ApiError ? moveConfirms(error.problem) : undefined}
+      asks={error instanceof ApiError ? proposalAsks(p, error.problem) : undefined}
       result={<ProposalOutcome p={p} now={now} error={error} />}
       footer={(deny) =>
         state === 'pending' ? (
@@ -418,7 +435,7 @@ function Outcome({ p, now, error, edited }: { p: ProposalView; now: number; erro
   const state = proposalState(p, now)
   const by = p.decided?.by?.handle
   if (error instanceof ApiError && saidRedacted(error)) return <RedactedSince p={p} problem={error.problem} edited={edited} />
-  if (error) return <ProblemNotice error={error} title={state === 'pending' ? 'Nothing changed.' : undefined} />
+  if (error) return <ProblemNotice error={error} title={state === 'pending' ? 'Nothing changed.' : undefined} brief={proposalRefused(p, error)} />
   if (state === 'approved')
     return (
       <Alert tone="success" testid="proposal-approved" title={p.operation === 'workspace.create' ? proposalHeading(p) : p.what}>

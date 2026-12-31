@@ -5,7 +5,7 @@ import { api, call } from '../../api/client'
 import type { EnrolmentApproveBody, ProposalView } from '../../api/types'
 import { invalidate, useApi } from '../../api/useApi'
 import { saidRedacted } from '../../lib/redacted'
-import { approvalRequest, withEdits, type ApprovalEdit, type MoveConfirm } from '../../lib/approvals'
+import { approvalRequest, withEdits, type ApprovalEdit, type ProposalConfirm } from '../../lib/approvals'
 import { othersProposals } from '../../lib/focusDraft'
 import { allPages } from '../../lib/pages'
 import { useSession } from '../../session'
@@ -80,7 +80,7 @@ export function useProposal(key: string | undefined) {
  * person was told of a redaction of what it changes, and approves it again.
  * Refused for one, what it changes is read again.
  */
-export async function approveProposal(p: Pick<ProposalView, 'key'>, key: string, confirms: readonly MoveConfirm[] = [], edit?: ApprovalEdit, skip: readonly string[] = [], over = false): Promise<unknown> {
+export async function approveProposal(p: Pick<ProposalView, 'key'>, key: string, confirms: readonly ProposalConfirm[] = [], edit?: ApprovalEdit, skip: readonly string[] = [], over = false): Promise<unknown> {
   const whole = (await getProposal(p.key, true)).proposal
   const req = approvalRequest(whole, key, undefined, confirms, over)
   // The moves of an arcs.move its person unticked, left out (BAT-231).

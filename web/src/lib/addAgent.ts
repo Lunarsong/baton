@@ -123,13 +123,12 @@ export const notKnown = (who: string) => `No answer came, so it is not known whe
 /** What is said of a connection whose answer came after its dialog had gone, with the code it shows once. */
 export const lateCode = (agent: string, host: string) => `${agent}’s connection ${host} was made after all, and its code was not shown: Reissue code, on its row on Team, gives a new one.`
 
-/** What Cancel says of an account or a membership made before the connection it was for (Enrol an agent). */
+/** What Cancel says of an agent made in, or added to, a workspace before the connection it was for (Enrol an agent). */
 export function madeBefore(made: readonly { handle: string; account?: boolean; joined: readonly string[] }[], unanswered = false): string {
   return made
     .map(({ handle, account, joined }) => {
       const place = listText(joined)
-      if (!place) return `${handle} now has an account${unanswered ? `. ${UNANSWERED}` : ', and is in no workspace. Add agent adds it to one.'}`
-      return `${handle} ${account ? 'now has an account and is' : 'is now'} a member of ${place}${unanswered ? `. ${UNANSWERED}` : ', with no connection: none was made. Its row on Team adds one.'}`
+      return `${handle} is ${account ? 'made, and is in' : 'now a member of'} ${place}${unanswered ? `. ${UNANSWERED}` : ', with no connection: none was made. Its row on Team adds one.'}`
     })
     .join(' ')
 }
