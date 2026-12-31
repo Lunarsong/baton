@@ -65,6 +65,7 @@ test('a redaction is cleared from the database file by itself, and Server admin 
   await hit(lead.web)
   await page.goto('/w/PA/admin/lint')
   await openDialog(page)
+  await expect(dialog(page)).toContainText('The whole text is redacted, not only the part that partner matched.')
   await expect(dialog(page).getByTestId('redact-old-text')).toHaveText('Baton clears what you redact from its database file too, usually within a minute; whoever saves at that moment waits a little.')
   await redact(page)
   await expect(dialog(page).getByTestId('redact-still').getByRole('listitem')).toHaveText(['Baton’s database file: cleared on its own, usually within a minute. Server admin says when none is left.', COPIES])

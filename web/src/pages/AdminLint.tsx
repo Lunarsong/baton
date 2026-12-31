@@ -182,7 +182,7 @@ function MarksPanel({ ws }: { ws: string }) {
           ws={ws}
           targets={[{ object: 'entry', id: redact.entry, field: 'body' }]}
           subject={markPlace(redact).text}
-          about="The entry’s text, whole: span redaction is not built, so the text becomes the marker."
+          about="The whole text of the entry is redacted, not only its paths."
           onClose={() => setRedact(undefined)}
           onDone={() => setGone((g) => [...g, redact.entry])}
         />
@@ -649,7 +649,7 @@ function ScanPanel({ ws, names, ruleset }: { ws: string; names: Map<string, stri
           ws={ws}
           targets={[hitTarget(redact)]}
           subject={hitPlace(redact).text}
-          about={redact.object === 'attachment' ? undefined : `The ${fieldName(redact.field ?? 'text')} that ${redact.rule} matched, whole: span redaction is not built, so the field becomes the marker.`}
+          about={redact.object === 'attachment' ? undefined : `The whole ${redact.field && redact.field !== 'body' ? fieldName(redact.field) : 'text'} is redacted, not only the part that ${redact.rule} matched.`}
           onClose={() => setRedact(undefined)}
           onDone={() => setHits((h) => (h ?? []).filter((x) => x !== redact))}
         />
