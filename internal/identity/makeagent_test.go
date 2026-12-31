@@ -439,3 +439,43 @@ func TestAgentMadeChecked(t *testing.T) {
 		}
 	})
 }
+
+// TestRemovedAgentDoesNothing: the undo an admin has for an agent they
+// made. Once they revoked its connection and removed it from the workspace,
+// it can't sign in there, by its token or a new connection, and can't be
+// given work there.
+func TestRemovedAgentDoesNothing(t *testing.T) {
+	testenv.ForEach(t, func(t *testing.T, engine store.Engine) {
+		w := realWorld(t, engine)
+		pat := w.Human("pat", apitest.Admin, apitest.PA)
+		d := asksNew(t, w, 1, "rev-13", apitest.PA)
+		var ok api.EnrolmentApproveOut
+		approve(t, pat, d, body{"confirm": newTicks}).WantStatus(t, http.StatusOK).JSON(t, &ok)
+		var in api.ConnectionEnrollOut
+		pickup(w, d).WantSuccess(t).JSON(t, &in)
+		signIn := func() *apitest.Response {
+			return w.Token(in.ConnectionToken).From(d.addr).Call("session.start", nil, body{"acting_roles": map[string]string{apitest.PA: "implementer"},
+				"install_id": d.install, "host_label": d.host, "client_version": "1.0.0"})
+		}
+		work := func() *apitest.Response {
+			return pat.Call("ticket.create", apitest.P{"ws": apitest.PA}, body{"idempotency_key": useKey(), "title": "Count the boxes", "assignees": []string{"rev-13"}})
+		}
+		connect := func() *apitest.Response {
+			return pat.Call("connection.add", apitest.P{"handle": "rev-13"}, body{"idempotency_key": useKey(), "host_label": "box-2",
+				"workspaces": []string{apitest.PA}, "scopes": []string{"read", "write"}, "responsible": "pat"})
+		}
+		signIn().WantStatus(t, http.StatusCreated)
+		work().WantStatus(t, http.StatusCreated)
+
+		pat.Call("connection.revoke", apitest.P{"id": ok.Connection.ID}, body{"reason": "Not needed"}).WantSuccess(t)
+		pat.Call("member.remove", apitest.P{"ws": apitest.PA, "handle": "rev-13"}, body{"expected_version": 1}).WantSuccess(t)
+		signIn().WantProblem(t, http.StatusUnauthorized, problem.CodeTokenRevoked)
+		if p := connect().WantProblem(t, http.StatusUnprocessableEntity, problem.CodeInvalidReference); p.Field != "handle" {
+			t.Errorf("a new connection for rev-13 is refused with %+v", p)
+		}
+		if p := work().WantProblem(t, http.StatusUnprocessableEntity, problem.CodeInvalidReference); p.Field != "assignees" {
+			t.Errorf("work for rev-13 is refused with %+v", p)
+		}
+		w.Check(t)
+	})
+}
