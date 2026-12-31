@@ -292,6 +292,24 @@ describe('Add connection', () => {
     await press(host, 'Add bot-7')
     expect(paths()).toEqual(joins)
   })
+  it('asks for the powers ticked since before it adds the agent that has the name, and forgets that it was asked once taken back', async () => {
+    operator = false
+    const host = await refusing('bot-7', refusal('validation_failed', { field: 'handle', taken: true }))
+    await click(host, 'decide')
+    await press(host, 'Add bot-7')
+    expect(sent).toEqual([])
+    await press(host, 'Cancel')
+    await press(host, 'Make the agent')
+    await press(host, 'Give these permissions')
+    expect(paths()).toEqual(making)
+    sent.length = 0
+    act(() => cleanup.pop()!())
+    const again = await refusing('bot-7', refusal('validation_failed', { field: 'handle', taken: true }))
+    await click(again, 'decide')
+    await press(again, 'Add bot-7')
+    await press(again, 'Give these permissions')
+    expect([paths(), connectionSent()?.confirm]).toEqual([joins, ['decide']])
+  })
   it('says of an agent it can’t add why, and what to do, not that its name is another’s', async () => {
     operator = false
     accounts = ['impl-9', 'rev-1']

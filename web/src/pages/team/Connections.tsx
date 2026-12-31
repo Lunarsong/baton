@@ -678,8 +678,8 @@ export function AddConnectionDialog({
   }
 
   const submit = useSteps(async (step) => {
-    const exists = addsExisting.current
-    addsExisting.current = false
+    const exists = addsExisting.current === handle
+    addsExisting.current = ''
     adding.current = false
     try {
       await steps(step, exists)
@@ -692,8 +692,8 @@ export function AddConnectionDialog({
       throw new DOMException(words.text, 'AbortError')
     }
   })
-  // The name refused as in use is the agent meant: it is added, and none is made.
-  const addsExisting = useRef(false)
+  // The name refused as in use, when it is the agent meant: it is added, and none is made.
+  const addsExisting = useRef('')
 
   async function steps(step: Step, exists: boolean) {
     if (other) await join(step, exists)
@@ -734,6 +734,15 @@ export function AddConnectionDialog({
 
   function onSubmit(e: FormEvent) {
     e.preventDefault()
+    // The form's own button makes one, unless it answers what Add NAME asked.
+    if (!confirming) addsExisting.current = ''
+    go()
+  }
+  const addExisting = () => {
+    addsExisting.current = handle
+    go()
+  }
+  function go() {
     if (waits) return
     setChecked(true)
     if (!ws || !handle || handleError || roleError || hostError || daysError || chosenWss.length === 0 || scopes.length === 0 || !responsible) return
@@ -849,7 +858,7 @@ export function AddConnectionDialog({
           </div>
         )}
         {nameRefused?.taken && (
-          <Button size="sm" onClick={() => ((addsExisting.current = true), run())} data-testid="add-existing">
+          <Button size="sm" onClick={addExisting} data-testid="add-existing">
             Add {handle}
           </Button>
         )}
