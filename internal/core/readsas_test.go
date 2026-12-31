@@ -29,3 +29,33 @@ func TestReadsAs(t *testing.T) {
 		seen[core.ReadsAs(h)] = h
 	}
 }
+
+// TestReadsSame: a dot between two digits counts, so 1.0 and 10 are two
+// names; a letter that looks like a digit, another separator or a dot
+// anywhere else still leaves two handles to be taken for one another.
+func TestReadsSame(t *testing.T) {
+	for _, c := range []struct {
+		a, b string
+		same bool
+	}{
+		{"build-1.0", "build-10", false},
+		{"build1.0", "build-10", false},
+		{"build-1.10", "build-11.0", false},
+		{"build-1.0.0", "build-10.0", false},
+		{"build-1.0", "build_1.0", true},
+		{"build-1.0", "build-l.0", true},
+		{"build-1.0", "build-1.o", true},
+		{"build-1.0", "build-l0", true},
+		{"build-1.0", "build-1-0", true},
+		{"build-10", "build-1-0", true},
+		{"build-10", "build-1..0", true},
+		{"build.10", "build-10", true},
+		{"rev-13", "rev-l3", true},
+		{"api.local", "api-local", true},
+		{"build-1.0", "build-1.1", false},
+	} {
+		if core.ReadsSame(c.a, c.b) != c.same || core.ReadsSame(c.b, c.a) != c.same {
+			t.Errorf("%s and %s read the same: want %v", c.a, c.b, c.same)
+		}
+	}
+}

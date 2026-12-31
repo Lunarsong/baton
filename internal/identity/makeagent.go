@@ -81,7 +81,7 @@ func (n *newAgent) likeOf(ctx context.Context, q store.Queryer, cs *callerScope,
 		return nil
 	}
 	for h := range reservedHandles {
-		if core.ReadsAs(h) == core.ReadsAs(handle) {
+		if core.ReadsSame(h, handle) {
 			n.like, n.seen = h, true
 		}
 	}
@@ -97,7 +97,7 @@ func (n *newAgent) likeOf(ctx context.Context, q store.Queryer, cs *callerScope,
 			rows.Close()
 			return err
 		}
-		if core.ReadsAs(h) == core.ReadsAs(handle) {
+		if core.ReadsSame(h, handle) {
 			ids, names[id] = append(ids, id), h
 		}
 	}
@@ -426,14 +426,15 @@ func makerAudit() []check.Check {
 // agentsMade lists, for an operator alone, an agent_made Check row for each
 // agent that a workspace's admin made and whose account isn't disabled,
 // which undoes it: who made it, for which workspace, and how to undo it. An
-// agent an operator made has none.
+// agent an operator made has none, nor has one the reader made themselves
+// before they ran the server.
 func agentsMade(ctx context.Context, q store.Queryer, person string, mine map[int64]string, since api.CheckCursor) ([]api.CheckRow, error) {
 	if guardMakeCheck.Off() {
 		return nil, nil
 	}
 	rows, err := q.QueryContext(ctx, `SELECT e.seq, e.at, a.handle, m.handle, w.id, w.key FROM actor a CROSS JOIN event e
 		JOIN actor m ON m.id = a.created_by JOIN workspace w ON w.id = a.made_for
-		WHERE a.made_for IS NOT NULL AND a.admin_made = 1 AND a.disabled_at IS NULL AND EXISTS (SELECT 1 FROM actor o WHERE o.id = ? AND o.operator = 1)
+		WHERE a.made_for IS NOT NULL AND a.admin_made = 1 AND a.disabled_at IS NULL AND EXISTS (SELECT 1 FROM actor o WHERE o.id = ? AND o.operator = 1 AND o.id <> a.created_by)
 		AND e.workspace_id = 0 AND e.object_id = a.id AND e.type || '' = 'agent.created' AND e.at >= ? ORDER BY e.seq`, person, since.At)
 	if err != nil {
 		return nil, err

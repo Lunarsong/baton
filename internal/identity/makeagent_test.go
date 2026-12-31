@@ -111,6 +111,10 @@ func TestAgentHandleReadsAsAnother(t *testing.T) {
 			t.Errorf("%d security events of 6 handles refused", n)
 		}
 		makes(pat, "rev-14", apitest.PA, nil).WantStatus(t, http.StatusCreated)
+		for _, h := range []string{"build-1.0", "build-10"} {
+			makes(pat, h, apitest.PA, nil).WantStatus(t, http.StatusCreated)
+		}
+		makes(pat, "build-l.0", apitest.PA, nil).WantProblem(t, http.StatusBadRequest, problem.CodeValidationFailed)
 		p := makes(lead, "rev-l3", "", nil).WantProblem(t, http.StatusUnprocessableEntity, problem.CodeConfirmationRequired)
 		if p.Extra["like"] != "rev-13" {
 			t.Errorf("lead is told %+v", p.Extra)
@@ -463,7 +467,8 @@ func TestAuditVerifyAgentMakers(t *testing.T) {
 // TestAgentMadeChecked: each operator's Check, and no one else's, has a row
 // for each agent a workspace's admin made or approved, with who made it and
 // for which workspace, until it is acknowledged or its account is disabled;
-// none for an agent an operator made (guard agent_make_check).
+// none for an agent an operator made, nor for one they made themselves
+// before they ran the server (guard agent_make_check).
 func TestAgentMadeChecked(t *testing.T) {
 	testenv.ForEach(t, func(t *testing.T, engine store.Engine) {
 		w := realWorld(t, engine)
@@ -518,6 +523,10 @@ func TestAgentMadeChecked(t *testing.T) {
 		}
 		if got := read(other); len(got) != 2 {
 			t.Errorf("another operator's Check once lead acknowledged theirs: %+v", got)
+		}
+		setPerson(t, lead, "pat", body{"operator": true})
+		if got := read(pat); len(got) != 1 || got[0].By == "pat" {
+			t.Errorf("the Check of pat, an operator now, who made rev-14 themselves: %+v", got)
 		}
 	})
 }
