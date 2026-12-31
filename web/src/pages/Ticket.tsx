@@ -581,6 +581,7 @@ function Ticket({ ticketKey: key }: { ticketKey: string }) {
         collapsedCount={cur ? cur.activity.total - cur.activity.current : 0}
         counts={{ all: cur?.activity.total, ...counts.chips }}
         changed={changed}
+        asked={toMe.open}
         onShownNew={() => showNews()}
         onReply={(r) => setComposer({ type: 'answer', target: r })}
         viewer={viewer.handle}

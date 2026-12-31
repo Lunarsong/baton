@@ -294,6 +294,26 @@ a.title:focus-visible::after {
   font-weight: 400;
 }
 
+/* Where the parts wrap a line each, as an FYI row's do on a phone, a dot
+   that would begin a line is cut off: each part keeps the dot's room, and
+   the first room of every line lies outside. */
+.noLead {
+  margin-left: -16px;
+  column-gap: 0;
+  clip-path: inset(0 0 0 16px);
+}
+
+.noLead > .part {
+  position: relative;
+  padding-left: 16px;
+}
+
+.noLead > .part > .dot {
+  position: absolute;
+  left: 6px;
+  margin: 0;
+}
+
 /* A part that holds an icon or a face centres its content and its dot,
    which keeps the 6 pixels a text part's has: its gap gives 5. */
 .part:has(> .due, > .tag, > .nw, > .who) {

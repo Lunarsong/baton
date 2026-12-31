@@ -206,6 +206,13 @@ func listPage(ctx context.Context, q store.Queryer, ws, now int64, in *api.Entry
 	}
 	// The lines' words are read with the rows', in one statement.
 	words := ids
+	fixed := map[string]*entry{}
+	for _, e := range page {
+		if x := v.correction(e); x != nil {
+			fixed[e.ID] = x
+			words = append(slices.Clip(words), x.ID)
+		}
+	}
 	var th *thread
 	if in.Replies {
 		from := all
@@ -213,7 +220,7 @@ func listPage(ctx context.Context, q store.Queryer, ws, now int64, in *api.Entry
 			from = hits
 		}
 		th = newThread(v, from)
-		words = append(slices.Clone(ids), th.more(page)...)
+		words = append(slices.Clip(words), th.more(page)...)
 	}
 	ds, err := loadDetails(ctx, q, ws, words, false)
 	if err != nil {
@@ -221,7 +228,11 @@ func listPage(ctx context.Context, q store.Queryer, ws, now int64, in *api.Entry
 	}
 	rows := make([]api.EntryRow, 0, len(page))
 	for _, e := range page {
-		rows = append(rows, makeRow(e, ds[e.ID], whys[e.ID]))
+		r := makeRow(e, ds[e.ID], whys[e.ID])
+		if x := fixed[e.ID]; x != nil {
+			r.Correction = correctionOf(x, ds[x.ID])
+		}
+		rows = append(rows, r)
 	}
 	// The compact refs of what each row's excerpt and evidence cite
 	// (R156), listed for the rows the page keeps.
@@ -307,7 +318,12 @@ func getEntry(ctx context.Context, c *core.ReadCmd, in *api.EntryGetIn) (*api.En
 		if err != nil {
 			return err
 		}
-		ds, err := loadDetails(ctx, q, c.WS, []string{e.ID}, true)
+		whole := []string{e.ID}
+		fix := v.correction(e)
+		if fix != nil {
+			whole = append(whole, fix.ID)
+		}
+		ds, err := loadDetails(ctx, q, c.WS, whole, true)
 		if err != nil {
 			return err
 		}
@@ -319,6 +335,9 @@ func getEntry(ctx context.Context, c *core.ReadCmd, in *api.EntryGetIn) (*api.En
 			Confidence: e.Confidence, Evidence: e.Evidence, Fields: e.Fields, Number: e.number(), Resolution: e.Resolution,
 			Reason: e.Reason, SupersededBy: e.SupersededBy, Corrections: []string{}, Answers: []string{}, Replies: []string{}, Moves: []api.EntryMove{},
 			Decision: e.Decision, Verdict: e.Verdict}
+		if fix != nil {
+			ev.Correction = correctionOf(fix, ds[fix.ID])
+		}
 		if e.State == api.EntryClosed {
 			// A question closed with its ticket keeps the state the move
 			// entered as its reason, which why.state names (R209).

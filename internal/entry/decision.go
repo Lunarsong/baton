@@ -151,32 +151,9 @@ func setDecisionEntries(c *core.Cmd, column, value, state string, by map[string]
 	if err := rows.Err(); err != nil {
 		return err
 	}
-	who := c.Actor.ID
 	for _, o := range list {
-		key := fmt.Sprintf("%s-%d", c.WSKey, o.number)
-		pl := stateSetPayload{Ticket: key, From: o.state, To: state}
-		if state != api.EntryCurrent {
-			pl.SupersededBy = by[o.ticket]
-		}
-		seq, err := c.Emit(core.EventIn{Type: EventStateSet, ObjectType: ObjectType, ObjectID: o.id, VersionAfter: o.version + 1,
-			TicketIDs: []string{o.ticket}, Payload: pl})
-		if err != nil {
-			return err
-		}
-		var res interface{ RowsAffected() (int64, error) }
-		if state == api.EntryCurrent {
-			res, err = c.Q.ExecContext(c.Ctx, `UPDATE entry SET state = 'current', closed_at = NULL, closed_by = NULL, superseded_by = NULL,
-				version = version + 1, updated_at = ?, updated_by = ? WHERE workspace_id = ? AND id = ? AND state = ?`,
-				c.Now, who, c.WS, o.id, o.state)
-		} else {
-			res, err = c.Q.ExecContext(c.Ctx, `UPDATE entry SET state = ?, closed_at = ?, closed_by = ?, superseded_by = ?,
-				version = version + 1, updated_at = ?, updated_by = ? WHERE workspace_id = ? AND id = ? AND state = ?`,
-				state, c.Now, who, nullable(pl.SupersededBy), c.Now, who, c.WS, o.id, o.state)
-		}
-		if err := oneRow(res, err, o.id); err != nil {
-			return err
-		}
-		if err := ticket.Touch(c, o.ticket, seq, false); err != nil {
+		e := &entry{ID: o.id, TicketID: o.ticket, State: o.state, Version: o.version}
+		if err := restate(c, fmt.Sprintf("%s-%d", c.WSKey, o.number), e, state, by[o.ticket], false); err != nil {
 			return err
 		}
 		// The entry left current or came back to it: its ticket's profile
@@ -195,4 +172,28 @@ func decisionFields(raw string) (*api.DecisionEntryFields, error) {
 		return nil, err
 	}
 	return &f, nil
+}
+
+// restate moves entry e of the ticket key to state, current or one that
+// collapses it, as what another command does to it, with an event of its
+// own: by names the entry that collapses it, if one does. A quiet one is
+// addressed to nobody, since the command's other event tells of it.
+func restate(c *core.Cmd, key string, e *entry, state, by string, quiet bool) error {
+	pl := stateSetPayload{Ticket: key, From: e.State, To: state}
+	var closedAt, closedBy any
+	if state != api.EntryCurrent {
+		pl.SupersededBy, closedAt, closedBy = by, c.Now, c.Actor.ID
+	}
+	seq, err := c.Emit(core.EventIn{Type: EventStateSet, ObjectType: ObjectType, ObjectID: e.ID, VersionAfter: e.Version + 1,
+		TicketIDs: []string{e.TicketID}, Payload: pl, Unaddressed: quiet})
+	if err != nil {
+		return err
+	}
+	res, err := c.Q.ExecContext(c.Ctx, `UPDATE entry SET state = ?, closed_at = ?, closed_by = ?, superseded_by = ?,
+		version = version + 1, updated_at = ?, updated_by = ? WHERE workspace_id = ? AND id = ? AND state = ?`,
+		state, closedAt, closedBy, nullable(pl.SupersededBy), c.Now, c.Actor.ID, c.WS, e.ID, e.State)
+	if err := oneRow(res, err, e.ID); err != nil {
+		return err
+	}
+	return ticket.Touch(c, e.TicketID, seq, false)
 }

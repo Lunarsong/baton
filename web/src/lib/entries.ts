@@ -6,6 +6,7 @@
 import type { Confidence, EntryAppendBody, EntryMove, EntryRow, EntryType, EntryView, EvidenceRef, MemberView, WhoCan } from '../api/types'
 import { dayClock } from './format'
 import { guard } from './guard'
+import { plainText } from './markdown'
 import type { Replies } from './replies'
 import { AUTOMATIC } from '../ui/picker/types'
 import { parseEvidence, verifiedFix, verifiedWithoutEvidence } from './summary'
@@ -509,4 +510,10 @@ export function chipOf(types: readonly string[]): string {
  */
 export function drawnCollapsed(r: EntryRow, replies: ReadonlyMap<string, Replies>, waiting?: ReadonlySet<string>): boolean {
   return collapsed(r) && !(!threadAnswers.off() && r.type === 'question' && replies.get(r.id)?.lines.some((l) => l.type === 'answer')) && !waiting?.has(r.id)
+}
+
+/** The words of an entry that hold now: an open question's as its newest correction has them (BAT-325), else its own. */
+export function wordsNow(r: Pick<EntryRow, 'excerpt' | 'truncated' | 'correction'>): string {
+  const w = r.correction ?? r
+  return plainText(w.excerpt, { cut: w.truncated })
 }

@@ -457,12 +457,22 @@ func ableThere(ws string) string {
 // one and mentioning the members named, as openIn would read it.
 func asking(c *core.Cmd, id, ticket string, mentions []recipient) (*openQuestion, error) {
 	x := &openQuestion{ws: c.WS, id: id, ticketID: ticket, author: c.Actor.ID, authorKind: c.Actor.Kind, createdAt: c.Now, mentions: mentions}
-	err := c.Q.QueryRowContext(c.Ctx, `SELECT p.id, p.handle FROM connection k JOIN actor p ON p.id = k.responsible_human
-		WHERE k.id = ? AND `+ableThere("?"), c.Actor.ConnectionID, c.WS).Scan(&x.responsible, &x.responsibleHandle)
-	if err != nil && !store.IsNoRows(err) {
+	if err := x.responsibleFor(c, "?", c.Actor.ConnectionID); err != nil {
 		return nil, err
 	}
 	return x, unnamed(c.Ctx, c.Q, []*openQuestion{x})
+}
+
+// responsibleFor reads who is responsible for the agent that asked x: the
+// person its connection, the one conn gives of arg, names, while that
+// person may write in the workspace.
+func (x *openQuestion) responsibleFor(c *core.Cmd, conn, arg string) error {
+	err := c.Q.QueryRowContext(c.Ctx, `SELECT p.id, p.handle FROM connection k JOIN actor p ON p.id = k.responsible_human
+		WHERE k.id = `+conn+` AND `+ableThere("?"), arg, c.WS).Scan(&x.responsible, &x.responsibleHandle)
+	if store.IsNoRows(err) {
+		return nil
+	}
+	return err
 }
 
 // eachRow runs query and scan for each row.

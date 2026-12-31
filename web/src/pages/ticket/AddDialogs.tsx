@@ -7,13 +7,13 @@
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react'
 import { api, call } from '../../api/client'
 import { needsKeys } from '../../api/queries'
-import type { CurrentView, MemberView } from '../../api/types'
+import type { CurrentView, EntryRow, MemberView } from '../../api/types'
 import { invalidate, reread, useApi } from '../../api/useApi'
 import { ProblemNotice } from '../../components/ProblemNotice'
 import { RedactedUnder } from '../../components/RedactedUnder'
 import { overRedacted, saidRedacted } from '../../lib/redacted'
 import { plural } from '../../lib/format'
-import { plainText } from '../../lib/markdown'
+import { wordsNow } from '../../lib/entries'
 import { useIdemKey, useSubmit } from '../../lib/useSubmit'
 import { Button } from '../../ui/Button'
 import { Dialog } from '../../ui/Dialog'
@@ -31,9 +31,9 @@ import tf from '../../ui/TextField.module.css'
 export const TICKET_KEY = /^[A-Z][A-Z0-9]{1,9}-[1-9][0-9]{0,17}$/
 
 /** A question as Add wait offers it: its plain words (R283), cut at 60 characters, and whom it asks. */
-function questionOption(excerpt: string, addressee: string | undefined, cut?: boolean): string {
-  const words = plainText(excerpt, { cut })
-  return `${words.slice(0, 60)}${words.length > 60 ? '…' : ''} (to ${addressee})`
+function questionOption(q: EntryRow): string {
+  const words = wordsNow(q)
+  return `${words.slice(0, 60)}${words.length > 60 ? '…' : ''} (to ${q.addressee})`
 }
 
 /** The members a wait or an item may name, people first. */
@@ -144,7 +144,7 @@ export function AddWaitDialog({ ticket, members, me, cur, onDone, onClose }: { t
             label="Question"
             value={target}
             onChange={(e) => setTarget(e.target.value)}
-            options={[{ value: '', label: 'Choose a question' }, ...questions.map((q) => ({ value: q.id, label: questionOption(q.excerpt, q.addressee, q.truncated) }))]}
+            options={[{ value: '', label: 'Choose a question' }, ...questions.map((q) => ({ value: q.id, label: questionOption(q) }))]}
             data-testid="add-wait-target"
           />
         )}

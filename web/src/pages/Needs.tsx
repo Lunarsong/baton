@@ -60,7 +60,8 @@ import { arcsByKey, emptyKindsWords, GROUPED, groupOf, sectionPlace, type NeedsG
 import { Chips } from '../ui/Chips'
 import { ProjectGroups } from './needs/ProjectGroups'
 import { StartHere } from './needs/StartHere'
-import { InPlaceContext, SentLineView, useInPlace, useInPlaceHost } from './needs/inPlace'
+import { InPlaceContext, QuestionsHeard, SentLineView, useInPlace, useInPlaceHost } from './needs/inPlace'
+import { changesQuestions } from './ticket/Composer'
 import { useLookAgain } from './needs/lookAgain'
 import { QuietLine, QuietRows } from './needs/quiet'
 import { type AutoSection, ReadingSection, REVIEW_PART, UnreadSection, useCheckPartReads, usePartReads } from './needs/Unread'
@@ -223,12 +224,15 @@ export function NeedsPage() {
   const [askedAgain, setAskedAgain] = useState<OwedRow[]>()
   const heads = afterOf(shown?.heads)
   const started = useRef(false)
+  const [asksHeard, setAsksHeard] = useState<ReadonlyMap<string, number>>(new Map())
   useEffect(() => {
     if (!shown || started.current) return
     started.current = true
     // The app bar hears each batch after this page does, and reads the count
     // for one that can change it; the page reads it for any other.
     const heard = (es: readonly FeedEvent[]) => {
+      const asks = es.filter(changesQuestions)
+      if (asks.length > 0) setAsksHeard((was) => new Map([...was, ...asks.flatMap((e) => (e.tickets ?? []).map((k) => [k, e.seq] as const))]))
       holdNext.current = true
       void reload()
       if (!es.some((e) => changesCount(e.type))) invalidate(needsKeys.counts)
@@ -463,6 +467,7 @@ export function NeedsPage() {
           {/* The list: where the pointer and the focus hold new rows back. */}
           <div ref={listEl} data-testid="needs-list">
             <InPlaceContext.Provider value={inPlace.ctx}>
+            <QuestionsHeard.Provider value={asksHeard}>
             <ArcRowSeen.Provider value={arcSeen}>
               <NeedsRowLines.Provider value={kindLines}>
                 {start && <StartHere start={start} now={now} kindOf={kindOf} fresh={marked.has(owedId(start.row))} onChanged={changed} />}
@@ -482,6 +487,7 @@ export function NeedsPage() {
                 ]}
               </NeedsRowLines.Provider>
             </ArcRowSeen.Provider>
+            </QuestionsHeard.Provider>
             </InPlaceContext.Provider>
           </div>
           {hasArcRows && (

@@ -86,6 +86,8 @@ export interface InPlace {
 
 export const InPlaceContext = createContext<InPlace | undefined>(undefined)
 export const useInPlace = () => useContext(InPlaceContext)
+/** By ticket key, the newest event the list's feed heard that may change the ticket's open questions: the box that answers one reads them again (BAT-325). */
+export const QuestionsHeard = createContext<ReadonlyMap<string, number>>(new Map())
 
 /** The line, as what shows a held Send. */
 const LINE: HoldCard = { shows: true }

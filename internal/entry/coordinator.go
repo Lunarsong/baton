@@ -41,7 +41,7 @@ func CoordinatorOwed(ctx context.Context, q store.Queryer, a *core.Actor, ws []i
 	if err != nil {
 		return nil, err
 	}
-	return questionRows(ctx, q, slices.DeleteFunc(list, func(x openQuestion) bool { return !forPeople(x, a) }))
+	return questionRows(ctx, q, slices.DeleteFunc(list, func(x openQuestion) bool { return !forPeople(x, a) }), a.ID)
 }
 
 // AnswersForPeople says actor a answers workspace ws's questions to

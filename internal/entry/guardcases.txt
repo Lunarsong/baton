@@ -352,3 +352,35 @@ fail sqlite corrected_for_me ./internal/needs TestCorrected
 fail postgres corrected_for_me ./internal/needs TestCorrected
 fail sqlite corrected_asked ./internal/needs TestCorrected
 fail postgres corrected_asked ./internal/needs TestCorrected
+
+# BAT-325: a corrected question reaches whoever has it to answer, or who
+# answered it, in its one row; a correction taken back is told as it was.
+fail sqlite corrected_question ./internal/needs TestCorrectedQuestion
+fail postgres corrected_question ./internal/needs TestCorrectedQuestion
+fail sqlite corrected_question_audience ./internal/needs TestCorrectedQuestion
+fail postgres corrected_question_audience ./internal/needs TestCorrectedQuestion
+fail sqlite corrected_question_once ./internal/needs TestCorrectedQuestion
+fail postgres corrected_question_once ./internal/needs TestCorrectedQuestion
+fail sqlite taken_back_audience ./internal/needs TestTakenBack
+fail postgres taken_back_audience ./internal/needs TestTakenBack
+fail sqlite taken_back_fyi ./internal/needs TestTakenBack
+fail postgres taken_back_fyi ./internal/needs TestTakenBack
+fail sqlite taken_back_newest ./internal/needs TestTakenBack
+fail postgres taken_back_newest ./internal/needs TestTakenBack
+
+# BAT-325: a withdrawn correction gives the entry it corrected its place
+# back, and a ticket's entries say which words of an open question hold.
+fail sqlite taken_back_current ./internal/needs TestTakenBackTicket
+fail postgres taken_back_current ./internal/needs TestTakenBackTicket
+fail sqlite list_correction ./internal/needs TestCorrectionListed
+fail postgres list_correction ./internal/needs TestCorrectionListed
+fail sqlite corrected_question_audience ./internal/entry TestCorrectedUnnamed
+fail postgres corrected_question_audience ./internal/entry TestCorrectedUnnamed
+fail sqlite event_unaddressed ./internal/needs TestTakenBackTicket
+fail postgres event_unaddressed ./internal/needs TestTakenBackTicket
+fail sqlite corrected_question ./internal/entry TestNoteQuotesACorrectedQuestion
+fail postgres corrected_question ./internal/entry TestNoteQuotesACorrectedQuestion
+fail sqlite corrected_own_class ./internal/entry TestCorrectedUnnamed
+fail postgres corrected_own_class ./internal/entry TestCorrectedUnnamed
+fail sqlite corrected_question_audience ./internal/pickup TestCorrectedQuestionSentOn
+fail postgres corrected_question_audience ./internal/pickup TestCorrectedQuestionSentOn
