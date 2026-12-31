@@ -8552,8 +8552,8 @@ export interface components {
             /** @description To resolved: what resolved the finding */
             resolution?: components["schemas"]["Resolution"];
             /**
-             * @description The new state; open takes an answered question back, by its asker or, within 10 minutes, whoever marked it answered
-             * @example resolved; withdrawing a correction makes the entry it took the place of current again, unless another correction of it, or a newer status or evidence of its key, holds
+             * @description The new state; open takes an answered question back, by its asker or, within 10 minutes, whoever marked it answered; withdrawing a correction makes the entry it took the place of current again, unless another correction of it, or a newer status or evidence of its key, holds
+             * @example resolved
              * @enum {string}
              */
             state: "resolved" | "declined" | "withdrawn" | "superseded" | "answered" | "open";

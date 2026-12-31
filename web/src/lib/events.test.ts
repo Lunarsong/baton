@@ -60,6 +60,7 @@ describe('slice 2a events', () => {
     expect(describeEvent(ev('entry.appended', { ticket: 'PA-7', type: 'handoff', body: '', fields: {}, state: 'current' }))).toBe('added a hand-off')
     expect(describeEvent({ ...ev('entry.state_set', { ticket: 'PA-7', from: 'open', to: 'resolved' }), object: 'e_01JA6Z3E4M7Q8R2S5T6V7W8X9Y' })).toBe('resolved e_…8X9Y')
     // R209: a question closed with its ticket, and opened again with it.
+    expect(describeEvent({ ...ev('entry.state_set', { ticket: 'PA-7', from: 'superseded', to: 'current' }), object: 'e_01JA6Z3E4M7Q8R2S5T6V7W8X9Y' })).toBe('restored e_…8X9Y')
     expect(describeEvent({ ...ev('entry.state_set', { ticket: 'PA-7', from: 'open', to: 'closed', reason: 'done' }), object: 'e_01JA6Z3E4M7Q8R2S5T6V7W8X9Y' })).toBe('closed e_…8X9Y with the ticket')
     expect(describeEvent({ ...ev('entry.state_set', { ticket: 'PA-7', from: 'closed', to: 'open' }), object: 'e_01JA6Z3E4M7Q8R2S5T6V7W8X9Y' })).toBe('opened e_…8X9Y again with the ticket')
   })

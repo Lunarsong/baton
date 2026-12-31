@@ -68,7 +68,7 @@ export function describeEvent(e: FeedEvent, stateName: (key: string) => string =
       // A question closed with its ticket, and opened again with it (R209).
       if (to === 'closed') return `closed ${what} with the ticket`
       if (to === 'open' && d.from === 'closed') return `opened ${what} again with the ticket`
-      const verb = { resolved: 'resolved', declined: 'declined', withdrawn: 'withdrew', superseded: 'superseded', answered: 'accepted an answer to' }[to] ?? `set ${to}`
+      const verb = { resolved: 'resolved', declined: 'declined', withdrawn: 'withdrew', superseded: 'superseded', answered: 'accepted an answer to', current: 'restored' }[to] ?? `set ${to}`
       return `${verb} ${num || (e.object ? shortEntry(e.object) : 'an entry')}`
     }
     default:
