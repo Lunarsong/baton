@@ -574,10 +574,10 @@ func TestFreeSpaceThatCannotBeRead(t *testing.T) {
 
 // A clear that fails is tried again, after a longer time at each failure, so
 // that one that can never succeed does not hold up saves each minute; and
-// what it leaves counts as not cleared until one succeeds. Until then the
-// page that redacts, the workspace's and the operator's all say that it
-// fails, since when, and never SQLite's words, which the log has. Guard
-// clear_failing.
+// what it leaves counts as not cleared until one succeeds. From the second
+// failure in a row, a minute after the first, the page that redacts, the
+// workspace's and the operator's all say that it fails, since when, and never
+// SQLite's words, which the log has. Guard clear_failing.
 func TestClearThatFailsIsTriedLessOften(t *testing.T) {
 	t.Run(string(store.SQLite), func(t *testing.T) {
 		w := apitest.New(t, store.SQLite)
@@ -610,7 +610,8 @@ func TestClearThatFailsIsTriedLessOften(t *testing.T) {
 		exec("BEGIN")
 		// The server stops once the clear has begun to look for room.
 		stopped, stop := context.WithCancel(context.Background())
-		w.Store().SetClearLimits(store.ClearLimits{Free: func(string) (int64, error) { stop(); return 1 << 50, nil }})
+		w.Store().SetClearLimits(store.ClearLimits{Hold: 5 * time.Minute, // a busy computer may take longer than people should wait
+			Free: func(string) (int64, error) { stop(); return 1 << 50, nil }})
 		w.Clock.Advance(3 * time.Second)
 		if err := run(stopped); err == nil {
 			t.Error("a clear that the server's stop cut short went on")
@@ -619,6 +620,9 @@ func TestClearThatFailsIsTriedLessOften(t *testing.T) {
 			t.Errorf("once the server's stop cut a clear short: %s, want soon 1 0", got)
 		}
 		first := w.Clock.NowMs() + 10_000
+		if n := failures(30 * time.Second); n != 1 || said() != "soon 1 0" {
+			t.Errorf("%d failures: %s, want one, and soon 1 0 until the next", n, said())
+		}
 		if n := failures(3 * time.Hour); n < 5 || n > 12 {
 			t.Errorf("a clear that fails is tried %d times in three hours, want 5 to 12", n)
 		}

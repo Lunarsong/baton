@@ -64,10 +64,10 @@ type clearer struct {
 	// be in the log, which a reader kept, since writtenAt in passed.
 	written   []string
 	writtenAt int64
-	// failed counts the failures in a row, and since is when, in the
-	// engine's time, the first came after the last clear that was finished.
-	failed int
-	since  int64
+	// failed counts the failures in a row, the first of them at first, and
+	// since is since when, in the engine's time, clears are said to fail.
+	failed       int
+	first, since int64
 	// said is what the log was last told stands in the way.
 	said string
 }
@@ -158,13 +158,19 @@ func (cl *clearer) tell(d deps.Deps, st store.ClearState) {
 	}
 }
 
-// fails has a failure tried again later, and told until a clear succeeds. One
-// cut short because the server stops is none.
+// fails has a failure tried again later. The second in a row is told until a
+// clear succeeds: the first may be mended by the next try, a minute later, and
+// nobody should stop the server for it. One cut short because the server stops
+// is none.
 func (cl *clearer) fails(ctx context.Context, d deps.Deps, err error, took int64) error {
 	if ctx.Err() != nil {
 		return err
 	}
-	cl.failing(d, cl.seen)
+	if cl.failed == 0 {
+		cl.first = cl.seen
+	} else {
+		cl.failing(d, cl.first)
+	}
 	cl.next = cl.passed + max(clearAgain<<min(cl.failed, clearFails), clearRest*took)
 	cl.failed++
 	return err
