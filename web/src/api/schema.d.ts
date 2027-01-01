@@ -7090,8 +7090,8 @@ export interface components {
         };
         Digest: {
             /**
-             * @description How I answer a question under owed or for_people, when there is one: the operation, its type and its target, the row's entry; key is the row's ticket
-             * @example entry.append type=answer fields.target=<entry>
+             * @description How I answer a question under owed or for_people, when there is one: the operation, its type, its target, the row's entry, and as_read, the entry whose words the row has; key is the row's ticket
+             * @example entry.append type=answer fields.target=<entry> fields.as_read=<correction, else entry>
              */
             answer_with?: string;
             /** @description Answers to my requests, decisions waiting on me, decisions superseded on my tickets */
@@ -8538,7 +8538,7 @@ export interface components {
             author_kind: "human" | "agent" | "system";
             /** @enum {string} */
             confidence?: "verified" | "inferred" | "assumed";
-            /** @description An open question's newest correction: answer its words, which hold now; excerpt keeps those it was asked in */
+            /** @description A question's newest correction: its words hold now, and an answer is to them; excerpt keeps those it was asked in */
             correction?: components["schemas"]["CorrectionLine"];
             /**
              * Format: int64
@@ -8653,7 +8653,7 @@ export interface components {
             closed?: components["schemas"]["Changed"];
             /** @enum {string} */
             confidence?: "verified" | "inferred" | "assumed";
-            /** @description An open question's newest correction: answer its words, which hold now; body keeps those it was asked in */
+            /** @description A question's newest correction: its words hold now, and an answer is to them; body keeps those it was asked in */
             correction?: components["schemas"]["CorrectionLine"];
             /** @description Corrections of this entry, oldest first */
             corrections: string[] | null;
@@ -10964,6 +10964,11 @@ export interface components {
             unblock: number;
         };
         NeedsGetOut: {
+            /**
+             * @description How a question under answer is answered, when one is listed: the operation, its type, its target, the row's object, and as_read, the entry whose words the row has; key is the row's ticket
+             * @example entry.append type=answer fields.target=<object> fields.as_read=<correction, else object>
+             */
+            answer_with?: string;
             /** @description Each project or effort the rows and start name by arc, and each effort's parent, once: its title and steps */
             arcs?: components["schemas"]["ArcBrief"][] | null;
             counts: components["schemas"]["NeedsCounts"];

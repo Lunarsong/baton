@@ -234,8 +234,14 @@ func TestDigestTextForPeople(t *testing.T) {
 		!strings.Contains(got, "  1 more: baton call needs.get section=answer\n") {
 		t.Errorf("the digest of a coordinator:\n%s\nwant what it owes, then the 2 questions it may answer for people", got)
 	}
-	// Each names the words its row has (BAT-326): the question's own, or its correction's.
-	d.ForPeople.Rows[0].Correction = "e_3"
+	// Each names the words its row has (BAT-326): the question's own, or its
+	// correction's. A server whose digest does not say fields.as_read refuses
+	// it, so the commands name none there (guard cli_as_read_taken).
+	d.AnswerWith = "entry.append type=answer fields.target=<entry>"
+	if got := cli.DigestText(d, false); !strings.Contains(got, `"fields":{"target":"e_1"}`) || strings.Contains(got, "as_read") {
+		t.Errorf("the commands for a server that does not take as_read:\n%s", got)
+	}
+	d.AnswerWith, d.ForPeople.Rows[0].Correction = api.AnswerWith("entry"), "e_3"
 	if got := cli.DigestText(d, false); !strings.Contains(got, `{"as_read":"e_1","target":"e_1"}`) || !strings.Contains(got, `{"as_read":"e_3","target":"e_2"}`) {
 		t.Errorf("the digest's commands do not name the words that its rows have:\n%s", got)
 	}
@@ -306,7 +312,8 @@ func TestDigestTextCommands(t *testing.T) {
 	}
 	row := api.DigestRow{Ticket: "PA-7", Text: "Export"}
 	d := &api.Digest{
-		Header: api.DigestHeader{Workspaces: []api.DigestWindow{{Workspace: "PA", AsOfSeq: 1131}}},
+		AnswerWith: digest.AnswerWith,
+		Header:     api.DigestHeader{Workspaces: []api.DigestWindow{{Workspace: "PA", AsOfSeq: 1131}}},
 		Answers: api.DigestAnswers{Answered: more(digest.CallAnswered, row), Waiting: more(digest.CallWaiting, row),
 			Superseded: more(digest.CallSuperseded, row)},
 		PassedOn: more(digest.CallPassedOn, row), Behind: more(digest.CallBehind, row), MyOpenItems: more(digest.CallItems, row), ReadyForMe: more(digest.CallReady, row),

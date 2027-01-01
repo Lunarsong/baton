@@ -100,9 +100,9 @@ const (
 )
 
 // AnswerWith says how a question under owed is answered, once for them all:
-// the operation, its type and its target. The CLI prints the whole command
-// under each (api.AnswerCommand).
-const AnswerWith = "entry.append type=answer fields.target=<entry>"
+// the operation, its type, its target and the entry whose words the row has.
+// The CLI prints the whole command under each (api.AnswerCommand).
+var AnswerWith = api.AnswerWith("entry")
 
 var (
 	guardDigestWindow = guard.Declare("digest_window",

@@ -47,7 +47,7 @@ var (
 	guardCorrectedQuestionOnce = guard.Declare("corrected_question_once",
 		"FYI shows a corrected question that stands in Answer")
 	guardListCorrection = guard.Declare("list_correction",
-		"a ticket's entries give an open question's words without saying that they were corrected")
+		"a ticket's entries give a question's words without saying that they were corrected")
 	guardTakenBackCurrent = guard.Declare("taken_back_current",
 		"an entry stays marked as corrected once its correction is withdrawn")
 	guardTakenBackAudience = guard.Declare("taken_back_audience",

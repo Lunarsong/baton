@@ -69,6 +69,12 @@ func TestNeedsReplies(t *testing.T) {
 		if r := needs(); !strings.Contains(r.stdout, "lead replied: Tomorrow.") || strings.Contains(r.stdout, "I ask the shop") {
 			t.Errorf("a second note: exit %d\n%s", r.code, r.stdout)
 		}
+		// A note of before its question's correction says to which words it was given (BAT-326).
+		write(lead, keys[0], map[string]any{"type": "note", "body": "Paid ones."})
+		write(lead, keys[0], map[string]any{"type": "correction", "body": "Which orders go in the first part?", "fields": map[string]any{"target": asked[0]}})
+		if r, want := needs(), `lead replied: Paid ones. (given to your question's earlier words: "Which orders go in part 1?") (you asked: Which orders go in the first part?)`; !strings.Contains(r.stdout, want) {
+			t.Errorf("a note, then the question corrected: exit %d\n%s\nwant %s", r.code, r.stdout, want)
+		}
 		// --json prints the answer, which lists five of the six: the sixth's
 		// reply is still new to the next run.
 		for _, key := range keys {

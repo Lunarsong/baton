@@ -9539,9 +9539,9 @@
         "additionalProperties": false,
         "properties": {
           "answer_with": {
-            "description": "How I answer a question under owed or for_people, when there is one: the operation, its type and its target, the row's entry; key is the row's ticket",
+            "description": "How I answer a question under owed or for_people, when there is one: the operation, its type, its target, the row's entry, and as_read, the entry whose words the row has; key is the row's ticket",
             "examples": [
-              "entry.append type=answer fields.target=\u003centry\u003e"
+              "entry.append type=answer fields.target=\u003centry\u003e fields.as_read=\u003ccorrection, else entry\u003e"
             ],
             "type": "string"
           },
@@ -13101,7 +13101,7 @@
           },
           "correction": {
             "$ref": "#/components/schemas/CorrectionLine",
-            "description": "An open question's newest correction: answer its words, which hold now; excerpt keeps those it was asked in"
+            "description": "A question's newest correction: its words hold now, and an answer is to them; excerpt keeps those it was asked in"
           },
           "created_at": {
             "description": "When it was appended, in UTC milliseconds",
@@ -13347,7 +13347,7 @@
           },
           "correction": {
             "$ref": "#/components/schemas/CorrectionLine",
-            "description": "An open question's newest correction: answer its words, which hold now; body keeps those it was asked in"
+            "description": "A question's newest correction: its words hold now, and an answer is to them; body keeps those it was asked in"
           },
           "corrections": {
             "description": "Corrections of this entry, oldest first",
@@ -18821,6 +18821,13 @@
       "NeedsGetOut": {
         "additionalProperties": false,
         "properties": {
+          "answer_with": {
+            "description": "How a question under answer is answered, when one is listed: the operation, its type, its target, the row's object, and as_read, the entry whose words the row has; key is the row's ticket",
+            "examples": [
+              "entry.append type=answer fields.target=\u003cobject\u003e fields.as_read=\u003ccorrection, else object\u003e"
+            ],
+            "type": "string"
+          },
           "arcs": {
             "description": "Each project or effort the rows and start name by arc, and each effort's parent, once: its title and steps",
             "items": {

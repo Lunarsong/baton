@@ -549,6 +549,9 @@ type NeedsGetIn struct {
 type NeedsGetOut struct {
 	Counts   NeedsCounts    `json:"counts"`
 	Sections []NeedsSection `json:"sections,omitempty" doc:"Absent with fields=counts"`
+	// AnswerWith says how a question under answer is answered, once for
+	// them all, as the digest's does (BAT-326).
+	AnswerWith string `json:"answer_with,omitempty" doc:"How a question under answer is answered, when one is listed: the operation, its type, its target, the row's object, and as_read, the entry whose words the row has; key is the row's ticket" example:"entry.append type=answer fields.target=<object> fields.as_read=<correction, else object>"`
 	// Heads are the workspace heads the read saw, by key, at most 10,
 	// then a count.
 	Heads     map[string]int64 `json:"heads,omitempty" doc:"Each workspace's head the read saw, at most 10"`

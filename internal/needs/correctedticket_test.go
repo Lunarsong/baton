@@ -108,10 +108,10 @@ func TestTakenBackTicket(t *testing.T) {
 	})
 }
 
-// TestCorrectionListed (BAT-325): entry.list and entry.get say of an open
+// TestCorrectionListed (BAT-325): entry.list and entry.get say of a
 // question which correction's words hold: the newest that is not withdrawn,
-// one of a correction too, what is left of one that was redacted, and none
-// once each is withdrawn or the question is answered. Guard list_correction.
+// one of a correction too, what is left of one that was redacted, and the
+// same once the question is answered (BAT-326). Guard list_correction.
 func TestCorrectionListed(t *testing.T) {
 	testenv.ForEach(t, func(t *testing.T, engine store.Engine) {
 		w := asks{newWorld(t, engine), ""}
@@ -141,8 +141,9 @@ func TestCorrectionListed(t *testing.T) {
 		says("redacted", first, "redacted by ")
 		third := w.correct(w.lead, q, "I mean Monday.")
 		w.add(w.pat, "answer", "Yes.", body{"target": q})
-		says("answered", "", "")
+		says("answered", third, "I mean Monday.")
 		w.set(w.lead, third, "withdrawn", nil)
+		says("taken back once answered", first, "redacted by ")
 
 		// One that opens by quoting the words it corrects gives its own first.
 		q = w.add(w.lead, "question", "Shall I send it on Tuesday?", body{"addressee": "pat"})

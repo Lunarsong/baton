@@ -10,9 +10,10 @@ import (
 // AnswerCommand is the command that sends body as the answer to the open
 // question target on the ticket key; tag ends its idempotency key. read is
 // the entry whose words of it the reader has, target or its correction, ""
-// when that is not known: the command names it in as_read (BAT-326). With no
-// body, for the reader to write, the server refuses the command as it
-// stands (422 required_fields_missing).
+// when that is not known or the server does not take it (TakesAsRead): the
+// command names it in as_read (BAT-326). With no body, for the reader to
+// write, the server refuses the command as it stands (422
+// required_fields_missing).
 func AnswerCommand(key, target, read, body, tag string) string {
 	fields := map[string]any{"target": target}
 	if read != "" {
@@ -21,6 +22,17 @@ func AnswerCommand(key, target, read, body, tag string) string {
 	return fmt.Sprintf("baton call entry.append key=%s --body '%s'", key, QuotedJSON(map[string]any{"type": EntryAnswer,
 		"fields": fields, "body": body, "idempotency_key": key + ":answer:" + target + tag}))
 }
+
+// AnswerWith is how the open questions that a reply lists are answered, said
+// once for them all in its answer_with: the operation, its type, its target,
+// which a row has as id, and the entry whose words the row has.
+func AnswerWith(id string) string {
+	return "entry.append type=answer fields.target=<" + id + "> fields.as_read=<correction, else " + id + ">"
+}
+
+// TakesAsRead is whether the server whose answer_with says with takes
+// as_read: one whose does not refuses each answer that names it.
+func TakesAsRead(with string) bool { return strings.Contains(with, "fields.as_read") }
 
 // ResultCommand is the command that sends the result the open waits named
 // wait for, on the ticket key, and closes them with it (BAT-49). It has no

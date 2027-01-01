@@ -133,6 +133,8 @@ test('answered on the ticket page by the keyboard, its reads lost: the refusal i
   await page.keyboard.press('ControlOrMeta+Enter')
   await expect.poll(state).toBe('answered')
   expect(press.sent).toEqual([q, press.fix])
+  // The question's card, read before the correction, has the words that were answered.
+  await expect(page.locator(`article[data-entry="${q}"]`).getByTestId('entry-corrected')).toContainText(THURSDAY)
 })
 
 test('Reply on the question: its box names the words it shows, and has the new ones after the refusal', async ({ page, context, lead }) => {
@@ -245,6 +247,10 @@ test('an answer given before a correction says to which words, on the ticket and
   await shot(page, 'given-ticket')
   await expect(at.getByTestId('given-to')).toHaveText(`Given to the question’s earlier words: “${ASKED}”`)
   await expect(under.getByTestId('given-to')).toHaveText(`Given to the question’s earlier words: “${ASKED}”`)
+  // The answered question's card has the words that hold, then those it was asked in.
+  const fixed = page.locator(`article[data-entry="${q}"]`).getByTestId('entry-corrected')
+  await expect(fixed).toContainText(THURSDAY)
+  await expect(fixed).toContainText('As it was asked:')
   await look(page, lead, 'given-ticket', at, 'main')
 
   // In You asked: a note of before the correction that pat marks as the answer after it.
@@ -263,5 +269,7 @@ test('an answer given before a correction says to which words, on the ticket and
   await takeBack(lead.web, t, fix)
   await openTicket(page, t)
   await expect(at).toContainText('Yes, do.')
-  await expect(at.getByTestId('given-to').or(under.getByTestId('given-to'))).toHaveCount(0)
+  await expect(at.getByTestId('given-to').or(under.getByTestId('given-to')).or(fixed)).toHaveCount(0)
+  // The one marked answered with a note is a collapsed line, in the words that hold.
+  await expect(page.locator(`[data-testid="collapsed-entry"][data-entry="${q2}"]`)).toContainText(`Question corrected: ${THURSDAY}`)
 })

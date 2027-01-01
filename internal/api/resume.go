@@ -314,7 +314,7 @@ type Digest struct {
 	Owed     DigestPart    `json:"owed" doc:"What I owe: first the open questions that wait on me, to me or to the role I act in, oldest first, each with who asked, when, its first words, its entry and entry.get, and answered as answer_with says; then waits, items, the proposals I may approve and the reviews that wait on me, each review saying what to do"`
 	// AnswerWith says how a question under owed is answered, once for them
 	// all (BAT-53).
-	AnswerWith string `json:"answer_with,omitempty" doc:"How I answer a question under owed or for_people, when there is one: the operation, its type and its target, the row's entry; key is the row's ticket" example:"entry.append type=answer fields.target=<entry>"`
+	AnswerWith string `json:"answer_with,omitempty" doc:"How I answer a question under owed or for_people, when there is one: the operation, its type, its target, the row's entry, and as_read, the entry whose words the row has; key is the row's ticket" example:"entry.append type=answer fields.target=<entry> fields.as_read=<correction, else entry>"`
 	// ForPeople is the questions to any person that a coordinator may
 	// answer for people, apart from what it owes (BAT-53).
 	ForPeople   *DigestPart `json:"for_people,omitempty" doc:"The open questions to any_human that I may answer for people, as a coordinator or holding Admin, oldest first, each as a question under owed; not mine to owe, so owed neither lists nor counts them, and absent when there is none. Its rows and owed's questions are at most 5 together, mine first; the rest through needs.get section=answer"`

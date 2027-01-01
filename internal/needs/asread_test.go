@@ -2,6 +2,7 @@ package needs_test
 
 import (
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"net/url"
 	"strings"
@@ -329,6 +330,39 @@ func TestWarningsNameWords(t *testing.T) {
 		given("corrected since", "Shall I send it on Tuesday?")
 		has("corrected", warning("answer_as_note", note), `"as_read":"`+fix+`"`, "Thursday")
 		given("written after the correction", "")
+		// An ask in a summary gives the command itself. It shows no words of its question: once that was ever corrected,
+		// the writer says which it read.
+		n := 0
+		inNotes := func() string {
+			t.Helper()
+			n++ // notes that do not change are not looked at
+			var g, out struct {
+				Summary  struct{ Version int64 }
+				Warnings []struct{ Code, Detail string }
+			}
+			w.impl.Call("summary.get", apitest.P{"key": w.key}, nil).WantStatus(t, http.StatusOK).JSON(t, &g)
+			w.impl.Call("summary.update", apitest.P{"key": w.key}, body{"expected_version": g.Summary.Version, "notes": fmt.Sprintf("Part %d. %s", n, asks)}).WantSuccess(t).JSON(t, &out)
+			for _, v := range out.Warnings {
+				if v.Code == "ask_as_question" {
+					return v.Detail
+				}
+			}
+			t.Fatalf("no ask_as_question in %+v", out.Warnings)
+			return ""
+		}
+		unsaid := func(when string) {
+			t.Helper()
+			got := inNotes()
+			has(when, got, `"target":"`+q+`"`, "The question was corrected: read it, and name the entry whose words you answer in fields.as_read.")
+			if strings.Contains(got, `"as_read"`) {
+				t.Errorf("%s: %q names words that its writer may not have read", when, got)
+			}
+		}
+		unsaid("corrected, by an ask in the summary")
+		w.set(w.pat, fix, "withdrawn", nil)
+		unsaid("taken back, by an ask in the summary")
+		q = w.add(w.lead, "question", "Shall I send it on Friday?", body{"addressee": "pat"})
+		has("never corrected, by an ask in the summary", inNotes(), `"target":"`+q+`"`, `"as_read":"`+q+`"`)
 		mineQ := w.add(w.coord, "question", "Which bank?", body{"addressee": "impl-1"})
 		has("to the agent", warning("question_open", note), "fields.target "+mineQ+" and fields.as_read "+mineQ)
 		fix = w.correct(w.coord, mineQ, "Which shop?")

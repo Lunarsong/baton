@@ -1,7 +1,6 @@
 package cli
 
 import (
-	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -787,7 +786,7 @@ func oneLine(s string) string { return strings.Join(strings.Fields(s), " ") }
 // reads any other waiting row; "" for a read this client does not know.
 func owedCommand(r api.OwedRow, out *api.NeedsGetOut) string {
 	if r.Kind == "question" && r.Ticket != "" && r.Object != "" {
-		return api.AnswerCommand(r.Ticket, r.Object, cmp.Or(r.Correction, r.Object), "", asOf(out, r.Workspace))
+		return api.AnswerCommand(r.Ticket, r.Object, wordsRead(api.TakesAsRead(out.AnswerWith), r.Correction, r.Object), "", asOf(out, r.Workspace))
 	}
 	if (r.Kind == "actor" || r.Kind == "role") && r.Ticket != "" && len(r.Waits) > 0 && !guardNeedsResult.Off() {
 		return api.ResultCommand(r.Ticket, r.Waits)

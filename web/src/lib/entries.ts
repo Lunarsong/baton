@@ -513,7 +513,7 @@ export function drawnCollapsed(r: EntryRow, replies: ReadonlyMap<string, Replies
   return collapsed(r) && !(!threadAnswers.off() && r.type === 'question' && replies.get(r.id)?.lines.some((l) => l.type === 'answer')) && !waiting?.has(r.id)
 }
 
-/** The words of an entry that hold now: an open question's as its newest correction has them (BAT-325), else its own. */
+/** The words of an entry that hold now: a question's as its newest correction has them (BAT-325), else its own. */
 export function wordsNow(r: Pick<EntryRow, 'excerpt' | 'truncated' | 'correction'>): string {
   const w = r.correction ?? r
   return plainText(w.excerpt, { cut: w.truncated })

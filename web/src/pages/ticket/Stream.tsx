@@ -173,9 +173,12 @@ const REACH_ROWS = 200
 export function Stream(p: StreamProps) {
   const [filters, setFilters] = useState<EntryFilters>(NO_FILTERS)
   const [read, setRows] = useState<EntryRow[]>([])
-  // An open question's correction, as the ticket's open questions were last read: that read follows each correction.
+  // An open question's correction, as the ticket's open questions were last read: that read follows each correction. Any other's is its own row's.
   const { asked } = p
-  const rows = useMemo(() => (asked ? read.map((r) => (r.type === 'question' ? { ...r, correction: asked.find((q) => q.id === r.id)?.correction } : r)) : read), [read, asked])
+  const rows = useMemo(() => {
+    const open = new Map(asked?.map((q) => [q.id, q]))
+    return open.size ? read.map((r) => (open.has(r.id) ? { ...r, correction: open.get(r.id)?.correction } : r)) : read
+  }, [read, asked])
   // The list's refs: the attachments its pages' entries cite (slice 4).
   // What the reads said of replies: the lines under each entry, and what each reply answers.
   const [known, setKnown] = useState(NO_REPLIES)
@@ -320,7 +323,7 @@ export function Stream(p: StreamProps) {
       if (!rows.some((r) => r.id === c.id) && !knownRef.current.lines.has(c.id)) continue
       void getEntry(p.ticket, c.id)
         .then((e) => {
-          setRows((xs) => xs.map((r) => (r.id === e.id ? { ...r, state: e.state, version: e.version, why: e.why } : r)))
+          setRows((xs) => xs.map((r) => (r.id === e.id ? { ...r, state: e.state, version: e.version, why: e.why, correction: e.correction } : r)))
           setKnown((k) => relearn(k, e))
         })
         .catch(() => {})
@@ -1058,8 +1061,8 @@ export function EntryCard(p: CardProps) {
       {p.top}
       {/* An answer given to words of its question that hold no more (BAT-326). */}
       <GivenTo words={r.given_to} className={s.givenTo} />
-      {/* A corrected question (BAT-325): the words that hold, then those it was asked in. */}
-      {openQuestion && r.correction && (
+      {/* A corrected question (BAT-325), answered ones too: the words that hold, then those it was asked in. */}
+      {r.correction && (
         <div className={s.corrected} data-testid="entry-corrected">
           <p>
             <b>Corrected {dayClock(r.correction.created_at, Date.now())}:</b> {wordsNow(r)}{' '}
@@ -1273,8 +1276,9 @@ function CollapsedLine({ ticket, row: r, open, focused, onToggle, onFocus, onGo,
         {/* The overview's collapsed line (.cline): who, the type, the words, then why. */}
         <Who handle={r.author} kind={r.author_kind} size={20} tag={false} className={s.clineWho} />
         <span className={s.collapsedText}>
-          <span className={s.type}>{typeName(r)}</span> {plainText(r.excerpt, { cut: r.truncated })}
-          {r.truncated ? '…' : ''}
+          <span className={s.type}>{typeName(r)}</span> {r.correction && 'corrected: '}
+          {wordsNow(r)}
+          {(r.correction ?? r).truncated ? '…' : ''}
         </span>
         {count && (
           <span className={s.replyCount} data-testid="collapsed-replies">

@@ -201,12 +201,12 @@ type EntryRow struct {
 	// as it was, so this is how one who read it whole learns to read it again.
 	Redacted bool `json:"redacted,omitempty" doc:"Words of its text, fields or evidence, or a file it cites, were redacted, which leaves its version as it was: if you keep the entry from an earlier read, read it again"`
 	// Correction is beside the row's budget: few rows have one.
-	Correction *CorrectionLine `json:"correction,omitempty" doc:"An open question's newest correction: answer its words, which hold now; excerpt keeps those it was asked in"`
+	Correction *CorrectionLine `json:"correction,omitempty" doc:"A question's newest correction: its words hold now, and an answer is to them; excerpt keeps those it was asked in"`
 	// GivenTo is beside the row's budget too.
 	GivenTo *CorrectionLine `json:"given_to,omitempty" doc:"An answer's, when other words of its question hold now: those it was given to, the question's own or a correction's"`
 }
 
-// CorrectionLine is what holds of an open question since it was corrected
+// CorrectionLine is what holds of a question since it was corrected
 // (BAT-325): its newest correction that is not withdrawn.
 type CorrectionLine struct {
 	ID        string `json:"id" doc:"The correction's entry id" example:"e_01JA6Z3E4M7Q8R2S5T6V7W8X9Z"`
@@ -248,8 +248,8 @@ type EntryView struct {
 	Closed  *Changed `json:"closed,omitempty" doc:"When and by whom it left its current or open state"`
 	// Corrections, Answers and Replies are the entries pointing at it.
 	Corrections []string `json:"corrections" doc:"Corrections of this entry, oldest first"`
-	// Correction is the one whose words hold, of an open question.
-	Correction *CorrectionLine `json:"correction,omitempty" doc:"An open question's newest correction: answer its words, which hold now; body keeps those it was asked in"`
+	// Correction is the one whose words hold, of a question.
+	Correction *CorrectionLine `json:"correction,omitempty" doc:"A question's newest correction: its words hold now, and an answer is to them; body keeps those it was asked in"`
 	GivenTo    *CorrectionLine `json:"given_to,omitempty" doc:"An answer's, when other words of its question hold now: those it was given to, the question's own or a correction's"`
 	Answers    []string        `json:"answers" doc:"Answers to this question, oldest first"`
 	Replies    []string        `json:"replies" doc:"Notes that reply to this entry, oldest first"`

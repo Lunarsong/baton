@@ -318,12 +318,12 @@ func (v *view) why(e *entry) *api.CollapseWhy {
 	return nil
 }
 
-// correction is open question e's newest correction that is not withdrawn,
-// or a correction of one of its corrections, as Corrections finds it: the
-// entry whose words hold. It is nil for any other entry, and when there is
-// none.
+// correction is question e's newest correction that is not withdrawn, or a
+// correction of one of its corrections, as Corrections finds it: the entry
+// whose words hold, also once e is answered, as its answer is to them. It is
+// nil for any other entry, and when there is none.
 func (v *view) correction(e *entry) *entry {
-	if e.Type != api.EntryQuestion || e.State != api.EntryOpen || guardListCorrection.Off() {
+	if e.Type != api.EntryQuestion || guardListCorrection.Off() {
 		return nil
 	}
 	var newest *entry
