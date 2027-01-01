@@ -94,8 +94,8 @@ test('lead sees the bar under the header and the aged answer drawn whole and mar
   await expect(bar).toHaveCount(1)
   await expect(bars(page)).toHaveCount(1)
   await expect(bar.getByRole('heading', { level: 2 })).toHaveText('impl-2 answered your question')
-  // When the answer was written, 15 days ago: its day ("22 Oct", kept on one line), not a bare clock time.
-  await expect(bar.getByTestId('asked-bar-line')).toHaveText(/^“Did October’s export include refunds\?”\s·\s\d{1,2}\s[A-Z][a-z]{2}$/)
+  // When the answer was written, 15 days ago: its day ("22 Oct", with its year in January), kept on one line, not a bare clock time.
+  await expect(bar.getByTestId('asked-bar-line')).toHaveText(/^“Did October’s export include refunds\?”\s·\s\d{1,2}\s[A-Z][a-z]{2}(\s\d{4})?$/)
   await expect(bar.getByTestId('needs-accept')).toHaveAttribute('data-variant', 'primary')
   for (const id of ['needs-reply', 'needs-reopen', 'asked-show']) await expect(bar.getByTestId(id)).toBeVisible()
   // Under the header, above the summary and the activity.
