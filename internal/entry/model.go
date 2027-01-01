@@ -320,8 +320,8 @@ func (v *view) why(e *entry) *api.CollapseWhy {
 
 // correction is question e's newest correction that is not withdrawn, or a
 // correction of one of its corrections, as Corrections finds it: the entry
-// whose words hold, also once e is answered, as its answer is to them. It is
-// nil for any other entry, and when there is none.
+// whose words hold, also once e is answered. It is nil for any other entry,
+// and when there is none.
 func (v *view) correction(e *entry) *entry {
 	if e.Type != api.EntryQuestion || guardListCorrection.Off() {
 		return nil

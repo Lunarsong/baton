@@ -13101,7 +13101,7 @@
           },
           "correction": {
             "$ref": "#/components/schemas/CorrectionLine",
-            "description": "A question's newest correction: its words hold now, and an answer is to them; excerpt keeps those it was asked in"
+            "description": "A question's newest correction: its words hold now, so answer those; excerpt keeps those it was asked in. An answer given to other words has them in given_to"
           },
           "created_at": {
             "description": "When it was appended, in UTC milliseconds",
@@ -13347,7 +13347,7 @@
           },
           "correction": {
             "$ref": "#/components/schemas/CorrectionLine",
-            "description": "A question's newest correction: its words hold now, and an answer is to them; body keeps those it was asked in"
+            "description": "A question's newest correction: its words hold now, so answer those; body keeps those it was asked in. An answer given to other words has them in given_to"
           },
           "corrections": {
             "description": "Corrections of this entry, oldest first",

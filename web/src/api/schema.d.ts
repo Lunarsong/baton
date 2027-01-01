@@ -8538,7 +8538,7 @@ export interface components {
             author_kind: "human" | "agent" | "system";
             /** @enum {string} */
             confidence?: "verified" | "inferred" | "assumed";
-            /** @description A question's newest correction: its words hold now, and an answer is to them; excerpt keeps those it was asked in */
+            /** @description A question's newest correction: its words hold now, so answer those; excerpt keeps those it was asked in. An answer given to other words has them in given_to */
             correction?: components["schemas"]["CorrectionLine"];
             /**
              * Format: int64
@@ -8653,7 +8653,7 @@ export interface components {
             closed?: components["schemas"]["Changed"];
             /** @enum {string} */
             confidence?: "verified" | "inferred" | "assumed";
-            /** @description A question's newest correction: its words hold now, and an answer is to them; body keeps those it was asked in */
+            /** @description A question's newest correction: its words hold now, so answer those; body keeps those it was asked in. An answer given to other words has them in given_to */
             correction?: components["schemas"]["CorrectionLine"];
             /** @description Corrections of this entry, oldest first */
             corrections: string[] | null;

@@ -201,7 +201,7 @@ type EntryRow struct {
 	// as it was, so this is how one who read it whole learns to read it again.
 	Redacted bool `json:"redacted,omitempty" doc:"Words of its text, fields or evidence, or a file it cites, were redacted, which leaves its version as it was: if you keep the entry from an earlier read, read it again"`
 	// Correction is beside the row's budget: few rows have one.
-	Correction *CorrectionLine `json:"correction,omitempty" doc:"A question's newest correction: its words hold now, and an answer is to them; excerpt keeps those it was asked in"`
+	Correction *CorrectionLine `json:"correction,omitempty" doc:"A question's newest correction: its words hold now, so answer those; excerpt keeps those it was asked in. An answer given to other words has them in given_to"`
 	// GivenTo is beside the row's budget too.
 	GivenTo *CorrectionLine `json:"given_to,omitempty" doc:"An answer's, when other words of its question hold now: those it was given to, the question's own or a correction's"`
 }
@@ -249,7 +249,7 @@ type EntryView struct {
 	// Corrections, Answers and Replies are the entries pointing at it.
 	Corrections []string `json:"corrections" doc:"Corrections of this entry, oldest first"`
 	// Correction is the one whose words hold, of a question.
-	Correction *CorrectionLine `json:"correction,omitempty" doc:"A question's newest correction: its words hold now, and an answer is to them; body keeps those it was asked in"`
+	Correction *CorrectionLine `json:"correction,omitempty" doc:"A question's newest correction: its words hold now, so answer those; body keeps those it was asked in. An answer given to other words has them in given_to"`
 	GivenTo    *CorrectionLine `json:"given_to,omitempty" doc:"An answer's, when other words of its question hold now: those it was given to, the question's own or a correction's"`
 	Answers    []string        `json:"answers" doc:"Answers to this question, oldest first"`
 	Replies    []string        `json:"replies" doc:"Notes that reply to this entry, oldest first"`
