@@ -63,6 +63,10 @@ type server struct {
 	url    string
 }
 
+// hangs is how long a test waits for what a server does in a second or two:
+// past it the server hangs, where a loaded computer is only slow.
+const hangs = 2 * time.Minute
+
 // serve starts `baton serve` in this process, on args plus a free loopback
 // port.
 func serve(t *testing.T, args []string) *server {
@@ -106,7 +110,7 @@ func TestServeAnswersHealthzAndRefusesASecond(t *testing.T) {
 			args = append(args, "--database-url", testenv.DSN(t, eng))
 		}
 		first := serve(t, args)
-		deadline := time.Now().Add(15 * time.Second)
+		deadline := time.Now().Add(hangs)
 		for {
 			if code, _ := get(first.url + "/healthz"); code == 200 {
 				break
@@ -140,7 +144,7 @@ func TestServeAnswersHealthzAndRefusesASecond(t *testing.T) {
 			if rc == 0 || !strings.Contains(second.stderr.String(), "instance lock") {
 				t.Fatalf("the second serve exited %d: %s", rc, second.stderr.String())
 			}
-		case <-time.After(15 * time.Second):
+		case <-time.After(hangs):
 			t.Fatal("a second serve on the same data did not refuse to start")
 		}
 
@@ -154,7 +158,7 @@ func TestServeAnswersHealthzAndRefusesASecond(t *testing.T) {
 			t.Fatal("serve did not stop on its signal")
 		}
 		third := serve(t, args)
-		deadline = time.Now().Add(15 * time.Second)
+		deadline = time.Now().Add(hangs)
 		for {
 			if code, _ := get(third.url + "/healthz"); code == 200 {
 				break
@@ -233,7 +237,7 @@ func TestMaxPollWaitFlag(t *testing.T) {
 		}
 	}
 	s := serve(t, []string{"--data", t.TempDir(), "--max-poll-wait", "90"})
-	deadline := time.Now().Add(15 * time.Second)
+	deadline := time.Now().Add(hangs)
 	for {
 		if code, _ := get(s.url + "/healthz"); code == 200 {
 			break
