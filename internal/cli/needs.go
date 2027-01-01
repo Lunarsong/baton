@@ -260,9 +260,9 @@ func givenWords(g *api.AnswerGivenTo) string {
 	case g == nil:
 		return ""
 	case g.TakenBack:
-		return " (given to a correction of your question that was taken back since)"
+		return " (written to a correction of your question that was taken back since)"
 	}
-	return fmt.Sprintf(" (given to your question's earlier words: %q)", g.Text)
+	return fmt.Sprintf(" (written when your question still said: %q)", g.Text)
 }
 
 // errOldServer is baton needs' end at a server whose needs.get has no since.

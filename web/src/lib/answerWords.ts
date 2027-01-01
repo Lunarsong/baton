@@ -120,7 +120,7 @@ export function useWordsAtPress(row: RowWords) {
 /** What an answer says of the words it was given to, once others hold; none where those hold. */
 export function givenSays(g: { excerpt?: string; text?: string; truncated?: boolean; taken_back?: boolean } | undefined): string | undefined {
   if (!g || saysGiven.off()) return undefined
-  if (g.taken_back) return 'Given to a correction of the question that was taken back since.'
+  if (g.taken_back) return 'Written to a correction of the question that was taken back since.'
   const words = plainText(g.excerpt ?? g.text ?? '', { cut: g.truncated })
-  return words ? `Given to the question’s earlier words: “${words}${g.truncated ? '…' : ''}”` : 'Given to the question’s earlier words.'
+  return words ? `Written when the question still said: “${words}${g.truncated ? '…' : ''}”` : 'Written before the question was corrected.'
 }

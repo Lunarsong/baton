@@ -245,8 +245,8 @@ test('an answer given before a correction says to which words, on the ticket and
   await expect(at).toContainText('Yes, do.')
   await at.scrollIntoViewIfNeeded()
   await shot(page, 'given-ticket')
-  await expect(at.getByTestId('given-to')).toHaveText(`Given to the question’s earlier words: “${ASKED}”`)
-  await expect(under.getByTestId('given-to')).toHaveText(`Given to the question’s earlier words: “${ASKED}”`)
+  await expect(at.getByTestId('given-to')).toHaveText(`Written when the question still said: “${ASKED}”`)
+  await expect(under.getByTestId('given-to')).toHaveText(`Written when the question still said: “${ASKED}”`)
   // The answered question's card has the words that hold, then those it was asked in.
   const fixed = page.locator(`article[data-entry="${q}"]`).getByTestId('entry-corrected')
   await expect(fixed).toContainText(THURSDAY)
@@ -262,7 +262,7 @@ test('an answer given before a correction says to which words, on the ticket and
   await page.goto('/')
   await expect(own).toContainText('Yes, it is ready.')
   await shot(page, 'given-asked')
-  await expect(own.getByTestId('given-to')).toHaveText(`Given to the question’s earlier words: “${ASKED}”`)
+  await expect(own.getByTestId('given-to')).toHaveText(`Written when the question still said: “${ASKED}”`)
   await look(page, lead, 'given-asked', own, 'main')
 
   // Taken back, the words that the answer was given to hold again.

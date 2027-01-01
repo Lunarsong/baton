@@ -399,7 +399,7 @@ func TestWarningsNameWords(t *testing.T) {
 		unsaid := func(when string) {
 			t.Helper()
 			got := inNotes()
-			has(when, got, `"target":"`+q+`"`, "The question was corrected: read it, and name the entry whose words you answer in fields.as_read.")
+			has(when, got, `"target":"`+q+`"`, "The question has had a correction: read it, and name the entry whose words you answer in fields.as_read.")
 			if strings.Contains(got, `"as_read"`) {
 				t.Errorf("%s: %q names words that its writer may not have read", when, got)
 			}

@@ -162,7 +162,7 @@ func askDetail(c *core.Cmd, key, field, text string, a mdref.Ask, more int, answ
 		// not known here: its writer says so (BAT-326).
 		read, which := a.Target, ""
 		if a.Corrected {
-			read, which = "", " The question was corrected: read it, and name the entry whose words you answer in fields.as_read."
+			read, which = "", " The question has had a correction: read it, and name the entry whose words you answer in fields.as_read."
 		}
 		fmt.Fprintf(&b, "It replies to %s's open question %s: send it as the answer with %s%s", a.Addressee, a.Target, api.AnswerCommand(key, a.Target, read, body, tag), which)
 		if cut {

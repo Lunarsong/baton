@@ -34,9 +34,9 @@ describe('the words that hold, from a refusal (ui_answer_held)', () => {
 describe('what an answer says of the words it was given to (ui_given_to)', () => {
   it('has the earlier words, none of a correction taken back or of words that are gone, and nothing where they hold', () => {
     expect(givenSays(undefined)).toBeUndefined()
-    expect(givenSays({ excerpt: 'On **Tuesday**?' })).toBe('Given to the question’s earlier words: “On Tuesday?”')
+    expect(givenSays({ excerpt: 'On **Tuesday**?' })).toBe('Written when the question still said: “On Tuesday?”')
     expect(givenSays({ excerpt: 'On Tuesday, and', truncated: true })).toContain('…”')
-    expect(givenSays({ taken_back: true })).toBe('Given to a correction of the question that was taken back since.')
-    expect(givenSays({ excerpt: '' })).toBe('Given to the question’s earlier words.')
+    expect(givenSays({ taken_back: true })).toBe('Written to a correction of the question that was taken back since.')
+    expect(givenSays({ excerpt: '' })).toBe('Written before the question was corrected.')
   })
 })
