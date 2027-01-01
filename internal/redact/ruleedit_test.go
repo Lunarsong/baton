@@ -128,8 +128,16 @@ func TestWhichRuleEditsOweAClear(t *testing.T) {
 				}
 				return
 			}
-			if got := *out.OldText.NotCleared; got != want {
-				t.Errorf("%s: %d redactions are not cleared, want %d", what, got, want)
+			edits := want
+			if what == "the redaction" {
+				edits = 0
+			}
+			if got := *out.OldText.NotCleared; got != want || out.OldText.RuleEdits != edits {
+				t.Errorf("%s: %d redactions are not cleared, want %d; %d of them for an edit, want %d", what, got, want, out.OldText.RuleEdits, edits)
+			}
+			var all api.AdminStorageOut
+			if lead.Call("admin.storage", nil, nil).WantStatus(t, http.StatusOK).JSON(t, &all); *all.Database.NotCleared != want || all.Database.RuleEdits != edits {
+				t.Errorf("%s: admin.storage says %+v", what, all.Database)
 			}
 			if _, err := w.Store().W.ExecContext(context.Background(), "UPDATE redaction SET cleared_at = 1, again_first = NULL, again_seq = NULL"); err != nil {
 				t.Fatal(err)

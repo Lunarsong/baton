@@ -371,9 +371,9 @@ describe('RedactDialog, where the old text may still be (BAT-32)', () => {
   })
 
   it.each<[string[], number, string]>([
-    [['partner-name'], 1, 'The lint rule partner-name: its pattern holds some words of the text you redacted. If they have to go too, edit the rule: a removed rule keeps its pattern.'],
-    [['a', 'b'], 2, 'The lint rules a and b: their patterns hold some words of the text you redacted. If they have to go too, edit the rules: a removed rule keeps its pattern.'],
-    [['a', 'b', 'c', 'd', 'e'], 7, 'The lint rules a, b, c, d, e and 2 more: their patterns hold some words of the text you redacted. If they have to go too, edit the rules: a removed rule keeps its pattern.'],
+    [['partner-name'], 1, 'The lint rule partner-name: its pattern holds some words of the text you redacted. If they have to go too, edit the rule: a removed rule keeps its pattern. The rule’s history keeps only a code made from the old pattern, which shows no word but can confirm a guess.'],
+    [['a', 'b'], 2, 'The lint rules a and b: their patterns hold some words of the text you redacted. If they have to go too, edit the rules: a removed rule keeps its pattern. The rules’ history keeps only a code made from each old pattern, which shows no word but can confirm a guess.'],
+    [['a', 'b', 'c', 'd', 'e'], 7, 'The lint rules a, b, c, d, e and 2 more: their patterns hold some words of the text you redacted. If they have to go too, edit the rules: a removed rule keeps its pattern. The rules’ history keeps only a code made from each old pattern, which shows no word but can confirm a guess.'],
   ])('names the lint rules made of the words, and leads to each: %o', async (rules, count, want) => {
     plan.old_text = { state: 'soon', not_cleared: 0 }
     ack = { id: 'rd_1', at: 1, marker: 'redacted by lead, 12 Oct: a key', counts: plan.counts, old_text: { state: 'soon', not_cleared: 1 }, lint_rules: rules, lint_rules_count: count }
@@ -397,6 +397,7 @@ describe('RedactDialog, where the old text may still be (BAT-32)', () => {
     const line = document.querySelector('[data-testid="redact-rules"]')!
     expect(line.textContent).toBe(want)
     expect([...line.querySelectorAll('a')].map((a) => a.getAttribute('href'))).toEqual(rules.map((r) => `/w/PA/admin/lint#rule-${r}`))
+    expect(document.querySelector('[data-testid="redact-still"]')!.lastElementChild!.textContent).toMatch(count === 1 ? /^Backups and other copies made before this, or before you edit the rule: / : /^Backups and other copies made before this, or before you edit the rules: /)
     // Opened on Lint itself, the dialog would hide the rule it leads to.
     await act(async () => line.querySelector('a')!.click())
     expect(closed).toHaveBeenCalledOnce()

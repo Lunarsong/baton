@@ -5665,6 +5665,11 @@ export interface components {
             old_text: "soon" | "by_hand" | "no_space" | "failing" | "server";
             /**
              * Format: int64
+             * @description How many of not_cleared count again only since a lint rule's or allow entry's pattern was edited, as redaction.plan says it; absent for none
+             */
+            rule_edits?: number;
+            /**
+             * Format: int64
              * @description The SQLite database's size; absent on PostgreSQL
              */
             size_bytes?: number;
@@ -12250,7 +12255,7 @@ export interface components {
             /** @example rd_01JA6Z3E4M7Q8R2S5T6V7W8X9Y */
             id: string;
             /**
-             * @description The ids of active lint rules, at most 5, whose own pattern holds words this redaction took out, so the database keeps them there. Change such a rule's pattern to be rid of them: a removed rule keeps its own
+             * @description The ids of active lint rules, at most 5, whose own pattern holds words this redaction took out, so the database keeps them there. Change such a rule's pattern to be rid of them: the old one then leaves the database's files as a redaction's text does, and its events keep only its pattern_hash, which can confirm a guess. A removed rule keeps its pattern
              * @example [
              *       "partner-name"
              *     ]
@@ -12408,6 +12413,11 @@ export interface components {
              * @description The workspace's redactions whose old text may still be in the database's files; absent on PostgreSQL, where Baton cannot tell
              */
             not_cleared?: number;
+            /**
+             * Format: int64
+             * @description How many of not_cleared were cleared before, and count again since the pattern of a lint rule or allow entry was edited: the old pattern, which may have held redacted words, is still in the files; absent for none
+             */
+            rule_edits?: number;
             /**
              * @description soon: Baton clears its database file, usually within a minute, and a save meanwhile waits a moment; by_hand: the file is so large that saves would wait too long, so it stays there until the person who runs the server stops it and runs the command that admin.storage gives; no_space: it is cleared once the disk has room for that, and admin.storage says how much; failing: clearing it has failed since failing_since, and Baton goes on trying, after an hour or so at the longest, or the person who runs the server clears it as with by_hand; server: on PostgreSQL, whose files and log (pg_wal) keep the text for a time that Baton neither shortens nor knows
              * @enum {string}

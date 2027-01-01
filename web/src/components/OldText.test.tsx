@@ -72,6 +72,16 @@ describe('Lint on the old text of redactions', () => {
       `The old text of 2 redactions is still in Baton’s database file: clearing it has failed since ${dayClock(since, Date.now())}. Baton goes on trying; a person who runs this server can clear it, and Server admin shows them how.`,
       `The old text of 2 redactions is still in Baton’s database file: clearing it has failed since ${dayClock(since, Date.now())}. Baton goes on trying; Server admin shows how to clear it yourself.`,
     ],
+    [
+      { state: 'soon', not_cleared: 1, rule_edits: 1 },
+      'The old pattern of an edited lint rule is still in Baton’s database file: Baton clears it on its own, usually within a minute.',
+      'The old pattern of an edited lint rule is still in Baton’s database file: Baton clears it on its own, usually within a minute. Server admin says when none is left.',
+    ],
+    [
+      { state: 'soon', not_cleared: 2, rule_edits: 1 },
+      'The old text of 2 redactions is still in Baton’s database file: Baton clears it on its own, usually within a minute.',
+      'The old text of 2 redactions is still in Baton’s database file: Baton clears it on its own, usually within a minute. Server admin says when none is left.',
+    ],
     [{ state: 'soon', not_cleared: 0 }, '', ''],
     [{ state: 'by_hand', not_cleared: 0 }, '', ''],
     [{ state: 'server' }, '', ''],

@@ -68,9 +68,9 @@ test('a redaction is cleared from the database file by itself, and Server admin 
   await expect(dialog(page)).toContainText('The whole text is redacted, not only the part that partner matched.')
   await expect(dialog(page).getByTestId('redact-old-text')).toHaveText('Baton clears what you redact from its database file too, usually within a minute; whoever saves at that moment waits a little.')
   await redact(page)
-  const rule = 'The lint rule partner: its pattern holds some words of the text you redacted. If they have to go too, edit the rule: a removed rule keeps its pattern.'
+  const rule = 'The lint rule partner: its pattern holds some words of the text you redacted. If they have to go too, edit the rule: a removed rule keeps its pattern. The rule’s history keeps only a code made from the old pattern, which shows no word but can confirm a guess.'
   await look(page, 'dialog-real-rule', '[data-testid="redact-dialog"]')
-  await expect(dialog(page).getByTestId('redact-still').getByRole('listitem')).toHaveText([rule, 'Baton’s database file: Baton clears it on its own, usually within a minute. Server admin says when none is left.', COPIES])
+  await expect(dialog(page).getByTestId('redact-still').getByRole('listitem')).toHaveText([rule, 'Baton’s database file: Baton clears it on its own, usually within a minute. Server admin says when none is left.', COPIES.replace('before this:', 'before this, or before you edit the rule:')])
   await dialog(page).getByRole('link', { name: 'partner' }).click()
   await expect(dialog(page)).toHaveCount(0)
   await expect(page.locator('[data-testid="lint-rule"][data-rule="partner"]')).toBeInViewport()
@@ -79,6 +79,46 @@ test('a redaction is cleared from the database file by itself, and Server admin 
   // Whichever it says first, the page reads again until none waits.
   await expect(page.getByTestId('database-line')).toHaveText(/^Database [\d.]+ [KM]B · no redacted text left in its file$/, { timeout: 60_000 })
   expect(want(await lead.web.call('GET', '/v1/admin/storage'), 200, 'admin.storage').database).toMatchObject({ old_text: 'soon', not_cleared: 0 })
+})
+
+// Once the redaction is cleared, its rule is edited, as the dialog asks: Lint
+// then says that the old pattern is still in the file, without a reload, and
+// Server admin, in the end, that no redacted text is left. Lint's line is held
+// back until it was read, since the clear takes only seconds.
+test('a lint rule edited after a redaction leaves the file by itself, and Lint and Server admin say so @desktop', async ({ leadPage: page, lead }) => {
+  const figures = async () => want(await lead.web.call('GET', '/v1/admin/storage'), 200, 'admin.storage').database
+  test.skip((await figures()).old_text === 'server', 'PostgreSQL’s files are its own server’s to clear')
+  await hit(lead.web)
+  await page.goto('/w/PA/admin/lint')
+  await openDialog(page)
+  await redact(page)
+  await dialog(page).getByRole('link', { name: 'partner' }).click()
+  await expect.poll(async () => (await figures()).not_cleared, { timeout: 60_000 }).toBe(0)
+  await page.reload()
+  const row = page.locator('[data-testid="lint-rule"][data-rule="partner"]')
+  await expect(row).toBeVisible()
+  const line = page.getByTestId('lint-old-text')
+  await expect(line).toHaveCount(0)
+  await look(page, 'lint-rule-edit-1', '[data-testid="lint-page"]')
+
+  // The first answer after the edit stays, whatever the clear has done since.
+  let first: unknown
+  await page.route('**/v1/workspaces/PA/storage', async (route) => {
+    const r = await route.fetch()
+    const json = await r.json()
+    first ??= json
+    await route.fulfill({ response: r, json: { ...json, old_text: { state: 'soon', not_cleared: 1, rule_edits: 1 } } })
+  })
+  await row.getByRole('button', { name: 'Edit rule partner' }).click()
+  await page.getByTestId('lint-rule-pattern').fill('larkspur')
+  await page.getByTestId('lint-rule-save').click()
+  await expect(line).toHaveText('The old pattern of an edited lint rule is still in Baton’s database file: Baton clears it on its own, usually within a minute. Server admin says when none is left.')
+  expect(first, 'Lint read the figure again after the edit').toBeDefined()
+  await expect(page.getByTestId('lint-rule-dialog')).toHaveCount(0)
+  await look(page, 'lint-rule-edit-2', '[data-testid="lint-page"]')
+  await page.goto('/admin#workspaces')
+  await expect(page.getByTestId('database-line')).toHaveText(/no redacted text left in its file$/, { timeout: 60_000 })
+  expect(await figures()).toMatchObject({ old_text: 'soon', not_cleared: 0 })
 })
 
 /** For each state, what the dialog says of it before and after, to a person who runs the server and to one who doesn't. */
@@ -153,6 +193,7 @@ for (const theme of ['light', 'dark'] as const) {
       ['none', { state: 'soon', not_cleared: 0 }, null],
       ['server', { state: 'server' }, null],
       ['soon', { state: 'soon', not_cleared: 1 }, /^The old text of 1 redaction is still in Baton’s database file: Baton clears it on its own, usually within a minute\.$/],
+      ['rule', { state: 'soon', not_cleared: 1, rule_edits: 1 }, /^The old pattern of an edited lint rule is still in Baton’s database file: Baton clears it on its own, usually within a minute\.$/],
       ['by-hand', { state: 'by_hand', not_cleared: 2 }, /too large to clear while people work\. Ask a person who runs this server/],
       ['no-space', { state: 'no_space', not_cleared: 2 }, /too little room to clear it\. Ask a person who runs this server/],
       ['failing', { state: 'failing', not_cleared: 2, failing_since: Date.now() }, /has failed since \d\d:\d\d\. Baton goes on trying; a person who runs this server can clear it/],
@@ -184,6 +225,7 @@ for (const theme of ['light', 'dark'] as const) {
     const states: [string, Schemas['DatabaseFigures'], RegExp, boolean][] = [
       ['none', { old_text: 'soon', size_bytes: 318e6, not_cleared: 0 }, /no redacted text left in its file$/, false],
       ['soon', { old_text: 'soon', size_bytes: 318e6, not_cleared: 2 }, /the old text of 2 redactions leaves its file on its own/, false],
+      ['rule', { old_text: 'soon', size_bytes: 318e6, not_cleared: 1, rule_edits: 1 }, /the old pattern of an edited lint rule leaves its file on its own/, false],
       ['by-hand-none', { old_text: 'by_hand', size_bytes: 700e6, not_cleared: 0 }, /too large to clear the next while people work$/, false],
       ['server', { old_text: 'server' }, /^PostgreSQL’s own files may keep redacted text/, false],
       ['by-hand', { old_text: 'by_hand', size_bytes: 700e6, not_cleared: 3, command }, /old text of 3 redactions is still in the database file.*Stop the server/, true],

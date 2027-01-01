@@ -46,15 +46,15 @@ func OldText(ctx context.Context, st *store.Store, q store.Queryer, ws int64) (a
 	if st.Engine != store.SQLite {
 		return api.RedactionOldText{State: api.OldTextServer}, nil
 	}
-	var n int
-	if err := q.QueryRowContext(ctx, "SELECT COUNT(*) FROM redaction WHERE workspace_id = ? AND cleared_at IS NULL", ws).Scan(&n); err != nil {
+	var n, edits int
+	if err := q.QueryRowContext(ctx, "SELECT COUNT(*), COUNT(again_first) FROM redaction WHERE workspace_id = ? AND cleared_at IS NULL", ws).Scan(&n, &edits); err != nil {
 		return api.RedactionOldText{}, err
 	}
 	c, err := st.ClearState(ctx, q)
 	if err != nil {
 		return api.RedactionOldText{}, err
 	}
-	out := api.RedactionOldText{State: OldTextState(c), NotCleared: &n}
+	out := api.RedactionOldText{State: OldTextState(c), NotCleared: &n, RuleEdits: edits}
 	if out.State == api.OldTextFailing {
 		out.FailingSince = c.FailingSince
 	}
@@ -68,15 +68,15 @@ func databaseFigures(ctx context.Context, st *store.Store, q store.Queryer) (api
 	if st.Engine != store.SQLite {
 		return api.DatabaseFigures{OldText: api.OldTextServer}, nil
 	}
-	var n int
-	if err := q.QueryRowContext(ctx, "SELECT COUNT(*) FROM redaction WHERE cleared_at IS NULL").Scan(&n); err != nil {
+	var n, edits int
+	if err := q.QueryRowContext(ctx, "SELECT COUNT(*), COUNT(again_first) FROM redaction WHERE cleared_at IS NULL").Scan(&n, &edits); err != nil {
 		return api.DatabaseFigures{}, err
 	}
 	c, err := st.ClearState(ctx, q)
 	if err != nil {
 		return api.DatabaseFigures{}, err
 	}
-	out := api.DatabaseFigures{OldText: OldTextState(c), SizeBytes: c.Size, NotCleared: &n}
+	out := api.DatabaseFigures{OldText: OldTextState(c), SizeBytes: c.Size, NotCleared: &n, RuleEdits: edits}
 	if out.OldText == api.OldTextFailing {
 		out.FailingSince = c.FailingSince
 	}

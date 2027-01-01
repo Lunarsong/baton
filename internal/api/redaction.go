@@ -166,10 +166,12 @@ const (
 // RedactionOldText says what becomes of the text a redaction took out, in
 // the database's own files, where a deleted text otherwise stays until
 // another takes its place. It is never said to be gone before it is: a
-// redaction counts in not_cleared until then.
+// redaction counts in not_cleared until then, and again once an edit of a
+// lint rule leaves a pattern there that may have held its words.
 type RedactionOldText struct {
 	State      string `json:"state" enum:"soon,by_hand,no_space,failing,server" doc:"soon: Baton clears its database file, usually within a minute, and a save meanwhile waits a moment; by_hand: the file is so large that saves would wait too long, so it stays there until the person who runs the server stops it and runs the command that admin.storage gives; no_space: it is cleared once the disk has room for that, and admin.storage says how much; failing: clearing it has failed since failing_since, and Baton goes on trying, after an hour or so at the longest, or the person who runs the server clears it as with by_hand; server: on PostgreSQL, whose files and log (pg_wal) keep the text for a time that Baton neither shortens nor knows"`
 	NotCleared *int   `json:"not_cleared,omitempty" doc:"The workspace's redactions whose old text may still be in the database's files; absent on PostgreSQL, where Baton cannot tell"`
+	RuleEdits  int    `json:"rule_edits,omitempty" doc:"How many of not_cleared were cleared before, and count again since the pattern of a lint rule or allow entry was edited: the old pattern, which may have held redacted words, is still in the files; absent for none"`
 	// FailingSince is absent with every other state.
 	FailingSince int64 `json:"failing_since,omitempty" doc:"With failing: since when no clear has succeeded, in UTC milliseconds"`
 }
@@ -210,6 +212,6 @@ type RedactionAck struct {
 	// OldText counts this redaction too: nothing is cleared before the answer.
 	OldText RedactionOldText `json:"old_text" doc:"What becomes of the old text in the database's own files: this redaction is not cleared yet"`
 	// LintRules are named, never quoted: a pattern may be confidential.
-	LintRules      []string `json:"lint_rules,omitempty" doc:"The ids of active lint rules, at most 5, whose own pattern holds words this redaction took out, so the database keeps them there. Change such a rule's pattern to be rid of them: a removed rule keeps its own" example:"partner-name"`
+	LintRules      []string `json:"lint_rules,omitempty" doc:"The ids of active lint rules, at most 5, whose own pattern holds words this redaction took out, so the database keeps them there. Change such a rule's pattern to be rid of them: the old one then leaves the database's files as a redaction's text does, and its events keep only its pattern_hash, which can confirm a guess. A removed rule keeps its pattern" example:"partner-name"`
 	LintRulesCount int      `json:"lint_rules_count,omitempty" doc:"How many were found; absent for none. Looking for them in very long texts stops after a second"`
 }

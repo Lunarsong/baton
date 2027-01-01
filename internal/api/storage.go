@@ -34,12 +34,13 @@ type StoreFigures struct {
 	StoredBytes  int64  `json:"stored_bytes" doc:"The bytes every workspace's live files take, each workspace counting a file it holds once"`
 }
 
-// DatabaseFigures say whether the text of redactions is still in the
-// database's own files, and what an operator can do about it.
+// DatabaseFigures say whether the text of redactions, or the old pattern of
+// a lint rule that may have held it, is still in the database's own files, and what an operator can do about it.
 type DatabaseFigures struct {
 	OldText      string `json:"old_text" enum:"soon,by_hand,no_space,failing,server" doc:"How the old text of a redaction leaves the database's files, as redaction.plan says it"`
 	SizeBytes    int64  `json:"size_bytes,omitempty" doc:"The SQLite database's size; absent on PostgreSQL"`
 	NotCleared   *int   `json:"not_cleared,omitempty" doc:"Redactions, of every workspace, whose old text may still be in the database's files; absent on PostgreSQL, where Baton cannot tell"`
+	RuleEdits    int    `json:"rule_edits,omitempty" doc:"How many of not_cleared count again only since a lint rule's or allow entry's pattern was edited, as redaction.plan says it; absent for none"`
 	FailingSince int64  `json:"failing_since,omitempty" doc:"With failing: since when no clear has succeeded, in UTC milliseconds; why is in the server's log"`
 	NeedBytes    int64  `json:"need_bytes,omitempty" doc:"The free space that clearing them needs in folder, where there is less; with no_space, free it, and they are cleared within a minute"`
 	FreeBytes    *int64 `json:"free_bytes,omitempty" doc:"The space free there; present with need_bytes"`
@@ -58,7 +59,7 @@ type WorkspaceStorage struct {
 }
 
 // WorkspaceStorageMax is workspace.storage's answer, in bytes: its members
-// at their widest take 210.
+// at their widest take 231.
 const WorkspaceStorageMax = 256
 
 // WorkspaceStorageIn reads one workspace's figures: an admin's read, which

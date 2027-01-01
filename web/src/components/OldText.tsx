@@ -65,12 +65,20 @@ function FileHolds({ old, runsServer }: { old: Old; runsServer: boolean }) {
   }
 }
 
+/** What is still in the file: after an edit of a lint rule, the redaction itself was cleared before. */
+export function whatHolds({ not_cleared = 0, rule_edits = 0 }: { not_cleared?: number; rule_edits?: number }): string {
+  return rule_edits === not_cleared ? 'old pattern of an edited lint rule' : `old text of ${plural(not_cleared, 'redaction')}`
+}
+
 /** How often the figure is read again while some redactions wait. */
 const AGAIN_MS = 15_000
 
+/** The figure's key, to read it again after an edit of a lint rule. */
+export const oldTextKey = (ws: string) => `workspace.storage:${ws}`
+
 /** Lint's one line for a workspace's admin, who may not see Server admin: how many redactions' old text is still in the file. Nothing once it is out, nor on PostgreSQL, where nobody can tell. */
 export function OldTextLine({ ws, runsServer }: { ws: string; runsServer: boolean }) {
-  const { data, reload } = useApi(`workspace.storage:${ws}`, () => call(() => api.GET('/v1/workspaces/{ws}/storage', { params: { path: { ws } } })))
+  const { data, reload } = useApi(oldTextKey(ws), () => call(() => api.GET('/v1/workspaces/{ws}/storage', { params: { path: { ws } } })))
   const n = data?.old_text.not_cleared ?? 0
   useEffect(() => {
     if (n === 0) return
@@ -80,7 +88,7 @@ export function OldTextLine({ ws, runsServer }: { ws: string; runsServer: boolea
   if (!data || n === 0) return null
   return (
     <p className={s.stillLine} data-testid="lint-old-text">
-      The old text of {plural(n, 'redaction')} is still in Baton’s database file: <FileHolds old={data.old_text} runsServer={runsServer} />
+      The {whatHolds(data.old_text)} is still in Baton’s database file: <FileHolds old={data.old_text} runsServer={runsServer} />
     </p>
   )
 }
@@ -113,7 +121,7 @@ export function StillHeld({ ws, left, rules = [], ruleCount = 0, old, runsServer
                 </Fragment>
               ))}
               {more > 0 && ` and ${more} more`}
-              {ruleCount === 1 ? ': its pattern holds some words of the text you redacted. If they have to go too, edit the rule: a removed rule keeps its pattern.' : ': their patterns hold some words of the text you redacted. If they have to go too, edit the rules: a removed rule keeps its pattern.'}
+              {ruleCount === 1 ? ': its pattern holds some words of the text you redacted. If they have to go too, edit the rule: a removed rule keeps its pattern. The rule’s history keeps only a code made from the old pattern, which shows no word but can confirm a guess.' : ': their patterns hold some words of the text you redacted. If they have to go too, edit the rules: a removed rule keeps its pattern. The rules’ history keeps only a code made from each old pattern, which shows no word but can confirm a guess.'}
             </span>
           </li>
         )}
@@ -136,7 +144,7 @@ export function StillHeld({ ws, left, rules = [], ruleCount = 0, old, runsServer
         </li>
         <li>
           <span className={s.w}>
-            <b>Backups and other copies made before this</b>: change a password or key that leaked, and have old backups deleted.
+            <b>Backups and other copies made before this{rules.length > 0 && `, or before you edit the ${ruleCount === 1 ? 'rule' : 'rules'}`}</b>: change a password or key that leaked, and have old backups deleted.
           </span>
         </li>
       </ul>

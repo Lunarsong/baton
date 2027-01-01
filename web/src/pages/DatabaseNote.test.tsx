@@ -70,6 +70,7 @@ describe('Server admin on the old text of redactions', () => {
   it.each<[string, Figures, string]>([
     ['none waits', { old_text: 'soon', size_bytes: 318e6, not_cleared: 0 }, 'Database 318 MB · no redacted text left in its file'],
     ['two wait for the clear that comes by itself', { old_text: 'soon', size_bytes: 318e6, not_cleared: 2 }, 'Database 318 MB · the old text of 2 redactions leaves its file on its own, usually within a minute'],
+    ['an edited lint rule’s old pattern waits', { old_text: 'soon', size_bytes: 318e6, not_cleared: 1, rule_edits: 1 }, 'Database 318 MB · the old pattern of an edited lint rule leaves its file on its own, usually within a minute'],
     ['none waits, and the next has to be cleared by hand', { old_text: 'by_hand', size_bytes: 700e6, not_cleared: 0 }, 'Database 700 MB · no redacted text left in its file · too large to clear the next while people work'],
     ['none waits, and there is no room for the next', { old_text: 'no_space', size_bytes: 318e6, not_cleared: 0 }, 'Database 318 MB · no redacted text left in its file · too little room on the disk to clear the next'],
     ['none waits, and the last try failed', { old_text: 'failing', failing_since: 1, size_bytes: 318e6, not_cleared: 0 }, 'Database 318 MB · no redacted text left in its file · clearing it failed when it was last tried'],
@@ -90,6 +91,11 @@ describe('Server admin on the old text of redactions', () => {
     expect(command()).toBe('baton redaction clear --data /srv/baton')
     expect(notice()!.querySelector('button')!.getAttribute('aria-label')).toBe('Copy command to clear it')
     expect(line()).toBeUndefined()
+  })
+
+  it('too large, after an edit of a lint rule: what is still there', async () => {
+    await draw({ old_text: 'by_hand', size_bytes: 700e6, not_cleared: 1, rule_edits: 1, command: 'baton redaction clear --data /srv/baton' })
+    expect(words()[0]).toBe('The old pattern of an edited lint rule is still in the database file')
   })
 
   it('too large and too little room: the room comes first', async () => {
