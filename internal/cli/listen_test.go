@@ -367,13 +367,16 @@ func TestListenSecondReaderRefused(t *testing.T) {
 // baton-listen, the --role given), polls with that session's token only,
 // keeps every event of a page in the inbox (more than baton wait prints),
 // and when the server ends its session starts another, no sooner than
-// --restart-every after the last start, and goes on appending.
+// --restart-every after the last start, and goes on appending. The listener
+// counts from its own start, which the fake server hears of later, so the time
+// is taken from before the listener ran.
 func TestListenRestartsSession(t *testing.T) {
 	f := newListenFake(t)
 	f.pages[1] = [][]int{seqs(1, 30)}
 	f.endAfter[1] = true
 	f.pages[2] = [][]int{seqs(31, 32)}
 	cfg := enrolledConfig(t, f.URL)
+	began := time.Now()
 	l := startListen(t, listenArgs(cfg)...)
 	until(t, "32 events in the inbox", func() bool { return len(eventLines(t, cfg, "listen")) >= 32 })
 	if r := l.end(t); r.code != 0 {
@@ -388,8 +391,8 @@ func TestListenRestartsSession(t *testing.T) {
 			t.Fatalf("start %d: %+v", i+1, s)
 		}
 	}
-	if gap := starts[1].at.Sub(starts[0].at); gap < 300*time.Millisecond {
-		t.Fatalf("restarted %s after the last start; want at least --restart-every", gap)
+	if gap := starts[1].at.Sub(began); gap < 300*time.Millisecond {
+		t.Fatalf("restarted %s after the listener began; want at least --restart-every after its first start", gap)
 	}
 	for _, p := range polls {
 		if !strings.HasPrefix(p, "bt_s_listen") {
@@ -411,6 +414,30 @@ func TestListenRestartsSession(t *testing.T) {
 	}
 	if _, err := os.Stat(filepath.Join(cfg, "session-listen.json")); err != nil {
 		t.Fatalf("the listener's session is not held under its name: %v", err)
+	}
+}
+
+// TestListenWaitsToRestart: with its session ended and a long --restart-every,
+// baton listen says that it waits, and starts no second session, however fast
+// or slow the computer is.
+func TestListenWaitsToRestart(t *testing.T) {
+	f := newListenFake(t)
+	f.endAfter[1] = true
+	cfg := enrolledConfig(t, f.URL)
+	l := startListen(t, listenArgs(cfg, "--restart-every", "1h")...)
+	sessions := func() int { starts, _ := f.snapshot(); return len(starts) }
+	waits := func() bool {
+		return strings.Contains(mustRun(t, "--config-dir", cfg, "listen", "status").stdout, "waiting to start a session")
+	}
+	until(t, "the listener's wait, or a second session", func() bool { return sessions() > 1 || waits() })
+	if n := sessions(); n != 1 || !waits() {
+		t.Fatalf("%d session starts within --restart-every; want 1, and the listener waiting", n)
+	}
+	if r := l.end(t); r.code != 0 {
+		t.Fatalf("exit %d: %s", r.code, r.stderr)
+	}
+	if n := sessions(); n != 1 {
+		t.Fatalf("%d session starts; want 1", n)
 	}
 }
 
