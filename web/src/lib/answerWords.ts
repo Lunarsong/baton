@@ -117,10 +117,11 @@ export function useWordsAtPress(row: RowWords) {
   }
 }
 
-/** What an answer says of the words it was given to, once others hold; none where those hold. */
-export function givenSays(g: { excerpt?: string; text?: string; truncated?: boolean; taken_back?: boolean } | undefined): string | undefined {
+/** What an answer says of the words it was given to, once others hold; none where those hold. Under its question, whose card has the words, it says so in one short line. */
+export function givenSays(g: { excerpt?: string; text?: string; truncated?: boolean; taken_back?: boolean } | undefined, under = false): string | undefined {
   if (!g || saysGiven.off()) return undefined
   if (g.taken_back) return 'Written to a correction of the question that was taken back since.'
+  if (under) return 'Written before the correction.'
   const words = plainText(g.excerpt ?? g.text ?? '', { cut: g.truncated })
   return words ? `Written when the question still said: “${words}${g.truncated ? '…' : ''}”` : 'Written before the question was corrected.'
 }

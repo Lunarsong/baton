@@ -96,7 +96,7 @@ export function ReplyLines({ replies, writer, now, onEarlier, onGo }: { replies:
                   <span className={s.short}>{agoTight(l.created_at, now)}</span>
                 </time>
               </a>
-              <GivenTo words={l.given_to} className={s.given} />
+              <GivenTo under words={l.given_to} className={s.given} />
             </li>
           )
         })}

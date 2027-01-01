@@ -4,9 +4,9 @@ import { cx } from '../lib/cx'
 import { givenSays } from '../lib/answerWords'
 import s from './AnswerWords.module.css'
 
-/** Under an answer's head: the words it was given to, once others hold. */
-export function GivenTo({ words, className }: { words: Parameters<typeof givenSays>[0]; className?: string }) {
-  const says = givenSays(words)
+/** Under an answer's head, or its line under its question: the words it was given to, once others hold. */
+export function GivenTo({ words, under, className }: { words: Parameters<typeof givenSays>[0]; under?: boolean; className?: string }) {
+  const says = givenSays(words, under)
   return says ? (
     <p className={cx(s.given, className)} data-testid="given-to">
       {says}

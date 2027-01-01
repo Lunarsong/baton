@@ -36,6 +36,7 @@ describe('what an answer says of the words it was given to (ui_given_to)', () =>
     expect(givenSays(undefined)).toBeUndefined()
     expect(givenSays({ excerpt: 'On **Tuesday**?' })).toBe('Written when the question still said: “On Tuesday?”')
     expect(givenSays({ excerpt: 'On Tuesday, and', truncated: true })).toContain('…”')
+    expect(givenSays({ excerpt: 'On Tuesday?' }, true)).toBe('Written before the correction.')
     expect(givenSays({ taken_back: true })).toBe('Written to a correction of the question that was taken back since.')
     expect(givenSays({ excerpt: '' })).toBe('Written before the question was corrected.')
   })

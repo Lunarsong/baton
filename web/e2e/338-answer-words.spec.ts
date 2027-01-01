@@ -155,6 +155,8 @@ test('Reply on the question: its box names the words it shows, and has the new o
   await box.getByTestId('composer-add').click()
   await expect.poll(state).toBe('answered')
   expect(press.sent).toEqual([q, press.fix])
+  // The answer quotes the question in the words that it was given to.
+  await expect(page.getByTestId('entry-replying-to')).toContainText('“I mean Thursday')
 })
 
 test('This answers… and Mark answered… on the ticket: neither marks a question whose words changed in that moment', async ({ page, context, lead }) => {
@@ -246,7 +248,7 @@ test('an answer given before a correction says to which words, on the ticket and
   await at.scrollIntoViewIfNeeded()
   await shot(page, 'given-ticket')
   await expect(at.getByTestId('given-to')).toHaveText(`Written when the question still said: “${ASKED}”`)
-  await expect(under.getByTestId('given-to')).toHaveText(`Written when the question still said: “${ASKED}”`)
+  await expect(under.getByTestId('given-to')).toHaveText('Written before the correction.')
   // The answered question's card has the words that hold, then those it was asked in.
   const fixed = page.locator(`article[data-entry="${q}"]`).getByTestId('entry-corrected')
   await expect(fixed).toContainText(THURSDAY)
