@@ -234,6 +234,11 @@ func TestDigestTextForPeople(t *testing.T) {
 		!strings.Contains(got, "  1 more: baton call needs.get section=answer\n") {
 		t.Errorf("the digest of a coordinator:\n%s\nwant what it owes, then the 2 questions it may answer for people", got)
 	}
+	// Each names the words its row has (BAT-326): the question's own, or its correction's.
+	d.ForPeople.Rows[0].Correction = "e_3"
+	if got := cli.DigestText(d, false); !strings.Contains(got, `{"as_read":"e_1","target":"e_1"}`) || !strings.Contains(got, `{"as_read":"e_3","target":"e_2"}`) {
+		t.Errorf("the digest's commands do not name the words that its rows have:\n%s", got)
+	}
 	d.ForPeople = nil
 	if got := cli.DigestText(d, false); strings.Contains(got, "people") {
 		t.Errorf("the digest of an agent that answers none for people speaks of them:\n%s", got)
@@ -319,7 +324,7 @@ func TestDigestTextCommands(t *testing.T) {
 	got := cli.DigestText(d, false)
 	for _, want := range []string{
 		"  PA-1  lead, 14:20: Who takes this?   answer, role coordinator\n" +
-			"        Answer it, your words in body (an apostrophe as \\u0027): baton call entry.append key=PA-1 --body '{\"body\":\"\",\"fields\":{\"target\":\"" + q +
+			"        Answer it, your words in body (an apostrophe as \\u0027): baton call entry.append key=PA-1 --body '{\"body\":\"\",\"fields\":{\"as_read\":\"" + q + "\",\"target\":\"" + q +
 			"\"},\"idempotency_key\":\"PA-1:answer:" + q + ":1131\",\"type\":\"answer\"}'\n" +
 			"  PA-9  Answer rev-1   unblock\n",
 		"Open it: baton call doc.read ws=PA doc=PA-3 section=h3\n",

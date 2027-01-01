@@ -181,6 +181,24 @@ func TestAmendOnlyTightens(t *testing.T) {
 	})
 }
 
+// TestAnswerToAmendedQuestion (BAT-326): a decision's question that is edited
+// moves the version its answer names, so an answer to the words of before is
+// refused with those that hold, as one to a corrected question is.
+func TestAnswerToAmendedQuestion(t *testing.T) {
+	testenv.ForEach(t, func(t *testing.T, engine store.Engine) {
+		w := newWorld(t, engine)
+		key := w.raise(w.impl, w.request("technical", "role:reviewer", nil, nil)).Decision.Key
+		read := w.get(w.rev, key).Version
+		w.impl.Call("decision.amend", apitest.P{"key": key}, body{"expected_version": read, "question": "On Thursday?"}).WantStatus(t, http.StatusOK)
+		p := w.answer(w.rev, key, body{"expected_version": read, "kind": "option", "option": "A"}).
+			WantProblem(t, http.StatusConflict, problem.CodeVersionConflict)
+		if cur, _ := p.Current.(map[string]any); cur["question"] != "On Thursday?" {
+			t.Fatalf("version_conflict's current: %v", p.Current)
+		}
+		w.answered(w.rev, key, body{"kind": "option", "option": "A"})
+	})
+}
+
 // TestAmendBlocksNamesInForce (appendix A6; R59): an amendment adding
 // tickets to blocks names each human-backed decision in force on them, as
 // a raise does: in the request's supersedes, or in the unrelated_to it will

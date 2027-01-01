@@ -25,15 +25,23 @@ func TestQuestionRows(t *testing.T) {
 	mine, people := questionRows([]needs.Question{
 		{ID: "e_people", Ticket: "PA-3", By: "pat", Addressee: "any_human", Body: "Who pays?", At: ago(2 * time.Hour), ForPeople: true},
 		{ID: "e_people_old", Ticket: "PA-1", By: "pat", Addressee: "any_human", Body: "Who signs off?", At: ago(400 * day), ForPeople: true},
-		{ID: "e_today", Ticket: "PA-2", By: "lead", Addressee: "impl-1", Body: "> The export runs at six.\n\nIn which zone?", At: ago(time.Hour)},
+		{ID: "e_today", Ticket: "PA-2", By: "lead", Addressee: "impl-1", Body: "> The export runs at six.\n\nIn which zone?", Read: "e_01JA6Z3E4M7Q8R2S5T6V7W8X9Z", At: ago(time.Hour)},
 		{ID: "e_role", Ticket: "PB-1", By: "lead", Addressee: "role:implementer", Body: strings.Repeat("Who has room? ", 900), At: ago(20 * day)},
-		{ID: "e_last_year", Ticket: "PB-2", By: "lead", Addressee: "impl-1", Body: "Still needed?", At: ago(370 * day)},
+		{ID: "e_last_year", Ticket: "PB-2", By: "lead", Addressee: "impl-1", Body: "Still needed?", Read: "e_last_year", At: ago(370 * day)},
 	}, now.UnixMilli())
+	// The answer names the correction whose words the row has (BAT-326).
+	for _, r := range mine {
+		if want := map[string]string{"e_today": "e_01JA6Z3E4M7Q8R2S5T6V7W8X9Z"}[r.Entry]; r.Correction != want {
+			t.Errorf("%s's correction is %q, want %q", r.Entry, r.Correction, want)
+		}
+	}
 	check := func(name string, p api.DigestPart, want ...string) {
 		t.Helper()
 		var got []string
 		for _, r := range p.Rows {
-			if b, err := canon.Marshal(r); err != nil || len(b) > RowBudget {
+			bare := r
+			bare.Correction = "" // beside the budget
+			if b, err := canon.Marshal(bare); err != nil || len(b) > RowBudget {
 				t.Errorf("%s's row is %d bytes, %v; want at most %d", r.Entry, len(b), err, RowBudget)
 			}
 			got = append(got, r.Entry+" | "+strings.Join(strings.Fields(r.Text), " ")+" | "+r.Why)

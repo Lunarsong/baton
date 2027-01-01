@@ -101,20 +101,23 @@ func AskWarning(c *core.Cmd, ticketID, key string, texts []BareText, answered st
 	if x.TicketPerson != "" {
 		x.People[x.TicketPerson] = true
 	}
-	rows, err := c.Q.QueryContext(c.Ctx, `SELECT a.handle, e.id FROM entry e JOIN actor a ON a.id = e.author_id
+	rows, err := c.Q.QueryContext(c.Ctx, `SELECT a.handle, e.id, EXISTS (SELECT 1 FROM entry f WHERE f.workspace_id = e.workspace_id AND f.target_entry_id = e.id AND f.type = 'correction')
+		FROM entry e JOIN actor a ON a.id = e.author_id
 		WHERE e.workspace_id = ? AND e.ticket_id = ? AND e.type = 'question' AND e.state = 'open' AND a.kind = ?
 		ORDER BY e.created_seq DESC`, c.WS, ticketID, core.KindHuman)
 	if err != nil {
 		return nil, err
 	}
+	corrected := map[string]bool{}
 	for rows.Next() {
 		var h, id string
-		if err := rows.Scan(&h, &id); err != nil {
+		var fixed bool
+		if err := rows.Scan(&h, &id, &fixed); err != nil {
 			rows.Close()
 			return nil, err
 		}
 		if x.OpenBy[h] == "" {
-			x.OpenBy[h] = id
+			x.OpenBy[h], corrected[id] = id, fixed
 		}
 	}
 	err = rows.Err()
@@ -126,6 +129,7 @@ func AskWarning(c *core.Cmd, ticketID, key string, texts []BareText, answered st
 	for _, t := range texts {
 		x.Plain = t.Plain
 		if asks := mdref.Asks(t.Text, x); len(asks) > 0 {
+			asks[0].Corrected = corrected[asks[0].Target]
 			out = append(out, problem.Violation{Code: problem.CodeAskAsQuestion, Field: t.Field,
 				Detail: askDetail(c, key, t.Field, t.Text, asks[0], len(asks)-1, answered)})
 		}
@@ -154,7 +158,13 @@ func askDetail(c *core.Cmd, key, field, text string, a mdref.Ask, more int, answ
 		}
 		// The note is the answer, not the sentence that asks of it (R310).
 		body, cut := core.CutText(text, askSentenceMax)
-		fmt.Fprintf(&b, "It replies to %s's open question %s: send it as the answer with %s", a.Addressee, a.Target, api.AnswerCommand(key, a.Target, "", body, tag))
+		// Once the question was corrected, which words the note answers is
+		// not known here: its writer says so (BAT-326).
+		read, which := a.Target, ""
+		if a.Corrected {
+			read, which = "", " The question was corrected: read it, and name the entry whose words you answer in fields.as_read."
+		}
+		fmt.Fprintf(&b, "It replies to %s's open question %s: send it as the answer with %s%s", a.Addressee, a.Target, api.AnswerCommand(key, a.Target, read, body, tag), which)
 		if cut {
 			b.WriteString(" The body is cut here: send the whole note.")
 		}

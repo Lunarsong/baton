@@ -5,12 +5,12 @@ import (
 	"net/http"
 	"net/url"
 	"strings"
-	"sync"
 	"testing"
 	"time"
 
 	"baton/internal/api"
 	"baton/internal/apitest"
+	"baton/internal/core"
 	"baton/internal/store"
 	"baton/internal/testenv"
 )
@@ -227,34 +227,111 @@ func TestAnswerUntold(t *testing.T) {
 	})
 }
 
-// TestAnswerRacesCorrection (BAT-326): of an answer and a correction sent in
-// one moment, either the answer came first and says what it was given to, or
-// it is refused.
+// TestAnswerRacesCorrection (BAT-326; guard answer_as_read): an answer and a
+// correction in one moment, in both orders, each held so by the engine's
+// pause points. The correction commits once the answer's command has read and
+// checked all that it does before the write's lock: the answer, which finds
+// it under the lock, is refused. Or the answer has the lock when the
+// correction comes: that waits until the answer is stored, which then says to
+// which words it was given.
 func TestAnswerRacesCorrection(t *testing.T) {
+	testenv.ForEach(t, func(t *testing.T, engine store.Engine) {
+		var beforeLock, underLock func()
+		once := func(f *func()) func(string) {
+			return func(op string) {
+				if do := *f; op == "entry.append" && do != nil {
+					*f = nil
+					do()
+				}
+			}
+		}
+		w := asks{newWorld(t, engine, apitest.WithHooks(&core.Hooks{BeforeLock: once(&beforeLock), AfterRecheck: once(&underLock)})), ""}
+		w.key = w.ticket(apitest.PA, "The monthly report")
+		correct := func(q string) *apitest.Response {
+			return w.lead.Call("entry.append", apitest.P{"key": w.key}, body{"idempotency_key": w.world.key("fix"), "type": "correction", "body": "Thursday.", "fields": body{"target": q}})
+		}
+
+		q := w.add(w.lead, "question", "Shall I send it on Tuesday?", body{"addressee": "pat"})
+		var fix api.EntryAppendOut
+		beforeLock = func() { correct(q).WantStatus(t, http.StatusCreated).JSON(t, &fix) }
+		r := w.send(w.pat, q, q, "Yes.", "late")
+		if fix.Entry.ID == "" {
+			t.Fatal("the correction did not come before the answer's lock")
+		}
+		w.refused("corrected before the lock", r, fix.Entry.ID, "Thursday.")
+
+		q = w.add(w.lead, "question", "Shall I send it on Tuesday?", body{"addressee": "pat"})
+		waits, done := make(chan struct{}), make(chan *apitest.Response, 1)
+		underLock = func() {
+			beforeLock = func() { close(waits) }
+			go func() { done <- correct(q) }()
+			<-waits
+		}
+		var yes api.EntryAppendOut
+		w.send(w.pat, q, q, "Yes.", "first").WantStatus(t, http.StatusCreated).JSON(t, &yes)
+		(<-done).WantStatus(t, http.StatusCreated).JSON(t, &fix)
+		if g := w.given(w.lead, yes.Entry.ID); fix.EventSeq <= yes.EventSeq || g == nil || g.ID != q {
+			t.Fatalf("the answer that had the lock is event %d, the correction that waited %d; given to %+v, want %s", yes.EventSeq, fix.EventSeq, g, q)
+		}
+	})
+}
+
+// TestWarningsNameWords (BAT-326): what an agent's note is told of an open
+// question gives the command, or the fields, that answer it with the words it
+// has beside it named; where the question was corrected and the words are not
+// there, the command names none and says to read them. The asker's own row
+// says to which words the newest reply was given.
+func TestWarningsNameWords(t *testing.T) {
 	testenv.ForEach(t, func(t *testing.T, engine store.Engine) {
 		w := asks{newWorld(t, engine), ""}
 		w.key = w.ticket(apitest.PA, "The monthly report")
-		for range 12 {
-			q := w.add(w.lead, "question", "Shall I send it on Tuesday?", body{"addressee": "pat"})
-			var r, fix *apitest.Response
-			k := w.world.key("fix")
-			var wg sync.WaitGroup
-			wg.Add(2)
-			go func() { defer wg.Done(); r = w.send(w.pat, q, q, "Yes.", k+":yes") }()
-			go func() {
-				defer wg.Done()
-				fix = w.lead.Call("entry.append", apitest.P{"key": w.key}, body{"idempotency_key": k, "type": "correction", "body": "Thursday.", "fields": body{"target": q}})
-			}()
-			wg.Wait()
-			var yes, no api.EntryAppendOut
-			fix.WantStatus(t, http.StatusCreated).JSON(t, &no)
-			if r.Status == http.StatusConflict {
-				continue
+		warning := func(code, text string) string {
+			t.Helper()
+			var out api.EntryAppendOut
+			w.impl.Call("entry.append", apitest.P{"key": w.key}, body{"idempotency_key": w.world.key("note"), "type": "note", "body": text}).
+				WantStatus(t, http.StatusCreated).JSON(t, &out)
+			for _, v := range out.Warnings {
+				if v.Code == code {
+					return v.Detail
+				}
 			}
-			r.WantStatus(t, http.StatusCreated).JSON(t, &yes)
-			if g := w.given(w.lead, yes.Entry.ID); yes.EventSeq > no.EventSeq || g == nil || g.ID != q {
-				t.Fatalf("taken at %d, after the correction at %d, given to %+v", yes.EventSeq, no.EventSeq, g)
+			t.Fatalf("no %s in %+v", code, out.Warnings)
+			return ""
+		}
+		has := func(when, got string, want ...string) {
+			t.Helper()
+			for _, s := range want {
+				if !strings.Contains(got, s) {
+					t.Errorf("%s: %q lacks %q", when, got, s)
+				}
 			}
 		}
+		const note, asks = "It is ready.", "@lead shall I send it to the shop as well, or only to the bank?"
+		q := w.add(w.lead, "question", "Shall I send it on Tuesday?", body{"addressee": "pat"})
+		has("as asked", warning("answer_as_note", note), `"as_read":"`+q+`"`, "Tuesday")
+		has("as asked, by an ask that replies", warning("ask_as_question", asks), q)
+		given := func(when, want string) {
+			t.Helper()
+			r, _, _ := w.row(w.lead, api.SectionAsked, q)
+			if r.Answer == nil || r.Answer.By != "impl-1" {
+				t.Fatalf("%s: the asker's row has no reply of impl-1: %+v", when, r.Answer)
+			}
+			got := ""
+			if r.Answer.GivenTo != nil {
+				got = r.Answer.GivenTo.Text
+			}
+			if got != want {
+				t.Errorf("%s: the newest reply was given to %q, want %q", when, got, want)
+			}
+		}
+		given("as asked", "")
+		fix := w.correct(w.pat, q, "On Thursday?")
+		given("corrected since", "Shall I send it on Tuesday?")
+		has("corrected", warning("answer_as_note", note), `"as_read":"`+fix+`"`, "Thursday")
+		given("written after the correction", "")
+		mineQ := w.add(w.coord, "question", "Which bank?", body{"addressee": "impl-1"})
+		has("to the agent", warning("question_open", note), "fields.target "+mineQ+" and fields.as_read "+mineQ)
+		fix = w.correct(w.coord, mineQ, "Which shop?")
+		has("to the agent, corrected", warning("question_open", note), "fields.target "+mineQ+" and fields.as_read "+fix, "Which shop?")
 	})
 }

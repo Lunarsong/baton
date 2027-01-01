@@ -224,19 +224,26 @@ func answersGiven(ctx context.Context, q store.Queryer, list []askedQuestion, ou
 		if own.ID != "" {
 			seq, written = own.seq, own.At
 		}
-		then, now := held(list[i].id, seq, written)
-		if then.ID == now.ID {
-			return nil
-		}
-		g := &api.AnswerGivenTo{ID: list[i].id, TakenBack: then.TakenBack != 0}
-		words := list[i].body
-		if then.ID != "" {
-			g.ID, words = then.ID, then.Body
-		}
-		if !g.TakenBack || guardGivenToBack.Off() {
-			g.Text, _ = core.CutText(oneLine(words), api.AnswerGivenMax)
-		}
-		out[i].Answer.GivenTo = g
+		out[i].Answer.GivenTo = givenAnswer(held, list[i], seq, written)
 		return nil
 	})
+}
+
+// givenAnswer is the words of question x that its answer, or an open one's
+// newest reply, written at event seq, at time written, was given to, when
+// others hold now; held is wordsAt's.
+func givenAnswer(held func(question string, seq, at int64) (then, now Correction), x askedQuestion, seq, written int64) *api.AnswerGivenTo {
+	then, now := held(x.id, seq, written)
+	if then.ID == now.ID || guardGivenTo.Off() {
+		return nil
+	}
+	g := &api.AnswerGivenTo{ID: x.id, TakenBack: then.TakenBack != 0}
+	words := x.body
+	if then.ID != "" {
+		g.ID, words = then.ID, then.Body
+	}
+	if !g.TakenBack || guardGivenToBack.Off() {
+		g.Text, _ = core.CutText(oneLine(words), api.AnswerGivenMax)
+	}
+	return g
 }

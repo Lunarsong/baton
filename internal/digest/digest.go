@@ -661,6 +661,9 @@ func questionRows(asked []needs.Question, now int64) (mine, people []api.DigestR
 			rows = &people
 		}
 		r := api.DigestRow{Ticket: x.Ticket, Entry: x.ID, Read: "entry.get", Why: api.SectionAnswer}
+		if x.Read != x.ID {
+			r.Correction = x.Read
+		}
 		if role, ok := strings.CutPrefix(x.Addressee, core.AudienceRole); ok {
 			r.Why += ", role " + role
 		}
@@ -798,11 +801,17 @@ func part(rows []api.DigestRow, call string) api.DigestPart {
 // fitRow cuts a row's longest text, ending it in "…", until the row is
 // within RowBudget bytes. A character costs one to six bytes marshalled (a
 // quote two, a control character six), so each round cuts a sixth of what
-// is over: no round cuts more than one escape's width past the budget.
+// is over: no round cuts more than one escape's width past the budget. A
+// correction's id is beside the budget: a question's words keep their room
+// once it is corrected (BAT-326).
 func fitRow(r *api.DigestRow) {
+	budget := RowBudget
+	if r.Correction != "" {
+		budget += len(`"correction":"",`) + len(r.Correction)
+	}
 	for {
 		b, err := canon.Marshal(r)
-		over := len(b) - RowBudget
+		over := len(b) - budget
 		if err != nil || over <= 0 {
 			return
 		}

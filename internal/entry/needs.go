@@ -157,7 +157,8 @@ type Waiting struct {
 	By         string // the asker's handle
 	Addressee  string
 	Why        string // whom one that names no one goes to, an api.Asked* reason
-	Body       string
+	Body       string // the words that hold
+	Read       string // the entry Body is from: the question, or its correction
 	At         int64
 	ForPeople  bool // asked of any_human, which it answers for people
 }
@@ -196,7 +197,7 @@ func WaitingOn(ctx context.Context, q store.Queryer, ws int64, a *core.Actor, cf
 		if !mine && !(coordinates && forPeople(x, a)) {
 			continue
 		}
-		out = append(out, Waiting{ID: x.id, Ticket: x.ticketKey, By: x.authorHandle, Addressee: x.addressee, Why: x.why, Body: x.body,
+		out = append(out, Waiting{ID: x.id, Ticket: x.ticketKey, By: x.authorHandle, Addressee: x.addressee, Why: x.why, Body: x.body, Read: x.read(),
 			At: x.createdAt, ForPeople: !mine})
 	}
 	return out, nil
@@ -620,20 +621,27 @@ func repliesTo(ctx context.Context, q store.Queryer, list []askedQuestion, out [
 		return err
 	}
 	newer, err := Corrections(ctx, q, replies)
+	if err != nil || len(replies) == 0 {
+		return err
+	}
+	held, err := wordsAt(ctx, q, ids)
 	if err != nil {
 		return err
 	}
-	return store.EachIn(ctx, q, `SELECT e.id, e.author_id, COALESCE(h.handle, ''), e.created_at, e.body FROM entry e
+	return store.EachIn(ctx, q, `SELECT e.id, e.author_id, COALESCE(h.handle, ''), e.created_at, e.created_seq, e.body FROM entry e
 		LEFT JOIN actor h ON h.id = e.author_id WHERE e.id IN (?...)`, nil, replies, func(rows *sql.Rows) error {
 		var author, body string
 		var a api.OwedAnswer
-		if err := rows.Scan(&a.Entry, &author, &a.By, &a.At, &body); err != nil {
+		var seq int64
+		if err := rows.Scan(&a.Entry, &author, &a.By, &a.At, &seq, &body); err != nil {
 			return err
 		}
 		a.Written = a.At
 		if c, ok := newer[a.Entry]; ok {
 			body, a.Correction, a.Corrected = c.Body, c.ID, c.At
+			seq = c.seq
 		}
+		written := max(a.Written, a.Corrected)
 		var cut bool
 		a.Text, cut = core.CutText(body, api.AskedAnswerMax)
 		for _, i := range of[a.Entry] {
@@ -641,6 +649,7 @@ func repliesTo(ctx context.Context, q store.Queryer, list []askedQuestion, out [
 				continue // the asker wrote last
 			}
 			one := a
+			one.GivenTo = givenAnswer(held, list[i], seq, written)
 			out[i].Answer = &one
 			out[i].Truncated = out[i].Truncated || cut
 		}

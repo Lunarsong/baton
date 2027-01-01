@@ -7227,6 +7227,11 @@ export interface components {
              * @example dc_01JA6Z3E4M7Q8R2S5T6V7W8X9Y
              */
             comment?: string;
+            /**
+             * @description With an open question that was corrected: its newest correction's entry id, whose words text has; the answer's fields.target stays entry, and its fields.as_read is this
+             * @example e_01JA6Z3E4M7Q8R2S5T6V7W8X9Z
+             */
+            correction?: string;
             /** @example PA-D7 */
             decision?: string;
             /**

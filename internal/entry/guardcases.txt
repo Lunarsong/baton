@@ -394,3 +394,7 @@ fail sqlite answer_given_to_back ./internal/needs TestAnswerNamesWords
 fail postgres answer_given_to_back ./internal/needs TestAnswerNamesWords
 fail sqlite answer_as_read_untold ./internal/needs TestAnswerUntold
 fail postgres answer_as_read_untold ./internal/needs TestAnswerUntold
+fail sqlite answer_as_read ./internal/needs TestAnswerRacesCorrection
+fail postgres answer_as_read ./internal/needs TestAnswerRacesCorrection
+fail sqlite answer_given_to ./internal/needs TestWarningsNameWords
+fail postgres answer_given_to ./internal/needs TestWarningsNameWords
