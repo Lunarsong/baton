@@ -27,6 +27,16 @@ func RuleLook(t *testing.T, d time.Duration) {
 	t.Cleanup(func() { ruleLook = was })
 }
 
+// AfterClear has the next clear run f once it has given back the writer,
+// before it marks what it reached.
+func AfterClear(t *testing.T, f func()) {
+	t.Cleanup(func() { afterClear = func() {} })
+	afterClear = func() {
+		afterClear = func() {}
+		f()
+	}
+}
+
 // FitAck keeps a redaction's answer within its size.
 var FitAck = fitAck
 
