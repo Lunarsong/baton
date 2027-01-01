@@ -1,4 +1,4 @@
-// BAT-90: a time that gives its day ("Tue 14:24", "14 Nov") keeps one
+// BAT-90: a time that gives its day ("Tue 14:24", "14 Nov", "28 Dec 2026") keeps one
 // line on a phone, at 390 and at 320, wherever its line wraps. lead's
 // question, answered, shows in the Dashboard's You asked row and on its ticket
 // days later. Each time's box is narrowed step by step down to the time's
@@ -21,7 +21,7 @@ async function answered(lead: Lead) {
 function measure(page: Page, root: string) {
   return page.evaluate((sel) => {
     // Either space: the measure, not the match, says whether the words part.
-    const day = /(?:Sun|Mon|Tue|Wed|Thu|Fri|Sat)[ \u00a0]\d\d:\d\d|\b\d{1,2}[ \u00a0](?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)\b/g
+    const day = /(?:Sun|Mon|Tue|Wed|Thu|Fri|Sat)[ \u00a0]\d\d:\d\d|\b\d{1,2}[ \u00a0](?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)\b(?:[ \u00a0]\d{4}\b)?/g
     const lines = (r: Range) => new Set(Array.from(r.getClientRects()).filter((x) => x.width > 0).map((x) => Math.round(x.top))).size
     const out: { text: string; most: number; steps: number }[] = []
     const walk = document.createTreeWalker(document.querySelector(sel)!, NodeFilter.SHOW_TEXT)
@@ -54,11 +54,11 @@ function measure(page: Page, root: string) {
   }, root)
 }
 
-async function oneLine(page: Page, root: string) {
+async function oneLine(page: Page, root: string, form: RegExp) {
   for (const width of [390, 320]) {
     await page.setViewportSize({ width, height: 844 })
     const times = await measure(page, root)
-    expect(times.length, `a time with its day under ${root} at ${width}`).toBeGreaterThan(0)
+    expect(times.filter((t) => form.test(t.text)).length, `a time as ${form} under ${root} at ${width}`).toBeGreaterThan(0)
     // A time in a box of its own width is measured as it stands; at least
     // one is narrowed, so the check is not one of lines that never wrap.
     expect(times.some((t) => t.steps > 0), `a box narrowed under ${root} at ${width}`).toBe(true)
@@ -66,20 +66,23 @@ async function oneLine(page: Page, root: string) {
   }
 }
 
-for (const [days, form] of [
-  [3, 'a weekday and time'],
-  [9, 'a day and month'],
+const DAY = 86_400_000
+// The last in January of the next year, whatever the day it runs on: a day of another year is drawn with its year.
+for (const [form, later, drawn] of [
+  ['a weekday and time', () => Date.now() + 3 * DAY, /(?:Sun|Mon|Tue|Wed|Thu|Fri|Sat)[ \u00a0]\d\d:\d\d/],
+  ['a day and month', () => Date.now() + 9 * DAY, /\d{1,2}[ \u00a0][A-Z][a-z]{2}/],
+  ['a day, month and year', () => new Date(new Date().getFullYear() + 1, 0, 10, 12).getTime(), /\d{1,2}[ \u00a0][A-Z][a-z]{2}[ \u00a0]\d{4}/],
 ] as const) {
-  test(`@phone a time days old, as ${form}, keeps one line in the Dashboard and on the ticket at 390 and 320`, async ({ leadPage: page, lead }) => {
+  test(`@phone an old time, as ${form}, keeps one line in the Dashboard and on the ticket at 390 and 320`, async ({ leadPage: page, lead }) => {
     const { t, q } = await answered(lead)
-    await page.clock.install({ time: new Date(Date.now() + days * 86_400_000) })
+    await page.clock.install({ time: new Date(later()) })
     await page.goto('/')
     const row = page.locator(`[data-testid="needs-section"][data-section="answer"] li[data-object="${q}"]`)
-    await expect(row.getByTestId('needs-row-meta')).toHaveText(days === 3 ? /asked (Sun|Mon|Tue|Wed|Thu|Fri|Sat)[ \u00a0]\d\d:\d\d/ : /asked \d{1,2}[ \u00a0][A-Z][a-z]{2}/)
-    await oneLine(page, `[data-testid="needs-section"][data-section="answer"] li[data-object="${q}"]`)
+    await expect(row.getByTestId('needs-row-meta')).toHaveText(new RegExp(`asked ${drawn.source}`))
+    await oneLine(page, `[data-testid="needs-section"][data-section="answer"] li[data-object="${q}"]`, drawn)
     await openTicket(page, t)
     // The bar with the answer's time is read after the ticket.
     await expect(page.getByTestId('asked-bar-line')).toBeVisible()
-    await oneLine(page, 'main')
+    await oneLine(page, 'main', drawn)
   })
 }
