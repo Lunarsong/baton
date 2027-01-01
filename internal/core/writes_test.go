@@ -3,6 +3,7 @@ package core_test
 import (
 	"database/sql"
 	"fmt"
+	"runtime"
 	"slices"
 	"strings"
 	"sync"
@@ -639,8 +640,33 @@ func TestEveryWriteRechecksCredential(t *testing.T) {
 	})
 }
 
-// Do writers take the lock in arrival order? Eight writers arrive 30 ms apart
-// behind a held lock; their events give the order in which they took it. On
+// waitForWriters returns once n writers wait at the gate in front of the one
+// writer connection (SQLite), however long a loaded computer takes to bring
+// them there; or after a pause (PostgreSQL, which has no gate).
+func (f *fx) waitForWriters(n int) {
+	f.t.Helper()
+	if f.eng != store.SQLite {
+		time.Sleep(30 * time.Millisecond)
+		return
+	}
+	buf := make([]byte, 1<<22)
+	for end := time.Now().Add(30 * time.Second); time.Now().Before(end); time.Sleep(time.Millisecond) {
+		waiting := 0
+		for _, g := range strings.Split(string(buf[:runtime.Stack(buf, true)]), "\n\n") {
+			head, calls, _ := strings.Cut(g, "\n")
+			if strings.Contains(head, "[select") && strings.Contains(calls, "store.(*Store).AcquireWriter") {
+				waiting++
+			}
+		}
+		if waiting >= n {
+			return
+		}
+	}
+	f.t.Fatalf("%d writers never waited at the gate", n)
+}
+
+// Do writers take the lock in arrival order? Eight writers arrive one after
+// the other behind a held lock; their events give the order in which they took it. On
 // SQLite the one writer connection is not a queue: database/sql hands a
 // freed connection to a random waiter, so the gate in front of it admits
 // writers first come, first served, and the test requires that order (G16).
@@ -667,7 +693,7 @@ func TestWritersStartInArrivalOrder(t *testing.T) {
 				}
 				seqs[i] = r.Value.(*ticketOut).EventSeq
 			}()
-			time.Sleep(30 * time.Millisecond)
+			f.waitForWriters(i)
 		}
 		close(release)
 		f.must(<-done)
