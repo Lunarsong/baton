@@ -255,6 +255,10 @@ type reached struct {
 	again int64
 }
 
+// afterClear runs once a clear has given back the writer, before what it
+// reached is marked: a test has people write there.
+var afterClear = func() {}
+
 // clearFiles is one clear and the redactions it reaches: those committed
 // when it took the writer. A redaction made later is not among them.
 func clearFiles(ctx context.Context, st *store.Store, alone bool) (ids []reached, empty bool, err error) {
@@ -262,6 +266,7 @@ func clearFiles(ctx context.Context, st *store.Store, alone bool) (ids []reached
 		ids, err = unclearedNow(ctx, q)
 		return err
 	})
+	afterClear()
 	return ids, empty, err
 }
 

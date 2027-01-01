@@ -133,6 +133,18 @@ fail sqlite clear_failing ./internal/redact TestClearThatFailsIsTriedLessOften
 fail sqlite clear_failing ./internal/redact TestLogKeptForLongIsSaid
 fail sqlite redact_kept_by_rule ./internal/redact TestWordsALintRuleKeeps
 fail postgres redact_kept_by_rule ./internal/redact TestWordsALintRuleKeeps
+# BAT-328: an allow entry made of the words is named too, by its id alone, in
+# the plan and in the redaction's answer; a removed one or a removed rule is
+# offered as another place.
+fail sqlite redact_kept_by_allow ./internal/redact TestWordsAnAllowedTextKeeps
+fail postgres redact_kept_by_allow ./internal/redact TestWordsAnAllowedTextKeeps
+fail sqlite redact_allow_by_id ./internal/redact TestWordsAnAllowedTextKeeps
+fail postgres redact_allow_by_id ./internal/redact TestWordsAnAllowedTextKeeps
+fail sqlite redact_plan_lint ./internal/redact TestWordsAnAllowedTextKeeps
+fail sqlite redact_plan_lint ./internal/redact TestWordsALintRuleKeeps
+fail postgres redact_plan_lint ./internal/redact TestWordsALintRuleKeeps
+fail sqlite redact_kept_removed ./internal/redact TestRemovedLintOfferedToRedact
+fail postgres redact_kept_removed ./internal/redact TestRemovedLintOfferedToRedact
 # BAT-324: so does the old pattern of a lint rule that held them.
 fail sqlite rule_edit_owed ./internal/redact TestEditedRulesOldPatternLeavesTheFiles
 fail sqlite rule_edit_owed ./internal/redact TestWhichRuleEditsOweAClear

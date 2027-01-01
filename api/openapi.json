@@ -21935,6 +21935,21 @@
             ],
             "type": "string"
           },
+          "lint_allow": {
+            "description": "The active allow entries, at most 5, whose own pattern holds words this redaction took out, so members still read them in lint_allow.list. Change such an entry's pattern to be rid of them, as a lint rule's; a removed entry keeps its pattern",
+            "items": {
+              "$ref": "#/components/schemas/RedactionAllow"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "lint_allow_count": {
+            "description": "How many were found, within the same second; absent for none",
+            "format": "int64",
+            "type": "integer"
+          },
           "lint_rules": {
             "description": "The ids of active lint rules, at most 5, whose own pattern holds words this redaction took out, so the database keeps them there. Change such a rule's pattern to be rid of them: the old one then leaves the database's files as a redaction's text does, and its events keep only its pattern_hash, which can confirm a guess. A removed rule keeps its pattern",
             "examples": [
@@ -21982,6 +21997,29 @@
           "marker",
           "counts",
           "old_text"
+        ],
+        "type": "object"
+      },
+      "RedactionAllow": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "examples": [
+              "la_01JA6Z3E4M7Q8R2S5T6V7W8X9Y"
+            ],
+            "type": "string"
+          },
+          "rule": {
+            "description": "The rule it lets its text pass",
+            "examples": [
+              "email"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "rule"
         ],
         "type": "object"
       },
@@ -22404,6 +22442,41 @@
             "format": "int64",
             "type": "integer"
           },
+          "lint_allow": {
+            "description": "The active allow entries, at most 5, whose own pattern holds such words: a redaction leaves them as they are",
+            "items": {
+              "$ref": "#/components/schemas/RedactionAllow"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "lint_allow_count": {
+            "description": "How many were found; absent for none",
+            "format": "int64",
+            "type": "integer"
+          },
+          "lint_rules": {
+            "description": "The ids of active lint rules, at most 5, whose own pattern holds words of a target's text as it is now: a redaction leaves them as they are",
+            "examples": [
+              [
+                "partner-name"
+              ]
+            ],
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "lint_rules_count": {
+            "description": "How many were found; absent for none",
+            "format": "int64",
+            "type": "integer"
+          },
           "observers": {
             "description": "At most 5 lines, from what keeps copies outside Baton",
             "items": {
@@ -22415,7 +22488,7 @@
             ]
           },
           "occurrences": {
-            "description": "At most 20 other places holding 16 or more of the same characters, after the items made of a target entry",
+            "description": "At most 20 other places: first the items made of a target entry, then the removed lint rules and allow entries whose pattern holds words of a target's text, then those holding 16 or more of the same characters",
             "items": {
               "$ref": "#/components/schemas/RedactionOccurrence"
             },

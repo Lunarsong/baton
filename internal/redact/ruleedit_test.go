@@ -276,3 +276,34 @@ func TestRuleEditedDuringAKeptLog(t *testing.T) {
 		}
 	})
 }
+
+// What a clear reached is read before the file is written anew, not after: a
+// rule edited, or another text redacted, just after the writer is given back
+// left its old text in the new file, so it is owed the next clear.
+func TestWrittenRightAfterAClear(t *testing.T) {
+	for name, write := range map[string]func(w *apitest.World, r *api.LintRuleAck, targets []any){
+		"a rule is edited":         func(w *apitest.World, r *api.LintRuleAck, _ []any) { editRule(t, w, r, "larkspur") },
+		"another text is redacted": func(w *apitest.World, _ *api.LintRuleAck, targets []any) { redacts(t, w, "y", targets...) },
+	} {
+		t.Run(name, func(t *testing.T) {
+			w := apitest.New(t, store.SQLite)
+			w.Store().SetClearLimits(store.ClearLimits{Hold: 5 * time.Minute})
+			first, second := busyTicket(t, w, "Receipts"), busyTicket(t, w, "Ledger")
+			r := addRule(t, w, "first", "literal", strings.ToLower(secret))
+			redacts(t, w, "x", first...)
+			w.Clock.Advance(time.Hour)
+			wrote := false
+			redact.AfterClear(t, func() { wrote = true; write(w, r, second) })
+			w.RunJob(t, redact.JobClear)
+			if n := one[int](t, w.Store().R, stillOwed); !wrote || n != 1 || len(onDisk(t, w.Store().DSN())) == 0 {
+				t.Errorf("written during the clear: %v; %d redactions are not cleared, want the one written after it; the files hold %v", wrote, n, onDisk(t, w.Store().DSN()))
+			}
+			w.Clock.Advance(time.Hour)
+			w.RunJob(t, redact.JobClear)
+			if n := one[int](t, w.Store().R, stillOwed); n != 0 {
+				t.Errorf("after the next clear %d are not cleared", n)
+			}
+			w.Check(t)
+		})
+	}
+}

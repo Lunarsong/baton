@@ -12302,6 +12302,13 @@ export interface components {
             counts: components["schemas"]["RedactionCounts"];
             /** @example rd_01JA6Z3E4M7Q8R2S5T6V7W8X9Y */
             id: string;
+            /** @description The active allow entries, at most 5, whose own pattern holds words this redaction took out, so members still read them in lint_allow.list. Change such an entry's pattern to be rid of them, as a lint rule's; a removed entry keeps its pattern */
+            lint_allow?: components["schemas"]["RedactionAllow"][] | null;
+            /**
+             * Format: int64
+             * @description How many were found, within the same second; absent for none
+             */
+            lint_allow_count?: number;
             /**
              * @description The ids of active lint rules, at most 5, whose own pattern holds words this redaction took out, so the database keeps them there. Change such a rule's pattern to be rid of them: the old one then leaves the database's files as a redaction's text does, and its events keep only its pattern_hash, which can confirm a guess. A removed rule keeps its pattern
              * @example [
@@ -12323,6 +12330,15 @@ export interface components {
             observers?: string[] | null;
             /** @description What becomes of the old text in the database's own files: this redaction is not cleared yet */
             old_text: components["schemas"]["RedactionOldText"];
+        };
+        RedactionAllow: {
+            /** @example la_01JA6Z3E4M7Q8R2S5T6V7W8X9Y */
+            id: string;
+            /**
+             * @description The rule it lets its text pass
+             * @example email
+             */
+            rule: string;
         };
         RedactionApplyBody: {
             /**
@@ -12510,9 +12526,28 @@ export interface components {
              * @description Every such event
              */
             earlier_count: number;
+            /** @description The active allow entries, at most 5, whose own pattern holds such words: a redaction leaves them as they are */
+            lint_allow?: components["schemas"]["RedactionAllow"][] | null;
+            /**
+             * Format: int64
+             * @description How many were found; absent for none
+             */
+            lint_allow_count?: number;
+            /**
+             * @description The ids of active lint rules, at most 5, whose own pattern holds words of a target's text as it is now: a redaction leaves them as they are
+             * @example [
+             *       "partner-name"
+             *     ]
+             */
+            lint_rules?: string[] | null;
+            /**
+             * Format: int64
+             * @description How many were found; absent for none
+             */
+            lint_rules_count?: number;
             /** @description At most 5 lines, from what keeps copies outside Baton */
             observers: string[] | null;
-            /** @description At most 20 other places holding 16 or more of the same characters, after the items made of a target entry */
+            /** @description At most 20 other places: first the items made of a target entry, then the removed lint rules and allow entries whose pattern holds words of a target's text, then those holding 16 or more of the same characters */
             occurrences: components["schemas"]["RedactionOccurrence"][] | null;
             /** Format: int64 */
             occurrences_count: number;

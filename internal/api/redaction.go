@@ -23,7 +23,8 @@ const (
 	RedactionAckMax       = 1 << 10
 	RedactionPlacesMax    = 20
 	RedactionObserversMax = 5
-	// RedactionRulesMax is the most lint rules redaction.apply names.
+	// RedactionRulesMax is the most lint rules, and the most allow entries,
+	// redaction.plan and redaction.apply name.
 	RedactionRulesMax = 5
 	// RedactionMarkerMax is the most bytes a marker takes: no response
 	// grows by more when text becomes one.
@@ -140,7 +141,7 @@ type RedactionPlanBody struct {
 type RedactionPlanOut struct {
 	Places      []RedactionPlace      `json:"places" doc:"At most 20 places, then counts"`
 	Counts      RedactionCounts       `json:"counts"`
-	Occurrences []RedactionOccurrence `json:"occurrences" doc:"At most 20 other places holding 16 or more of the same characters, after the items made of a target entry"`
+	Occurrences []RedactionOccurrence `json:"occurrences" doc:"At most 20 other places: first the items made of a target entry, then the removed lint rules and allow entries whose pattern holds words of a target's text, then those holding 16 or more of the same characters"`
 	// OccurrencesCount counts them all.
 	OccurrencesCount int `json:"occurrences_count"`
 	// Observers are what each registered observer reports it would do
@@ -150,8 +151,20 @@ type RedactionPlanOut struct {
 	// admin ticks to redact too (R160).
 	Earlier      []RedactionEarlier `json:"earlier" doc:"At most 20 events holding an earlier value of a target's field, to tick"`
 	EarlierCount int                `json:"earlier_count" doc:"Every such event"`
-	AsOfSeq      int64              `json:"as_of_seq" doc:"Send it with the apply: events after it are checked again"`
-	OldText      RedactionOldText   `json:"old_text" doc:"What becomes of the old text in the database's own files after an apply"`
+	// LintRules and LintAllow are named, never quoted, as in RedactionAck.
+	LintRules      []string         `json:"lint_rules,omitempty" doc:"The ids of active lint rules, at most 5, whose own pattern holds words of a target's text as it is now: a redaction leaves them as they are" example:"partner-name"`
+	LintRulesCount int              `json:"lint_rules_count,omitempty" doc:"How many were found; absent for none"`
+	LintAllow      []RedactionAllow `json:"lint_allow,omitempty" doc:"The active allow entries, at most 5, whose own pattern holds such words: a redaction leaves them as they are"`
+	LintAllowCount int              `json:"lint_allow_count,omitempty" doc:"How many were found; absent for none"`
+	AsOfSeq        int64            `json:"as_of_seq" doc:"Send it with the apply: events after it are checked again"`
+	OldText        RedactionOldText `json:"old_text" doc:"What becomes of the old text in the database's own files after an apply"`
+}
+
+// RedactionAllow names an allow entry that holds redacted words: by its id
+// and the rule it lets its text pass, never by that text.
+type RedactionAllow struct {
+	ID   string `json:"id" example:"la_01JA6Z3E4M7Q8R2S5T6V7W8X9Y"`
+	Rule string `json:"rule" doc:"The rule it lets its text pass" example:"email"`
 }
 
 // The states of RedactionOldText.
@@ -214,4 +227,7 @@ type RedactionAck struct {
 	// LintRules are named, never quoted: a pattern may be confidential.
 	LintRules      []string `json:"lint_rules,omitempty" doc:"The ids of active lint rules, at most 5, whose own pattern holds words this redaction took out, so the database keeps them there. Change such a rule's pattern to be rid of them: the old one then leaves the database's files as a redaction's text does, and its events keep only its pattern_hash, which can confirm a guess. A removed rule keeps its pattern" example:"partner-name"`
 	LintRulesCount int      `json:"lint_rules_count,omitempty" doc:"How many were found; absent for none. Looking for them in very long texts stops after a second"`
+	// LintAllow are named as LintRules are; the lint_allow reads show their text.
+	LintAllow      []RedactionAllow `json:"lint_allow,omitempty" doc:"The active allow entries, at most 5, whose own pattern holds words this redaction took out, so members still read them in lint_allow.list. Change such an entry's pattern to be rid of them, as a lint rule's; a removed entry keeps its pattern"`
+	LintAllowCount int              `json:"lint_allow_count,omitempty" doc:"How many were found, within the same second; absent for none"`
 }

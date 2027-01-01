@@ -403,6 +403,68 @@ describe('RedactDialog, where the old text may still be (BAT-32)', () => {
     expect(closed).toHaveBeenCalledOnce()
   })
 
+  const TAKE = 'If they have to go too, edit'
+  it.each<[string, Record<string, unknown>, string | null, string | null, string[], string]>([
+    ['none', {}, null, null, [], ''],
+    [
+      'one',
+      { lint_allow: [{ id: 'la_1', rule: 'email' }], lint_allow_count: 1 },
+      'An allowed text for the rule email holds some of these words too, and stays as it is: edit it on the Lint page.',
+      `An allowed text for the rule email: it holds some words of the text you redacted, and members of PA can still read it. ${TAKE} it: a removed one keeps its text.`,
+      ['la_1'],
+      ', or before you edit the allowed text',
+    ],
+    [
+      'several, in one line, numbered where the rule is the same',
+      { lint_allow: [{ id: 'la_1', rule: 'email' }, { id: 'la_2', rule: 'email' }, { id: 'la_3', rule: 'partner' }], lint_allow_count: 3 },
+      '3 allowed texts hold some of these words too, and stay as they are: edit them on the Lint page.',
+      `3 allowed texts, for the rules email (1), email (2) and partner: they hold some words of the text you redacted, and members of PA can still read them. ${TAKE} them: a removed one keeps its text.`,
+      ['la_1', 'la_2', 'la_3'],
+      ', or before you edit the allowed texts',
+    ],
+    [
+      'more than the answer names, beside a rule',
+      { lint_rules: ['partner'], lint_rules_count: 1, lint_allow: [{ id: 'la_1', rule: 'email' }, { id: 'la_2', rule: 'partner' }], lint_allow_count: 7 },
+      'The lint rule partner and 7 allowed texts hold some of these words too, and stay as they are: edit them on the Lint page.',
+      `7 allowed texts, for the rules email, partner and 5 more: they hold some words of the text you redacted, and members of PA can still read them. ${TAKE} them: a removed one keeps its text.`,
+      ['la_1', 'la_2'],
+      ', or before you edit the rule and the allowed texts',
+    ],
+    ['rules alone', { lint_rules: ['a', 'b'], lint_rules_count: 4 }, 'The lint rules a, b and 2 more hold some of these words too, and stay as they are: edit them on the Lint page.', null, [], ', or before you edit the rules'],
+  ])('says before and after which allowed texts hold the words, never what they say: %s', async (_, keeps, before, after, ids, copies) => {
+    Object.assign(plan, { lint_rules: undefined, lint_rules_count: undefined, lint_allow: undefined, lint_allow_count: undefined }, keeps)
+    plan.old_text = { state: 'soon', not_cleared: 0 }
+    ack = { id: 'rd_1', marker: 'redacted by lead, 12 Oct: a key', counts: plan.counts, old_text: { state: 'soon', not_cleared: 1 }, ...keeps } as never
+    const closed = vi.fn()
+    const host = document.body.appendChild(document.createElement('div'))
+    const root = createRoot(host)
+    await act(async () =>
+      root.render(
+        <MemoryRouter>
+          <RedactDialog ws="PA" targets={[{ object: 'entry', id: 'e_1', field: 'body' }]} subject="PA-9’s note" onClose={closed} />
+        </MemoryRouter>,
+      ),
+    )
+    cleanup.push(() => {
+      act(() => root.unmount())
+      host.remove()
+      Object.assign(plan, { lint_rules: undefined, lint_rules_count: undefined, lint_allow: undefined, lint_allow_count: undefined })
+    })
+    expect(document.querySelector('[data-testid="redact-lint"]')?.textContent ?? null).toBe(before)
+    // A link here would leave a half-filled form.
+    expect(document.querySelector('[data-testid="redact-dialog"] a')).toBeNull()
+    type(document.querySelector<HTMLInputElement>('[data-testid="redact-reason"]')!, 'a key')
+    type(document.querySelector<HTMLInputElement>('[data-testid="redact-confirm"]')!, 'redact')
+    await act(async () => document.querySelector<HTMLButtonElement>('[data-testid="redact-apply"]')!.click())
+    const line = document.querySelector('[data-testid="redact-allow"]')
+    expect(line?.textContent ?? null).toBe(after)
+    expect([...(line?.querySelectorAll('a') ?? [])].map((a) => a.getAttribute('href'))).toEqual(ids.map((id) => `/w/PA/admin/lint#allow-${id}`))
+    expect(document.querySelector('[data-testid="redact-still"]')!.lastElementChild!.textContent).toBe(COPIES.replace('before this', `before this${copies}`))
+    if (!line) return
+    await act(async () => line.querySelector('a')!.click())
+    expect(closed).toHaveBeenCalledOnce()
+  })
+
   it('names first the places that nobody ticked, which people can still read', async () => {
     plan.earlier = [{ target: 0, seq: 4, type: 'ticket.created', at: 1_790_000_000_000, place: 'title', excerpt: 'Deploy notes for the old host' }]
     plan.earlier_count = 1
