@@ -27,6 +27,9 @@ func RuleLook(t *testing.T, d time.Duration) {
 	t.Cleanup(func() { ruleLook = was })
 }
 
+// FitAck keeps a redaction's answer within its size.
+var FitAck = fitAck
+
 // PlanSearches runs redaction.plan's searches for the targets' words
 // elsewhere, in rows and in event payloads, through q, and returns how
 // many places each found: a test counts their queries (FC-G2).

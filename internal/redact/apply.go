@@ -827,7 +827,8 @@ func applyHandler() core.Write[api.RedactionApplyIn, applyState, api.RedactionAp
 			if st.offer != nil {
 				offered = st.offer.texts
 			}
-			// The words that go, for the lint rules that hold them too.
+			// The words that go, for the lint rules and allow entries that hold
+			// them too.
 			var gone []string
 			for _, seq := range b.Events {
 				gone = append(gone, offered[seq]...)
@@ -935,17 +936,27 @@ func applyHandler() core.Write[api.RedactionApplyIn, applyState, api.RedactionAp
 			if out.Redaction.OldText, err = attach.OldText(c.Ctx, c.Engine().Store(), c.Q, c.WS); err != nil {
 				return nil, err
 			}
-			rules, err := keptByRules(c.Ctx, c.Q, c.WS, gone)
+			kept, err := keptByLint(c.Ctx, c.Q, c.WS, gone, false)
 			if err != nil {
 				return nil, err
 			}
-			out.Redaction.LintRulesCount = len(rules)
-			out.Redaction.LintRules = rules[:min(len(rules), api.RedactionRulesMax)]
-			for core.EncodedLen(out) > api.RedactionAckMax && len(out.Redaction.Observers) > 0 {
-				out.Redaction.Observers = out.Redaction.Observers[:len(out.Redaction.Observers)-1]
-			}
+			out.Redaction.LintRulesCount, out.Redaction.LintAllowCount = len(kept.rules), len(kept.allow)
+			out.Redaction.LintRules = kept.rules[:min(len(kept.rules), api.RedactionRulesMax)]
+			out.Redaction.LintAllow = kept.allow[:min(len(kept.allow), api.RedactionRulesMax)]
+			fitAck(out)
 			return out, nil
 		},
+	}
+}
+
+// fitAck keeps the answer within its size: observers' lines go first, then
+// allow entries, which stay counted.
+func fitAck(out *api.RedactionApplyOut) {
+	for core.EncodedLen(out) > api.RedactionAckMax && len(out.Redaction.Observers) > 0 {
+		out.Redaction.Observers = out.Redaction.Observers[:len(out.Redaction.Observers)-1]
+	}
+	for core.EncodedLen(out) > api.RedactionAckMax && len(out.Redaction.LintAllow) > 0 {
+		out.Redaction.LintAllow = out.Redaction.LintAllow[:len(out.Redaction.LintAllow)-1]
 	}
 }
 

@@ -3,6 +3,7 @@ package redact
 import (
 	"context"
 	"fmt"
+	"slices"
 	"strings"
 	"unicode/utf8"
 
@@ -13,6 +14,9 @@ import (
 	"baton/internal/store"
 	"baton/internal/textstore"
 )
+
+var guardPlanLint = guard.Declare("redact_plan_lint",
+	"redaction.plan says nothing of the lint rules and allow entries that hold the words, so an admin reads of them only after the redaction")
 
 // guardPlanSamePath is the plan's own: it lists every place the apply
 // changes, read through the same lookups (TestRedactionPlanMatchesApply).
@@ -173,6 +177,28 @@ func planRedaction(ctx context.Context, c *core.ReadCmd, in *api.RedactionPlanIn
 		}
 		if occ, err = withItemsMade(ctx, q, c.WS, c.WSKey, texts, occ); err != nil {
 			return err
+		}
+		// The lint rules and allow entries made of the targets' words: an
+		// active one is named, a removed one offered as another place.
+		if !guardPlanLint.Off() {
+			words := make([]string, len(texts))
+			for i, s := range texts {
+				words[i] = s.text
+			}
+			kept, err := keptByLint(ctx, q, c.WS, words, true)
+			if err != nil {
+				return err
+			}
+			out.LintRulesCount, out.LintAllowCount = len(kept.rules), len(kept.allow)
+			out.LintRules = kept.rules[:min(len(kept.rules), api.RedactionRulesMax)]
+			out.LintAllow = kept.allow[:min(len(kept.allow), api.RedactionRulesMax)]
+			for _, r := range kept.removed {
+				if !slices.ContainsFunc(occ, func(o api.RedactionOccurrence) bool {
+					return o.Object == r.Object && o.ID == r.ID && o.Field == r.Field
+				}) {
+					occ = append(occ, r)
+				}
+			}
 		}
 		out.OccurrencesCount += len(occ)
 		for _, o := range occ {

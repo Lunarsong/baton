@@ -121,6 +121,58 @@ test('a lint rule edited after a redaction leaves the file by itself, and Lint a
   expect(await figures()).toMatchObject({ old_text: 'soon', not_cleared: 0 })
 })
 
+// BAT-328: somebody let an address pass its rule long ago. Redact… says before
+// that the allowed text keeps it, and after it leads to that text on Lint,
+// where Edit takes the words out and Remove says that it doesn't. The note is
+// found by a rule whose own pattern holds none of the words.
+const ADDRESS = ['rosa.quill', 'customer.example'].join('@')
+for (const theme of ['light', 'dark'] as const) {
+  test(`an allowed text that holds the redacted words is named before and after, and edited on Lint, in ${theme} @desktop`, async ({ leadPage: page, lead }) => {
+    test.setTimeout(120_000)
+    const allow = async (pattern: string, reason: string) =>
+      want(await lead.web.call('POST', '/v1/workspaces/PA/lint/allow', { rule: 'email', kind: 'literal', pattern, reason, idempotency_key: `e2e:allow:${pattern.length}:${Date.now()}` }), 201, 'lint_allow.add').allow.id as string
+    await allow('help@shop.example', 'Our own desk')
+    const id = await allow(ADDRESS, 'The customer who tests receipts')
+    await append(lead.web, await newTicket(lead.web, 'Send the receipts again', { goal: 'Sent.' }), { type: 'note', body: `Send the receipts to ${ADDRESS} again.` })
+    want(await lead.web.call('POST', '/v1/workspaces/PA/lint/rules', { rule: 'customer', kind: 're2', pattern: 'rosa[.]q[a-z]+', reason: 'A customer’s name', idempotency_key: `e2e:rule:${Date.now()}` }), 201, 'lint_rule.add')
+    await setLook(lead, theme, { page, path: '/w/PA/admin/lint' })
+    await page.reload()
+    await openDialog(page)
+    await look(page, `allowed-${theme}-1`, '[data-testid="redact-dialog"]', '[data-testid="redact-confirm"]')
+    await expect.soft(dialog(page).getByTestId('redact-lint')).toHaveText('An allowed text for the rule email holds some of these words too, and stays as it is: edit it on the Lint page.')
+    await redact(page)
+    await look(page, `allowed-${theme}-2`, '[data-testid="redact-dialog"]')
+    const line = dialog(page).getByTestId('redact-allow')
+    await expect.soft(dialog(page).getByTestId('redact-still').getByRole('listitem')).toHaveText([
+      'An allowed text for the rule email: it holds some words of the text you redacted, and members of PA can still read it. If they have to go too, edit it: a removed one keeps its text.',
+      /^Baton’s database file|^PostgreSQL’s own files/,
+      COPIES.replace('before this:', 'before this, or before you edit the allowed text:'),
+    ])
+    await expect(dialog(page)).not.toContainText('quill')
+    await line.getByRole('link').click({ timeout: 5_000 })
+    await expect(dialog(page)).toHaveCount(0)
+    await expect(page).toHaveURL(new RegExp(`/w/PA/admin/lint#allow-${id}$`))
+    const row = page.locator(`[data-testid="lint-allow-row"][data-allow="${id}"]`)
+    await expect(row).toBeInViewport()
+    await look(page, `allowed-${theme}-3`, '[data-testid="lint-page"]', `[data-allow="${id}"]`)
+    // Remove says what it leaves, and Edit takes it out.
+    await row.getByRole('button', { name: `Remove the allowed text ${ADDRESS}` }).click()
+    await expect(page.getByTestId('lint-remove-dialog')).toContainText('Baton keeps a removed text in its records. If its words have to go, edit it first, then remove it.')
+    await look(page, `allowed-${theme}-4`, '[data-testid="lint-remove-dialog"]')
+    await page.getByTestId('lint-remove-dialog').getByRole('button', { name: 'Cancel' }).click()
+    await row.getByRole('button', { name: `Edit the allowed text ${ADDRESS}` }).click()
+    await expect(page.getByTestId('lint-allow-dialog')).toContainText('It passes the rule email.')
+    await look(page, `allowed-${theme}-5`, '[data-testid="lint-allow-dialog"]')
+    await page.getByTestId('lint-allow-pattern').fill('desk@customer.example')
+    await page.getByTestId('lint-allow-reason').fill('The customer’s desk')
+    await page.getByTestId('lint-allow-save').click()
+    await expect(row.locator('code').first()).toHaveText('desk@customer.example')
+    await expect(page.getByTestId('lint-page')).not.toContainText('quill')
+    const now = want(await lead.web.call('GET', `/v1/workspaces/PA/lint/allow/${id}`), 200, 'lint_allow.get')
+    expect(now.allow).toMatchObject({ id, rule: 'email', kind: 'literal', pattern: 'desk@customer.example', reason: 'The customer’s desk', version: 2 })
+  })
+}
+
 /** For each state, what the dialog says of it before and after, to a person who runs the server and to one who doesn't. */
 const DIALOG: Record<State, { before: [RegExp, RegExp]; after: [RegExp, RegExp] }> = {
   soon: { before: [/usually within a minute/, /usually within a minute/], after: [/Server admin says when none is left\.$/, /usually within a minute\..* Until then, Lint says that it is still there\.$/] },

@@ -1,5 +1,5 @@
 // Where the old text may still be after a redaction (BAT-32): in the places
-// the plan offered and nobody ticked, in a lint rule made of the same words, in the database's own files, for as
+// the plan offered and nobody ticked, in a lint rule or an allowed text made of the same words, in the database's own files, for as
 // long as the server's old_text says, and in every copy made before it. The words say who can do something about it: a
 // person who runs this server, who alone sees Server admin and its command.
 // Nothing here says the text is gone from the file: at the answer it never
@@ -103,9 +103,80 @@ export function OldTextLine({ ws, runsServer }: { ws: string; runsServer: boolea
   )
 }
 
-/** After it: each place that may still hold the old text, and what to do there; first the left places in Baton that the plan offered and nobody ticked, and the lint rules made of the words. */
-export function StillHeld({ ws, left, rules = [], ruleCount = 0, old, runsServer, onLeave }: { ws: string; left: number; rules?: string[]; ruleCount?: number; old: Old; runsServer: boolean; onLeave: () => void }) {
+/** The rules and allowed texts of Lint that hold the words, as the plan and the redaction name them: never by their text. */
+export type LintKeeps = Pick<components['schemas']['RedactionAck'], 'lint_rules' | 'lint_rules_count' | 'lint_allow' | 'lint_allow_count'>
+
+const listed = (xs: readonly string[]) => (xs.length < 2 ? xs.join('') : `${xs.slice(0, -1).join(', ')} and ${xs[xs.length - 1]}`)
+const allowedTexts = (n: number) => `${n} allowed texts`
+
+/** Before Redact, in one sentence: the rules and allowed texts that hold the words too, which no redaction changes; '' for none. Without a link, which would leave a half-filled form. */
+export function lintKeepsBefore({ lint_rules, lint_rules_count: nr = 0, lint_allow, lint_allow_count: na = 0 }: LintKeeps): string {
+  const rules = lint_rules ?? []
+  const one = nr + na === 1
+  const what = listed(
+    [
+      nr > 0 && `${nr === 1 ? 'the lint rule' : 'the lint rules'} ${listed(nr > rules.length ? [...rules, `${nr - rules.length} more`] : rules)}`,
+      na > 0 && (na === 1 ? `an allowed text${lint_allow?.[0] ? ` for the rule ${lint_allow[0].rule}` : ''}` : allowedTexts(na)),
+    ].filter((x) => x !== false),
+  )
+  if (!what) return ''
+  return `${what[0].toUpperCase()}${what.slice(1)} ${one ? 'holds' : 'hold'} some of these words too, and ${one ? 'stays as it is: edit it' : 'stay as they are: edit them'} on the Lint page.`
+}
+
+/** What each allowed text is called: by the rule it passes, numbered where several pass the same. */
+function allowNames(allow: readonly components['schemas']['RedactionAllow'][]): string[] {
+  const seen = new Map<string, number>()
+  return allow.map((a) => {
+    const n = (seen.get(a.rule) ?? 0) + 1
+    seen.set(a.rule, n)
+    return allow.filter((b) => b.rule === a.rule).length > 1 ? `${a.rule} (${n})` : a.rule
+  })
+}
+
+/** After it: the allowed texts that hold the words, in one line, each leading to its own on Lint. */
+function AllowedStill({ ws, allow, count, onLeave }: { ws: string; allow: readonly components['schemas']['RedactionAllow'][]; count: number; onLeave: () => void }) {
+  const to = (id: string) => `/w/${ws}/admin/lint#allow-${id}`
+  const more = count - allow.length
+  const names = allowNames(allow)
+  return (
+    <li data-testid="redact-allow">
+      <span className={s.w}>
+        {count === 1 && allow[0] ? (
+          <b>
+            <Link to={to(allow[0].id)} onClick={onLeave}>
+              An allowed text for the rule {allow[0].rule}
+            </Link>
+          </b>
+        ) : (
+          <>
+            <b>{allowedTexts(count)}</b>
+            {allow.length > 0 && ', for the rules '}
+            {allow.map((a, i) => (
+              <Fragment key={a.id}>
+                {i > 0 && (i === allow.length - 1 && more === 0 ? ' and ' : ', ')}
+                <Link to={to(a.id)} onClick={onLeave}>
+                  {names[i]}
+                </Link>
+              </Fragment>
+            ))}
+            {allow.length > 0 && more > 0 && ` and ${more} more`}
+          </>
+        )}
+        {count === 1
+          ? `: it holds some words of the text you redacted, and members of ${ws} can still read it. If they have to go too, edit it: a removed one keeps its text.`
+          : `: they hold some words of the text you redacted, and members of ${ws} can still read them. If they have to go too, edit them: a removed one keeps its text.`}
+      </span>
+    </li>
+  )
+}
+
+/** After it: each place that may still hold the old text, and what to do there; first the left places in Baton that the plan offered and nobody ticked, and the lint rules and allowed texts made of the words. */
+export function StillHeld({ ws, left, keeps, old, runsServer, onLeave }: { ws: string; left: number; keeps: LintKeeps; old: Old; runsServer: boolean; onLeave: () => void }) {
+  const rules = keeps.lint_rules ?? []
+  const ruleCount = keeps.lint_rules_count ?? 0
+  const allowCount = keeps.lint_allow_count ?? 0
   const more = ruleCount - rules.length
+  const edited = [ruleCount > 0 && (ruleCount === 1 ? 'rule' : 'rules'), allowCount > 0 && (allowCount === 1 ? 'allowed text' : 'allowed texts')].filter(Boolean).join(' and the ')
   return (
     <>
       <h3 className={s.sub}>Where it may still be</h3>
@@ -135,6 +206,7 @@ export function StillHeld({ ws, left, rules = [], ruleCount = 0, old, runsServer
             </span>
           </li>
         )}
+        {allowCount > 0 && <AllowedStill ws={ws} allow={keeps.lint_allow ?? []} count={allowCount} onLeave={onLeave} />}
         <li>
           <span className={s.w}>
             <b>{old.state === 'server' ? 'PostgreSQL’s own files' : 'Baton’s database file'}</b>
@@ -154,7 +226,7 @@ export function StillHeld({ ws, left, rules = [], ruleCount = 0, old, runsServer
         </li>
         <li>
           <span className={s.w}>
-            <b>Backups and other copies made before this{rules.length > 0 && `, or before you edit the ${ruleCount === 1 ? 'rule' : 'rules'}`}</b>: change a password or key that leaked, and have old backups deleted.
+            <b>Backups and other copies made before this{edited && `, or before you edit the ${edited}`}</b>: change a password or key that leaked, and have old backups deleted.
           </span>
         </li>
       </ul>

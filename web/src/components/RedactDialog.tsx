@@ -30,7 +30,7 @@ import { Button } from '../ui/Button'
 import { Checkbox } from '../ui/Check'
 import { Dialog } from '../ui/Dialog'
 import { TextField } from '../ui/TextField'
-import { oldTextBefore, StillHeld } from './OldText'
+import { lintKeepsBefore, oldTextBefore, StillHeld } from './OldText'
 import { ProblemNotice } from './ProblemNotice'
 import s from './RedactDialog.module.css'
 
@@ -230,7 +230,7 @@ export function RedactDialog({ ws, targets: first, subject, about, onClose, onDo
             . The record still verifies.
           </p>
         </Alert>
-        <StillHeld ws={ws} left={left} rules={done.lint_rules ?? []} ruleCount={done.lint_rules_count} old={done.old_text} runsServer={!!me.person.operator} onLeave={onClose} />
+        <StillHeld ws={ws} left={left} keeps={done} old={done.old_text} runsServer={!!me.person.operator} onLeave={onClose} />
       </Dialog>
     )
   }
@@ -355,6 +355,11 @@ export function RedactDialog({ ws, targets: first, subject, about, onClose, onDo
                 {plan.occurrences_count > (plan.occurrences ?? []).length && <p className={s.muted}>And {plan.occurrences_count - (plan.occurrences ?? []).length} more places.</p>}
               </div>
             </>
+          )}
+          {lintKeepsBefore(plan) && (
+            <p className={s.observers} data-testid="redact-lint">
+              {lintKeepsBefore(plan)}
+            </p>
           )}
           <div className={s.fields}>
             <TextField label="Why" value={reason} onChange={(e) => setReason(e.target.value)} maxLength={200} hint={`In place of the words: ${marker}`} data-testid="redact-reason" />
