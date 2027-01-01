@@ -107,7 +107,7 @@ func TestAgentNoteAsksAPerson(t *testing.T) {
 			// sends one as ' (fixJSON), and json.Marshal leaves it.
 			note, _ := json.Marshal(c.Markdown)
 			if c.Want[0].Kind == "answer" && (out.Warnings[0].Code != problem.CodeAnswerAsNote ||
-				!strings.Contains(out.Warnings[0].Detail, `"body":`+string(note)+`,"fields":{"target":"`+target+`"}`)) {
+				!strings.Contains(out.Warnings[0].Detail, `"body":`+string(note)+`,"fields":{"as_read":"`+target+`","target":"`+target+`"}`)) {
 				t.Errorf("%s: warnings %+v; want answer_as_note first, sending the note to %s", c.Name, out.Warnings, target)
 			}
 		}
