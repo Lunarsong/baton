@@ -127,6 +127,9 @@ func TestNoteAnswersTwo(t *testing.T) {
 		want("both corrected", "Shall I send it on Tuesday?", "Shall I send it on Tuesday?", "And the invoice on Monday?")
 		w.set(w.impl, fix, "withdrawn", nil)
 		want("the second's taken back", "Shall I send it on Tuesday?", "Shall I send it on Tuesday?", "")
+		// Corrected, the note's row has the words of its correction, written to those that hold; the note itself stays as it was.
+		w.correct(w.pat, note, "No, neither.")
+		want("the note corrected", "Shall I send it on Tuesday?", "", "")
 	})
 }
 
@@ -271,6 +274,10 @@ func TestAnswerUntold(t *testing.T) {
 		w.correct(w.lead, q, "I mean Thursday.")
 		read()
 		warned("sent both", q, "Thursday", false)
+		q = ask()
+		read()
+		w.correct(w.impl, q, "I mean Thursday.")
+		warned("corrected by the one who answers", q, "Thursday", false)
 	})
 }
 
