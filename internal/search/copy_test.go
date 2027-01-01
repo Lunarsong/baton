@@ -460,7 +460,7 @@ func TestWalkPlan(t *testing.T) {
 // TestFieldTexts holds the texts taken from an entry's fields to the fields
 // there are: a new one is taken, or named here as an id or a code.
 func TestFieldTexts(t *testing.T) {
-	left := " evidence_key work.head target addressee assign assign_reason severity decision answer kind answer_kind option supersedes images.image "
+	left := " evidence_key work.head target as_read addressee assign assign_reason severity decision answer kind answer_kind option supersedes images.image "
 	for typ, v := range map[string]any{api.EntryHandoff: &api.EntryFields{}, api.EntryDecision: &api.DecisionEntryFields{}} {
 		names := map[string]string{}
 		var set func(v reflect.Value, at string)
