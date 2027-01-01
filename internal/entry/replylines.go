@@ -97,19 +97,22 @@ func (th *thread) more(page []*entry) []string {
 }
 
 // given are the ids of the words the page's reply lines were given to, when
-// others hold now.
+// others hold now, and of the corrections of the questions among them.
 func (th *thread) given(page []*entry) []string {
 	var out []string
-	for _, e := range page {
-		for _, x := range th.newest(e) {
-			if g := th.v.givenTo(x); g != nil {
-				out = append(out, g.ID)
+	of := func(x *entry) {
+		for _, w := range []*entry{th.v.givenTo(x), th.v.correction(x)} {
+			if w != nil {
+				out = append(out, w.ID)
 			}
 		}
+	}
+	for _, e := range page {
+		for _, x := range th.newest(e) {
+			of(x)
+		}
 		if x := th.answered(e); x != nil {
-			if g := th.v.givenTo(x); g != nil {
-				out = append(out, g.ID)
-			}
+			of(x)
 		}
 	}
 	return out
@@ -145,6 +148,9 @@ func (th *thread) line(e *entry, ds map[string]*details) api.EntryLine {
 	}
 	if x := th.v.givenTo(e); x != nil {
 		l.GivenTo = givenLine(x, ds[x.ID])
+	}
+	if x := th.v.correction(e); x != nil {
+		l.Correction = correctionOf(x, ds[x.ID])
 	}
 	words, more, _ := excerptOf(e, d)
 	if d != nil {

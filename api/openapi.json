@@ -12794,6 +12794,10 @@
             "description": "A correction took its place; the excerpt is what it said before",
             "type": "boolean"
           },
+          "correction": {
+            "$ref": "#/components/schemas/CorrectionLine",
+            "description": "A question's newest correction: its words hold now, and an answer to it without given_to was given to them"
+          },
           "created_at": {
             "description": "When it was appended, in UTC milliseconds",
             "format": "int64",

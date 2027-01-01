@@ -8413,6 +8413,8 @@ export interface components {
             author_kind: "human" | "agent" | "system";
             /** @description A correction took its place; the excerpt is what it said before */
             corrected?: boolean;
+            /** @description A question's newest correction: its words hold now, and an answer to it without given_to was given to them */
+            correction?: components["schemas"]["CorrectionLine"];
             /**
              * Format: int64
              * @description When it was appended, in UTC milliseconds

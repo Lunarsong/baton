@@ -380,6 +380,7 @@ type EntryLine struct {
 	Redacted   bool            `json:"redacted,omitempty" doc:"Its text is redacted"`
 	Corrected  bool            `json:"corrected,omitempty" doc:"A correction took its place; the excerpt is what it said before"`
 	GivenTo    *CorrectionLine `json:"given_to,omitempty" doc:"An answer's, when other words of its question hold now: those it was given to"`
+	Correction *CorrectionLine `json:"correction,omitempty" doc:"A question's newest correction: its words hold now, and an answer to it without given_to was given to them"`
 }
 
 // EntryReplies are an entry's replies in brief: how many there are, and the

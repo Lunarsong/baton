@@ -77,9 +77,15 @@ func TestAnswerToOldWords(t *testing.T) {
 		if g := w.given(w.lead, yes); g != nil {
 			t.Fatalf("an answer to the words that hold says it was given to %+v", g)
 		}
-		w.correct(w.lead, q, "I mean Thursday.")
+		fix := w.correct(w.lead, q, "I mean Thursday.")
 		if g := w.given(w.lead, yes); g == nil || g.ID != q || g.Excerpt != "Shall I send it on Tuesday?" {
 			t.Fatalf("the answer says it was given to %+v; want the question's own words", g)
+		}
+		// Its line of the question has the words that hold, which an answer without given_to was given to.
+		var list api.EntryListOut
+		w.lead.CallQuery("entry.list", apitest.P{"key": w.key}, url.Values{"replies": {"true"}, "type": {"answer"}}, nil).WantStatus(t, http.StatusOK).JSON(t, &list)
+		if len(list.Answering) != 1 || list.Answering[0].Correction == nil || list.Answering[0].Correction.ID != fix || list.Answering[0].Correction.Excerpt != "I mean Thursday." {
+			t.Fatalf("what the answer answers: %+v; want the question with its correction %s", list.Answering, fix)
 		}
 	})
 }
