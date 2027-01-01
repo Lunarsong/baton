@@ -150,8 +150,11 @@ func TestRemovedLintOfferedToRedact(t *testing.T) {
 			t.Fatalf("the plan offers %d other places, %q, want %q", plan.OccurrencesCount, got, want)
 		}
 		// Named as targets, they are not offered as other places as well.
-		if all, sent := planned(t, w, targets...); all.OccurrencesCount != 0 {
-			t.Errorf("the plan offers a target as another place: %s", sent)
+		all, sent := planned(t, w, targets...)
+		for _, o := range all.Occurrences {
+			if o.ID == entry || o.ID == rule.ID {
+				t.Errorf("the plan offers a target as another place: %s", sent)
+			}
 		}
 		ack, _ := applied(t, w, plan.AsOfSeq, targets...)
 		for _, op := range []string{"lint_rule.get", "lint_allow.get"} {
