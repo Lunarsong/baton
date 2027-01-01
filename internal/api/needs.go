@@ -305,6 +305,19 @@ type OwedAnswer struct {
 	// it was written (BAT-316).
 	Correction string `json:"correction,omitempty" doc:"When the answer was corrected: its newest correction's entry id, whose words text has; entry stays the answer's, which Accept and Reopen name; never cut" example:"e_01JA6Z3E4M7Q8R2S5T6V7W8X9Z"`
 	Corrected  int64  `json:"corrected,omitempty" doc:"When that correction was written, in UTC milliseconds"`
+	// GivenTo is the words it was given to, when others hold now (BAT-326).
+	GivenTo *AnswerGivenTo `json:"given_to,omitempty" doc:"When other words of the question hold now: those it was given to"`
+}
+
+// AnswerGivenMax is the bytes of AnswerGivenTo's text.
+const AnswerGivenMax = 120
+
+// AnswerGivenTo is the words of a question that its answer was given to,
+// which hold no more.
+type AnswerGivenTo struct {
+	ID        string `json:"id" doc:"The entry whose words they are: the question's, or a correction's" example:"e_01JA6Z3E4M7Q8R2S5T6V7W8X9Y"`
+	Text      string `json:"text,omitempty" doc:"Their start, at most 120 bytes; none when the correction was taken back" example:"Shall I send it on Tuesday?"`
+	TakenBack bool   `json:"taken_back,omitempty" doc:"They were a correction's, which was taken back since"`
 }
 
 // LabelQuestion is the label of a question ticket Ask makes: Accept on its

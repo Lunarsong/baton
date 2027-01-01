@@ -4,7 +4,7 @@
 // workspace, so its next digest starts there. A touch table is a
 // bookkeeping write outside execute, unversioned and without events: Saw
 // coalesces in memory, and Flush writes it every FlushEvery and when the
-// server stops, so a lost flush only widens a window. feed, digest and needs
+// server stops, so a lost flush only widens a window. feed, digest, needs and entry
 // import this package, and it imports only store.
 package seen
 
@@ -82,6 +82,18 @@ func Saw(sessionID string, ws, seq int64) {
 		marks.seq[k] = seq
 	}
 	marks.Unlock()
+}
+
+// Told returns the last sequence number session sessionID was itself
+// delivered in workspace ws, 0 when none: unlike Since, never an ended
+// session's, which this one did not read.
+func Told(ctx context.Context, q store.Queryer, sessionID string, ws int64) (int64, error) {
+	var stored int64
+	err := q.QueryRowContext(ctx, "SELECT seq FROM session_seq WHERE session_id = ? AND workspace_id = ?", sessionID, ws).Scan(&stored)
+	if err != nil && !store.IsNoRows(err) {
+		return 0, err
+	}
+	return max(stored, held(sessionID, ws)), nil
 }
 
 func held(sessionID string, ws int64) int64 {

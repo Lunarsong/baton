@@ -522,7 +522,7 @@ func specs() []registry.Spec {
 			Creds:   writeCred, Access: registry.Writer, Scope: registry.Write, Stream: inTicket, Key: registry.KeyRequiredForAgents, Status: 201,
 			In: EntryAppendIn{}, Out: EntryAppendOut{},
 			Events: []string{"entry.appended", "wait.satisfied", "wait.closed", "ticket.unblocked", "similar.related_shown"},
-			Errors: []string{problem.CodeNotWaitParty, problem.CodeReservedWaitKind,
+			Errors: []string{problem.CodeQuestionCorrected, problem.CodeNotWaitParty, problem.CodeReservedWaitKind,
 				problem.CodeAskAsQuestion, problem.CodeAnswerAsNote, problem.CodeChoicesAsQuestion, problem.CodeReservedEntryType, problem.CodeInvalidReference, problem.CodeEvidenceRequired,
 				problem.CodeRequiredFieldsMissing, problem.CodeNotMember, problem.CodeNoEligibleAnswerer, problem.CodeAlreadyAsked,
 				// The lease guards a hand-off entry, as handoff.write's (R211).
@@ -540,7 +540,7 @@ func specs() []registry.Spec {
 			Creds:   writeCred, Access: registry.Writer, Scope: registry.Write, Stream: inTicket, Key: registry.KeyAccepted, Versioned: true,
 			In: EntrySetStateIn{}, Out: EntrySetStateOut{},
 			Events: []string{"entry.state_set", "wait.satisfied", "ticket.unblocked", "wait.cancelled"},
-			Errors: []string{problem.CodeNotAuthor, problem.CodeTransitionNotAllowed, problem.CodeRequiredFieldsMissing,
+			Errors: []string{problem.CodeQuestionCorrected, problem.CodeNotAuthor, problem.CodeTransitionNotAllowed, problem.CodeRequiredFieldsMissing,
 				problem.CodeReservedEntryType, problem.CodeInvalidReference, problem.CodeAlreadyAsked}},
 
 		// Decisions (slice 2b plan, section 2). Every operation on

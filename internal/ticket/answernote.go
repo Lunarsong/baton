@@ -67,7 +67,7 @@ func AnswerAsNote(c *core.Cmd, ticketID, key, body string, wordsOf func(c *core.
 	s, cut := core.CutText(body, askSentenceMax)
 	var b strings.Builder
 	fmt.Fprintf(&b, "A note does not answer %s's open question %s of %s UTC, %s. If this note answers it, send it as the answer: %s",
-		asker, id, time.UnixMilli(at).UTC().Format("15:04"), quoteJSON(q), api.AnswerCommand(key, id, s, ""))
+		asker, id, time.UnixMilli(at).UTC().Format("15:04"), quoteJSON(q), api.AnswerCommand(key, id, "", s, ""))
 	if cut {
 		b.WriteString(" The body is cut here: send the whole note.")
 	}

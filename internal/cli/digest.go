@@ -135,7 +135,7 @@ func answerLines(d *api.Digest, rows []api.DigestRow) []string {
 	for i, r := range rows {
 		if r.Entry != "" && !guardDigestAnswer.Off() {
 			ws, _, _ := strings.Cut(r.Ticket, "-")
-			lines[i] = `Answer it, your words in body (an apostrophe as \u0027): ` + api.AnswerCommand(r.Ticket, r.Entry, "", asOf[ws])
+			lines[i] = `Answer it, your words in body (an apostrophe as \u0027): ` + api.AnswerCommand(r.Ticket, r.Entry, "", "", asOf[ws])
 		}
 	}
 	return lines

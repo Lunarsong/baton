@@ -154,7 +154,7 @@ func askDetail(c *core.Cmd, key, field, text string, a mdref.Ask, more int, answ
 		}
 		// The note is the answer, not the sentence that asks of it (R310).
 		body, cut := core.CutText(text, askSentenceMax)
-		fmt.Fprintf(&b, "It replies to %s's open question %s: send it as the answer with %s", a.Addressee, a.Target, api.AnswerCommand(key, a.Target, body, tag))
+		fmt.Fprintf(&b, "It replies to %s's open question %s: send it as the answer with %s", a.Addressee, a.Target, api.AnswerCommand(key, a.Target, "", body, tag))
 		if cut {
 			b.WriteString(" The body is cut here: send the whole note.")
 		}

@@ -415,6 +415,9 @@ func Asked(ctx context.Context, q store.Queryer, p api.Party, since int64) ([]ap
 	if err := answersTo(ctx, q, list, out); err != nil {
 		return nil, err
 	}
+	if err := answersGiven(ctx, q, list, out); err != nil {
+		return nil, err
+	}
 	if !guardAskedOpenReply.Off() {
 		if err := repliesTo(ctx, q, list, out); err != nil {
 			return nil, err

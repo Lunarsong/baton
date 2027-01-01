@@ -241,6 +241,9 @@ type view struct {
 	// corrections are the ticket's, by the entry each corrects, once
 	// correction has read them.
 	corrections map[string][]*entry
+	// marked are its questions, by the entry each was answered with, once
+	// givenTo has read them.
+	marked map[string]*entry
 }
 
 func newView(list []*entry, now int64) *view {
@@ -323,6 +326,17 @@ func (v *view) correction(e *entry) *entry {
 	if e.Type != api.EntryQuestion || e.State != api.EntryOpen || guardListCorrection.Off() {
 		return nil
 	}
+	var newest *entry
+	v.eachCorrection(e, func(x *entry) {
+		if x.State != api.EntryWithdrawn && (newest == nil || x.CreatedSeq > newest.CreatedSeq) {
+			newest = x
+		}
+	})
+	return newest
+}
+
+// eachCorrection gives each correction of e, and each of those.
+func (v *view) eachCorrection(e *entry, each func(x *entry)) {
 	if v.corrections == nil {
 		v.corrections = map[string][]*entry{}
 		for _, x := range v.list {
@@ -331,15 +345,12 @@ func (v *view) correction(e *entry) *entry {
 			}
 		}
 	}
-	var newest *entry
 	for next := []string{e.ID}; len(next) > 0; next = next[1:] {
 		for _, x := range v.corrections[next[0]] {
-			if next = append(next, x.ID); x.State != api.EntryWithdrawn && (newest == nil || x.CreatedSeq > newest.CreatedSeq) {
-				newest = x
-			}
+			next = append(next, x.ID)
+			each(x)
 		}
 	}
-	return newest
 }
 
 // correctionOf is what a row says of correction x, whose details are d.

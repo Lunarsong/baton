@@ -38,7 +38,7 @@ var typeFields = map[string]struct{ takes, needs []string }{
 	api.EntryHandoff:    {takes: []string{"stopped_at", "next", "work"}, needs: []string{"stopped_at"}},
 	api.EntryCorrection: {takes: []string{"target"}, needs: []string{"target"}},
 	api.EntryQuestion:   {takes: []string{"addressee", "assign", "block", "sort_steps"}},
-	api.EntryAnswer:     {takes: []string{"target"}, needs: []string{"target"}},
+	api.EntryAnswer:     {takes: []string{"target", "as_read"}, needs: []string{"target"}},
 	api.EntryFinding:    {takes: []string{"severity", "at"}, needs: []string{"severity"}},
 }
 
@@ -223,6 +223,9 @@ func appendHandler() core.Write[api.EntryAppendIn, appendTarget, api.EntryAppend
 		// requires_handoff reads, so an agent writes it under its claim, as
 		// with handoff.write (R211, B1-G42); other entries need none.
 		Version: func(c *core.Cmd, in *api.EntryAppendIn, t *appendTarget) error {
+			if in.Body.Type == api.EntryAnswer {
+				return asRead(c, t.target, t.fields.AsRead, "fields.as_read")
+			}
 			if in.Body.Type != api.EntryHandoff {
 				return nil
 			}
@@ -836,6 +839,13 @@ func appendApply(c *core.Cmd, in *api.EntryAppendIn, t *appendTarget) (*api.Entr
 		return nil, err
 	}
 	out.Warnings = append(out.Warnings, unheard...)
+	if b.Type == api.EntryAnswer {
+		untold, err := asReadUntold(c, t.target, t.fields.AsRead)
+		if err != nil {
+			return nil, err
+		}
+		out.Warnings = append(out.Warnings, untold...)
+	}
 	return out, nil
 }
 

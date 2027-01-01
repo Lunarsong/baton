@@ -93,6 +93,9 @@ type EntryFields struct {
 	// decision), an answer answers (a question of the ticket) or a note
 	// replies to (any of the ticket's, BAT-78).
 	Target string `json:"target,omitempty" lint:"identifier" pattern:"^e_[0-9A-HJKMNP-TV-Z]{26}$" doc:"Correction and answer: the entry corrected, or the question answered. Note: the entry it replies to, any of the ticket, whose writer is told; send it whenever a note answers what someone wrote. A reply wakes whoever wrote the entry: none is owed for thanks, or to say it was read" example:"e_01JA6Z3E4M7Q8R2S5T6V7W8X9Y"`
+	// AsRead is the question, or the correction of it, whose words an answer
+	// is given to (BAT-326).
+	AsRead string `json:"as_read,omitempty" lint:"identifier" pattern:"^e_[0-9A-HJKMNP-TV-Z]{26}$" doc:"Answer: the entry whose words you read and answer: the question's id, or its correction's when it has one. When other words hold, the answer is refused with those (409 question_corrected) and nothing is stored. Without it an answer is taken whatever holds" example:"e_01JA6Z3E4M7Q8R2S5T6V7W8X9Y"`
 	// Addressee is whom a question asks: a member's handle, role:<label>,
 	// or any_human.
 	Addressee string `json:"addressee,omitempty" lint:"text" pattern:"^([a-z0-9][a-z0-9._-]{0,39}|role:[A-Za-z0-9][A-Za-z0-9._-]{0,39}|any_human)$" doc:"Question: a member's handle, role:<label>, or any_human" example:"lead"`
@@ -199,6 +202,8 @@ type EntryRow struct {
 	Redacted bool `json:"redacted,omitempty" doc:"Words of its text, fields or evidence, or a file it cites, were redacted, which leaves its version as it was: if you keep the entry from an earlier read, read it again"`
 	// Correction is beside the row's budget: few rows have one.
 	Correction *CorrectionLine `json:"correction,omitempty" doc:"An open question's newest correction: answer its words, which hold now; excerpt keeps those it was asked in"`
+	// GivenTo is beside the row's budget too.
+	GivenTo *CorrectionLine `json:"given_to,omitempty" doc:"An answer's, when other words of its question hold now: those it was given to, the question's own or a correction's"`
 }
 
 // CorrectionLine is what holds of an open question since it was corrected
@@ -210,6 +215,7 @@ type CorrectionLine struct {
 	Author    string `json:"author" doc:"Its author's handle" example:"lead"`
 	Excerpt   string `json:"excerpt" doc:"Its text's start, on one line" example:"I mean Thursday: shall I send it then?"`
 	Truncated bool   `json:"truncated,omitempty" doc:"The excerpt is cut; entry.get returns the correction whole"`
+	TakenBack bool   `json:"taken_back,omitempty" doc:"Of the words an answer was given to: a correction that was taken back since, so excerpt is empty"`
 }
 
 // EntryView is one entry, whole.
@@ -244,6 +250,7 @@ type EntryView struct {
 	Corrections []string `json:"corrections" doc:"Corrections of this entry, oldest first"`
 	// Correction is the one whose words hold, of an open question.
 	Correction *CorrectionLine `json:"correction,omitempty" doc:"An open question's newest correction: answer its words, which hold now; body keeps those it was asked in"`
+	GivenTo    *CorrectionLine `json:"given_to,omitempty" doc:"An answer's, when other words of its question hold now: those it was given to, the question's own or a correction's"`
 	Answers    []string        `json:"answers" doc:"Answers to this question, oldest first"`
 	Replies    []string        `json:"replies" doc:"Notes that reply to this entry, oldest first"`
 	// Moves are the moves its state allows, and who may make each.
@@ -314,7 +321,7 @@ type EntryAppendOut struct {
 	// question and how to answer it (R209); bare_attachment names the
 	// attachment ids its body writes bare, with the line that cites the
 	// first (R223.2).
-	Warnings []problem.Violation `json:"warnings,omitempty" doc:"What was kept but is worth a look: question_open, for an agent's note where a question to it is open, names the question and how to answer it; wait_open, for an agent's entry sent without satisfies on a ticket with an open wait on it or on the role it acts as, names those waits and why, the satisfies to send with the result, and the wait.close that closes each now; bare_attachment names the attachment ids the body writes bare, each file of the workspace shown as a small chip and an id of no file as text, with the line that cites the first picture; unknown_mention names the body's @handles that name no member of the workspace, which stay text; reply_unheard, on fields.target, for a note or an answer that replies to someone who is not a member now, says that it tells them nothing; choices_as_question, on body, for an agent's question that offers a person choices, gives the decision.raise that asks it in Decide and the call that withdraws the question; working_unheld, for an agent's note or hand-off on a backlog or ready ticket it holds no claim on, says to claim it if it is working on it (none for a reply to others: an answer, a correction, a note that replies to, mentions or asks someone or sits under another's open question, or an entry of someone a wait on the ticket is on or that satisfies one; none for the agent's lone first write in the ticket's first hour, nor on a ticket it filed that no one has claimed); done_unmoved, for an agent's note or hand-off that says the work is done on a ticket not yet in review, names the move to review. These two ride outside the reply budget"`
+	Warnings []problem.Violation `json:"warnings,omitempty" doc:"What was kept but is worth a look: question_open, for an agent's note where a question to it is open, names the question and how to answer it; question_corrected, on fields.as_read, for an answer without it whose question was corrected after the last event its session was sent, has the words that hold; wait_open, for an agent's entry sent without satisfies on a ticket with an open wait on it or on the role it acts as, names those waits and why, the satisfies to send with the result, and the wait.close that closes each now; bare_attachment names the attachment ids the body writes bare, each file of the workspace shown as a small chip and an id of no file as text, with the line that cites the first picture; unknown_mention names the body's @handles that name no member of the workspace, which stay text; reply_unheard, on fields.target, for a note or an answer that replies to someone who is not a member now, says that it tells them nothing; choices_as_question, on body, for an agent's question that offers a person choices, gives the decision.raise that asks it in Decide and the call that withdraws the question; working_unheld, for an agent's note or hand-off on a backlog or ready ticket it holds no claim on, says to claim it if it is working on it (none for a reply to others: an answer, a correction, a note that replies to, mentions or asks someone or sits under another's open question, or an entry of someone a wait on the ticket is on or that satisfies one; none for the agent's lone first write in the ticket's first hour, nor on a ticket it filed that no one has claimed); done_unmoved, for an agent's note or hand-off that says the work is done on a ticket not yet in review, names the move to review. These two ride outside the reply budget"`
 	// RelatedOpen lists, for a hand-off, the open tickets the work may
 	// also resolve (find-step plan, section 6).
 	RelatedOpen *RelatedOpen `json:"related_open,omitempty" doc:"For a hand-off: open tickets this work may also resolve, at most 3 and a count; link one fixed-by or relates-to, or dismiss it with similar.dismiss"`
@@ -361,17 +368,18 @@ const ReplyLinesMax = 3
 // EntryLine is a reply, or the entry a reply answers, on one line: who
 // wrote it, its first words and when.
 type EntryLine struct {
-	ID         string `json:"id" example:"e_01JA6Z3E4M7Q8R2S5T6V7W8X9Y"`
-	Type       string `json:"type" example:"note"`
-	State      string `json:"state" example:"current"`
-	Seq        int64  `json:"seq" doc:"The event that appended it"`
-	CreatedAt  int64  `json:"created_at" doc:"When it was appended, in UTC milliseconds"`
-	Author     string `json:"author" doc:"Its author's handle" example:"impl-1"`
-	AuthorKind string `json:"author_kind" enum:"human,agent,system"`
-	Excerpt    string `json:"excerpt,omitempty" doc:"Its first words, as an entry's row has them, cut at the end of a word; absent when it is withdrawn or redacted" example:"Reproduced with order 1048: the export keeps one refund for each order."`
-	Truncated  bool   `json:"truncated,omitempty" doc:"The excerpt is cut"`
-	Redacted   bool   `json:"redacted,omitempty" doc:"Its text is redacted"`
-	Corrected  bool   `json:"corrected,omitempty" doc:"A correction took its place; the excerpt is what it said before"`
+	ID         string          `json:"id" example:"e_01JA6Z3E4M7Q8R2S5T6V7W8X9Y"`
+	Type       string          `json:"type" example:"note"`
+	State      string          `json:"state" example:"current"`
+	Seq        int64           `json:"seq" doc:"The event that appended it"`
+	CreatedAt  int64           `json:"created_at" doc:"When it was appended, in UTC milliseconds"`
+	Author     string          `json:"author" doc:"Its author's handle" example:"impl-1"`
+	AuthorKind string          `json:"author_kind" enum:"human,agent,system"`
+	Excerpt    string          `json:"excerpt,omitempty" doc:"Its first words, as an entry's row has them, cut at the end of a word; absent when it is withdrawn or redacted" example:"Reproduced with order 1048: the export keeps one refund for each order."`
+	Truncated  bool            `json:"truncated,omitempty" doc:"The excerpt is cut"`
+	Redacted   bool            `json:"redacted,omitempty" doc:"Its text is redacted"`
+	Corrected  bool            `json:"corrected,omitempty" doc:"A correction took its place; the excerpt is what it said before"`
+	GivenTo    *CorrectionLine `json:"given_to,omitempty" doc:"An answer's, when other words of its question hold now: those it was given to"`
 }
 
 // EntryReplies are an entry's replies in brief: how many there are, and the
@@ -438,12 +446,14 @@ type EntrySetStateBody struct {
 	Reason          string      `json:"reason,omitempty" lint:"text" maxLength:"200" doc:"To declined: why; to withdrawn, optionally; at most 200 characters"`
 	SupersededBy    string      `json:"superseded_by,omitempty" lint:"identifier" pattern:"^e_[0-9A-HJKMNP-TV-Z]{26}$" doc:"To superseded: the newer entry of the ticket that supersedes it" example:"e_01JA6Z3E4M7Q8R2S5T6V7W8X9Y"`
 	Answer          string      `json:"answer,omitempty" lint:"identifier" pattern:"^e_[0-9A-HJKMNP-TV-Z]{26}$" doc:"To answered: the entry that answered the question, any entry of the ticket written since it by anyone but its asker, and for an agent's question that names no one by another session of that agent" example:"e_01JA6Z3E4M7Q8R2S5T6V7W8X9Y"`
+	AsRead          string      `json:"as_read,omitempty" lint:"identifier" pattern:"^e_[0-9A-HJKMNP-TV-Z]{26}$" doc:"To answered: the entry whose words you read, the question's id or its correction's; when other words hold, the move is refused with those (409 question_corrected)" example:"e_01JA6Z3E4M7Q8R2S5T6V7W8X9Y"`
 }
 
 // EntrySetStateOut acknowledges the move (at most 200 bytes).
 type EntrySetStateOut struct {
-	Entry    EntryRef `json:"entry"`
-	EventSeq int64    `json:"event_seq"`
+	Entry    EntryRef            `json:"entry"`
+	EventSeq int64               `json:"event_seq"`
+	Warnings []problem.Violation `json:"warnings,omitempty" doc:"question_corrected, to answered without as_read: the question was corrected after the last event the session was sent, with the words that hold"`
 }
 
 // The current-state view's entry parts (ticket.get?view=current; slice 2a

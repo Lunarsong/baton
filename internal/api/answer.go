@@ -8,12 +8,18 @@ import (
 )
 
 // AnswerCommand is the command that sends body as the answer to the open
-// question target on the ticket key; tag ends its idempotency key. With no
+// question target on the ticket key; tag ends its idempotency key. read is
+// the entry whose words of it the reader has, target or its correction, ""
+// when that is not known: the command names it in as_read (BAT-326). With no
 // body, for the reader to write, the server refuses the command as it
 // stands (422 required_fields_missing).
-func AnswerCommand(key, target, body, tag string) string {
+func AnswerCommand(key, target, read, body, tag string) string {
+	fields := map[string]any{"target": target}
+	if read != "" {
+		fields["as_read"] = read
+	}
 	return fmt.Sprintf("baton call entry.append key=%s --body '%s'", key, QuotedJSON(map[string]any{"type": EntryAnswer,
-		"fields": map[string]any{"target": target}, "body": body, "idempotency_key": key + ":answer:" + target + tag}))
+		"fields": fields, "body": body, "idempotency_key": key + ":answer:" + target + tag}))
 }
 
 // ResultCommand is the command that sends the result the open waits named

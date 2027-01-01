@@ -96,6 +96,25 @@ func (th *thread) more(page []*entry) []string {
 	return out
 }
 
+// given are the ids of the words the page's reply lines were given to, when
+// others hold now.
+func (th *thread) given(page []*entry) []string {
+	var out []string
+	for _, e := range page {
+		for _, x := range th.newest(e) {
+			if g := th.v.givenTo(x); g != nil {
+				out = append(out, g.ID)
+			}
+		}
+		if x := th.answered(e); x != nil {
+			if g := th.v.givenTo(x); g != nil {
+				out = append(out, g.ID)
+			}
+		}
+	}
+	return out
+}
+
 // lines are the page's replies and what its own replies answer, in the
 // page's order.
 func (th *thread) lines(page []*entry, ds map[string]*details) (replies []api.EntryReplies, answering []api.EntryLine) {
@@ -104,13 +123,13 @@ func (th *thread) lines(page []*entry, ds map[string]*details) (replies []api.En
 		if n := len(th.to[e.ID]); n > 0 {
 			r := api.EntryReplies{Entry: e.ID, Total: n}
 			for _, x := range th.newest(e) {
-				r.Lines = append(r.Lines, th.line(x, ds[x.ID]))
+				r.Lines = append(r.Lines, th.line(x, ds))
 			}
 			replies = append(replies, r)
 		}
 		if x := th.answered(e); x != nil && !seen[x.ID] {
 			seen[x.ID] = true
-			answering = append(answering, th.line(x, ds[x.ID]))
+			answering = append(answering, th.line(x, ds))
 		}
 	}
 	return replies, answering
@@ -118,10 +137,14 @@ func (th *thread) lines(page []*entry, ds map[string]*details) (replies []api.En
 
 // line is an entry on one line: its row's excerpt, cut at the end of a
 // word, or no words when it is withdrawn or redacted.
-func (th *thread) line(e *entry, d *details) api.EntryLine {
+func (th *thread) line(e *entry, ds map[string]*details) api.EntryLine {
+	d := ds[e.ID]
 	l := api.EntryLine{ID: e.ID, Type: e.Type, State: e.State, Seq: e.CreatedSeq, CreatedAt: e.CreatedAt, AuthorKind: e.AuthorKind}
 	if w := th.v.why(e); w != nil {
 		l.Corrected = w.Reason == "corrected"
+	}
+	if x := th.v.givenTo(e); x != nil {
+		l.GivenTo = givenLine(x, ds[x.ID])
 	}
 	words, more, _ := excerptOf(e, d)
 	if d != nil {
