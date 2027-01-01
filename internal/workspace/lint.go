@@ -48,6 +48,30 @@ const (
 var guardPatternInEvent = guard.Declare("lint_pattern_hash",
 	"a lint rule's or allow entry's event carries its pattern's text, not only its hash")
 
+var (
+	guardRuleEditOwed = guard.Declare("rule_edit_owed",
+		"a lint rule or allow entry that held redacted words is edited and nothing is owed: its old pattern stays in the unused parts of the database's files, and every page says that no redacted text is left")
+	guardRuleEditPattern = guard.Declare("rule_edit_pattern",
+		"an edit of why a lint rule is, which leaves its pattern as it was, has the database's files cleared, while people's saves wait")
+)
+
+// patternLeft owes the workspace's latest redaction a clear again
+// (redaction.cleared_at), for the event of an edit that wrote another pattern
+// over was: SQLite leaves the old one in the unused parts of the database's
+// files, as it leaves a redacted text. Whether it held redacted words can't be
+// told, since Baton keeps them nowhere, and a redaction names only the rules
+// it is sure of; so each such edit counts, and none in a workspace that has
+// redacted nothing. A removed rule keeps its pattern, and owes nothing. On
+// PostgreSQL, whose files Baton doesn't clear, nothing is owed.
+func patternLeft(c *core.Cmd, was, is string, seq int64) error {
+	if c.Engine().Store().Engine != store.SQLite || was == is && !guardRuleEditPattern.Off() || guardRuleEditOwed.Off() {
+		return nil
+	}
+	_, err := c.Q.ExecContext(c.Ctx, `UPDATE redaction SET again_first = CASE WHEN cleared_at IS NULL THEN again_first ELSE ? END, again_seq = ?,
+		cleared_at = NULL WHERE id = (SELECT id FROM redaction WHERE workspace_id = ? ORDER BY seq DESC LIMIT 1)`, seq, seq, c.WS)
+	return err
+}
+
 // LintRuleChanged is the payload of lint_rule.added, .updated and
 // .removed: the rule by its id and its pattern's hash, never the pattern
 // (D3), and the ruleset version the change made.
@@ -781,6 +805,7 @@ func lintRuleUpdateHandler() core.Write[api.LintRuleUpdateIn, lintEntry, api.Lin
 			}
 		},
 		Apply: func(c *core.Cmd, in *api.LintRuleUpdateIn, e *lintEntry) (*api.LintRuleUpdateOut, error) {
+			was := e.Pattern
 			if in.Body.Kind != "" {
 				e.Kind = in.Body.Kind
 			}
@@ -807,6 +832,9 @@ func lintRuleUpdateHandler() core.Write[api.LintRuleUpdateIn, lintEntry, api.Lin
 				return nil, err
 			}
 			if err := rulesetEvent(c, ruleset, seq); err != nil {
+				return nil, err
+			}
+			if err := patternLeft(c, was, e.Pattern, seq); err != nil {
 				return nil, err
 			}
 			return &api.LintRuleUpdateOut{Rule: ack(e, ruleset), EventSeq: seq}, nil
@@ -960,6 +988,7 @@ func lintAllowUpdateHandler() core.Write[api.LintAllowUpdateIn, lintEntry, api.L
 			}
 		},
 		Apply: func(c *core.Cmd, in *api.LintAllowUpdateIn, e *lintEntry) (*api.LintAllowUpdateOut, error) {
+			was := e.Pattern
 			if in.Body.Kind != "" {
 				e.Kind = in.Body.Kind
 			}
@@ -983,6 +1012,9 @@ func lintAllowUpdateHandler() core.Write[api.LintAllowUpdateIn, lintEntry, api.L
 				return nil, err
 			}
 			if err := rulesetEvent(c, ruleset, seq); err != nil {
+				return nil, err
+			}
+			if err := patternLeft(c, was, e.Pattern, seq); err != nil {
 				return nil, err
 			}
 			return &api.LintAllowUpdateOut{Allow: ack(e, ruleset), EventSeq: seq}, nil

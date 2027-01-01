@@ -6127,6 +6127,11 @@
             ],
             "type": "string"
           },
+          "rule_edits": {
+            "description": "How many of not_cleared count again only since a lint rule's or allow entry's pattern was edited, as redaction.plan says it; absent for none",
+            "format": "int64",
+            "type": "integer"
+          },
           "size_bytes": {
             "description": "The SQLite database's size; absent on PostgreSQL",
             "format": "int64",
@@ -21931,7 +21936,7 @@
             "type": "string"
           },
           "lint_rules": {
-            "description": "The ids of active lint rules, at most 5, whose own pattern holds words this redaction took out, so the database keeps them there. Change such a rule's pattern to be rid of them: a removed rule keeps its own",
+            "description": "The ids of active lint rules, at most 5, whose own pattern holds words this redaction took out, so the database keeps them there. Change such a rule's pattern to be rid of them: the old one then leaves the database's files as a redaction's text does, and its events keep only its pattern_hash, which can confirm a guess. A removed rule keeps its pattern",
             "examples": [
               [
                 "partner-name"
@@ -22276,6 +22281,11 @@
           },
           "not_cleared": {
             "description": "The workspace's redactions whose old text may still be in the database's files; absent on PostgreSQL, where Baton cannot tell",
+            "format": "int64",
+            "type": "integer"
+          },
+          "rule_edits": {
+            "description": "How many of not_cleared were cleared before, and count again since the pattern of a lint rule or allow entry was edited: the old pattern, which may have held redacted words, is still in the files; absent for none",
             "format": "int64",
             "type": "integer"
           },

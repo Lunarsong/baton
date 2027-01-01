@@ -22,7 +22,7 @@ import type { components } from '../api/schema'
 import { useApi, invalidate } from '../api/useApi'
 import { Page } from '../components/Page'
 import { ProblemNotice } from '../components/ProblemNotice'
-import { OldTextLine } from '../components/OldText'
+import { OldTextLine, oldTextKey } from '../components/OldText'
 import { useNamedSection } from '../lib/hooks'
 import { fieldName, RedactDialog, type RedactionTarget } from '../components/RedactDialog'
 import { Lock, Plus, Scan } from '../icons'
@@ -361,6 +361,7 @@ export function AdminLintPage() {
   const reload = () => {
     invalidate(lintKeys.rules(ws))
     invalidate(lintKeys.allow(ws))
+    invalidate(oldTextKey(ws))
     invalidate(`proposal.list:${ws}:lint_allow`)
   }
   return (

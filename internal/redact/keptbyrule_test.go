@@ -94,7 +94,7 @@ func TestRulesPastTheirTime(t *testing.T) {
 func TestAckWithLongRuleNames(t *testing.T) {
 	ack := api.RedactionAck{ID: "rd_01JA6Z3E4M7Q8R2S5T6V7W8X9Y", Marker: strings.Repeat("m", api.RedactionMarkerMax), LintRulesCount: 1_000_000,
 		Counts:  api.RedactionCounts{Rows: 1_000_000, Events: 1_000_000, Copies: 1_000_000, Responses: 1_000_000, Files: 1_000_000, Pictures: 1_000_000},
-		OldText: api.RedactionOldText{State: api.OldTextFailing, NotCleared: new(1_000_000), FailingSince: 9_999_999_999_999}}
+		OldText: api.RedactionOldText{State: api.OldTextFailing, NotCleared: new(1_000_000), RuleEdits: 1_000_000, FailingSince: 9_999_999_999_999}}
 	for i := range api.RedactionRulesMax {
 		ack.LintRules = append(ack.LintRules, fmt.Sprint(i)+strings.Repeat("r", 39))
 	}

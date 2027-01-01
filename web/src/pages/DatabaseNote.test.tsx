@@ -68,11 +68,12 @@ const command = () => host.querySelector('[data-testid="clear-command"]')?.textC
 
 describe('Server admin on the old text of redactions', () => {
   it.each<[string, Figures, string]>([
-    ['none waits', { old_text: 'soon', size_bytes: 318e6, not_cleared: 0 }, 'Database 318 MB · no redacted text left in its file'],
+    ['none waits', { old_text: 'soon', size_bytes: 318e6, not_cleared: 0 }, 'Database 318 MB · no old text of redactions left in its file'],
     ['two wait for the clear that comes by itself', { old_text: 'soon', size_bytes: 318e6, not_cleared: 2 }, 'Database 318 MB · the old text of 2 redactions leaves its file on its own, usually within a minute'],
-    ['none waits, and the next has to be cleared by hand', { old_text: 'by_hand', size_bytes: 700e6, not_cleared: 0 }, 'Database 700 MB · no redacted text left in its file · too large to clear the next while people work'],
-    ['none waits, and there is no room for the next', { old_text: 'no_space', size_bytes: 318e6, not_cleared: 0 }, 'Database 318 MB · no redacted text left in its file · too little room on the disk to clear the next'],
-    ['none waits, and the last try failed', { old_text: 'failing', failing_since: 1, size_bytes: 318e6, not_cleared: 0 }, 'Database 318 MB · no redacted text left in its file · clearing it failed when it was last tried'],
+    ['edited lint rules’ old text waits', { old_text: 'soon', size_bytes: 318e6, not_cleared: 1, rule_edits: 1 }, 'Database 318 MB · the old text of edited lint rules or allowed texts leaves its file on its own, usually within a minute'],
+    ['none waits, and the next has to be cleared by hand', { old_text: 'by_hand', size_bytes: 700e6, not_cleared: 0 }, 'Database 700 MB · no old text of redactions left in its file · too large to clear the next while people work'],
+    ['none waits, and there is no room for the next', { old_text: 'no_space', size_bytes: 318e6, not_cleared: 0 }, 'Database 318 MB · no old text of redactions left in its file · too little room on the disk to clear the next'],
+    ['none waits, and the last try failed', { old_text: 'failing', failing_since: 1, size_bytes: 318e6, not_cleared: 0 }, 'Database 318 MB · no old text of redactions left in its file · clearing it failed when it was last tried'],
     ['PostgreSQL, where Baton cannot tell', { old_text: 'server' }, 'PostgreSQL’s own files may keep redacted text for a time that Baton can’t see; Baton’s README says how to shorten it, under Security notes'],
   ])('one quiet line: %s', async (_, d, want) => {
     await draw(d)
@@ -90,6 +91,11 @@ describe('Server admin on the old text of redactions', () => {
     expect(command()).toBe('baton redaction clear --data /srv/baton')
     expect(notice()!.querySelector('button')!.getAttribute('aria-label')).toBe('Copy command to clear it')
     expect(line()).toBeUndefined()
+  })
+
+  it('too large, after an edit of a lint rule: what is still there', async () => {
+    await draw({ old_text: 'by_hand', size_bytes: 700e6, not_cleared: 1, rule_edits: 1, command: 'baton redaction clear --data /srv/baton' })
+    expect(words().slice(0, 2)).toEqual(['The old text of edited lint rules or allowed texts is still in the database file', 'Baton can’t tell whether it held redacted words: if it didn’t, this can wait.'])
   })
 
   it('too large and too little room: the room comes first', async () => {
@@ -134,7 +140,7 @@ describe('Server admin on the old text of redactions', () => {
     database = { old_text: 'by_hand', size_bytes: 690e6, not_cleared: 0 }
     await act(async () => void (await vi.advanceTimersByTimeAsync(15_000)))
     expect(notice()).toBeNull()
-    expect(line()).toContain('no redacted text left')
+    expect(line()).toContain('no old text of redactions left')
   })
 
   it('reads again while some wait, so that it says when none is left, and then no more', async () => {
@@ -144,7 +150,7 @@ describe('Server admin on the old text of redactions', () => {
     const before = reads
     await act(async () => void (await vi.advanceTimersByTimeAsync(15_000)))
     expect(reads).toBe(before + 1)
-    expect(line()).toContain('no redacted text left')
+    expect(line()).toContain('no old text of redactions left')
     await act(async () => void (await vi.advanceTimersByTimeAsync(60_000)))
     expect(reads).toBe(before + 1)
   })

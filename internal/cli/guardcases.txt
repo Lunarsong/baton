@@ -218,3 +218,6 @@ fail none cli_as_read_taken ./internal/cli TestNeedsPicture
 # store's, in Clear.
 fail sqlite clear_file ./internal/cli TestRedactionClear
 fail sqlite clear_log ./internal/cli TestRedactionClear
+
+# BAT-324: baton redaction clear covers the old pattern of an edited lint rule.
+fail sqlite rule_edit_owed ./internal/cli TestRedactionClearAfterARuleEdit

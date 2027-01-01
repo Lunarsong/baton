@@ -65,12 +65,29 @@ function FileHolds({ old, runsServer }: { old: Old; runsServer: boolean }) {
   }
 }
 
+interface Count {
+  not_cleared?: number
+  rule_edits?: number
+}
+
+/** What is still in the file: the old text of redactions, and that of rules and allowed texts edited since theirs was cleared. */
+export function whatHolds({ not_cleared = 0, rule_edits = 0 }: Count): string {
+  const redactions = not_cleared > rule_edits && plural(not_cleared - rule_edits, 'redaction')
+  return `old text of ${[redactions, rule_edits > 0 && 'edited lint rules or allowed texts'].filter(Boolean).join(' and ')}`
+}
+
+/** What is said too while only edits wait and somebody has to do something for it: each edit counts, whatever the rule held. */
+export const canWait = ({ not_cleared = 0, rule_edits = 0 }: Count) => (rule_edits > 0 && rule_edits === not_cleared ? 'Baton can’t tell whether it held redacted words: if it didn’t, this can wait.' : '')
+
 /** How often the figure is read again while some redactions wait. */
 const AGAIN_MS = 15_000
 
+/** The figure's key, to read it again after an edit of a lint rule. */
+export const oldTextKey = (ws: string) => `workspace.storage:${ws}`
+
 /** Lint's one line for a workspace's admin, who may not see Server admin: how many redactions' old text is still in the file. Nothing once it is out, nor on PostgreSQL, where nobody can tell. */
 export function OldTextLine({ ws, runsServer }: { ws: string; runsServer: boolean }) {
-  const { data, reload } = useApi(`workspace.storage:${ws}`, () => call(() => api.GET('/v1/workspaces/{ws}/storage', { params: { path: { ws } } })))
+  const { data, reload } = useApi(oldTextKey(ws), () => call(() => api.GET('/v1/workspaces/{ws}/storage', { params: { path: { ws } } })))
   const n = data?.old_text.not_cleared ?? 0
   useEffect(() => {
     if (n === 0) return
@@ -80,7 +97,8 @@ export function OldTextLine({ ws, runsServer }: { ws: string; runsServer: boolea
   if (!data || n === 0) return null
   return (
     <p className={s.stillLine} data-testid="lint-old-text">
-      The old text of {plural(n, 'redaction')} is still in Baton’s database file: <FileHolds old={data.old_text} runsServer={runsServer} />
+      The {whatHolds(data.old_text)} is still in Baton’s database file: <FileHolds old={data.old_text} runsServer={runsServer} />
+      {data.old_text.state !== 'soon' && canWait(data.old_text) && ` ${canWait(data.old_text)}`}
     </p>
   )
 }
@@ -113,7 +131,7 @@ export function StillHeld({ ws, left, rules = [], ruleCount = 0, old, runsServer
                 </Fragment>
               ))}
               {more > 0 && ` and ${more} more`}
-              {ruleCount === 1 ? ': its pattern holds some words of the text you redacted. If they have to go too, edit the rule: a removed rule keeps its pattern.' : ': their patterns hold some words of the text you redacted. If they have to go too, edit the rules: a removed rule keeps its pattern.'}
+              {ruleCount === 1 ? ': its pattern holds some words of the text you redacted. If they have to go too, edit the rule: a removed rule keeps its pattern. The rule’s history keeps only a code made from the old pattern, which shows no word but can confirm a guess.' : ': their patterns hold some words of the text you redacted. If they have to go too, edit the rules: a removed rule keeps its pattern. The rules’ history keeps only a code made from each old pattern, which shows no word but can confirm a guess.'}
             </span>
           </li>
         )}
@@ -136,7 +154,7 @@ export function StillHeld({ ws, left, rules = [], ruleCount = 0, old, runsServer
         </li>
         <li>
           <span className={s.w}>
-            <b>Backups and other copies made before this</b>: change a password or key that leaked, and have old backups deleted.
+            <b>Backups and other copies made before this{rules.length > 0 && `, or before you edit the ${ruleCount === 1 ? 'rule' : 'rules'}`}</b>: change a password or key that leaked, and have old backups deleted.
           </span>
         </li>
       </ul>

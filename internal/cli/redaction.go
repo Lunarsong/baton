@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"math"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/spf13/cobra"
@@ -33,8 +34,9 @@ func newRedactionClear(g *Globals) *cobra.Command {
 		Short: "Clear the old text of redactions from the SQLite database's files, with the server stopped",
 		Long: `Clear the old text of redactions from the SQLite database's files. A
 redaction puts a marker in the place of a text, and the text itself stays in
-the unused parts of the database file until the file is written anew. A
-server does that by itself soon after a redaction, unless the database is so
+the unused parts of the database file until the file is written anew. So does
+the old pattern of a lint rule or allowed text edited after a redaction. A
+server does that by itself soon after either, unless the database is so
 large that people's saves would wait too long, or clearing it fails: then
 Server admin gives this command.
 
@@ -52,9 +54,9 @@ it. Start the server again once it is done.`,
 			if err := cfg.Resolve(false); err != nil {
 				return Exit(ExitRefused, err)
 			}
-			res, err := app.RedactionClear(cmd.Context(), cfg, func(n int, st app.ClearState) {
-				fmt.Fprintf(cmd.ErrOrStderr(), "clearing the old text of %d %s from the database, %s; for a time this needs %s free in %s and %s in %s\n",
-					n, plural(n, "redaction"), sizeText(st.Size), sizeText(st.Needs[0].Need), st.Needs[0].Dir, sizeText(st.Needs[1].Need), st.Needs[1].Dir)
+			res, err := app.RedactionClear(cmd.Context(), cfg, func(n, edits int, st app.ClearState) {
+				fmt.Fprintf(cmd.ErrOrStderr(), "clearing the %s from the database, %s; for a time this needs %s free in %s and %s in %s\n",
+					oldTextOf(n, edits), sizeText(st.Size), sizeText(st.Needs[0].Need), st.Needs[0].Dir, sizeText(st.Needs[1].Need), st.Needs[1].Dir)
 			})
 			var short *app.ClearSpaceError
 			switch {
@@ -76,13 +78,27 @@ it. Start the server again once it is done.`,
 				_, err = fmt.Fprintln(cmd.OutOrStdout(), "nothing to clear: the old text of every redaction is gone from the database's files")
 				return err
 			}
-			_, err = fmt.Fprintf(cmd.OutOrStdout(), "cleared the old text of %d %s in %s; the database was %s and is %s\n",
-				res.Redactions, plural(res.Redactions, "redaction"), (time.Duration(res.TookMs) * time.Millisecond).Round(100*time.Millisecond), sizeText(res.SizeBefore), sizeText(res.Size))
+			_, err = fmt.Fprintf(cmd.OutOrStdout(), "cleared the %s in %s; the database was %s and is %s\n",
+				oldTextOf(res.Redactions, res.RuleEdits), (time.Duration(res.TookMs) * time.Millisecond).Round(100*time.Millisecond), sizeText(res.SizeBefore), sizeText(res.Size))
 			return err
 		},
 	}
 	cfg.BindStore(cmd.Flags())
 	return cmd
+}
+
+// oldTextOf says what a clear takes out of the files, as Server admin says
+// what is there (web's whatHolds): edits of n redactions count again only
+// since a lint rule or allow entry was edited.
+func oldTextOf(n, edits int) string {
+	var of []string
+	if n > edits {
+		of = append(of, fmt.Sprintf("%d %s", n-edits, plural(n-edits, "redaction")))
+	}
+	if edits > 0 {
+		of = append(of, "edited lint rules or allowed texts")
+	}
+	return "old text of " + strings.Join(of, " and ")
 }
 
 // sizeText is a size as Server admin gives it (web's bytesText): in
