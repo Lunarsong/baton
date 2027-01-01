@@ -151,6 +151,10 @@ func cameEvent(r api.OwedRow) waitEvent {
 	if r.Truncated {
 		data["truncated"] = true
 	}
+	// The entry whose words body has, as an answer names it in as_read.
+	if r.Correction != "" {
+		data["correction"] = r.Correction
+	}
 	b, _ := json.Marshal(data)
 	return waitEvent{Workspace: r.Workspace, At: r.Since, Type: "entry.appended", ObjectType: "entry", Object: r.Object, Tickets: []string{r.Ticket},
 		Actor: api.Actor{Handle: r.By}, Data: b, Why: cameWhy}

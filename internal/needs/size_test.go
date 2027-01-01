@@ -354,6 +354,7 @@ func TestNeedsGoldenSizes(t *testing.T) {
 			}
 			// Answer's You asked: five questions at the limits, each at its own 640 bytes (R250, R270).
 			atLimits(out, unit, api.NeedsRows)
+			out.AnswerWith = api.AnswerWith("object")
 			// Start here (R464): a row that holds up work, with the
 			// ticket it blocks and the agent waiting at their limits.
 			out.Start = &api.NeedsStart{Why: startHolds, Holds: limTicket, Waiting: text("w", 40), Row: fitted([]api.OwedRow{fullRow(unit)})[0]}

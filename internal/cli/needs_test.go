@@ -102,7 +102,7 @@ const (
 
 // picture is the design's answer, with a mention besides.
 func picture() map[string]any {
-	return needsAnswer("PA:1290,PB:91,PC:9", map[string]any{"heads": map[string]any{"PA": 1290, "PB": 91}, "left_out": []string{"PC"}},
+	return needsAnswer("PA:1290,PB:91,PC:9", map[string]any{"heads": map[string]any{"PA": 1290, "PB": 91}, "left_out": []string{"PC"}, "answer_with": api.AnswerWith("object")},
 		map[string]any{"section": "news", "count": 3, "more": 0, "checks": []any{
 			map[string]any{"id": "e3.1204", "at": 1, "source": "answered", "workspace": "PA", "object": "PA-D41", "actor": "lead", "option": "B",
 				"answer": "Gift cards first", "what": "Which ships first?", "read": "decision.get"},
@@ -130,7 +130,7 @@ const pictureText = `News (3)
   PA-30   your wait on PA-28 was met               baton call ticket.get key=PA-30
 Waiting on you (3; 1 new)
   new     PA-33  impl-4 asks: Which currency does the total use?
-          baton call entry.append key=PA-33 --body '{"body":"","fields":{"target":"e_01JA6Z3E4M7Q8R2S5T6V7W8XA0"},"idempotency_key":"PA-33:answer:e_01JA6Z3E4M7Q8R2S5T6V7W8XA0:1290","type":"answer"}'
+          baton call entry.append key=PA-33 --body '{"body":"","fields":{"as_read":"e_01JA6Z3E4M7Q8R2S5T6V7W8XA0","target":"e_01JA6Z3E4M7Q8R2S5T6V7W8XA0"},"idempotency_key":"PA-33:answer:e_01JA6Z3E4M7Q8R2S5T6V7W8XA0:1290","type":"answer"}'
           PB-7   review it with review.submit: Returns page
           baton call ticket.get key=PB-7
           PA-12  your claim lapses in 6 min: renew it
@@ -145,11 +145,17 @@ PC is left out: this session does not act there.
 // TestNeedsPicture: the design's answer prints as its picture; the first run
 // asks since=session, the next from the place and epoch the answer gave,
 // saved together. Off a terminal, as here, it prints the text all the same;
-// with --json given the answer is printed as it came.
+// with --json given the answer is printed as it came. From a server whose
+// answer does not say fields.as_read, which refuses it, the command that
+// answers the question names none (BAT-326; guard cli_as_read_taken).
 func TestNeedsPicture(t *testing.T) {
 	var raw []byte
-	f := newNeedsFake(t, func(w http.ResponseWriter, _ url.Values, _ int) {
-		raw, _ = json.Marshal(picture())
+	f := newNeedsFake(t, func(w http.ResponseWriter, _ url.Values, n int) {
+		shown := picture()
+		if n == 3 {
+			delete(shown, "answer_with")
+		}
+		raw, _ = json.Marshal(shown)
 		w.Header().Set("Content-Type", "application/json")
 		_, _ = w.Write(raw)
 	})
@@ -170,6 +176,10 @@ func TestNeedsPicture(t *testing.T) {
 	}
 	if got := f.sent(2); got != "epoch=ep1&since=PA:1290,PB:91,PC:9" {
 		t.Errorf("the second run asked %q", got)
+	}
+	r = run(t, "--config-dir", cfg, "needs")
+	if want := strings.Replace(pictureText, `"as_read":"`+question1+`",`, "", 1); r.stdout != want {
+		t.Errorf("from a server that does not take as_read it printed\n%s\nwant\n%s", r.stdout, want)
 	}
 	st, err := os.Stat(filepath.Join(cfg, "needs-cursors.json"))
 	if err != nil || st.Mode().Perm()&0o077 != 0 {
@@ -452,6 +462,9 @@ func TestNeedsCommandsRun(t *testing.T) {
 		t.Logf("exit %d\n%s%s", r.code, r.stdout, r.stderr)
 		if r.code != 0 || !strings.HasPrefix(r.stdout, "News (2)\n") || !strings.Contains(r.stdout, "Waiting on you (") {
 			t.Fatal("want 2 news rows, and rows waiting")
+		}
+		if !strings.Contains(r.stdout, `"fields":{"as_read":"e_`) {
+			t.Error("the command that answers the question does not name the words it answers (BAT-326)")
 		}
 		ops := []string{}
 		for _, args := range printed(t, r.stdout) {

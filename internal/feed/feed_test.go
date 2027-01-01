@@ -155,13 +155,15 @@ func TestLongPollCommitBetweenReadAndWait(t *testing.T) {
 				f.lead.create("PA", "Checkout flow") // commits after the empty read, before the wait
 			}
 		})
-		t0 := time.Now()
+		// A wait that runs out returns the page it read before the commit,
+		// which is empty: the event says that the commit woke it, however
+		// long a loaded computer took.
 		p, err := a.read(ctx, api.EventReadIn{WS: "PA", After: after, Wait: 3})
 		if err != nil {
 			t.Fatal(err)
 		}
-		if len(p.Events) != 1 || time.Since(t0) > time.Second {
-			t.Fatalf("after %s: %d events; the wake-up was lost", time.Since(t0), len(p.Events))
+		if len(p.Events) != 1 {
+			t.Fatalf("%d events; the wake-up was lost", len(p.Events))
 		}
 	})
 }

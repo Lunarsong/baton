@@ -47,7 +47,7 @@ func TestDigestAnswerCommand(t *testing.T) {
 		answer := func(d api.Digest, r api.DigestRow) {
 			t.Helper()
 			tag := fmt.Sprintf(":%d", d.Header.Workspaces[0].AsOfSeq)
-			call, quoted, ok := strings.Cut(api.AnswerCommand(r.Ticket, r.Entry, "", tag), " --body ")
+			call, quoted, ok := strings.Cut(api.AnswerCommand(r.Ticket, r.Entry, "", "", tag), " --body ")
 			if want := "baton call entry.append key=" + r.Ticket; !ok || call != want {
 				t.Fatalf("the command calls %q, want %q", call, want)
 			}

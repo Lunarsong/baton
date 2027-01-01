@@ -1,5 +1,5 @@
 // Where the old text may still be after a redaction (BAT-32): in the places
-// the plan offered and nobody ticked, in a lint rule made of the same words, in the database's own files, for as
+// the plan offered and nobody ticked, in a lint rule or an allowed text made of the same words, in the database's own files, for as
 // long as the server's old_text says, and in every copy made before it. The words say who can do something about it: a
 // person who runs this server, who alone sees Server admin and its command.
 // Nothing here says the text is gone from the file: at the answer it never
@@ -65,12 +65,29 @@ function FileHolds({ old, runsServer }: { old: Old; runsServer: boolean }) {
   }
 }
 
+interface Count {
+  not_cleared?: number
+  rule_edits?: number
+}
+
+/** What is still in the file: the old text of redactions, and that of rules and allowed texts edited since theirs was cleared. */
+export function whatHolds({ not_cleared = 0, rule_edits = 0 }: Count): string {
+  const redactions = not_cleared > rule_edits && plural(not_cleared - rule_edits, 'redaction')
+  return `old text of ${[redactions, rule_edits > 0 && 'edited lint rules or allowed texts'].filter(Boolean).join(' and ')}`
+}
+
+/** What is said too while only edits wait and somebody has to do something for it: each edit counts, whatever the rule held. */
+export const canWait = ({ not_cleared = 0, rule_edits = 0 }: Count) => (rule_edits > 0 && rule_edits === not_cleared ? 'Baton can’t tell whether it held redacted words: if it didn’t, this can wait.' : '')
+
 /** How often the figure is read again while some redactions wait. */
 const AGAIN_MS = 15_000
 
+/** The figure's key, to read it again after an edit of a lint rule. */
+export const oldTextKey = (ws: string) => `workspace.storage:${ws}`
+
 /** Lint's one line for a workspace's admin, who may not see Server admin: how many redactions' old text is still in the file. Nothing once it is out, nor on PostgreSQL, where nobody can tell. */
 export function OldTextLine({ ws, runsServer }: { ws: string; runsServer: boolean }) {
-  const { data, reload } = useApi(`workspace.storage:${ws}`, () => call(() => api.GET('/v1/workspaces/{ws}/storage', { params: { path: { ws } } })))
+  const { data, reload } = useApi(oldTextKey(ws), () => call(() => api.GET('/v1/workspaces/{ws}/storage', { params: { path: { ws } } })))
   const n = data?.old_text.not_cleared ?? 0
   useEffect(() => {
     if (n === 0) return
@@ -80,14 +97,86 @@ export function OldTextLine({ ws, runsServer }: { ws: string; runsServer: boolea
   if (!data || n === 0) return null
   return (
     <p className={s.stillLine} data-testid="lint-old-text">
-      The old text of {plural(n, 'redaction')} is still in Baton’s database file: <FileHolds old={data.old_text} runsServer={runsServer} />
+      The {whatHolds(data.old_text)} is still in Baton’s database file: <FileHolds old={data.old_text} runsServer={runsServer} />
+      {data.old_text.state !== 'soon' && canWait(data.old_text) && ` ${canWait(data.old_text)}`}
     </p>
   )
 }
 
-/** After it: each place that may still hold the old text, and what to do there; first the left places in Baton that the plan offered and nobody ticked, and the lint rules made of the words. */
-export function StillHeld({ ws, left, rules = [], ruleCount = 0, old, runsServer, onLeave }: { ws: string; left: number; rules?: string[]; ruleCount?: number; old: Old; runsServer: boolean; onLeave: () => void }) {
+/** The rules and allowed texts of Lint that hold the words, as the plan and the redaction name them: never by their text. */
+export type LintKeeps = Pick<components['schemas']['RedactionAck'], 'lint_rules' | 'lint_rules_count' | 'lint_allow' | 'lint_allow_count'>
+
+const listed = (xs: readonly string[]) => (xs.length < 2 ? xs.join('') : `${xs.slice(0, -1).join(', ')} and ${xs[xs.length - 1]}`)
+const allowedTexts = (n: number) => `${n} allowed texts`
+
+/** Before Redact, in one sentence: the rules and allowed texts that hold the words too, which no redaction changes; '' for none. Without a link, which would leave a half-filled form. */
+export function lintKeepsBefore({ lint_rules, lint_rules_count: nr = 0, lint_allow, lint_allow_count: na = 0 }: LintKeeps): string {
+  const rules = lint_rules ?? []
+  const one = nr + na === 1
+  const what = listed(
+    [
+      nr > 0 && `${nr === 1 ? 'the lint rule' : 'the lint rules'} ${listed(nr > rules.length ? [...rules, `${nr - rules.length} more`] : rules)}`,
+      na > 0 && (na === 1 ? `an allowed text${lint_allow?.[0] ? ` for the rule ${lint_allow[0].rule}` : ''}` : allowedTexts(na)),
+    ].filter((x) => x !== false),
+  )
+  if (!what) return ''
+  return `${what[0].toUpperCase()}${what.slice(1)} ${one ? 'holds' : 'hold'} some of these words too, and ${one ? 'stays as it is: edit it' : 'stay as they are: edit them'} on the Lint page.`
+}
+
+/** What each allowed text is called: by the rule it passes, numbered where several pass the same. */
+function allowNames(allow: readonly components['schemas']['RedactionAllow'][]): string[] {
+  const seen = new Map<string, number>()
+  return allow.map((a) => {
+    const n = (seen.get(a.rule) ?? 0) + 1
+    seen.set(a.rule, n)
+    return allow.filter((b) => b.rule === a.rule).length > 1 ? `${a.rule} (${n})` : a.rule
+  })
+}
+
+/** After it: the allowed texts that hold the words, in one line, each leading to its own on Lint. */
+function AllowedStill({ ws, allow, count, onLeave }: { ws: string; allow: readonly components['schemas']['RedactionAllow'][]; count: number; onLeave: () => void }) {
+  const to = (id: string) => `/w/${ws}/admin/lint#allow-${id}`
+  const more = count - allow.length
+  const names = allowNames(allow)
+  return (
+    <li data-testid="redact-allow">
+      <span className={s.w}>
+        {count === 1 && allow[0] ? (
+          <b>
+            <Link to={to(allow[0].id)} onClick={onLeave}>
+              An allowed text for the rule {allow[0].rule}
+            </Link>
+          </b>
+        ) : (
+          <>
+            <b>{allowedTexts(count)}</b>
+            {allow.length > 0 && ', for the rules '}
+            {allow.map((a, i) => (
+              <Fragment key={a.id}>
+                {i > 0 && (i === allow.length - 1 && more === 0 ? ' and ' : ', ')}
+                <Link to={to(a.id)} onClick={onLeave}>
+                  {names[i]}
+                </Link>
+              </Fragment>
+            ))}
+            {allow.length > 0 && more > 0 && ` and ${more} more`}
+          </>
+        )}
+        {count === 1
+          ? `: it holds some words of the text you redacted, and members of ${ws} can still read it. If they have to go too, edit it: a removed one keeps its text.`
+          : `: they hold some words of the text you redacted, and members of ${ws} can still read them. If they have to go too, edit them: a removed one keeps its text.`}
+      </span>
+    </li>
+  )
+}
+
+/** After it: each place that may still hold the old text, and what to do there; first the left places in Baton that the plan offered and nobody ticked, and the lint rules and allowed texts made of the words. */
+export function StillHeld({ ws, left, keeps, old, runsServer, onLeave }: { ws: string; left: number; keeps: LintKeeps; old: Old; runsServer: boolean; onLeave: () => void }) {
+  const rules = keeps.lint_rules ?? []
+  const ruleCount = keeps.lint_rules_count ?? 0
+  const allowCount = keeps.lint_allow_count ?? 0
   const more = ruleCount - rules.length
+  const edited = [ruleCount > 0 && (ruleCount === 1 ? 'rule' : 'rules'), allowCount > 0 && (allowCount === 1 ? 'allowed text' : 'allowed texts')].filter(Boolean).join(' and the ')
   return (
     <>
       <h3 className={s.sub}>Where it may still be</h3>
@@ -113,10 +202,11 @@ export function StillHeld({ ws, left, rules = [], ruleCount = 0, old, runsServer
                 </Fragment>
               ))}
               {more > 0 && ` and ${more} more`}
-              {ruleCount === 1 ? ': its pattern holds some words of the text you redacted. If they have to go too, edit the rule: a removed rule keeps its pattern.' : ': their patterns hold some words of the text you redacted. If they have to go too, edit the rules: a removed rule keeps its pattern.'}
+              {ruleCount === 1 ? ': its pattern holds some words of the text you redacted. If they have to go too, edit the rule: a removed rule keeps its pattern. The rule’s history keeps only a code made from the old pattern, which shows no word but can confirm a guess.' : ': their patterns hold some words of the text you redacted. If they have to go too, edit the rules: a removed rule keeps its pattern. The rules’ history keeps only a code made from each old pattern, which shows no word but can confirm a guess.'}
             </span>
           </li>
         )}
+        {allowCount > 0 && <AllowedStill ws={ws} allow={keeps.lint_allow ?? []} count={allowCount} onLeave={onLeave} />}
         <li>
           <span className={s.w}>
             <b>{old.state === 'server' ? 'PostgreSQL’s own files' : 'Baton’s database file'}</b>
@@ -136,7 +226,7 @@ export function StillHeld({ ws, left, rules = [], ruleCount = 0, old, runsServer
         </li>
         <li>
           <span className={s.w}>
-            <b>Backups and other copies made before this</b>: change a password or key that leaked, and have old backups deleted.
+            <b>Backups and other copies made before this{edited && `, or before you edit the ${edited}`}</b>: change a password or key that leaked, and have old backups deleted.
           </span>
         </li>
       </ul>

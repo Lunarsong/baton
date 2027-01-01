@@ -68,17 +68,144 @@ test('a redaction is cleared from the database file by itself, and Server admin 
   await expect(dialog(page)).toContainText('The whole text is redacted, not only the part that partner matched.')
   await expect(dialog(page).getByTestId('redact-old-text')).toHaveText('Baton clears what you redact from its database file too, usually within a minute; whoever saves at that moment waits a little.')
   await redact(page)
-  const rule = 'The lint rule partner: its pattern holds some words of the text you redacted. If they have to go too, edit the rule: a removed rule keeps its pattern.'
+  const rule = 'The lint rule partner: its pattern holds some words of the text you redacted. If they have to go too, edit the rule: a removed rule keeps its pattern. The rule’s history keeps only a code made from the old pattern, which shows no word but can confirm a guess.'
   await look(page, 'dialog-real-rule', '[data-testid="redact-dialog"]')
-  await expect(dialog(page).getByTestId('redact-still').getByRole('listitem')).toHaveText([rule, 'Baton’s database file: Baton clears it on its own, usually within a minute. Server admin says when none is left.', COPIES])
+  await expect(dialog(page).getByTestId('redact-still').getByRole('listitem')).toHaveText([rule, 'Baton’s database file: Baton clears it on its own, usually within a minute. Server admin says when none is left.', COPIES.replace('before this:', 'before this, or before you edit the rule:')])
   await dialog(page).getByRole('link', { name: 'partner' }).click()
   await expect(dialog(page)).toHaveCount(0)
   await expect(page.locator('[data-testid="lint-rule"][data-rule="partner"]')).toBeInViewport()
   await page.goto('/admin#workspaces')
   await expect(page).toHaveURL(/\/admin#workspaces$/)
   // Whichever it says first, the page reads again until none waits.
-  await expect(page.getByTestId('database-line')).toHaveText(/^Database [\d.]+ [KM]B · no redacted text left in its file$/, { timeout: 60_000 })
+  await expect(page.getByTestId('database-line')).toHaveText(/^Database [\d.]+ [KM]B · no old text of redactions left in its file$/, { timeout: 60_000 })
   expect(want(await lead.web.call('GET', '/v1/admin/storage'), 200, 'admin.storage').database).toMatchObject({ old_text: 'soon', not_cleared: 0 })
+})
+
+// Once the redaction is cleared, its rule is edited, as the dialog asks: Lint
+// then says that the old pattern is still in the file, without a reload, and
+// Server admin, in the end, that no redacted text is left. Lint's line is held
+// back until it was read, since the clear takes only seconds.
+test('a lint rule edited after a redaction leaves the file by itself, and Lint and Server admin say so @desktop', async ({ leadPage: page, lead }) => {
+  const figures = async () => want(await lead.web.call('GET', '/v1/admin/storage'), 200, 'admin.storage').database
+  test.skip((await figures()).old_text === 'server', 'PostgreSQL’s files are its own server’s to clear')
+  await hit(lead.web)
+  await page.goto('/w/PA/admin/lint')
+  await openDialog(page)
+  await redact(page)
+  await dialog(page).getByRole('link', { name: 'partner' }).click()
+  await expect.poll(async () => (await figures()).not_cleared, { timeout: 60_000 }).toBe(0)
+  await page.reload()
+  const row = page.locator('[data-testid="lint-rule"][data-rule="partner"]')
+  await expect(row).toBeVisible()
+  const line = page.getByTestId('lint-old-text')
+  await expect(line).toHaveCount(0)
+  await look(page, 'lint-rule-edit-1', '[data-testid="lint-page"]', '[data-testid="lint-rule"]')
+
+  // The first answer after the edit stays, whatever the clear has done since.
+  let first: unknown
+  await page.route('**/v1/workspaces/PA/storage', async (route) => {
+    const r = await route.fetch()
+    const json = await r.json()
+    first ??= json
+    await route.fulfill({ response: r, json: { ...json, old_text: { state: 'soon', not_cleared: 1, rule_edits: 1 } } })
+  })
+  await row.getByRole('button', { name: 'Edit rule partner' }).click()
+  await page.getByTestId('lint-rule-pattern').fill('larkspur')
+  await page.getByTestId('lint-rule-save').click()
+  await expect(line).toHaveText('The old text of edited lint rules or allowed texts is still in Baton’s database file: Baton clears it on its own, usually within a minute. Server admin says when none is left.')
+  expect(first, 'Lint read the figure again after the edit').toBeDefined()
+  await expect(page.getByTestId('lint-rule-dialog')).toHaveCount(0)
+  await look(page, 'lint-rule-edit-2', '[data-testid="lint-page"]', '[data-testid="lint-old-text"]')
+  await page.goto('/admin#workspaces')
+  await expect(page.getByTestId('database-line')).toHaveText(/no old text of redactions left in its file$/, { timeout: 60_000 })
+  expect(await figures()).toMatchObject({ old_text: 'soon', not_cleared: 0 })
+})
+
+// BAT-328: somebody let an address pass its rule long ago. Redact… says before
+// that the allowed text keeps it, and after it leads to that text on Lint,
+// where Edit takes the words out and Remove says that it doesn't. The note is
+// found by a rule whose own pattern holds none of the words.
+const ADDRESS = ['rosa.quill', 'customer.example'].join('@')
+for (const theme of ['light', 'dark'] as const) {
+  test(`an allowed text that holds the redacted words is named before and after, and edited on Lint, in ${theme} @desktop`, async ({ leadPage: page, lead }) => {
+    test.setTimeout(120_000)
+    const allow = async (pattern: string, reason: string) =>
+      want(await lead.web.call('POST', '/v1/workspaces/PA/lint/allow', { rule: 'email', kind: 'literal', pattern, reason, idempotency_key: `e2e:allow:${pattern.length}:${Date.now()}` }), 201, 'lint_allow.add').allow.id as string
+    await allow('help@shop.example', 'Our own desk')
+    const id = await allow(ADDRESS, 'The customer who tests receipts')
+    await append(lead.web, await newTicket(lead.web, 'Send the receipts again', { goal: 'Sent.' }), { type: 'note', body: `Send the receipts to ${ADDRESS} again.` })
+    want(await lead.web.call('POST', '/v1/workspaces/PA/lint/rules', { rule: 'customer', kind: 're2', pattern: 'rosa[.]q[a-z]+', reason: 'A customer’s name', idempotency_key: `e2e:rule:${Date.now()}` }), 201, 'lint_rule.add')
+    await setLook(lead, theme, { page, path: '/w/PA/admin/lint' })
+    await page.reload()
+    await openDialog(page)
+    await look(page, `allowed-${theme}-1`, '[data-testid="redact-dialog"]', '[data-testid="redact-confirm"]')
+    await expect.soft(dialog(page).getByTestId('redact-lint')).toHaveText('An allowed text for the rule email holds some of these words too, and stays as it is: edit it on the Lint page.')
+    await redact(page)
+    await look(page, `allowed-${theme}-2`, '[data-testid="redact-dialog"]')
+    const line = dialog(page).getByTestId('redact-allow')
+    await expect.soft(dialog(page).getByTestId('redact-still').getByRole('listitem')).toHaveText([
+      'An allowed text for the rule email: it holds some words of the text you redacted, and members of PA can still read it. If they have to go too, edit it: a removed one keeps its text.',
+      /^Baton’s database file|^PostgreSQL’s own files/,
+      COPIES.replace('before this:', 'before this, or before you edit the allowed text:'),
+    ])
+    await expect(dialog(page)).not.toContainText('quill')
+    await line.getByRole('link').click({ timeout: 5_000 })
+    await expect(dialog(page)).toHaveCount(0)
+    await expect(page).toHaveURL(new RegExp(`/w/PA/admin/lint#allow-${id}$`))
+    const row = page.locator(`[data-testid="lint-allow-row"][data-allow="${id}"]`)
+    await expect(row).toBeInViewport()
+    // The one she was led to is marked among the others.
+    await expect(page.locator('[data-testid="lint-page"] tr[aria-current="true"]')).toHaveCount(1)
+    await expect(row).toHaveAttribute('aria-current', 'true')
+    await look(page, `allowed-${theme}-3`, '[data-testid="lint-page"]', `[data-allow="${id}"]`)
+    // Remove says what it leaves, and Edit takes it out.
+    await row.getByRole('button', { name: `Remove the allowed text ${ADDRESS}` }).click()
+    await expect(page.getByTestId('lint-remove-dialog')).toContainText('Baton keeps a removed text in its records. If its words have to go, edit it first, then remove it.')
+    await look(page, `allowed-${theme}-4`, '[data-testid="lint-remove-dialog"]')
+    await page.getByTestId('lint-remove-dialog').getByRole('button', { name: 'Cancel' }).click()
+    await row.getByRole('button', { name: `Edit the allowed text ${ADDRESS}` }).click()
+    await expect(page.getByTestId('lint-allow-dialog')).toContainText('It passes the rule email. Once saved, a text it no longer covers meets that rule again.')
+    await look(page, `allowed-${theme}-5`, '[data-testid="lint-allow-dialog"]')
+    await page.getByTestId('lint-allow-pattern').fill('desk@customer.example')
+    await page.getByTestId('lint-allow-reason').fill('The customer’s desk')
+    await page.getByTestId('lint-allow-save').click()
+    await expect(row.locator('code').first()).toHaveText('desk@customer.example')
+    await expect(page.getByTestId('lint-page')).not.toContainText('quill')
+    const now = want(await lead.web.call('GET', `/v1/workspaces/PA/lint/allow/${id}`), 200, 'lint_allow.get')
+    expect(now.allow).toMatchObject({ id, rule: 'email', kind: 'literal', pattern: 'desk@customer.example', reason: 'The customer’s desk', version: 2 })
+  })
+}
+
+// Lint's list cuts a long row to fit. An edit starts from the whole text, so a
+// save of another reason keeps every word that the list leaves out.
+test('a long rule or allowed text is edited whole, and Remove says that a rule keeps its pattern @desktop', async ({ leadPage: page, lead }) => {
+  const pattern = `${'the desk answers every letter of this customer, '.repeat(7)}and no other`
+  const at = { rules: '', allow: '' }
+  for (const what of ['rules', 'allow'] as const) {
+    const made = want(await lead.web.call('POST', `/v1/workspaces/PA/lint/${what}`, { rule: what === 'rules' ? 'letters' : 'email', kind: 'literal', pattern, reason: 'What the desk was told to let pass, or to refuse, in the spring of that year', idempotency_key: `e2e:${what}:${Date.now()}` }), 201, what)
+    at[what] = (made.rule ?? made.allow).id
+  }
+  await page.goto('/w/PA/admin/lint')
+  for (const [what, name, get] of [['rules', 'rule', 'lint_rule.get'], ['allow', 'allow', 'lint_allow.get']] as const) {
+    await page.getByTestId(what === 'rules' ? 'lint-rules' : 'lint-allow').getByRole('button', { name: /^Edit/ }).click()
+    await expect(page.getByTestId(`lint-${name}-pattern`)).toHaveValue(pattern)
+    await page.getByTestId(`lint-${name}-reason`).fill('Another reason')
+    await page.getByTestId(`lint-${name}-save`).click()
+    await expect(page.getByTestId(`lint-${name}-dialog`)).toHaveCount(0)
+    const now = want(await lead.web.call('GET', `/v1/workspaces/PA/lint/${what}/${at[what]}`), 200, get)
+    expect(now.rule ?? now.allow).toMatchObject({ pattern, reason: 'Another reason', version: 2 })
+  }
+  // Somebody else saves while the list is open: Edit has their text, and the row does too.
+  want(await lead.web.call('PATCH', `/v1/workspaces/PA/lint/allow/${at.allow}`, { pattern: 'their text', reason: 'Theirs', expected_version: 2, idempotency_key: `e2e:theirs:${Date.now()}` }), 200, 'lint_allow.update')
+  const row = page.getByTestId('lint-allow-row')
+  await expect(row).toContainText('the desk answers')
+  await row.getByRole('button', { name: /^Edit/ }).click()
+  await expect(page.getByTestId('lint-allow-pattern')).toHaveValue('their text')
+  await expect(row).toContainText('their text')
+  await page.getByTestId('lint-allow-dialog').getByRole('button', { name: 'Cancel' }).click()
+  await page.getByTestId('dialog-discard-confirm').click()
+  await page.getByRole('button', { name: 'Remove rule letters' }).click()
+  await expect(page.getByTestId('lint-remove-dialog')).toContainText('Baton keeps a removed rule’s pattern in its records. If its words have to go, edit it first, then remove it.')
 })
 
 /** For each state, what the dialog says of it before and after, to a person who runs the server and to one who doesn't. */
@@ -153,6 +280,7 @@ for (const theme of ['light', 'dark'] as const) {
       ['none', { state: 'soon', not_cleared: 0 }, null],
       ['server', { state: 'server' }, null],
       ['soon', { state: 'soon', not_cleared: 1 }, /^The old text of 1 redaction is still in Baton’s database file: Baton clears it on its own, usually within a minute\.$/],
+      ['rule', { state: 'soon', not_cleared: 1, rule_edits: 1 }, /^The old text of edited lint rules or allowed texts is still in Baton’s database file: Baton clears it on its own, usually within a minute\.$/],
       ['by-hand', { state: 'by_hand', not_cleared: 2 }, /too large to clear while people work\. Ask a person who runs this server/],
       ['no-space', { state: 'no_space', not_cleared: 2 }, /too little room to clear it\. Ask a person who runs this server/],
       ['failing', { state: 'failing', not_cleared: 2, failing_since: Date.now() }, /has failed since \d\d:\d\d\. Baton goes on trying; a person who runs this server can clear it/],
@@ -182,10 +310,12 @@ for (const theme of ['light', 'dark'] as const) {
     const owed = page.getByTestId('database-owed')
     const command = 'baton redaction clear --data /srv/baton/data-of-the-office-server'
     const states: [string, Schemas['DatabaseFigures'], RegExp, boolean][] = [
-      ['none', { old_text: 'soon', size_bytes: 318e6, not_cleared: 0 }, /no redacted text left in its file$/, false],
+      ['none', { old_text: 'soon', size_bytes: 318e6, not_cleared: 0 }, /no old text of redactions left in its file$/, false],
       ['soon', { old_text: 'soon', size_bytes: 318e6, not_cleared: 2 }, /the old text of 2 redactions leaves its file on its own/, false],
+      ['rule', { old_text: 'soon', size_bytes: 318e6, not_cleared: 1, rule_edits: 1 }, /the old text of edited lint rules or allowed texts leaves its file on its own/, false],
       ['by-hand-none', { old_text: 'by_hand', size_bytes: 700e6, not_cleared: 0 }, /too large to clear the next while people work$/, false],
       ['server', { old_text: 'server' }, /^PostgreSQL’s own files may keep redacted text/, false],
+      ['by-hand-rule', { old_text: 'by_hand', size_bytes: 700e6, not_cleared: 1, rule_edits: 1, command }, /old text of edited lint rules or allowed texts is still in the database file.*if it didn’t, this can wait.*Stop the server/, true],
       ['by-hand', { old_text: 'by_hand', size_bytes: 700e6, not_cleared: 3, command }, /old text of 3 redactions is still in the database file.*Stop the server/, true],
       ['by-hand-no-room', { old_text: 'by_hand', size_bytes: 700e6, not_cleared: 3, command, need_bytes: 1.4e9, free_bytes: 0.9e9, folder: '/srv/baton/data-of-the-office-server' }, /First make room: .* 500 MB more than there is/, true],
       ['failing', { old_text: 'failing', size_bytes: 318e6, not_cleared: 2, failing_since: Date.now(), command }, /old text of 2 redactions is still.*Clearing it has failed since \d\d:\d\d\. Baton goes on trying.*To clear it now, stop the server/, true],

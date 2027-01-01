@@ -242,7 +242,7 @@ function Ticket({ ticketKey: key }: { ticketKey: string }) {
     // effect again before the entry is read.
     void getEntry(key, answeredParam)
       .then((e) => {
-        const row = { id: e.id, type: e.type, state: e.state, version: e.version, number: e.number, seq: e.created?.seq ?? 0, author: e.created?.by?.handle ?? '', author_kind: e.created?.by?.kind, created_at: e.created?.at ?? 0, excerpt: e.body.slice(0, 200), addressee: e.fields?.addressee } as EntryRow
+        const row = { correction: e.correction, id: e.id, type: e.type, state: e.state, version: e.version, number: e.number, seq: e.created?.seq ?? 0, author: e.created?.by?.handle ?? '', author_kind: e.created?.by?.kind, created_at: e.created?.at ?? 0, excerpt: e.body.slice(0, 200), addressee: e.fields?.addressee } as EntryRow
         setMenuFor({ row, start: 'answered' })
       })
       .catch(() => {

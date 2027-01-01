@@ -82,12 +82,13 @@ func questionOpen(c *core.Cmd, ticketID string) ([]problem.Violation, string, er
 	} else {
 		asker += "'s"
 	}
-	if x.body, err = wordsOf(c, x.id, x.body); err != nil {
+	read, body, err := wordsOf(c, x.id, x.body)
+	if err != nil {
 		return nil, "", err
 	}
-	words, _ := core.CutText(strings.Join(strings.Fields(x.body), " "), questionWordsCut)
-	detail := fmt.Sprintf("%s question %s of %s UTC asks %s and is still open: \"%s\" A note does not answer it. Answer with type answer and fields.target %s.",
-		asker, x.id, time.UnixMilli(x.at).UTC().Format("15:04"), asks, words, x.id)
+	words, _ := core.CutText(strings.Join(strings.Fields(body), " "), questionWordsCut)
+	detail := fmt.Sprintf("%s question %s of %s UTC asks %s and is still open: \"%s\" A note does not answer it. Answer with type answer, fields.target %s and fields.as_read %s.",
+		asker, x.id, time.UnixMilli(x.at).UTC().Format("15:04"), asks, words, x.id, read)
 	switch n := len(mine) - 1; {
 	case n == 1:
 		detail += " 1 more question to you is open on this ticket."

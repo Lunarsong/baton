@@ -5,7 +5,6 @@ import (
 	"database/sql"
 	"errors"
 	"log/slog"
-	"strings"
 	"sync"
 	"time"
 
@@ -25,14 +24,16 @@ var (
 		"a clear that fails, or whose log a reader keeps, is told to nobody but the log: every page goes on saying that the old text is cleared soon")
 	guardClearPassed = guard.Declare("clear_passed",
 		"the rest after a clear is measured by the clock as it is set, so one set back by an hour holds the next clear up for that hour")
+	guardClearMeanwhile = guard.Declare("clear_meanwhile",
+		"a lint rule edited while a clear runs, or while its log is kept, counts as cleared by it, though its old pattern came into the files later")
 	guardClearTogether = guard.Declare("clear_together",
 		"each redaction is cleared from the database's files at once, so ten of them in a minute stop everybody's saves ten times")
 )
 
 // When a clear begins, in the engine's milliseconds: once nobody has
-// redacted for clearQuiet, or clearLatest after the first; and after one, not
-// before clearRest times as long as it took, so that saves wait a tenth of
-// the time at most. A clear that failed is tried again after clearAgain, and
+// redacted, or edited a lint rule's pattern, for clearQuiet, or clearLatest
+// after the first; and after one, not before clearRest times as long as it
+// took, so that saves wait a tenth of the time at most. A clear that failed is tried again after clearAgain, and
 // after twice as long at each failure that follows, up to clearFails times.
 // A log that a reader has kept for clearKept counts as a failure too.
 // What an earlier run of the server left owed waits for clearStart after the
@@ -51,7 +52,9 @@ const (
 // clearer has the old text of redactions cleared from the SQLite database's
 // files (store.Clear), several redactions in one clear. redaction.cleared_at
 // is null for as long as that is owed, so a crash, a stop or a full disk
-// leaves it owed, and the job does it after the next start.
+// leaves it owed, and the job does it after the next start. It is owed again
+// once a lint rule's pattern, which may have held the redacted words, is
+// edited (workspace's patternLeft): the old one is then where the old text was.
 type clearer struct {
 	mu sync.Mutex
 	// passed is the engine's time that has passed, in milliseconds, to which
@@ -62,7 +65,7 @@ type clearer struct {
 	start int64
 	// written are the redactions whose old text is out of the file and may
 	// be in the log, which a reader kept, since writtenAt in passed.
-	written   []string
+	written   []reached
 	writtenAt int64
 	// failed counts the failures in a row, the first of them at first, and
 	// since is since when, in the engine's time, clears are said to fail.
@@ -244,19 +247,32 @@ func ClearStopped(ctx context.Context, st *store.Store, now int64) (int, error) 
 	return len(ids), markCleared(ctx, st, now, ids)
 }
 
+// reached is a redaction whose old text a clear reaches, with the last edit
+// of a lint rule that left its words in the files again when the clear took
+// the writer, 0 for none.
+type reached struct {
+	id    string
+	again int64
+}
+
+// afterClear runs once a clear has given back the writer, before what it
+// reached is marked: a test has people write there.
+var afterClear = func() {}
+
 // clearFiles is one clear and the redactions it reaches: those committed
 // when it took the writer. A redaction made later is not among them.
-func clearFiles(ctx context.Context, st *store.Store, alone bool) (ids []string, empty bool, err error) {
+func clearFiles(ctx context.Context, st *store.Store, alone bool) (ids []reached, empty bool, err error) {
 	empty, err = st.Clear(ctx, alone, func(ctx context.Context, q store.Queryer) (err error) {
-		ids, err = unclearedIDs(ctx, q)
+		ids, err = unclearedNow(ctx, q)
 		return err
 	})
+	afterClear()
 	return ids, empty, err
 }
 
 // markCleared records that the old text of these redactions is gone from the
-// database's files.
-func markCleared(ctx context.Context, st *store.Store, now int64, ids []string) error {
+// database's files; not of one whose words an edit made since left there.
+func markCleared(ctx context.Context, st *store.Store, now int64, done []reached) error {
 	release, err := st.AcquireWriter(ctx)
 	if err != nil {
 		return err
@@ -267,14 +283,9 @@ func markCleared(ctx context.Context, st *store.Store, now int64, ids []string) 
 		return err
 	}
 	defer tx.Rollback()
-	const slice = 500
-	for ; len(ids) > 0; ids = ids[min(slice, len(ids)):] {
-		some := ids[:min(slice, len(ids))]
-		args := []any{now}
-		for _, id := range some {
-			args = append(args, id)
-		}
-		if _, err := tx.ExecContext(ctx, "UPDATE redaction SET cleared_at = ? WHERE cleared_at IS NULL AND id IN (?"+strings.Repeat(", ?", len(some)-1)+")", args...); err != nil {
+	for _, r := range done {
+		if _, err := tx.ExecContext(ctx, `UPDATE redaction SET cleared_at = ?, again_first = NULL, again_seq = NULL
+			WHERE cleared_at IS NULL AND id = ? AND (COALESCE(again_seq, 0) = ? OR ?)`, now, r.id, r.again, guardClearMeanwhile.Off()); err != nil {
 			return err
 		}
 	}
@@ -282,30 +293,33 @@ func markCleared(ctx context.Context, st *store.Store, now int64, ids []string) 
 }
 
 // owed is how many redactions are not cleared, and when the first and the
-// last of them were made.
+// last of them were made, or left in the files again.
 type owed struct{ n, first, last int64 }
 
 func uncleared(ctx context.Context, q store.Queryer) (owed, error) {
 	var o owed
 	var first, last sql.NullInt64
-	err := q.QueryRowContext(ctx, "SELECT COUNT(*), MIN(created_at), MAX(created_at) FROM redaction WHERE cleared_at IS NULL").Scan(&o.n, &first, &last)
+	err := q.QueryRowContext(ctx, `SELECT COUNT(*), MIN(COALESCE(f.at, r.created_at)), MAX(COALESCE(l.at, r.created_at)) FROM redaction r
+		LEFT JOIN event f ON f.workspace_id = r.workspace_id AND f.seq = r.again_first
+		LEFT JOIN event l ON l.workspace_id = r.workspace_id AND l.seq = r.again_seq
+		WHERE r.cleared_at IS NULL`).Scan(&o.n, &first, &last)
 	o.first, o.last = first.Int64, last.Int64
 	return o, err
 }
 
-func unclearedIDs(ctx context.Context, q store.Queryer) ([]string, error) {
-	rows, err := q.QueryContext(ctx, "SELECT id FROM redaction WHERE cleared_at IS NULL")
+func unclearedNow(ctx context.Context, q store.Queryer) ([]reached, error) {
+	rows, err := q.QueryContext(ctx, "SELECT id, COALESCE(again_seq, 0) FROM redaction WHERE cleared_at IS NULL")
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	var ids []string
+	var out []reached
 	for rows.Next() {
-		var id string
-		if err := rows.Scan(&id); err != nil {
+		var r reached
+		if err := rows.Scan(&r.id, &r.again); err != nil {
 			return nil, err
 		}
-		ids = append(ids, id)
+		out = append(out, r)
 	}
-	return ids, rows.Err()
+	return out, rows.Err()
 }

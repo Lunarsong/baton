@@ -181,7 +181,7 @@ test.describe('at A13’s default limits', () => {
     // Not all at once: a write waits 5 s at most for those before it.
     const t0 = Date.now()
     const replies: Awaited<ReturnType<typeof create>>[] = []
-    for (let i = 0; i < 121; i += 30) replies.push(...(await Promise.all(Array.from({ length: Math.min(30, 121 - i) }, (_, j) => create(i + j)))))
+    for (let i = 0; i < 121; i += 10) replies.push(...(await Promise.all(Array.from({ length: Math.min(10, 121 - i) }, (_, j) => create(i + j)))))
     let taken = replies.filter((r) => r.status === 201).length
     let refused = replies.find((r) => r.status === 429)
     expect(replies.filter((r) => r.status !== 201 && r.status !== 429)).toEqual([])

@@ -206,10 +206,14 @@ func listPage(ctx context.Context, q store.Queryer, ws, now int64, in *api.Entry
 	}
 	// The lines' words are read with the rows', in one statement.
 	words := ids
-	fixed := map[string]*entry{}
+	fixed, given := map[string]*entry{}, map[string]*entry{}
 	for _, e := range page {
 		if x := v.correction(e); x != nil {
 			fixed[e.ID] = x
+			words = append(slices.Clip(words), x.ID)
+		}
+		if x := v.givenTo(e); x != nil {
+			given[e.ID] = x
 			words = append(slices.Clip(words), x.ID)
 		}
 	}
@@ -221,6 +225,7 @@ func listPage(ctx context.Context, q store.Queryer, ws, now int64, in *api.Entry
 		}
 		th = newThread(v, from)
 		words = append(slices.Clip(words), th.more(page)...)
+		words = append(words, th.given(page)...)
 	}
 	ds, err := loadDetails(ctx, q, ws, words, false)
 	if err != nil {
@@ -231,6 +236,9 @@ func listPage(ctx context.Context, q store.Queryer, ws, now int64, in *api.Entry
 		r := makeRow(e, ds[e.ID], whys[e.ID])
 		if x := fixed[e.ID]; x != nil {
 			r.Correction = correctionOf(x, ds[x.ID])
+		}
+		if x := given[e.ID]; x != nil {
+			r.GivenTo = givenLine(x, ds[x.ID])
 		}
 		rows = append(rows, r)
 	}
@@ -323,6 +331,10 @@ func getEntry(ctx context.Context, c *core.ReadCmd, in *api.EntryGetIn) (*api.En
 		if fix != nil {
 			whole = append(whole, fix.ID)
 		}
+		given := v.givenTo(e)
+		if given != nil {
+			whole = append(whole, given.ID)
+		}
 		ds, err := loadDetails(ctx, q, c.WS, whole, true)
 		if err != nil {
 			return err
@@ -337,6 +349,9 @@ func getEntry(ctx context.Context, c *core.ReadCmd, in *api.EntryGetIn) (*api.En
 			Decision: e.Decision, Verdict: e.Verdict}
 		if fix != nil {
 			ev.Correction = correctionOf(fix, ds[fix.ID])
+		}
+		if given != nil {
+			ev.GivenTo = givenLine(given, ds[given.ID])
 		}
 		if e.State == api.EntryClosed {
 			// A question closed with its ticket keeps the state the move

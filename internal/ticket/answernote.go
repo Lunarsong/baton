@@ -28,9 +28,9 @@ var guardAnswerAsNote = guard.Declare("answer_as_note_warning",
 // AnswerAsNote is the answer_as_note warning of an agent's note on the
 // ticket ticketID, key, whose text is body, and the id of the question it
 // names: none when no person's question is open there. wordsOf gives the
-// words that hold of the question it names, by its id and those it was
-// asked in.
-func AnswerAsNote(c *core.Cmd, ticketID, key, body string, wordsOf func(c *core.Cmd, id, own string) (string, error)) ([]problem.Violation, string, error) {
+// words that hold of the question it names, and the entry they are from, by
+// its id and those it was asked in.
+func AnswerAsNote(c *core.Cmd, ticketID, key, body string, wordsOf func(c *core.Cmd, id, own string) (read, words string, err error)) ([]problem.Violation, string, error) {
 	if c.Actor == nil || c.Actor.Kind != core.KindAgent || guardAnswerAsNote.Off() {
 		return nil, "", nil
 	}
@@ -60,14 +60,15 @@ func AnswerAsNote(c *core.Cmd, ticketID, key, body string, wordsOf func(c *core.
 	if err != nil || open == 0 {
 		return nil, "", err
 	}
-	if words, err = wordsOf(c, id, words); err != nil {
+	read, words, err := wordsOf(c, id, words)
+	if err != nil {
 		return nil, "", err
 	}
 	q, _ := core.CutText(strings.Join(strings.Fields(words), " "), askQuoteMax)
 	s, cut := core.CutText(body, askSentenceMax)
 	var b strings.Builder
 	fmt.Fprintf(&b, "A note does not answer %s's open question %s of %s UTC, %s. If this note answers it, send it as the answer: %s",
-		asker, id, time.UnixMilli(at).UTC().Format("15:04"), quoteJSON(q), api.AnswerCommand(key, id, s, ""))
+		asker, id, time.UnixMilli(at).UTC().Format("15:04"), quoteJSON(q), api.AnswerCommand(key, id, read, s, ""))
 	if cut {
 		b.WriteString(" The body is cut here: send the whole note.")
 	}

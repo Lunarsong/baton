@@ -53,7 +53,9 @@ import { requestSentence } from '../approve/RequestRow'
 import { AssignDialog } from '../ticket/AssignDialog'
 import { DUPLICATE, MergeDialog, UnmergeDialog, unmergeTo } from '../ticket/Merge'
 import { fixedReason, mergedWay, notDuplicateWords } from '../../lib/findRows'
-import { answeredAsk, AskedActions, readAnswer, replyAsk } from './asked'
+import { answeredAsk, askedWords, AskedActions, readAnswer, replyAsk } from './asked'
+import { useWordsAtPress, type RowWords } from '../../lib/answerWords'
+import { GivenTo, QuestionMoved } from '../../components/AnswerWords'
 import s from './Needs.module.css'
 import { openKind } from '../../lib/needsOpen'
 import { useOnRedaction } from '../../lib/redacted'
@@ -615,6 +617,7 @@ function AnswerLine({ r }: { r: OwedRow }) {
           </Button>
         )}
       </div>
+      <GivenTo words={a.given_to} />
       {open && (
         <div className={s.answerWhole} data-testid="needs-answer-whole">
           <Markdown text={whole?.body ?? a.text ?? ''} headingBase={4} place={`${a.by}’s answer`} refs={whole?.refs} pictureSet={r.ticket} mentions={r.workspace} />
@@ -665,7 +668,7 @@ function RowActions({ r, now, onChanged }: { r: OwedRow; now: number; onChanged:
         <div className={s.acts}>
           {/* The one asked marks it answered with an entry already written (R209 item 2, replies-needs.html B): with one of
               theirs since, in one click; else the ticket opens on Mark answered…. */}
-          {r.ticket && r.object && r.latest && <MarkLatest ticket={r.ticket} id={r.object} asker={r.by} latest={r.latest} now={now} onChanged={onChanged} />}
+          {r.ticket && r.object && r.latest && <MarkLatest ticket={r.ticket} id={r.object} row={askedWords(r)} asker={r.by} latest={r.latest} now={now} onChanged={onChanged} />}
           {r.ticket && r.object && !r.latest && (
             <ButtonLink size="sm" to={`/t/${r.ticket}?answered=${encodeURIComponent(r.object)}`} icon={<Check size={14} />} data-testid="needs-mark-answered">
               Mark answered…<span className="sr-only">: {r.ticket}</span>
@@ -693,9 +696,9 @@ function Go() {
   return <Chevron size={16} className={s.go} />
 }
 
-/** A question's move from the Dashboard: answered with the entry named, or back to open; it returns the question's new version. */
-export async function moveQuestion(ticket: string, id: string, to: 'answered' | 'open', version: number, answer?: string): Promise<number> {
-  const body = { state: to, expected_version: version, idempotency_key: newKey(), ...(answer ? { answer } : {}) }
+/** A question's move from the Dashboard: answered with the entry named, given to the words of entry read, or back to open; it returns the question's new version. */
+export async function moveQuestion(ticket: string, id: string, to: 'answered' | 'open', version: number, answer?: string, read?: string): Promise<number> {
+  const body = { state: to, expected_version: version, idempotency_key: newKey(), ...(answer ? { answer, as_read: read } : {}) }
   const out = await call(() => api.POST('/v1/tickets/{key}/entries/{id}/state', { params: { path: { key: ticket, id } }, body: body as never }))
   return out.entry.version
 }
@@ -706,9 +709,10 @@ export async function moveQuestion(ticket: string, id: string, to: 'answered' | 
  * toast offers Undo, which takes the question back to open (whoever marked
  * it may, for 10 minutes).
  */
-function MarkLatest({ ticket, id, asker, latest, now, onChanged }: { ticket: string; id: string; asker?: string; latest: OwedLatest; now: number; onChanged: () => void }) {
+function MarkLatest({ ticket, id, row, asker, latest, now, onChanged }: { ticket: string; id: string; row: RowWords; asker?: string; latest: OwedLatest; now: number; onChanged: () => void }) {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<unknown>()
+  const press = useWordsAtPress(row)
   const toast = useToast()
   const whose = asker ? `${asker}’s question` : 'The question'
   async function undo(version: number) {
@@ -726,7 +730,8 @@ function MarkLatest({ ticket, id, asker, latest, now, onChanged }: { ticket: str
     setError(undefined)
     try {
       const q = await getEntry(ticket, id)
-      const version = await moveQuestion(ticket, id, 'answered', q.version, latest.entry)
+      const version = await moveQuestion(ticket, id, 'answered', q.version, latest.entry, press.read)
+      press.done()
       toast(
         <UndoToast onUndo={() => undo(version)}>
           {whose} on {ticket} is answered by your {typeWord(latest.type)} of {dayClock(latest.at, now)}.
@@ -736,7 +741,7 @@ function MarkLatest({ ticket, id, asker, latest, now, onChanged }: { ticket: str
       invalidate(needsKeys.all)
       onChanged()
     } catch (e) {
-      setError(e)
+      if (!press.refused(e)) setError(e)
     } finally {
       setBusy(false)
     }
@@ -746,6 +751,7 @@ function MarkLatest({ ticket, id, asker, latest, now, onChanged }: { ticket: str
       <Button size="sm" busy={busy} icon={<Check size={14} />} onClick={() => void mark()} data-testid="needs-mark-answered">
         Mark answered<span className="sr-only">: {ticket}, with your {typeWord(latest.type)} of {dayClock(latest.at, now)}</span>
       </Button>
+      <QuestionMoved inRow moved={press.moved} then={`Nothing is marked yet: press Mark answered again if your ${typeWord(latest.type)} answers that.`} />
       {error !== undefined && <ProblemNotice error={error} />}
     </>
   )

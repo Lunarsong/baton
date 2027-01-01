@@ -250,7 +250,19 @@ func replyWords(r api.OwedRow) string {
 	if r.Answer.Text != "" {
 		text += ": " + r.Answer.Text
 	}
-	return oneLine(text + " (you asked: " + r.What + ")")
+	return oneLine(text + givenWords(r.Answer.GivenTo) + " (you asked: " + r.What + ")")
+}
+
+// givenWords says to which words of its question an answer was given, once
+// others hold (BAT-326).
+func givenWords(g *api.AnswerGivenTo) string {
+	switch {
+	case g == nil:
+		return ""
+	case g.TakenBack:
+		return " (written to a correction of your question that was taken back since)"
+	}
+	return fmt.Sprintf(" (written when your question still said: %q)", g.Text)
 }
 
 // errOldServer is baton needs' end at a server whose needs.get has no since.
@@ -774,7 +786,7 @@ func oneLine(s string) string { return strings.Join(strings.Fields(s), " ") }
 // reads any other waiting row; "" for a read this client does not know.
 func owedCommand(r api.OwedRow, out *api.NeedsGetOut) string {
 	if r.Kind == "question" && r.Ticket != "" && r.Object != "" {
-		return api.AnswerCommand(r.Ticket, r.Object, "", asOf(out, r.Workspace))
+		return api.AnswerCommand(r.Ticket, r.Object, wordsRead(api.TakesAsRead(out.AnswerWith), r.Correction, r.Object), "", asOf(out, r.Workspace))
 	}
 	if (r.Kind == "actor" || r.Kind == "role") && r.Ticket != "" && len(r.Waits) > 0 && !guardNeedsResult.Off() {
 		return api.ResultCommand(r.Ticket, r.Waits)

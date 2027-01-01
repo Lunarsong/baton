@@ -58,6 +58,7 @@ import { descriptionFrom } from '../../lib/templates'
 import { templateName, useTemplates } from '../Templates'
 import { Popover, PopoverItem } from '../../ui/Popover'
 import { handoffBody, planTyped } from '../../lib/handoff'
+import { heldWords, readId, useAnswerWords } from '../../lib/answerWords'
 import { useDraft } from '../../lib/drafts'
 import { focusLeft } from '../../lib/focusLeft'
 import { stateLabel } from '../../lib/workflow'
@@ -70,7 +71,7 @@ import { decisionsHref } from '../../lib/dashboard'
 export interface ComposerStart {
   type: ComposerType
   /** The entry an answer answers, a correction corrects, or a note replies to. */
-  target?: Pick<EntryRow, 'id' | 'type' | 'number' | 'severity' | 'addressee' | 'evidence_key' | 'excerpt' | 'truncated' | 'author'>
+  target?: Pick<EntryRow, 'id' | 'type' | 'number' | 'severity' | 'addressee' | 'evidence_key' | 'excerpt' | 'truncated' | 'author' | 'correction'>
   /** For a hand-off a move asked for: the move, ticked under Also move to…. */
   moveTo?: string
   /** The text it opens holding, the cursor after it: a reply to one whose entry is not known, "@<handle> " (R268). */
@@ -169,6 +170,8 @@ function useEntryDraft(ticket: string, start: ComposerStart, onAdded: (id: strin
   // the post or the read (R287, R289 N1). Only a read forgets, never the
   // drop. The list stays the same array when nothing is forgotten.
   const forget = useCallback((at: number | undefined) => setAnswered((a) => (at !== undefined && a.some((d) => d.seq <= at) ? a.filter((d) => d.seq > at) : a)), [])
+  // The question an answer goes to as its box shows it, whose words the answer names, and what becomes of a refusal since others hold (BAT-326).
+  const shown = useRef<{ q?: Pick<EntryRow, 'id' | 'correction'>; refused: (q: Pick<EntryRow, 'id' | 'correction'>, e: unknown) => void }>(undefined)
   // Typed text, beyond what the composer opened holding.
   const dirty = TEXT_FIELDS.some((k) => draft[k].trim() !== (k === 'body' ? (start.body ?? '').trim() : ''))
   // What there is to lose: words of the writer's own, not the ones a reply
@@ -218,7 +221,11 @@ function useEntryDraft(ticket: string, start: ComposerStart, onAdded: (id: strin
       }
       return
     }
-    const r = await idem.send(ticket, { ...appendBody(draft), ...(template ? { template } : {}) } as EntryAppendBody, (body) => call(() => api.POST('/v1/tickets/{key}/entries', { params: { path: { key: ticket } }, body })))
+    const q = draft.type === 'answer' && shown.current?.q?.id === draft.target ? shown.current.q : undefined
+    const r = await idem.send(ticket, { ...appendBody(draft, q && readId(q)), ...(template ? { template } : {}) } as EntryAppendBody, (body) => call(() => api.POST('/v1/tickets/{key}/entries', { params: { path: { key: ticket } }, body }))).catch((e: unknown) => {
+      if (q) shown.current?.refused(q, e)
+      throw e
+    })
     // Told as soon as the post settles, before the cited pictures are kept (R289 N2).
     if (draft.type === 'answer' && draft.target) questionClosed(ticket, draft.target, r.event_seq)
     await uploads.keepCited(draft.body)
@@ -244,7 +251,7 @@ function useEntryDraft(ticket: string, start: ComposerStart, onAdded: (id: strin
     if (!typed) setGiven(after(draft.body))
     setDraft((d) => ({ ...d, body: after(d.body) }))
   }
-  return { draft, set, setType, aim, switched, answered, forget, dirty: dirty || uploads.uploads.length > 0, typed: typed && !add.busy, add, showErr, uploads, ticket, template, applyTemplate, ho, checked, reset }
+  return { draft, set, setType, aim, switched, answered, forget, dirty: dirty || uploads.uploads.length > 0, typed: typed && !add.busy, add, showErr, uploads, ticket, template, applyTemplate, ho, checked, reset, shown }
 }
 
 /** The decisions the composer names at most; the rest are one line to Decide's queue for the ticket (R209 item 5's ruling). */
@@ -406,6 +413,13 @@ export function Composer({ ticket, start, config, members, asker, defaultTo, onT
   const fixed = start.type === 'answer' || start.type === 'correction'
   // A reply is a note: another type says nothing of what it answers.
   const replies = draft.type === 'note'
+  // An answer's question, in the words that hold once one was refused for others.
+  const asked = useMemo(() => (start.type === 'answer' && start.target ? [start.target as EntryRow] : []), [start])
+  const words = useAnswerWords(asked)
+  const target = words.rows[0] ?? start.target
+  const changed = words.changed(words.rows[0])
+  const held = start.target && heldWords(add.error, start.target.id)
+  useLayoutEffect(() => void (c.shown.current = { q: words.rows[0], refused: words.refused }))
   // Opened holding text (the asker's reply, R268): the focus on it, the
   // cursor after it, past the mention's space so no member list opens.
   // The dialog, a child, has focused the text by then.
@@ -448,14 +462,24 @@ export function Composer({ ticket, start, config, members, asker, defaultTo, onT
       }
     >
       <form id="composer" className={s.form} noValidate onKeyDown={onKeyDown} onSubmit={(e) => (e.preventDefault(), void add.run())} data-testid="composer">
-        {draft.type === 'handoff' ? <HandoffRefused error={add.error} ticket={ticket} /> : <ProblemNotice error={add.error} />}
-        {start.target && (fixed || replies) && (
+        {draft.type === 'handoff' ? <HandoffRefused error={add.error} ticket={ticket} /> : <ProblemNotice error={held ? undefined : add.error} />}
+        {start.target && target && (fixed || replies) && (
           <blockquote className={s.target} data-testid="composer-target">
             <span className={s.muted}>
               {start.type === 'answer' ? 'Answering' : start.type === 'correction' ? 'Correcting' : 'Replying to'} {entryTitle(start.target)} by {start.target.author}:
             </span>{' '}
-            {start.type === 'correction' ? plainText(start.target.excerpt, { cut: start.target.truncated }) : wordsNow(start.target)}
+            {start.type === 'correction' ? plainText(start.target.excerpt, { cut: start.target.truncated }) : wordsNow(target)}
           </blockquote>
+        )}
+        {start.type === 'answer' && (
+          <div role="status">
+            {changed && (
+              <p className={s.questionChanged} data-testid="composer-question-changed">
+                {changed}
+                {held && NOT_SENT}
+              </p>
+            )}
+          </div>
         )}
         {start.target && !fixed && !replies && (
           <p className={s.muted} data-testid="composer-not-reply">
@@ -486,6 +510,9 @@ export function Composer({ ticket, start, config, members, asker, defaultTo, onT
     </Dialog>
   )
 }
+
+/** After what changed: the answer typed was not taken. */
+const NOT_SENT = ' Your answer is not sent yet: post it again to send it.'
 
 export interface InlineComposerHandle {
   focus: () => void
@@ -525,7 +552,7 @@ export function InlineComposer({
   decisions = [],
   decisionsCut = false,
   onAnswerOnCard,
-  questions = [],
+  questions: toMe = NO_QUESTIONS,
   questionsAt,
 }: Omit<ComposerProps, 'start' | 'onClose'> & {
   /** The open questions to the writer, oldest first (useQuestionsToMe): the composer starts as an answer to the first (R209 item 1). */
@@ -544,6 +571,8 @@ export function InlineComposer({
   const c = useEntryDraft(ticket, { type: 'note' }, onAdded, true)
   const { draft, add } = c
   useDraft(c.typed)
+  const words = useAnswerWords(toMe, questionsAt)
+  const questions = words.rows
   // The composer starts as an answer when a question to the writer is open
   // (R209 item 1): an untouched note is aimed at the oldest; an answer
   // whose question closed moves to the next, else to a note. The type, the
@@ -560,18 +589,10 @@ export function InlineComposer({
   const named = aimed ?? asked.find((q) => q.id === draft.target) ?? asked[0]
   // Each question's correction as this box first had it: another one since,
   // or none, is said beside what is typed, which stays (BAT-325).
-  const [first] = useState(() => new Map<string, EntryRow['correction']>())
-  useEffect(() => {
-    for (const q of questions) if (!first.has(q.id)) first.set(q.id, q.correction)
-  }, [questions, first])
-  const had = named && first.get(named.id)
-  const fix = named?.correction
-  const changed =
-    !named || !first.has(named.id) || had?.id === fix?.id
-      ? undefined
-      : fix && fix.created_at >= (had?.created_at ?? 0)
-        ? 'The question was corrected since you opened it.'
-        : 'The question’s correction was taken back since you opened it.'
+  const changed = words.changed(named)
+  // An answer names the words the box shows at the press; refused since others hold, the box has those (BAT-326).
+  useLayoutEffect(() => void (c.shown.current = { q: aimed, refused: words.refused }))
+  const held = named && heldWords(add.error, named.id)
   const chooseType = (type: ComposerType) => {
     switched.current = true
     if (type === 'answer') aim(named?.id)
@@ -651,10 +672,14 @@ export function InlineComposer({
   // and says so, and the next press sends it (BAT-325).
   const changeLine = useRef<HTMLParagraphElement>(null)
   const [unsent, setUnsent] = useState<string>()
-  const change = changed && `${named?.id} ${fix?.id ?? ''}`
+  const change = changed && `${named?.id} ${named?.correction?.id ?? ''}`
+  useEffect(() => {
+    if (held && outOfSight(changeLine.current)) changeLine.current?.scrollIntoView({ block: 'center' })
+    // Once for each refusal.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [add.error])
   const post = () => {
-    const at = aimed && change && change !== unsent ? changeLine.current?.getBoundingClientRect() : undefined
-    if (!at || (at.top >= 0 && at.bottom <= window.innerHeight)) return add.run()
+    if (!aimed || !change || change === unsent || !outOfSight(changeLine.current)) return add.run()
     setUnsent(change)
     changeLine.current?.scrollIntoView({ block: 'center' })
   }
@@ -697,7 +722,7 @@ export function InlineComposer({
       {...use}
     >
       <form id="composer-inline-form" className={s.form} noValidate onKeyDown={onKeyDown} onSubmit={(e) => (e.preventDefault(), void post())} data-testid="composer">
-        <ProblemNotice error={add.error} brief={marking > 0 ? `${marking === 1 ? 'A path needs' : `${marking} paths need`} a host: mark ${marking === 1 ? 'it' : 'them'} below, or edit the text.` : undefined} />
+        <ProblemNotice error={held ? undefined : add.error} brief={marking > 0 ? `${marking === 1 ? 'A path needs' : `${marking} paths need`} a host: mark ${marking === 1 ? 'it' : 'them'} below, or edit the text.` : undefined} />
         <TypeFields c={c} config={config} />
         {/* One box, as ticket.html's composer is: the text, then the bar
             inside its frame, with the type, a question's addressee, "⌘
@@ -724,7 +749,7 @@ export function InlineComposer({
               {open && changed && (
                 <p ref={changeLine} className={s.questionChanged} data-testid="composer-question-changed">
                   {changed}
-                  {change === unsent && ' Your answer is not sent yet: post it again to send it.'}
+                  {(change === unsent || held) && NOT_SENT}
                 </p>
               )}
             </div>
@@ -826,6 +851,14 @@ export function InlineComposer({
       </form>
     </section>
   )
+}
+
+/** One list for a composer with no question, so that it stays the same. */
+const NO_QUESTIONS: EntryRow[] = []
+
+function outOfSight(e: Element | null): boolean {
+  const at = e?.getBoundingClientRect()
+  return !!at && (at.top < 0 || at.bottom > window.innerHeight)
 }
 
 /**

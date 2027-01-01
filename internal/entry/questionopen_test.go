@@ -65,7 +65,7 @@ func TestNoteWarnsOfAQuestionOpen(t *testing.T) {
 		}
 		v := out.Warnings[0]
 		for _, want := range []string{"rev-1's question " + q.ID + " of ", " UTC asks you and is still open: \"What is the exact command? From which folder?\"",
-			"A note does not answer it. Answer with type answer and fields.target " + q.ID + "."} {
+			"A note does not answer it. Answer with type answer, fields.target " + q.ID + " and fields.as_read " + q.ID + "."} {
 			if !strings.Contains(v.Detail, want) {
 				t.Errorf("the warning's detail %q; want it to hold %q", v.Detail, want)
 			}

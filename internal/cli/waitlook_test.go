@@ -148,12 +148,13 @@ func TestWaitLooks(t *testing.T) {
 // TestWaitLooksAfterTheFeed: a question asked just as a wait looks is in
 // the caller's Answer before the wait has read its event: the wait reads the
 // feed again and tells of the event alone. With no event there it tells of
-// the question. Guard: wait_look_event.
+// the question, its correction beside the words that one has (BAT-326).
+// Guard: wait_look_event.
 func TestWaitLooksAfterTheFeed(t *testing.T) {
-	const id = "e_01JA6Z3E4M7Q8R2S5T6V7W8X9Y"
+	const id, fix = "e_01JA6Z3E4M7Q8R2S5T6V7W8X9Y", "e_01JA6Z3E4M7Q8R2S5T6V7W8X9Z"
 	for _, event := range []bool{true, false} {
 		f := newWaitFake(t)
-		f.asked = []api.OwedRow{{Section: api.SectionAnswer, Kind: "question", Workspace: "PA", Ticket: "PA-7", Object: id, Why: api.AskedCoordinator,
+		f.asked = []api.OwedRow{{Section: api.SectionAnswer, Kind: "question", Workspace: "PA", Ticket: "PA-7", Object: id, Correction: fix, Why: api.AskedCoordinator,
 			What: "Is it half even?", By: "impl-1", Since: 1700000000000, Read: "entry.get"}}
 		f.answer = func(w http.ResponseWriter, r *http.Request, n int) bool {
 			if n != 2 || !event {
@@ -171,9 +172,13 @@ func TestWaitLooksAfterTheFeed(t *testing.T) {
 		var e struct {
 			Seq    int64
 			Object string
+			Data   struct{ Body, Correction string }
 		}
 		if lines := outLines(r.stdout); r.code != 0 || len(lines) != 1 || json.Unmarshal([]byte(lines[0]), &e) != nil || e.Object != id || (e.Seq == 41) != event {
 			t.Errorf("with its event there %v: exit %d: %s%s", event, r.code, r.stdout, r.stderr)
+		}
+		if !event && (e.Data.Body != "Is it half even?" || e.Data.Correction != fix) {
+			t.Errorf("it told of the question with %+v, want its words and %s, whose they are", e.Data, fix)
 		}
 		if calls := f.seen(); len(calls) != 2 || calls[0].query.Get("wait") != "0" || calls[1].query.Get("wait") != "0" {
 			t.Errorf("with its event there %v it called the feed %d times, want twice, holding nothing", event, len(calls))

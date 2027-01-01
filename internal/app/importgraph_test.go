@@ -90,7 +90,7 @@ var (
 		"link", "needs", "feed", "attach", "template", "redact", "digest", "claim", "notice", "view", "restart", "ratelimit", "focus", "doc",
 		"similar", "search", "merge", "assign", "pickup"}
 	featureDeps = []string{"deps", "core", "api", "registry", "store", "problem", "workflow", "clock", "canon", "check", "watermark", "lint", "mdref"}
-	betweenThem = map[string][]string{"identity": {"auth"}, "seed": {"workspace"}, "entry": {"ticket", "wait", "template"}, "wait": {"ticket"},
+	betweenThem = map[string][]string{"identity": {"auth"}, "seed": {"workspace"}, "entry": {"ticket", "wait", "template", "seen"}, "wait": {"ticket"},
 		"decision": {"ticket", "entry", "wait", "template"}, "proposal": {"identity"}, "item": {"ticket", "decision"}, "link": {"ticket", "wait"},
 		"needs": {"ticket", "entry", "wait", "decision", "item", "secevent", "identity", "proposal", "claim", "similar", "merge", "seen"}, "feed": {"auth", "seen", "entry"},
 		"similar": {"ticket"}, "search": {"ticket"}, "assign": {"ticket", "entry", "similar", "claim"}, "merge": {"ticket", "entry", "wait", "item", "link", "decision", "similar"},

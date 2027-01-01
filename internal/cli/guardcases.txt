@@ -210,7 +210,14 @@ fail none hook_notices_once ./internal/cli TestHookShowsNotices
 # Under each question it answers and each claim it may resume, and for each
 # part's rest, the digest prints a command that baton call takes (BAT-53).
 fail none digest_answer_command ./internal/cli TestDigestTextCommands
+# Such a command names the words it answers only to a server that takes them
+# (BAT-326).
+fail none cli_as_read_taken ./internal/cli TestDigestTextForPeople
+fail none cli_as_read_taken ./internal/cli TestNeedsPicture
 # baton redaction clear reaches the file and its log. The guards are the
 # store's, in Clear.
 fail sqlite clear_file ./internal/cli TestRedactionClear
 fail sqlite clear_log ./internal/cli TestRedactionClear
+
+# BAT-324: baton redaction clear covers the old pattern of an edited lint rule.
+fail sqlite rule_edit_owed ./internal/cli TestRedactionClearAfterARuleEdit

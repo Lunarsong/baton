@@ -427,6 +427,7 @@ func needsGet(ctx context.Context, c *core.ReadCmd, in *api.NeedsGetIn) (*api.Ne
 			}
 			out.Sections = []api.NeedsSection{pageSection(in, after, bySection, asked, checks, fyis, elsewhere, arcs)}
 			withOthers(out.Sections, quiet)
+			sayAnswerWith(out)
 			listArcs(out, arcs)
 			return nil
 		}
@@ -441,6 +442,7 @@ func needsGet(ctx context.Context, c *core.ReadCmd, in *api.NeedsGetIn) (*api.Ne
 		}
 		out.Sections = firstRows(in, bySection, asked, checks, fyis, elsewhere)
 		withOthers(out.Sections, quiet)
+		sayAnswerWith(out)
 		if withNews {
 			out.Sections = slices.Insert(out.Sections, 0, news.section())
 		}
@@ -451,6 +453,15 @@ func needsGet(ctx context.Context, c *core.ReadCmd, in *api.NeedsGetIn) (*api.Ne
 		return nil, err
 	}
 	return out, nil
+}
+
+// sayAnswerWith says how Answer's questions are answered, when one is listed.
+func sayAnswerWith(out *api.NeedsGetOut) {
+	for _, s := range out.Sections {
+		if s.Section == api.SectionAnswer && len(s.Rows) > 0 {
+			out.AnswerWith = api.AnswerWith("object")
+		}
+	}
 }
 
 // firstRows builds every section with its first rows: five of each action

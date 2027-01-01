@@ -3,6 +3,7 @@ package core_test
 import (
 	"database/sql"
 	"fmt"
+	"runtime"
 	"slices"
 	"strings"
 	"sync"
@@ -639,8 +640,33 @@ func TestEveryWriteRechecksCredential(t *testing.T) {
 	})
 }
 
-// Do writers take the lock in arrival order? Eight writers arrive 30 ms apart
-// behind a held lock; their events give the order in which they took it. On
+// waitForWriters returns once n writers wait for the one writer connection
+// (SQLite), however long a loaded computer takes to bring them there; or
+// after a pause (PostgreSQL, where they wait on the lock row).
+func (f *fx) waitForWriters(n int) {
+	f.t.Helper()
+	if f.eng != store.SQLite {
+		time.Sleep(30 * time.Millisecond)
+		return
+	}
+	buf := make([]byte, 1<<22)
+	for end := time.Now().Add(30 * time.Second); time.Now().Before(end); time.Sleep(time.Millisecond) {
+		waiting := 0
+		for _, g := range strings.Split(string(buf[:runtime.Stack(buf, true)]), "\n\n") {
+			head, calls, _ := strings.Cut(g, "\n")
+			if strings.Contains(head, "[select") && strings.Contains(calls, "core.(*Engine).begin(") {
+				waiting++
+			}
+		}
+		if waiting >= n {
+			return
+		}
+	}
+	f.t.Fatalf("%d writers never waited for the connection", n)
+}
+
+// Do writers take the lock in arrival order? Eight writers arrive one after
+// the other behind a held lock; their events give the order in which they took it. On
 // SQLite the one writer connection is not a queue: database/sql hands a
 // freed connection to a random waiter, so the gate in front of it admits
 // writers first come, first served, and the test requires that order (G16).
@@ -648,7 +674,8 @@ func TestEveryWriteRechecksCredential(t *testing.T) {
 // the order and requires only that every writer got the lock.
 func TestWritersStartInArrivalOrder(t *testing.T) {
 	testenv.ForEach(t, func(t *testing.T, eng store.Engine) {
-		f := newFx(t, eng)
+		// The eight wait at once, so the first one's wait is as long as all take to arrive.
+		f := newFx(t, eng, func(c *core.Config) { c.LockTimeout = time.Minute })
 		tok := f.token("impl-1")
 		held, release := holdAt(&f.hooks.BeforeCommit, "test.ticket_create")
 		done := make(chan error, 1)
@@ -667,7 +694,7 @@ func TestWritersStartInArrivalOrder(t *testing.T) {
 				}
 				seqs[i] = r.Value.(*ticketOut).EventSeq
 			}()
-			time.Sleep(30 * time.Millisecond)
+			f.waitForWriters(i)
 		}
 		close(release)
 		f.must(<-done)

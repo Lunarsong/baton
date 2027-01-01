@@ -3253,6 +3253,20 @@ export interface components {
              */
             workspaces_count?: number;
         };
+        AnswerGivenTo: {
+            /**
+             * @description The entry whose words they are: the question's, or a correction's
+             * @example e_01JA6Z3E4M7Q8R2S5T6V7W8X9Y
+             */
+            id: string;
+            /** @description They were a correction's, which was taken back since */
+            taken_back?: boolean;
+            /**
+             * @description Their start, at most 120 bytes; none when the correction was taken back
+             * @example Shall I send it on Tuesday?
+             */
+            text?: string;
+        };
         ApprovalLeanBody: {
             /** @description Makes a retry take effect once */
             idempotency_key?: string;
@@ -5520,6 +5534,8 @@ export interface components {
              * @description The event that appended it
              */
             seq: number;
+            /** @description Of the words an answer was given to: a correction that was taken back since, so excerpt is empty */
+            taken_back?: boolean;
             /** @description The excerpt is cut; entry.get returns the correction whole */
             truncated?: boolean;
         };
@@ -5663,6 +5679,11 @@ export interface components {
              * @enum {string}
              */
             old_text: "soon" | "by_hand" | "no_space" | "failing" | "server";
+            /**
+             * Format: int64
+             * @description How many of not_cleared count again only since a lint rule's or allow entry's pattern was edited, as redaction.plan says it; absent for none
+             */
+            rule_edits?: number;
             /**
              * Format: int64
              * @description The SQLite database's size; absent on PostgreSQL
@@ -7074,8 +7095,8 @@ export interface components {
         };
         Digest: {
             /**
-             * @description How I answer a question under owed or for_people, when there is one: the operation, its type and its target, the row's entry; key is the row's ticket
-             * @example entry.append type=answer fields.target=<entry>
+             * @description How I answer a question under owed or for_people, when there is one: the operation, its type, its target, the row's entry, and as_read, the entry whose words the row has; key is the row's ticket
+             * @example entry.append type=answer fields.target=<entry> fields.as_read=<correction, else entry>
              */
             answer_with?: string;
             /** @description Answers to my requests, decisions waiting on me, decisions superseded on my tickets */
@@ -7211,6 +7232,11 @@ export interface components {
              * @example dc_01JA6Z3E4M7Q8R2S5T6V7W8X9Y
              */
             comment?: string;
+            /**
+             * @description With an open question that was corrected: its newest correction's entry id, whose words text has; the answer's fields.target stays entry, and its fields.as_read is this
+             * @example e_01JA6Z3E4M7Q8R2S5T6V7W8X9Z
+             */
+            correction?: string;
             /** @example PA-D7 */
             decision?: string;
             /**
@@ -8285,7 +8311,7 @@ export interface components {
             related_open?: components["schemas"]["RelatedOpen"];
             /** @description The waits it closed, named in satisfies: their count, and as many ids as the reply has room for, at most 5 */
             waits?: components["schemas"]["Effects"];
-            /** @description What was kept but is worth a look: question_open, for an agent's note where a question to it is open, names the question and how to answer it; wait_open, for an agent's entry sent without satisfies on a ticket with an open wait on it or on the role it acts as, names those waits and why, the satisfies to send with the result, and the wait.close that closes each now; bare_attachment names the attachment ids the body writes bare, each file of the workspace shown as a small chip and an id of no file as text, with the line that cites the first picture; unknown_mention names the body's @handles that name no member of the workspace, which stay text; reply_unheard, on fields.target, for a note or an answer that replies to someone who is not a member now, says that it tells them nothing; choices_as_question, on body, for an agent's question that offers a person choices, gives the decision.raise that asks it in Decide and the call that withdraws the question; working_unheld, for an agent's note or hand-off on a backlog or ready ticket it holds no claim on, says to claim it if it is working on it (none for a reply to others: an answer, a correction, a note that replies to, mentions or asks someone or sits under another's open question, or an entry of someone a wait on the ticket is on or that satisfies one; none for the agent's lone first write in the ticket's first hour, nor on a ticket it filed that no one has claimed); done_unmoved, for an agent's note or hand-off that says the work is done on a ticket not yet in review, names the move to review. These two ride outside the reply budget */
+            /** @description What was kept but is worth a look: question_open, for an agent's note where a question to it is open, names the question and how to answer it; question_corrected, on fields.as_read, for an answer without it whose question was corrected after the last event its session was sent, has the words that hold; wait_open, for an agent's entry sent without satisfies on a ticket with an open wait on it or on the role it acts as, names those waits and why, the satisfies to send with the result, and the wait.close that closes each now; bare_attachment names the attachment ids the body writes bare, each file of the workspace shown as a small chip and an id of no file as text, with the line that cites the first picture; unknown_mention names the body's @handles that name no member of the workspace, which stay text; reply_unheard, on fields.target, for a note or an answer that replies to someone who is not a member now, says that it tells them nothing; choices_as_question, on body, for an agent's question that offers a person choices, gives the decision.raise that asks it in Decide and the call that withdraws the question; working_unheld, for an agent's note or hand-off on a backlog or ready ticket it holds no claim on, says to claim it if it is working on it (none for a reply to others: an answer, a correction, a note that replies to, mentions or asks someone or sits under another's open question, or an entry of someone a wait on the ticket is on or that satisfies one; none for the agent's lone first write in the ticket's first hour, nor on a ticket it filed that no one has claimed); done_unmoved, for an agent's note or hand-off that says the work is done on a ticket not yet in review, names the move to review. These two ride outside the reply budget */
             warnings?: components["schemas"]["Violation"][] | null;
             /**
              * @description For an agent's question with no addressee, in a sentence: whom it went to (those it mentions, else the workspace's coordinators, else the ticket's assigned person, the person responsible for the agent or any person), and how to ask a person
@@ -8316,6 +8342,11 @@ export interface components {
              * @example lead
              */
             addressee?: string;
+            /**
+             * @description Answer: the entry whose words you read and answer: the question's id, or its correction's when it has one. When other words hold, the answer is refused with those (409 question_corrected) and nothing is stored. Without it an answer is taken whatever holds
+             * @example e_01JA6Z3E4M7Q8R2S5T6V7W8X9Y
+             */
+            as_read?: string;
             /**
              * @description Question: auto, with no addressee, asks the ticket's claim holder, summary writer or sole assignee, else the board's pick from similar tickets; assigned in the reply says whom and why
              * @example auto
@@ -8387,6 +8418,8 @@ export interface components {
             author_kind: "human" | "agent" | "system";
             /** @description A correction took its place; the excerpt is what it said before */
             corrected?: boolean;
+            /** @description A question's newest correction: its words hold now, and an answer to it without given_to was given to them */
+            correction?: components["schemas"]["CorrectionLine"];
             /**
              * Format: int64
              * @description When it was appended, in UTC milliseconds
@@ -8397,6 +8430,8 @@ export interface components {
              * @example Reproduced with order 1048: the export keeps one refund for each order.
              */
             excerpt?: string;
+            /** @description An answer's, when other words of its question hold now: those it was given to */
+            given_to?: components["schemas"]["CorrectionLine"];
             /** @example e_01JA6Z3E4M7Q8R2S5T6V7W8X9Y */
             id: string;
             /** @description Its text is redacted */
@@ -8510,7 +8545,7 @@ export interface components {
             author_kind: "human" | "agent" | "system";
             /** @enum {string} */
             confidence?: "verified" | "inferred" | "assumed";
-            /** @description An open question's newest correction: answer its words, which hold now; excerpt keeps those it was asked in */
+            /** @description A question's newest correction: its words hold now, so answer those; excerpt keeps those it was asked in. An answer given to other words has them in given_to */
             correction?: components["schemas"]["CorrectionLine"];
             /**
              * Format: int64
@@ -8529,6 +8564,8 @@ export interface components {
             evidence_key?: string;
             /** @description The body's start, a question's with its own lines first (outside a fenced block or a > quote, then those blocks), or a hand-off's stopped_at */
             excerpt: string;
+            /** @description An answer's, when other words of its question hold now: those it was given to, the question's own or a correction's */
+            given_to?: components["schemas"]["CorrectionLine"];
             /** @example e_01JA6Z3E4M7Q8R2S5T6V7W8X9Y */
             id: string;
             /** @description The excerpt, not cut, sets lines of the text on one line; entry.get returns them as written */
@@ -8576,6 +8613,11 @@ export interface components {
              */
             answer?: string;
             /**
+             * @description To answered: the entry whose words you read, the question's id or its correction's; when other words hold, the move is refused with those (409 question_corrected)
+             * @example e_01JA6Z3E4M7Q8R2S5T6V7W8X9Y
+             */
+            as_read?: string;
+            /**
              * Format: int64
              * @description The entry's version as last read; required (428 without it)
              * @example 1
@@ -8603,6 +8645,8 @@ export interface components {
             entry: components["schemas"]["EntryRef"];
             /** Format: int64 */
             event_seq: number;
+            /** @description question_corrected, to answered without as_read: the question was corrected after the last event the session was sent, with the words that hold */
+            warnings?: components["schemas"]["Violation"][] | null;
         };
         EntryView: {
             /** @description Answers to this question, oldest first */
@@ -8616,7 +8660,7 @@ export interface components {
             closed?: components["schemas"]["Changed"];
             /** @enum {string} */
             confidence?: "verified" | "inferred" | "assumed";
-            /** @description An open question's newest correction: answer its words, which hold now; body keeps those it was asked in */
+            /** @description A question's newest correction: its words hold now, so answer those; body keeps those it was asked in. An answer given to other words has them in given_to */
             correction?: components["schemas"]["CorrectionLine"];
             /** @description Corrections of this entry, oldest first */
             corrections: string[] | null;
@@ -8625,6 +8669,8 @@ export interface components {
             decision?: components["schemas"]["DecisionEntryFields"];
             evidence: components["schemas"]["EvidenceRef"][] | null;
             fields: components["schemas"]["EntryFields"];
+            /** @description An answer's, when other words of its question hold now: those it was given to, the question's own or a correction's */
+            given_to?: components["schemas"]["CorrectionLine"];
             /** @example e_01JA6Z3E4M7Q8R2S5T6V7W8X9Y */
             id: string;
             moves: components["schemas"]["EntryMove"][] | null;
@@ -10925,6 +10971,11 @@ export interface components {
             unblock: number;
         };
         NeedsGetOut: {
+            /**
+             * @description How a question under answer is answered, when one is listed: the operation, its type, its target, the row's object, and as_read, the entry whose words the row has; key is the row's ticket
+             * @example entry.append type=answer fields.target=<object> fields.as_read=<correction, else object>
+             */
+            answer_with?: string;
             /** @description Each project or effort the rows and start name by arc, and each effort's parent, once: its title and steps */
             arcs?: components["schemas"]["ArcBrief"][] | null;
             counts: components["schemas"]["NeedsCounts"];
@@ -11126,6 +11177,8 @@ export interface components {
              * @example e_01JA6Z3E4M7Q8R2S5T6V7W8X9Y
              */
             entry?: string;
+            /** @description When other words of the question hold now: those it was given to */
+            given_to?: components["schemas"]["AnswerGivenTo"];
             /**
              * @description The answer's words, at most 160 bytes; cut to fit, marked truncated. When it was corrected, its newest correction's
              * @example Yes: 214 refunds, in the same file.
@@ -11561,7 +11614,7 @@ export interface components {
         };
         ProblemDocument: {
             /** @enum {string} */
-            code: "access_required" | "agent_exists" | "already_asked" | "answer_as_note" | "approval_no_exit" | "arcs_permission_required" | "ask_as_question" | "attachment_in_use" | "blocked" | "busy" | "children_open" | "choices_as_question" | "claim_changed" | "claim_expired" | "claim_held" | "claim_lost" | "claim_required" | "client_too_old" | "config_invalid" | "confirm_adds_no_one" | "confirmation_required" | "connection_mismatch" | "content_redacted" | "csrf_failed" | "deadline_too_soon" | "decision_closed" | "dependency_cycle" | "doc_changed" | "doc_invalid" | "doc_not_claimable" | "doc_not_marked" | "doc_section_unknown" | "done_when_pull_request" | "duplicate_of_closed" | "duplicate_state_missing" | "enrolment_denied" | "evidence_required" | "field_immutable" | "focus_invalid" | "gone" | "grant_exceeded" | "grants_disabled" | "handoff_required" | "human_only" | "human_only_decision" | "idempotency_key_required" | "idempotency_key_reused" | "idle" | "install_id_in_use" | "internal" | "invalid_reference" | "items_unsettled" | "last_admin" | "lint_pattern_invalid" | "lint_rules_changed" | "merge_kind" | "merge_not_allowed" | "merged_since" | "no_eligible_answerer" | "not_addressee" | "not_an_agent" | "not_author" | "not_delegable" | "not_found" | "not_holder" | "not_item_owner" | "not_member" | "not_narrowing" | "not_proposable" | "not_raiser" | "not_wait_party" | "open_question_to_person" | "outcome_unknown" | "outside_tracker" | "own_proposal" | "own_work" | "pages_need_https" | "park_needs_wait" | "pictures_not_in_decision" | "possible_duplicate" | "proposal_mismatch" | "quota_exceeded" | "rate_limited" | "reasoning_required" | "redaction_lint" | "redaction_too_large" | "request_closed" | "required_fields_missing" | "reserved_entry_type" | "reserved_wait_kind" | "review_required" | "role_not_held" | "scope_missing" | "self_answer" | "session_ended" | "storage_full" | "storage_unavailable" | "summary_edit_required" | "supersedes_or_unrelated_required" | "supersession_conflict" | "template_invalid" | "text_redacted" | "ticket_closed" | "token_revoked" | "too_large" | "too_many_items" | "too_many_links" | "too_many_sessions" | "too_many_views" | "too_many_waits" | "transition_not_allowed" | "unauthenticated" | "unsupported_media_type" | "use_mark_duplicate" | "validation_failed" | "version_conflict" | "version_required" | "weigh_in_only" | "wip_limit_reached" | "withdraw_window_closed" | "workspace_archived" | "workspace_not_in_session";
+            code: "access_required" | "agent_exists" | "already_asked" | "answer_as_note" | "approval_no_exit" | "arcs_permission_required" | "ask_as_question" | "attachment_in_use" | "blocked" | "busy" | "children_open" | "choices_as_question" | "claim_changed" | "claim_expired" | "claim_held" | "claim_lost" | "claim_required" | "client_too_old" | "config_invalid" | "confirm_adds_no_one" | "confirmation_required" | "connection_mismatch" | "content_redacted" | "csrf_failed" | "deadline_too_soon" | "decision_closed" | "dependency_cycle" | "doc_changed" | "doc_invalid" | "doc_not_claimable" | "doc_not_marked" | "doc_section_unknown" | "done_when_pull_request" | "duplicate_of_closed" | "duplicate_state_missing" | "enrolment_denied" | "evidence_required" | "field_immutable" | "focus_invalid" | "gone" | "grant_exceeded" | "grants_disabled" | "handoff_required" | "human_only" | "human_only_decision" | "idempotency_key_required" | "idempotency_key_reused" | "idle" | "install_id_in_use" | "internal" | "invalid_reference" | "items_unsettled" | "last_admin" | "lint_pattern_invalid" | "lint_rules_changed" | "merge_kind" | "merge_not_allowed" | "merged_since" | "no_eligible_answerer" | "not_addressee" | "not_an_agent" | "not_author" | "not_delegable" | "not_found" | "not_holder" | "not_item_owner" | "not_member" | "not_narrowing" | "not_proposable" | "not_raiser" | "not_wait_party" | "open_question_to_person" | "outcome_unknown" | "outside_tracker" | "own_proposal" | "own_work" | "pages_need_https" | "park_needs_wait" | "pictures_not_in_decision" | "possible_duplicate" | "proposal_mismatch" | "question_corrected" | "quota_exceeded" | "rate_limited" | "reasoning_required" | "redaction_lint" | "redaction_too_large" | "request_closed" | "required_fields_missing" | "reserved_entry_type" | "reserved_wait_kind" | "review_required" | "role_not_held" | "scope_missing" | "self_answer" | "session_ended" | "storage_full" | "storage_unavailable" | "summary_edit_required" | "supersedes_or_unrelated_required" | "supersession_conflict" | "template_invalid" | "text_redacted" | "ticket_closed" | "token_revoked" | "too_large" | "too_many_items" | "too_many_links" | "too_many_sessions" | "too_many_views" | "too_many_waits" | "transition_not_allowed" | "unauthenticated" | "unsupported_media_type" | "use_mark_duplicate" | "validation_failed" | "version_conflict" | "version_required" | "weigh_in_only" | "wip_limit_reached" | "withdraw_window_closed" | "workspace_archived" | "workspace_not_in_session";
             /** @description The object as it stands, in compact form (version_conflict) */
             current?: unknown;
             detail: string;
@@ -12249,8 +12302,15 @@ export interface components {
             counts: components["schemas"]["RedactionCounts"];
             /** @example rd_01JA6Z3E4M7Q8R2S5T6V7W8X9Y */
             id: string;
+            /** @description The active allow entries, at most 5, whose own pattern holds words this redaction took out, so members still read them in lint_allow.list. Change such an entry's pattern to be rid of them, as a lint rule's; a removed entry keeps its pattern */
+            lint_allow?: components["schemas"]["RedactionAllow"][] | null;
             /**
-             * @description The ids of active lint rules, at most 5, whose own pattern holds words this redaction took out, so the database keeps them there. Change such a rule's pattern to be rid of them: a removed rule keeps its own
+             * Format: int64
+             * @description How many were found, within the same second; absent for none
+             */
+            lint_allow_count?: number;
+            /**
+             * @description The ids of active lint rules, at most 5, whose own pattern holds words this redaction took out, so the database keeps them there. Change such a rule's pattern to be rid of them: the old one then leaves the database's files as a redaction's text does, and its events keep only its pattern_hash, which can confirm a guess. A removed rule keeps its pattern
              * @example [
              *       "partner-name"
              *     ]
@@ -12270,6 +12330,15 @@ export interface components {
             observers?: string[] | null;
             /** @description What becomes of the old text in the database's own files: this redaction is not cleared yet */
             old_text: components["schemas"]["RedactionOldText"];
+        };
+        RedactionAllow: {
+            /** @example la_01JA6Z3E4M7Q8R2S5T6V7W8X9Y */
+            id: string;
+            /**
+             * @description The rule it lets its text pass
+             * @example email
+             */
+            rule: string;
         };
         RedactionApplyBody: {
             /**
@@ -12409,6 +12478,11 @@ export interface components {
              */
             not_cleared?: number;
             /**
+             * Format: int64
+             * @description How many of not_cleared were cleared before, and count again since the pattern of a lint rule or allow entry was edited: the old pattern, which may have held redacted words, is still in the files; absent for none
+             */
+            rule_edits?: number;
+            /**
              * @description soon: Baton clears its database file, usually within a minute, and a save meanwhile waits a moment; by_hand: the file is so large that saves would wait too long, so it stays there until the person who runs the server stops it and runs the command that admin.storage gives; no_space: it is cleared once the disk has room for that, and admin.storage says how much; failing: clearing it has failed since failing_since, and Baton goes on trying, after an hour or so at the longest, or the person who runs the server clears it as with by_hand; server: on PostgreSQL, whose files and log (pg_wal) keep the text for a time that Baton neither shortens nor knows
              * @enum {string}
              */
@@ -12452,9 +12526,28 @@ export interface components {
              * @description Every such event
              */
             earlier_count: number;
+            /** @description The active allow entries, at most 5, whose own pattern holds such words: a redaction leaves them as they are */
+            lint_allow?: components["schemas"]["RedactionAllow"][] | null;
+            /**
+             * Format: int64
+             * @description How many were found; absent for none
+             */
+            lint_allow_count?: number;
+            /**
+             * @description The ids of active lint rules, at most 5, whose own pattern holds words of a target's text as it is now: a redaction leaves them as they are
+             * @example [
+             *       "partner-name"
+             *     ]
+             */
+            lint_rules?: string[] | null;
+            /**
+             * Format: int64
+             * @description How many were found; absent for none
+             */
+            lint_rules_count?: number;
             /** @description At most 5 lines, from what keeps copies outside Baton */
             observers: string[] | null;
-            /** @description At most 20 other places holding 16 or more of the same characters, after the items made of a target entry */
+            /** @description At most 20 other places: first the items made of a target entry, then the removed lint rules and allow entries whose pattern holds words of a target's text, then those holding 16 or more of the same characters */
             occurrences: components["schemas"]["RedactionOccurrence"][] | null;
             /** Format: int64 */
             occurrences_count: number;
@@ -26568,7 +26661,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["ProblemDocument"];
                 };
             };
-            /** @description Conflict: already_asked, claim_expired, claim_lost, claim_required, not_holder, workspace_archived */
+            /** @description Conflict: already_asked, claim_expired, claim_lost, claim_required, not_holder, question_corrected, workspace_archived */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -26793,7 +26886,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["ProblemDocument"];
                 };
             };
-            /** @description Conflict: already_asked, version_conflict, workspace_archived */
+            /** @description Conflict: already_asked, question_corrected, version_conflict, workspace_archived */
             409: {
                 headers: {
                     [name: string]: unknown;

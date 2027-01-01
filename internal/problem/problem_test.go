@@ -28,7 +28,7 @@ import (
 // retryable.
 func TestEveryCodeHasStatusFixAndRetryRule(t *testing.T) {
 	codes := Codes()
-	if len(codes) != 122 {
+	if len(codes) != 123 {
 		t.Fatalf("%d codes: %v", len(codes), codes)
 	}
 	retryable := map[string]bool{CodeBusy: true, CodeRateLimited: true, CodeOutcomeUnknown: true, CodeLintRulesChanged: true}
@@ -50,7 +50,7 @@ func TestEveryCodeHasStatusFixAndRetryRule(t *testing.T) {
 	}
 	for code, want := range map[string]int{
 		CodeAccessRequired: 403, CodeCSRFFailed: 403, CodeConfigInvalid: 422, CodeLastAdmin: 422,
-		CodeUnsupportedMediaType: 415, CodeOutcomeUnknown: 500, CodeBusy: 503, CodeVersionRequired: 428, CodeClientTooOld: 426,
+		CodeUnsupportedMediaType: 415, CodeOutcomeUnknown: 500, CodeBusy: 503, CodeVersionRequired: 428, CodeQuestionCorrected: 409, CodeClientTooOld: 426,
 		CodeNotAuthor: 403, CodeReservedEntryType: 422, CodeEvidenceRequired: 422, CodeSummaryEditRequired: 422,
 		CodeHandoffRequired: 422, CodeNotMember: 422, CodeNoEligibleAnswerer: 422, CodeWIPLimitReached: 409,
 		CodeHumanOnlyDecision: 403, CodeNotAddressee: 403, CodeSelfAnswer: 403, CodeNotRaiser: 403,

@@ -92,6 +92,12 @@
   text-decoration: none;
 }
 
+/* Under the words, from their column to the end. */
+.given {
+  grid-column: 2 / -1;
+  margin: -6px 0 6px;
+}
+
 .whose,
 .words {
   display: flex;

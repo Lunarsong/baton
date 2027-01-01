@@ -19,6 +19,8 @@ import { useDraft } from '../../lib/drafts'
 import { Button } from '../../ui/Button'
 import { Dialog } from '../../ui/Dialog'
 import { Picker } from '../../ui/Picker'
+import { changeSays, heldWords, readId, rowWords, useWordsAtPress } from '../../lib/answerWords'
+import { QuestionMoved } from '../../components/AnswerWords'
 import { Select } from '../../ui/Select'
 import { Spinner } from '../../ui/Spinner'
 import { TextArea, TextField } from '../../ui/TextField'
@@ -69,6 +71,8 @@ export function EntryMenu({ ticket, row, viewer, rows, onDone, onClose, onCorrec
   const [since, setSince] = useState<EntryRow[]>()
   // The ticket's open questions, for This answers… (replies-mark.html view 4).
   const [asks, setAsks] = useState<EntryRow[]>()
+  // The question whose words changed in the moment of This answers…, and how (BAT-326).
+  const [moved, setMoved] = useState<{ says: string }>()
   const idem = useIdemKey()
   useEffect(() => {
     openQuestions(ticket).then(setAsks, () => setAsks([]))
@@ -102,12 +106,14 @@ export function EntryMenu({ ticket, row, viewer, rows, onDone, onClose, onCorrec
   // their asker or the one asked; the question's version is read on pick.
   const answering = entry && asks ? questionsAnswered(self, asks, viewer) : []
   const markAnswers = async (q: EntryRow) => {
+    setMoved(undefined)
     try {
       const whole = await getEntry(ticket, q.id)
       const r = await call(() =>
         api.POST('/v1/tickets/{key}/entries/{id}/state', {
           params: { path: { key: ticket, id: q.id } },
-          body: { state: 'answered', answer: row.id, expected_version: whole.version, idempotency_key: idem.get() } as never,
+          // The version is the newest; the words named are those the item shows.
+          body: { state: 'answered', answer: row.id, as_read: readId(q), expected_version: whole.version, idempotency_key: idem.get() } as never,
         }),
       )
       idem.settle()
@@ -116,9 +122,14 @@ export function EntryMenu({ ticket, row, viewer, rows, onDone, onClose, onCorrec
       onDone()
     } catch (e) {
       idem.settle(e)
-      setError(e)
+      const now = heldWords(e, q.id)
+      if (!now) return setError(e)
+      setAsks((a) => a?.map((x) => (x.id === q.id ? { ...x, correction: now.correction } : x)))
+      setMoved({ says: changeSays(q.correction?.created_at, now.correction?.created_at) })
     }
   }
+  // Mark answered… names the words its subject shows.
+  const press = useWordsAtPress(rowWords(row))
   const ownSince = asker ? undefined : offered?.filter((r) => r.author === viewer.handle).pop()
   const answeredHint = asker ? 'With an entry written since, by anyone but you' : ownSince ? `With your ${typeWord(ownSince.type)} of ${dayClock(ownSince.created_at, Date.now())}, or another entry since` : 'With an entry written since'
   const moveTitle = (to: EntryMove['to']) => (to === 'answered' ? (asker ? 'Mark your question answered' : `Mark ${row.author}’s question answered`) : `${MOVE_LABELS[to]} ${title}`)
@@ -127,10 +138,10 @@ export function EntryMenu({ ticket, row, viewer, rows, onDone, onClose, onCorrec
     <Dialog title={move ? moveTitle(move.to) : `${title[0].toUpperCase()}${title.slice(1)} by ${row.author} · ${dayClock(row.created_at, Date.now())}`} onClose={onClose} wide={!!move}>
       {move?.to === 'answered' ? (
         <p className={s.subject} data-testid="mark-subject">
-          “{plainText(row.excerpt, { cut: row.truncated })}”{row.addressee ? ` · to ${row.addressee === 'any_human' ? 'any human' : row.addressee}` : ''} · {dayClock(row.created_at, Date.now())}
+          “{press.moved?.words ?? wordsNow(row)}”{row.addressee ? ` · to ${row.addressee === 'any_human' ? 'any human' : row.addressee}` : ''} · {dayClock(row.created_at, Date.now())}
         </p>
       ) : (
-        <p className={s.subject}>{plainText(row.excerpt, { cut: row.truncated })}</p>
+        <p className={s.subject}>{wordsNow(row)}</p>
       )}
       {!move && (
         <p className={s.tools}>
@@ -151,7 +162,7 @@ export function EntryMenu({ ticket, row, viewer, rows, onDone, onClose, onCorrec
       ) : move?.to === 'answered' && !offered ? (
         <Spinner size={14} label="Loading the entries written since" />
       ) : move ? (
-        <MoveForm ticket={ticket} entry={entry} move={move} rows={rows} offered={offered ?? []} viewer={viewer.handle} onBack={() => setMove(undefined)} onDone={onDone} />
+        <MoveForm ticket={ticket} entry={entry} move={move} rows={rows} offered={offered ?? []} viewer={viewer.handle} press={press} onBack={() => setMove(undefined)} onDone={onDone} />
       ) : moves.length === 0 && answers.length === 0 && answering.length === 0 ? (
         <>
           <p data-testid="no-moves">Its state, {entry.state}, allows no move.</p>
@@ -161,6 +172,7 @@ export function EntryMenu({ ticket, row, viewer, rows, onDone, onClose, onCorrec
         </>
       ) : (
         <>
+          <QuestionMoved moved={moved} then="Nothing is marked yet: choose it again if this entry answers what it says now." />
           <Picker
             label="Moves"
             items={[
@@ -223,7 +235,7 @@ export function moveText(m: Pick<EntryMove, 'to' | 'needs'>, newerLoaded = true)
   }
 }
 
-function MoveForm({ ticket, entry, move, rows, offered, viewer, onBack, onDone }: { ticket: string; entry: EntryView; move: EntryMove; rows: EntryRow[]; offered: EntryRow[]; viewer: string; onBack: () => void; onDone: () => void }) {
+function MoveForm({ ticket, entry, move, rows, offered, viewer, press, onBack, onDone }: { ticket: string; entry: EntryView; move: EntryMove; rows: EntryRow[]; offered: EntryRow[]; viewer: string; press: ReturnType<typeof useWordsAtPress>; onBack: () => void; onDone: () => void }) {
   const [kind, setKind] = useState<'url' | 'revision' | 'entry'>('url')
   const [value, setValue] = useState('')
   const [reason, setReason] = useState('')
@@ -247,7 +259,7 @@ function MoveForm({ ticket, entry, move, rows, offered, viewer, onBack, onDone }
     if (move.to === 'resolved') body.resolution = { [kind]: value.trim() }
     if (move.to === 'declined' || (move.to === 'withdrawn' && reason.trim())) body.reason = reason.trim()
     if (move.to === 'superseded') body.superseded_by = pick
-    if (move.to === 'answered') body.answer = pick
+    if (move.to === 'answered') Object.assign(body, { answer: pick, as_read: press.read })
     try {
       const r = await call(() => api.POST('/v1/tickets/{key}/entries/{id}/state', { params: { path: { key: ticket, id: entry.id } }, body: body as never }))
       idem.settle()
@@ -258,7 +270,7 @@ function MoveForm({ ticket, entry, move, rows, offered, viewer, onBack, onDone }
       onDone()
     } catch (e) {
       idem.settle(e)
-      throw e
+      if (move.to !== 'answered' || !press.refused(e)) throw e
     }
   })
 
@@ -349,6 +361,7 @@ function MoveForm({ ticket, entry, move, rows, offered, viewer, onBack, onDone }
           </div>
         ))}
       <p className={s.who}>Who may: {moveWhoText(move.who_can)}</p>
+      {move.to === 'answered' && <QuestionMoved moved={press.moved} then="Nothing is marked yet: press Mark answered again if the entry answers that." />}
       <div className={s.actions}>
         <Button onClick={onBack}>Back</Button>
         <Button type="submit" variant={move.to === 'declined' || move.to === 'withdrawn' ? 'danger' : 'primary'} busy={send.busy} disabled={missing} data-testid="move-submit">

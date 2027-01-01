@@ -22,7 +22,7 @@ import type { components } from '../api/schema'
 import { useApi, invalidate } from '../api/useApi'
 import { Page } from '../components/Page'
 import { ProblemNotice } from '../components/ProblemNotice'
-import { OldTextLine } from '../components/OldText'
+import { OldTextLine, oldTextKey } from '../components/OldText'
 import { useNamedSection } from '../lib/hooks'
 import { fieldName, RedactDialog, type RedactionTarget } from '../components/RedactDialog'
 import { Lock, Plus, Scan } from '../icons'
@@ -338,8 +338,20 @@ export function AdminLintPage() {
   const allow = useApi(ws && admin ? lintKeys.allow(ws) : null, () => allPages((cursor?: string) => call(() => api.GET('/v1/workspaces/{ws}/lint/allow', { params: { path: { ws }, query: { limit: 100, cursor } } })), 'allow'))
   const proposals = useApi(ws && admin ? `proposal.list:${ws}:lint_allow` : null, () => call(() => api.GET('/v1/proposals', { params: { query: { workspace: ws, limit: 50 } } })))
   const [adding, setAdding] = useState<Rule | 'new'>()
-  const [allowing, setAllowing] = useState(false)
+  const [allowing, setAllowing] = useState<Allow | 'new'>()
   const [removing, setRemoving] = useState<{ kind: 'rule' | 'allow'; id: string; name: string; version: number }>()
+  // The list cuts a long row to fit, so an edit starts from the rule or
+  // allowed text as it is now, whole: a save would keep the cut.
+  const editRule = useSubmit(async (row: Rule) => {
+    const now = (await call(() => api.GET('/v1/workspaces/{ws}/lint/rules/{id}', { params: { path: { ws, id: row.id } } }))).rule
+    if (now.version !== row.version) reload()
+    setAdding(now)
+  })
+  const editAllow = useSubmit(async (row: Allow) => {
+    const now = (await call(() => api.GET('/v1/workspaces/{ws}/lint/allow/{id}', { params: { path: { ws, id: row.id } } }))).allow
+    if (now.version !== row.version) reload()
+    setAllowing(now)
+  })
   // Baton's own rules come first, each with its words (lint_rule.list's
   // builtin rows): the text rules and the two that read a picture's metadata.
   const own = (rules.data?.rules ?? []).filter((r) => !r.builtin)
@@ -347,9 +359,10 @@ export function AdminLintPage() {
   const waiting = (proposals.data?.proposals ?? []).filter((p) => p.operation === 'lint_allow.add')
   const ruleName = useMemo(() => new Map((rules.data?.rules ?? []).map((r) => [r.rule, r.reason ?? ''])), [rules.data])
   const ruleset = rules.data?.ruleset
-  // The rule a redaction led here for: /w/PA/admin/lint#rule-partner-name.
+  // The rule or allowed text a redaction led here for: /w/PA/admin/lint#rule-partner-name, #allow-la_….
   const named = useLocation().hash.slice(1)
-  const namedRule = useNamedSection(named.startsWith('rule-') ? named : 'rule-', !!rules.data)
+  const ofAllow = named.startsWith('allow-')
+  const namedRow = useNamedSection(ofAllow || named.startsWith('rule-') ? named : 'rule-', ofAllow ? !!allow.data && !!rules.data : !!rules.data) as RefObject<HTMLTableRowElement | null>
 
   if (!admin) {
     return (
@@ -361,6 +374,7 @@ export function AdminLintPage() {
   const reload = () => {
     invalidate(lintKeys.rules(ws))
     invalidate(lintKeys.allow(ws))
+    invalidate(oldTextKey(ws))
     invalidate(`proposal.list:${ws}:lint_allow`)
   }
   return (
@@ -376,7 +390,7 @@ export function AdminLintPage() {
     >
       <div className={s.stack}>
       <OldTextLine ws={ws} runsServer={!!me?.person.operator} />
-      <ProblemNotice error={rules.error} title="The rules could not be read." />
+      <ProblemNotice error={rules.error ?? editRule.error} title="The rules could not be read." />
       <Panel title="This workspace’s rules" count={own.length} testid="lint-rules">
         {own.length === 0 ? (
           <div className={s.body}>
@@ -396,7 +410,7 @@ export function AdminLintPage() {
             </thead>
             <tbody>
               {own.map((r) => (
-                <tr key={r.id} data-testid="lint-rule" data-rule={r.rule} ref={named === `rule-${r.rule}` ? (namedRule as RefObject<HTMLTableRowElement | null>) : undefined}>
+                <tr key={r.id} data-testid="lint-rule" data-rule={r.rule} aria-current={named === `rule-${r.rule}` || undefined} ref={named === `rule-${r.rule}` ? namedRow : undefined}>
                   <td>
                     <code className={s.pattern}>{r.pattern ?? '(confidential)'}</code>
                     <span className={s.meta}>
@@ -411,7 +425,7 @@ export function AdminLintPage() {
                   <td>{r.reason}</td>
                   <td className={s.cell}>{r.added ? `${r.added.by?.handle ?? ''} · ${agoShort(r.added.at, Date.now())}` : ''}</td>
                   <td className={s.acts}>
-                    <Button variant="ghost" size="sm" onClick={() => setAdding(r)} aria-label={`Edit rule ${r.rule}`}>
+                    <Button variant="ghost" size="sm" onClick={() => void editRule.run(r)} aria-label={`Edit rule ${r.rule}`}>
                       Edit
                     </Button>
                     <Button variant="danger" size="sm" className={s.remove} onClick={() => setRemoving({ kind: 'rule', id: r.id, name: r.rule, version: r.version })} aria-label={`Remove rule ${r.rule}`}>
@@ -431,12 +445,12 @@ export function AdminLintPage() {
         count={(allow.data?.allow ?? []).length + waiting.length}
         testid="lint-allow"
         action={
-          <Button variant="ghost" size="sm" icon={<Plus size={14} />} onClick={() => setAllowing(true)} data-testid="lint-allow-add">
+          <Button variant="ghost" size="sm" icon={<Plus size={14} />} onClick={() => setAllowing('new')} data-testid="lint-allow-add">
             Allow a text
           </Button>
         }
       >
-        <ProblemNotice error={allow.error} title="The allowed texts could not be read." />
+        <ProblemNotice error={allow.error ?? editAllow.error} title="The allowed texts could not be read." />
         {(allow.data?.allow ?? []).length + waiting.length === 0 ? (
           <div className={s.body}>
             <EmptyState title="Nothing is allowed past a rule.">An agent proposes what to allow, and a person approves it here.</EmptyState>
@@ -456,7 +470,7 @@ export function AdminLintPage() {
             </thead>
             <tbody>
               {(allow.data?.allow ?? []).map((a: Allow) => (
-                <tr key={a.id} data-testid="lint-allow-row">
+                <tr key={a.id} data-testid="lint-allow-row" data-allow={a.id} aria-current={named === `allow-${a.id}` || undefined} ref={named === `allow-${a.id}` ? namedRow : undefined}>
                   <td>
                     <code className={s.pattern}>{a.pattern}</code>
                   </td>
@@ -471,6 +485,9 @@ export function AdminLintPage() {
                   <td>{a.reason}</td>
                   <td className={s.cell}>{a.added ? `${a.added.by?.handle ?? ''} · ${agoShort(a.added.at, Date.now())}` : ''}</td>
                   <td className={s.acts}>
+                    <Button variant="ghost" size="sm" onClick={() => void editAllow.run(a)} aria-label={`Edit the allowed text ${a.pattern}`}>
+                      Edit
+                    </Button>
                     <Button variant="danger" size="sm" className={s.remove} onClick={() => setRemoving({ kind: 'allow', id: a.id, name: a.pattern, version: a.version })} aria-label={`Remove the allowed text ${a.pattern}`}>
                       Remove
                     </Button>
@@ -519,7 +536,7 @@ export function AdminLintPage() {
 
       </div>
       {adding && <RuleDialog ws={ws} rule={adding === 'new' ? undefined : adding} onClose={() => setAdding(undefined)} onDone={reload} />}
-      {allowing && <AllowDialog ws={ws} rules={rules.data?.rules ?? []} onClose={() => setAllowing(false)} onDone={reload} />}
+      {allowing && <AllowDialog ws={ws} entry={allowing === 'new' ? undefined : allowing} rules={rules.data?.rules ?? []} onClose={() => setAllowing(undefined)} onDone={reload} />}
       {removing && <RemoveDialog ws={ws} what={removing} onClose={() => setRemoving(undefined)} onDone={reload} />}
     </Page>
   )
@@ -727,22 +744,23 @@ function RuleDialog({ ws, rule, onClose, onDone }: { ws: string; rule?: Rule; on
   )
 }
 
-/** Allow a text past one rule; never past token-baton. */
-function AllowDialog({ ws, rules, onClose, onDone }: { ws: string; rules: Rule[]; onClose: () => void; onDone: () => void }) {
+/** Allow a text past one rule, never past token-baton; or edit an allowed text, whose rule stays. */
+function AllowDialog({ ws, entry, rules, onClose, onDone }: { ws: string; entry?: Allow; rules: Rule[]; onClose: () => void; onDone: () => void }) {
   const toast = useToast()
   const idem = useIdemKey()
-  const [kind, setKind] = useState<'literal' | 're2'>('literal')
-  const [pattern, setPattern] = useState('')
-  const [rule, setRule] = useState('')
-  const [reason, setReason] = useState('')
+  const [kind, setKind] = useState<'literal' | 're2'>(entry?.kind ?? 'literal')
+  const [pattern, setPattern] = useState(entry?.pattern ?? '')
+  const [rule, setRule] = useState(entry?.rule ?? '')
+  const [reason, setReason] = useState(entry?.reason ?? '')
   // A text rule a text may pass: never token-baton, nor a picture rule, which
   // reads a picture's metadata and takes no allow entry.
   const choices = rules.filter((r) => r.rule !== 'token-baton' && (!r.builtin || r.default))
   const save = useSubmit(async () => {
     try {
-      await call(() => api.POST('/v1/workspaces/{ws}/lint/allow', { params: { path: { ws } }, body: { kind, pattern, rule, reason, idempotency_key: idem.get() } }))
+      if (entry) await call(() => api.PATCH('/v1/workspaces/{ws}/lint/allow/{id}', { params: { path: { ws, id: entry.id } }, body: { expected_version: entry.version, kind, pattern, reason, idempotency_key: idem.get() } }))
+      else await call(() => api.POST('/v1/workspaces/{ws}/lint/allow', { params: { path: { ws } }, body: { kind, pattern, rule, reason, idempotency_key: idem.get() } }))
       idem.settle()
-      toast(`Allowed past ${rule}.`, 'success')
+      toast(entry ? 'The allowed text is saved.' : `Allowed past ${rule}.`, 'success')
       onDone()
       onClose()
     } catch (e) {
@@ -752,7 +770,7 @@ function AllowDialog({ ws, rules, onClose, onDone }: { ws: string; rules: Rule[]
   })
   return (
     <Dialog
-      title="Allow a text"
+      title={entry ? 'Edit the allowed text' : 'Allow a text'}
       onClose={onClose}
       dirty={(!!pattern || !!reason) && !save.busy}
       testid="lint-allow-dialog"
@@ -762,12 +780,17 @@ function AllowDialog({ ws, rules, onClose, onDone }: { ws: string; rules: Rule[]
             Cancel
           </Button>
           <Button variant="primary" busy={save.busy} disabled={!pattern.trim() || !rule || !reason.trim()} onClick={() => void save.run()} data-testid="lint-allow-save">
-            Allow it
+            {entry ? 'Save' : 'Allow it'}
           </Button>
         </>
       }
     >
       <ProblemNotice error={save.error} />
+      {entry && (
+        <p className={s.lead}>
+          It passes the rule <code>{entry.rule}</code>. Once saved, a text it no longer covers meets that rule again.
+        </p>
+      )}
       <div className={s.form}>
         <TextField label="Text" value={pattern} onChange={(e) => setPattern(e.target.value)} maxLength={500} spellCheck={false} autoCapitalize="none" className={s.mono} data-testid="lint-allow-pattern" />
         <Select
@@ -779,7 +802,7 @@ function AllowDialog({ ws, rules, onClose, onDone }: { ws: string; rules: Rule[]
             { value: 're2', label: 'Pattern (an RE2 regular expression)' },
           ]}
         />
-        <Select label="Passes the rule" value={rule} onChange={(e) => setRule(e.target.value)} options={[{ value: '', label: 'Choose a rule…' }, ...choices.map((r) => ({ value: r.rule, label: `${r.rule}${r.reason ? `: ${r.reason}` : ''}` }))]} hint="A token, a key or a password never passes." data-testid="lint-allow-rule" />
+        {!entry && <Select label="Passes the rule" value={rule} onChange={(e) => setRule(e.target.value)} options={[{ value: '', label: 'Choose a rule…' }, ...choices.map((r) => ({ value: r.rule, label: `${r.rule}${r.reason ? `: ${r.reason}` : ''}` }))]} hint="A token, a key or a password never passes." data-testid="lint-allow-rule" />}
         <TextField label="Why" value={reason} onChange={(e) => setReason(e.target.value)} maxLength={200} data-testid="lint-allow-reason" />
       </div>
     </Dialog>
@@ -823,7 +846,7 @@ function RemoveDialog({ ws, what, onClose, onDone }: { ws: string; what: { kind:
       }
     >
       <ProblemNotice error={go.error} />
-      <p className={s.lead}>{what.kind === 'rule' ? 'Text that only this rule refused is kept from now on. Text already kept stays as it is.' : `${what.name} meets its rule again from now on.`}</p>
+      <p className={s.lead}>{what.kind === 'rule' ? 'Text that only this rule refused is kept from now on. Text already kept stays as it is. Baton keeps a removed rule’s pattern in its records. If its words have to go, edit it first, then remove it.' : `${what.name} meets its rule again from now on. Baton keeps a removed text in its records. If its words have to go, edit it first, then remove it.`}</p>
       <TextField label="Why" value={reason} onChange={(e) => setReason(e.target.value)} maxLength={200} />
     </Dialog>
   )

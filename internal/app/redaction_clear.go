@@ -33,6 +33,9 @@ var ErrLogKept = redact.ErrLogKept
 type RedactionClearResult struct {
 	// Redactions are how many had their old text cleared.
 	Redactions int `json:"redactions"`
+	// RuleEdits are how many of them count again only since a lint rule's or
+	// allow entry's pattern was edited.
+	RuleEdits int `json:"rule_edits,omitempty"`
 	// SizeBefore and Size are the database's size before and after.
 	SizeBefore int64 `json:"size_before_bytes"`
 	Size       int64 `json:"size_bytes"`
@@ -43,9 +46,10 @@ type RedactionClearResult struct {
 // RedactionClear is `baton redaction clear`: under the instance lock, as
 // Migrate runs, so only while no server does, it clears the old text of
 // redactions from the SQLite database's files (redact.ClearStopped). begin
-// is told first how many there are and what clearing them needs; with none,
+// is told first how many there are, and how many of them for an edit of a lint
+// rule alone, and what clearing them needs; with none,
 // nothing is done and begin is not called. It never makes a database.
-func RedactionClear(ctx context.Context, cfg config.Config, begin func(redactions int, st store.ClearState)) (*RedactionClearResult, error) {
+func RedactionClear(ctx context.Context, cfg config.Config, begin func(redactions, ruleEdits int, st store.ClearState)) (*RedactionClearResult, error) {
 	if cfg.Engine() != string(store.SQLite) {
 		return nil, ErrClearSQLiteOnly
 	}
@@ -70,7 +74,7 @@ func RedactionClear(ctx context.Context, cfg config.Config, begin func(redaction
 		}
 	}
 	res := &RedactionClearResult{}
-	if err := st.R.QueryRowContext(ctx, "SELECT COUNT(*) FROM redaction WHERE cleared_at IS NULL").Scan(&res.Redactions); err != nil {
+	if err := st.R.QueryRowContext(ctx, "SELECT COUNT(*), COUNT(again_first) FROM redaction WHERE cleared_at IS NULL").Scan(&res.Redactions, &res.RuleEdits); err != nil {
 		return nil, err
 	}
 	was, err := st.ClearState(ctx, st.R)
@@ -81,7 +85,7 @@ func RedactionClear(ctx context.Context, cfg config.Config, begin func(redaction
 	if res.Redactions == 0 {
 		return res, nil
 	}
-	begin(res.Redactions, was)
+	begin(res.Redactions, res.RuleEdits, was)
 	began := time.Now()
 	if res.Redactions, err = redact.ClearStopped(ctx, st, clock.Wall{}.NowMs()); err != nil {
 		return nil, err
