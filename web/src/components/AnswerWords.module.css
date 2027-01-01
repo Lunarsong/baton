@@ -1,0 +1,35 @@
+/* Quiet, as the line an entry says its time in. */
+.given {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+  line-height: 20px;
+  overflow-wrap: anywhere;
+}
+
+/* Said as it comes; until then it takes no room among buttons. */
+.live:empty {
+  position: absolute;
+}
+
+/* The row's own words keep the rest of its width. */
+.inRow {
+  order: 1;
+  max-width: 100%;
+}
+
+.inRow .moved {
+  width: 340px;
+  max-width: 100%;
+  margin: 0;
+}
+
+/* As the composer says that its question was corrected. */
+.moved {
+  margin: var(--space-2) 0;
+  color: var(--warning);
+  font-size: 14px;
+  font-weight: 650;
+  line-height: 20px;
+  overflow-wrap: anywhere;
+}

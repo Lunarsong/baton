@@ -227,7 +227,7 @@ describe('You asked, an open question with a reply (R306)', () => {
     const onChanged = vi.fn()
     const host = mount(<OwedRowView r={replied} now={at} kindOf={() => 'agent'} onChanged={onChanged} asked />)
     await click(host, 'needs-accept')
-    expect(posted('/state')).toEqual([{ state: 'answered', answer: 'e_r', expected_version: 4, idempotency_key: expect.any(String) }])
+    expect(posted('/state')).toEqual([{ state: 'answered', answer: 'e_r', as_read: replied.object, expected_version: 4, idempotency_key: expect.any(String) }])
     expect(posted('/read-markers')).toHaveLength(0)
     expect(onChanged).toHaveBeenCalled()
     expect(document.body.textContent).toContain('You accepted impl-1’s reply as the answer on PA-62.')

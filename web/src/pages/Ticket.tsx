@@ -13,8 +13,8 @@
 import { Fragment, useCallback, useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { Link, useLocation, useParams, useSearchParams } from 'react-router'
 import { api, ApiError, call } from '../api/client'
-import { getEntry, keys, useConfig, useMembers, useTicket } from '../api/queries'
-import type { Config, EntryRow, FeedEvent, OwedRow, TicketView } from '../api/types'
+import { getEntry, keys, openQuestions, useConfig, useMembers, useTicket } from '../api/queries'
+import type { Config, EntryRow, EntryView, FeedEvent, OwedRow, TicketView } from '../api/types'
 import { heardOf, invalidate, TRUST_FEED } from '../api/useApi'
 import { archivedTitle, useArchivedHere } from '../components/Archived'
 import { useArcPage } from '../components/arcPage'
@@ -107,6 +107,11 @@ import { setTitle } from '../lib/title'
 function ArcHeld({ ticket, now, children }: { ticket: string; now?: number; children: ReactNode }) {
   const c = useClaim(ticket).data
   return c?.active || (now !== undefined && quietShows(c?.quiet, now)) ? children : null
+}
+
+/** A corrected question read by a link, as the ticket's open questions have it: with the words that hold (BAT-325), which an answer names. */
+async function corrected(ticket: string, e: EntryView): Promise<EntryRow | undefined> {
+  return e.corrections?.length ? (await openQuestions(ticket).catch(() => [])).find((q) => q.id === e.id) : undefined
 }
 
 export function TicketPage() {
@@ -219,7 +224,7 @@ function Ticket({ ticketKey: key }: { ticketKey: string }) {
           setComposer(replyStart(a && entryTarget(a)))
           return
         }
-        setComposer({ type: 'answer', target: entryTarget(e) })
+        setComposer({ type: 'answer', target: (await corrected(key, e)) ?? entryTarget(e) })
       })
       .catch(() => {
         // The question is gone or answered: the page shows the ticket as it is.
@@ -241,8 +246,8 @@ function Ticket({ ticketKey: key }: { ticketKey: string }) {
     // Not cancelled when the parameter is taken out below, which runs this
     // effect again before the entry is read.
     void getEntry(key, answeredParam)
-      .then((e) => {
-        const row = { id: e.id, type: e.type, state: e.state, version: e.version, number: e.number, seq: e.created?.seq ?? 0, author: e.created?.by?.handle ?? '', author_kind: e.created?.by?.kind, created_at: e.created?.at ?? 0, excerpt: e.body.slice(0, 200), addressee: e.fields?.addressee } as EntryRow
+      .then(async (e) => {
+        const row = { correction: (await corrected(key, e))?.correction, id: e.id, type: e.type, state: e.state, version: e.version, number: e.number, seq: e.created?.seq ?? 0, author: e.created?.by?.handle ?? '', author_kind: e.created?.by?.kind, created_at: e.created?.at ?? 0, excerpt: e.body.slice(0, 200), addressee: e.fields?.addressee } as EntryRow
         setMenuFor({ row, start: 'answered' })
       })
       .catch(() => {

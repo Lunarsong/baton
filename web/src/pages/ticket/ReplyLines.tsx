@@ -9,6 +9,7 @@ import { agoTight, dateTime, dayClock, plural } from '../../lib/format'
 import { lineSays, lineWords, REPLIES_SHOWN, repliesText, type Replies } from '../../lib/replies'
 import { Button } from '../../ui/Button'
 import { CutWords } from '../../ui/CutWords'
+import { GivenTo } from '../../components/AnswerWords'
 import s from './ReplyLines.module.css'
 
 type Go = (id: string) => void
@@ -95,6 +96,7 @@ export function ReplyLines({ replies, writer, now, onEarlier, onGo }: { replies:
                   <span className={s.short}>{agoTight(l.created_at, now)}</span>
                 </time>
               </a>
+              <GivenTo words={l.given_to} className={s.given} />
             </li>
           )
         })}

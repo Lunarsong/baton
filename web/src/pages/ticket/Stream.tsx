@@ -59,6 +59,7 @@ import { Who } from '../../ui/Who'
 import { EntryWhole } from './EntryWhole'
 import { HostMarksNote } from './HostMarksNote'
 import { ReplyingTo, ReplyLines } from './ReplyLines'
+import { GivenTo } from '../../components/AnswerWords'
 import s from './Stream.module.css'
 
 const readWhole = limiter(3)
@@ -1055,6 +1056,8 @@ export function EntryCard(p: CardProps) {
         </span>
       </header>
       {p.top}
+      {/* An answer given to words of its question that hold no more (BAT-326). */}
+      <GivenTo words={r.given_to} className={s.givenTo} />
       {/* A corrected question (BAT-325): the words that hold, then those it was asked in. */}
       {openQuestion && r.correction && (
         <div className={s.corrected} data-testid="entry-corrected">

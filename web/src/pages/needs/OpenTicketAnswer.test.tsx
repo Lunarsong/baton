@@ -6,6 +6,7 @@ import { act } from 'react'
 import { createRoot } from 'react-dom/client'
 import { MemoryRouter } from 'react-router'
 import { afterEach, expect, it, vi } from 'vitest'
+import { ApiError } from '../../api/client'
 import type { EntryRow } from '../../api/types'
 import { ToastProvider } from '../../ui/Toast'
 import { QuestionsHeard } from './inPlace'
@@ -191,4 +192,32 @@ it('an answer sent while the line that says so is out of sight waits for a secon
   expect(b.changed()).toBe('The question was corrected since you opened it. Your answer is not sent yet: post it again to send it.')
   await b.send()
   expect(sent()).toMatchObject({ type: 'answer', fields: { target: 'e_q1' } })
+})
+
+// BAT-326: the answer names the words the box shows. Refused since others
+// hold, the box has those at once, with no read, and the next one names them.
+it('an answer refused since its question was corrected, or a correction was taken back, is kept beside the words that hold', async () => {
+  const was = listed('e_q1', 5, 'Which code comes first?')
+  const fix = { id: 'e_c1', seq: 9, created_at: 1_790_000_060_000, author: 'impl-1', excerpt: 'And on Thursday?' }
+  const refuse = (current: object) => post.mockRejectedValueOnce(new ApiError({ type: '', title: '', status: 409, code: 'question_corrected', detail: 'Nothing was stored.', current } as never))
+  const reads = () => post.mock.calls.map((c) => (c[1] as { body: { fields: { as_read?: string } } }).body.fields.as_read)
+  asks.read = async () => [was]
+  const b = await open()
+  await b.write('The oldest.')
+  refuse(fix)
+  await b.send()
+  expect(b.line()).toContain('And on Thursday?')
+  expect(b.changed()).toBe('The question was corrected since you opened it. Your answer is not sent yet: post it again to send it.')
+  expect(document.querySelector('[data-code="question_corrected"]')).toBeNull()
+  expect(b.area().value).toBe('The oldest.')
+  refuse({ ...was, id: 'e_q1' })
+  await b.send()
+  expect(b.line()).toContain('Which code comes first?')
+  expect(b.changed()).toBe('The question’s correction was taken back since you opened it. Your answer is not sent yet: post it again to send it.')
+  // A read as new as the refusal has the last word.
+  asks.read = async () => [{ ...was, correction: { ...fix, id: 'e_c2', seq: 11, excerpt: 'And on Friday?' } }]
+  await b.show({}, 11)
+  expect(b.line()).toContain('And on Friday?')
+  await b.send()
+  expect(reads()).toEqual(['e_q1', 'e_c1', 'e_c2'])
 })
