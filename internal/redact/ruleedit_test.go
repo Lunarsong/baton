@@ -132,7 +132,7 @@ func TestWhichRuleEditsOweAClear(t *testing.T) {
 				return
 			}
 			edits := want
-			if what == "the redaction" {
+			if strings.HasPrefix(what, "the redaction") {
 				edits = 0
 			}
 			if got := *out.OldText.NotCleared; got != want || out.OldText.RuleEdits != edits {
@@ -183,6 +183,15 @@ func TestWhichRuleEditsOweAClear(t *testing.T) {
 		owes("an allowed text left as it is", 0)
 		allow("larkspur road")
 		owes("an allowed text", 1)
+
+		redacts(t, w, "y", busyTicket(t, w, "Ledger")[0])
+		editRule(t, w, more, "campion")
+		owes("the redaction itself, not cleared when a rule is edited", 1)
+		var pb api.LintRuleAddOut
+		lead.Call("lint_rule.add", apitest.P{"ws": apitest.PB}, body{"rule": "name", "kind": "literal", "pattern": "fjörd", "reason": "A name", "idempotency_key": "pb"}).
+			WantStatus(t, http.StatusCreated).JSON(t, &pb)
+		lead.Call("lint_rule.update", apitest.P{"ws": apitest.PB, "id": pb.Rule.ID}, body{"pattern": "larkspur", "reason": "Another", "expected_version": 1}).WantStatus(t, http.StatusOK)
+		owes("a rule of another workspace, which has redacted nothing", 0)
 		w.Check(t)
 		w.Audit(t)
 	})

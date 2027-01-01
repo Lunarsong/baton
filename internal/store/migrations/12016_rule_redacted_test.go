@@ -81,6 +81,11 @@ func TestRuleEditsFromBeforeTheUpgrade(t *testing.T) {
 			t.Errorf("owed a clear after the upgrade: %v, want %s", got, want)
 		}
 		rows.Close()
+		// The pages then name the edit, not a redaction they said was cleared.
+		var edits int
+		if err := st.R.QueryRowContext(ctx, "SELECT COUNT(again_first) FROM redaction WHERE cleared_at IS NULL AND again_seq = again_first").Scan(&edits); err != nil || edits != len(got) {
+			t.Errorf("%d of them count for an edit, want %d (%v)", edits, len(got), err)
+		}
 		if _, err := p.DownTo(ctx, 12015); err != nil {
 			t.Fatal(err)
 		}

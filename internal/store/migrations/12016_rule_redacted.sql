@@ -10,13 +10,14 @@
 -- edit made while it runs is not among what it reached.
 --
 -- A rule or allow entry edited since its workspace's latest redaction may
--- have left an old pattern there, so that redaction is owed a clear.
+-- have left an old pattern there, so that redaction is owed a clear. Its own
+-- event stands for the edits', which makes it count as cleared before.
 -- Bookkeeping: no event is written and no version changes (I1).
 
 -- +goose Up
 ALTER TABLE redaction ADD COLUMN again_first BIGINT;
 ALTER TABLE redaction ADD COLUMN again_seq BIGINT;
-UPDATE redaction SET cleared_at = NULL
+UPDATE redaction SET cleared_at = NULL, again_first = seq, again_seq = seq
 WHERE cleared_at IS NOT NULL
   AND seq = (SELECT MAX(l.seq) FROM redaction l WHERE l.workspace_id = redaction.workspace_id)
   AND (EXISTS (SELECT 1 FROM lint_rule e WHERE e.workspace_id = redaction.workspace_id AND e.updated_at >= redaction.created_at
