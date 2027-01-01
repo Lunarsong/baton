@@ -114,8 +114,12 @@ describe('Mark answered…: the entries written since, from the server (R209 ite
     expect(document.querySelector('[data-testid="question-moved"]')?.textContent).toBe(
       'The question was corrected since you opened it. It says now: “And the command for November?” Nothing is marked yet: press Mark answered again if the entry answers that.',
     )
+    // Corrected once more in the moment of the next press.
+    post.mockRejectedValueOnce(new ApiError({ type: '', title: '', status: 409, code: 'question_corrected', detail: '', current: { ...fix, id: 'e_c2', seq: 10, created_at: at(10), excerpt: 'And the one for December?' } } as never))
     await press()
-    expect(post.mock.calls.map((c) => (c[1] as { body: { as_read?: string } }).body.as_read)).toEqual(['e_q', 'e_c1'])
+    expect(document.querySelector('[data-testid="mark-subject"]')?.textContent).toContain('And the one for December?')
+    await press()
+    expect(post.mock.calls.map((c) => (c[1] as { body: { as_read?: string } }).body.as_read)).toEqual(['e_q', 'e_c1', 'e_c2'])
   })
 
   it('leaves out the reader’s own note that replies to another entry, and keeps one to the question (BAT-78)', async () => {

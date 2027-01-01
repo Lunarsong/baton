@@ -37,6 +37,12 @@ export function heldWords(e: unknown, question: string): HeldWords | undefined {
   return { id: w.id, correction: w.id === question ? undefined : w, words: `${plainText(w.excerpt, { cut: w.truncated })}${w.truncated ? '…' : ''}`, at: w.created_at, seq: w.seq }
 }
 
+/** What holds, and the entries whose words were refused on the way: each may be what the page's last read still has. */
+interface Refused {
+  not: readonly string[]
+  now: HeldWords
+}
+
 /** How a question's words changed, from those a box had at first to those that hold. */
 export function changeSays(had: number | undefined, now: number | undefined): string {
   return now !== undefined && now >= (had ?? 0) ? 'The question was corrected since you opened it.' : 'The question’s correction was taken back since you opened it.'
@@ -50,9 +56,9 @@ export function changeSays(had: number | undefined, now: number | undefined): st
  */
 export function useAnswerWords(questions: readonly EntryRow[], readAt?: number) {
   const [first] = useState(() => new Map<string, Words>())
-  const [held, setHeld] = useState<{ question: string; not: string; now: HeldWords }>()
+  const [held, setHeld] = useState<Refused & { question: string }>()
   useEffect(() => setHeld((h) => (h && readAt !== undefined && readAt >= h.now.seq ? undefined : h)), [questions, readAt])
-  const rows = useMemo(() => questions.map((q) => (held?.question === q.id && held.not === idShown(q) ? { ...q, correction: held.now.correction } : q)), [questions, held])
+  const rows = useMemo(() => questions.map((q) => (held?.question === q.id && held.not.includes(idShown(q)) ? { ...q, correction: held.now.correction } : q)), [questions, held])
   useEffect(() => {
     for (const q of rows) if (!first.has(q.id)) first.set(q.id, q.correction)
   }, [rows, first])
@@ -67,7 +73,7 @@ export function useAnswerWords(questions: readonly EntryRow[], readAt?: number) 
       const now = heldWords(e, q.id)
       if (!now) return
       first.set(q.id, q.correction)
-      setHeld({ question: q.id, not: idShown(q), now })
+      setHeld((h) => ({ question: q.id, not: [...(h?.question === q.id ? h.not : []), idShown(q)], now }))
     },
     [first],
   )
@@ -96,15 +102,15 @@ export const rowWords = (q: EntryRow): RowWords => ({
  * now, from a refusal until the question is marked.
  */
 export function useWordsAtPress(row: RowWords) {
-  const [held, setHeld] = useState<{ not: string; says: string; now: HeldWords }>()
-  const on = held && (row.read === held.not || row.read === held.now.id) ? held.now : undefined
+  const [held, setHeld] = useState<Refused & { says: string }>()
+  const on = held && (held.not.includes(row.read) || row.read === held.now.id) ? held.now : undefined
   return {
     read: namesRead.off() ? undefined : (on?.id ?? row.read),
     moved: held && { says: held.says, words: on ? on.words : row.words },
     /** Whether the press was refused for other words, which it then says. */
     refused: (e: unknown): boolean => {
       const now = heldWords(e, row.question)
-      if (now) setHeld({ not: on?.id ?? row.read, says: changeSays(row.at, now.correction && now.at), now })
+      if (now) setHeld({ not: [...(on ? held!.not : []), on?.id ?? row.read], says: changeSays(row.at, now.correction && now.at), now })
       return !!now
     },
     done: () => setHeld(undefined),

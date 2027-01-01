@@ -210,14 +210,19 @@ it('an answer refused since its question was corrected, or a correction was take
   expect(b.changed()).toBe('The question was corrected since you opened it. Your answer is not sent yet: post it again to send it.')
   expect(document.querySelector('[data-code="question_corrected"]')).toBeNull()
   expect(b.area().value).toBe('The oldest.')
+  // Corrected once more in the moment of the next press, with no read between.
+  refuse({ ...fix, id: 'e_c2', seq: 10, created_at: fix.created_at + 1, excerpt: 'And on Friday?' })
+  await b.send()
+  expect(b.line()).toContain('And on Friday?')
+  expect(b.changed()).toBe('The question was corrected since you opened it. Your answer is not sent yet: post it again to send it.')
   refuse({ ...was, id: 'e_q1' })
   await b.send()
   expect(b.line()).toContain('Which code comes first?')
   expect(b.changed()).toBe('The question’s correction was taken back since you opened it. Your answer is not sent yet: post it again to send it.')
   // A read as new as the refusal has the last word.
-  asks.read = async () => [{ ...was, correction: { ...fix, id: 'e_c2', seq: 11, excerpt: 'And on Friday?' } }]
+  asks.read = async () => [{ ...was, correction: { ...fix, id: 'e_c3', seq: 11, excerpt: 'And on Sunday?' } }]
   await b.show({}, 11)
-  expect(b.line()).toContain('And on Friday?')
+  expect(b.line()).toContain('And on Sunday?')
   await b.send()
-  expect(reads()).toEqual(['e_q1', 'e_c1', 'e_c2'])
+  expect(reads()).toEqual(['e_q1', 'e_c1', 'e_c2', 'e_c3'])
 })
