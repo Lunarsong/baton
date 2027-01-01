@@ -133,6 +133,12 @@ fail sqlite clear_failing ./internal/redact TestClearThatFailsIsTriedLessOften
 fail sqlite clear_failing ./internal/redact TestLogKeptForLongIsSaid
 fail sqlite redact_kept_by_rule ./internal/redact TestWordsALintRuleKeeps
 fail postgres redact_kept_by_rule ./internal/redact TestWordsALintRuleKeeps
+# BAT-324: so does the old pattern of a lint rule that held them.
+fail sqlite rule_edit_owed ./internal/redact TestEditedRulesOldPatternLeavesTheFiles
+fail sqlite rule_edit_owed ./internal/redact TestWhichRuleEditsOweAClear
+fail sqlite rule_edit_pattern ./internal/redact TestWhichRuleEditsOweAClear
+fail sqlite clear_together ./internal/redact TestRuleEditsClearedTogether
+fail sqlite clear_meanwhile ./internal/redact TestRuleEditedDuringAKeptLog
 fail sqlite clear_by_hand ./internal/redact TestOldTextStates
 fail sqlite clear_hold ./internal/redact TestOldTextStates
 fail sqlite clear_wait ./internal/redact TestSavesBesideAClear

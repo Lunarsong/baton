@@ -3,16 +3,19 @@ package cli_test
 import (
 	"bytes"
 	"context"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"baton/internal/api"
 	"baton/internal/apitest"
 	"baton/internal/app"
 	"baton/internal/cli"
 	"baton/internal/config"
+	"baton/internal/redact"
 	"baton/internal/store"
 	"baton/internal/testenv"
 )
@@ -117,6 +120,55 @@ func TestRedactionClear(t *testing.T) {
 		decode(t, mustRun(t, append(args, "--json")...).stdout, &res)
 		if res.Redactions != 0 || res.Size == 0 || res.Size != res.SizeBefore {
 			t.Errorf("--json: %+v", res)
+		}
+	})
+}
+
+// The command covers the old pattern of a lint rule edited after the
+// redaction that named it was cleared: that redaction counts again.
+func TestRedactionClearAfterARuleEdit(t *testing.T) {
+	t.Run(string(store.SQLite), func(t *testing.T) {
+		var cfg config.Config
+		w := apitest.New(t, store.SQLite, apitest.WithConfig(func(c *config.Config) { cfg = *c }))
+		w.Store().SetClearLimits(store.ClearLimits{Hold: 5 * time.Minute})
+		lead := w.Lead()
+		at := apitest.P{"ws": apitest.PA}
+		var tk api.TicketCreateOut
+		lead.Call("ticket.create", at, map[string]any{"title": "Receipts", "summary": map[string]any{"goal": "Quillfeather pays."}}).WantStatus(t, 201).JSON(t, &tk)
+		rules := make([]api.LintRuleAddOut, 8)
+		for i := range rules {
+			lead.Call("lint_rule.add", at, map[string]any{"rule": fmt.Sprint("name-", i), "kind": "literal", "pattern": "Quillfeather" + strings.Repeat(" and sons", i*3),
+				"reason": "A name", "idempotency_key": fmt.Sprint("r", i)}).WantStatus(t, 201).JSON(t, &rules[i])
+		}
+		targets := []any{map[string]any{"object": "summary", "id": tk.Ticket.Key, "field": "goal"}}
+		var plan api.RedactionPlanOut
+		lead.Call("redaction.plan", at, map[string]any{"targets": targets}).WantStatus(t, 200).JSON(t, &plan)
+		lead.Call("redaction.apply", at, map[string]any{"reason": "a name", "idempotency_key": "x", "targets": targets, "as_of_seq": plan.AsOfSeq}).WantStatus(t, 201)
+		w.Clock.Advance(time.Hour)
+		w.RunJob(t, redact.JobClear)
+		for i, r := range rules {
+			lead.Call("lint_rule.update", apitest.P{"ws": apitest.PA, "id": r.Rule.ID}, map[string]any{"pattern": fmt.Sprint("larkspur", i), "reason": "Another", "expected_version": 1}).WantStatus(t, 200)
+		}
+		if err := w.App.Close(); err != nil {
+			t.Fatal(err)
+		}
+		held := func() bool {
+			for _, p := range []string{cfg.DSN(), cfg.DSN() + "-wal"} {
+				if b, err := os.ReadFile(p); err == nil && bytes.Contains(b, []byte("Quillfeather")) {
+					return true
+				}
+			}
+			return false
+		}
+		if !held() {
+			t.Fatal("the files do not hold an old pattern before the clear: this shows nothing")
+		}
+		args := []string{"redaction", "clear", "--data", cfg.Data, "--json=false"}
+		if r := mustRun(t, args...); !strings.HasPrefix(r.stdout, "cleared the old text of 1 redaction in ") || held() {
+			t.Errorf("after the edits: %q; an old pattern in the files: %v", r.stdout, held())
+		}
+		if r := mustRun(t, args...); !strings.HasPrefix(r.stdout, "nothing to clear") {
+			t.Errorf("a second time: %q", r.stdout)
 		}
 	})
 }
