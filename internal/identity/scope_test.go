@@ -338,6 +338,9 @@ func TestWorkspaceAdminTouchesNoOtherWorkspace(t *testing.T) {
 			// A request for impl-1 in PA and PB: approved as asked it needs
 			// an admin of both; narrowed to PA, dev-1 may approve it, and
 			// it then adds nothing in PB.
+			"agent.create": func() []*apitest.Response {
+				return []*apitest.Response{makes(dev, "new-pb", apitest.PB, nil), makes(dev, "new-pa", apitest.PA, nil)}
+			},
 			"enrolment.approve": func() []*apitest.Response {
 				d := newDevice(7, "box-q")
 				ask(t, w, d, askBody(d, "impl-1", false, map[string]string{apitest.PA: "implementer", apitest.PB: "implementer"}))
@@ -370,7 +373,7 @@ func TestWorkspaceAdminTouchesNoOtherWorkspace(t *testing.T) {
 		order := []string{"person.list", "person.get", "agent.list", "agent.get", "config.change", "workspace.storage", "lint_rule.add", "lint_rule.update",
 			"lint_rule.remove", "lint_allow.add", "lint_allow.update", "lint_allow.remove", "redaction.plan", "redaction.apply",
 			"member.add", "member.update", "connection.add", "connection.update", "connection.update_batch", "connection.reissue_code", "connection.add_workspace",
-			"enrolment.approve", "enrolment.deny", "grant.create", "grant.revoke", "session.revoke", "connection.revoke", "member.remove"}
+			"agent.create", "enrolment.approve", "enrolment.deny", "grant.create", "grant.revoke", "session.revoke", "connection.revoke", "member.remove"}
 		for _, spec := range w.Registry().Specs() {
 			if spec.Access == registry.Admin && !slices.Contains(order, spec.Name) && !slices.Contains(adminNotBuilt, spec.Name) {
 				t.Errorf("the Admin operation %s has no case in this test", spec.Name)

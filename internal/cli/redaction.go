@@ -4,6 +4,8 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"math"
+	"strconv"
 	"time"
 
 	"github.com/spf13/cobra"
@@ -33,8 +35,8 @@ func newRedactionClear(g *Globals) *cobra.Command {
 redaction puts a marker in the place of a text, and the text itself stays in
 the unused parts of the database file until the file is written anew. A
 server does that by itself soon after a redaction, unless the database is so
-large that people's saves would wait too long: then Server admin gives this
-command.
+large that people's saves would wait too long, or clearing it fails: then
+Server admin gives this command.
 
 The redactions stay as they are, and so does everything else. Copies made
 before are not reached: backups/ in the data directory, and your own.
@@ -83,13 +85,19 @@ it. Start the server again once it is done.`,
 	return cmd
 }
 
-// sizeText is a size as people read it.
+// sizeText is a size as Server admin gives it (web's bytesText): in
+// thousands, so that the page and the terminal name one file alike.
 func sizeText(n int64) string {
-	switch {
-	case n >= 1<<30:
-		return fmt.Sprintf("%.1f GiB", float64(n)/(1<<30))
-	case n >= 1<<20:
-		return fmt.Sprintf("%.1f MB", float64(n)/(1<<20))
+	if n < 1000 {
+		return fmt.Sprintf("%d %s", n, plural(int(n), "byte"))
 	}
-	return fmt.Sprintf("%.0f KB", float64(n)/(1<<10))
+	units := []string{"KB", "MB", "GB", "TB"}
+	v, u := float64(n)/1000, 0
+	for v >= 1000 && u < len(units)-1 {
+		v, u = v/1000, u+1
+	}
+	if v >= 100 || u == 0 {
+		return fmt.Sprintf("%.0f %s", math.Floor(v+0.5), units[u])
+	}
+	return strconv.FormatFloat(math.Floor(v*10+0.5)/10, 'f', -1, 64) + " " + units[u]
 }

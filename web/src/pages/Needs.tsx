@@ -23,7 +23,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { Link } from 'react-router'
 import { api, ApiError, call, isAbort } from '../api/client'
-import { needsKeys, needsSection, useNeeds, useNeedsSection, type NeedsQuery } from '../api/queries'
+import { needsKeys, needsSection, useNeeds, useNeedsCounts, useNeedsSection, type NeedsQuery } from '../api/queries'
 import type { CheckRow, EnrolmentRequestRow, EnrolmentRequestView, FeedEvent, NeedsGet, NeedsSection, OwedRow } from '../api/types'
 import { invalidate } from '../api/useApi'
 import { Page } from '../components/Page'
@@ -60,7 +60,9 @@ import { arcsByKey, emptyKindsWords, GROUPED, groupOf, sectionPlace, type NeedsG
 import { Chips } from '../ui/Chips'
 import { ProjectGroups } from './needs/ProjectGroups'
 import { StartHere } from './needs/StartHere'
-import { InPlaceContext, SentLineView, useInPlace, useInPlaceHost } from './needs/inPlace'
+import { InPlaceContext, QuestionsHeard, SentLineView, useInPlace, useInPlaceHost } from './needs/inPlace'
+import { changesQuestions } from './ticket/Composer'
+import { useLookAgain } from './needs/lookAgain'
 import { QuietLine, QuietRows } from './needs/quiet'
 import { type AutoSection, ReadingSection, REVIEW_PART, UnreadSection, useCheckPartReads, usePartReads } from './needs/Unread'
 import s from './needs/Needs.module.css'
@@ -211,17 +213,26 @@ export function NeedsPage() {
   // The live feed: one stream of what is addressed to me, from the heads the
   // read saw, falling back to event.list's long-poll (ruling 14).
   const [status, setStatus] = useState<FeedStatus>({ state: 'connecting' })
+  // What comes by time has no event: the page looks for it when the bar's counts say to, as it does for news.
+  useLookAgain(useNeedsCounts(), () => {
+    holdNext.current = true
+    void reload()
+    invalidate(needsKeys.counts)
+  })
   // You asked as one Retry read it, when the whole read left it out: Decide
   // and Answer each show their own part (R250).
   const [askedAgain, setAskedAgain] = useState<OwedRow[]>()
   const heads = afterOf(shown?.heads)
   const started = useRef(false)
+  const [asksHeard, setAsksHeard] = useState<ReadonlyMap<string, number>>(new Map())
   useEffect(() => {
     if (!shown || started.current) return
     started.current = true
     // The app bar hears each batch after this page does, and reads the count
     // for one that can change it; the page reads it for any other.
     const heard = (es: readonly FeedEvent[]) => {
+      const asks = es.filter(changesQuestions)
+      if (asks.length > 0) setAsksHeard((was) => new Map([...was, ...asks.flatMap((e) => (e.tickets ?? []).map((k) => [k, e.seq] as const))]))
       holdNext.current = true
       void reload()
       if (!es.some((e) => changesCount(e.type))) invalidate(needsKeys.counts)
@@ -456,6 +467,7 @@ export function NeedsPage() {
           {/* The list: where the pointer and the focus hold new rows back. */}
           <div ref={listEl} data-testid="needs-list">
             <InPlaceContext.Provider value={inPlace.ctx}>
+            <QuestionsHeard.Provider value={asksHeard}>
             <ArcRowSeen.Provider value={arcSeen}>
               <NeedsRowLines.Provider value={kindLines}>
                 {start && <StartHere start={start} now={now} kindOf={kindOf} fresh={marked.has(owedId(start.row))} onChanged={changed} />}
@@ -475,6 +487,7 @@ export function NeedsPage() {
                 ]}
               </NeedsRowLines.Provider>
             </ArcRowSeen.Provider>
+            </QuestionsHeard.Provider>
             </InPlaceContext.Provider>
           </div>
           {hasArcRows && (

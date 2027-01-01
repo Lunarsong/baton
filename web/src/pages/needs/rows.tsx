@@ -14,6 +14,7 @@ import { api, ApiError, call } from '../../api/client'
 import { getEntry, needsKeys, needsSection, useConfig, useMembers, useTeamMembers, useTicket } from '../../api/queries'
 import type { CheckRow, Config, EnrolmentRequestRow, EnrolmentRequestView, EntryView, ItemRow, MemberView, OwedLatest, OwedRow, Target, TicketView } from '../../api/types'
 import { MadeActions } from '../../components/EndAllowed'
+import { MadeAgentUndo, MadeAgentWords } from '../../components/MadeAgent'
 import { useMoveFlow, type MoveSubject } from '../../components/MoveFlow'
 import { invalidate, useApi } from '../../api/useApi'
 import { Markdown } from '../../components/Markdown'
@@ -99,9 +100,9 @@ function Face({ handle, kind }: { handle: string; kind: WhoKind }) {
  * so the line's words read without it), so the dot wraps with the part
  * after it and a line never ends with one.
  */
-function Meta({ children }: { children: ReactNode[] }) {
+function Meta({ children, noLead }: { children: ReactNode[]; /** A line never begins with a dot either. */ noLead?: boolean }) {
   return (
-    <span className={s.meta} data-testid="needs-row-meta">
+    <span className={cx(s.meta, noLead && s.noLead)} data-testid="needs-row-meta">
       {parts(children).map((p, i) => (
         <span key={i} className={s.part}>
           {i > 0 && <span className={s.dot} aria-hidden="true" data-meta-dot="" />}
@@ -229,7 +230,7 @@ function rowMeta(
           <span className={s.nw}>{asker} asked,</span> {unnamedWords(r.why)}
         </span>
       )
-      return [...cost, asked, ago(r.since, now)]
+      return [...cost, asked, ago(r.since, now), correctedWords(r, now)]
     }
     case 'items':
       return [r.title ?? null, `the oldest ${sinceText(r.since, now)}`]
@@ -242,6 +243,12 @@ function rowMeta(
     default:
       return [...cost, sinceText(r.since, now)]
   }
+}
+
+/** When a question's words last changed since it was asked: corrected, or a correction taken back (BAT-325). */
+function correctedWords(r: OwedRow, now: number): string | null {
+  if (r.taken_back) return `correction taken back ${dayClock(r.taken_back, now)}`
+  return r.corrected ? `corrected ${dayClock(r.corrected, now)}` : null
 }
 
 /** Why a question that names no one is in this list (needs.get's why), after who asked it. */
@@ -356,7 +363,7 @@ export function OwedRowView({
         {asked && answered && <AnswerLine r={r} />}
         {opens && (isOpen || leaving || drafted) && (
           <RowOpen id={id} kind={SECTION_NAMES[r.section as SectionName] ?? 'Open'} label={[key, String(title)].filter(Boolean).join(' ')} href={rowHref(r)} hidden={!isOpen}>
-            {opens === 'decision' ? <OpenDecision id={id} decisionKey={r.object ?? ''} /> : <OpenTicket id={id} ticket={r.ticket ?? ''} ws={r.workspace} question={opens === 'question' && r.object ? { id: r.object, asker: r.by, at: r.since, text: r.what, cut: r.truncated } : undefined} approve={r.kind === 'approval'} />}
+            {opens === 'decision' ? <OpenDecision id={id} decisionKey={r.object ?? ''} /> : <OpenTicket id={id} ticket={r.ticket ?? ''} ws={r.workspace} question={opens === 'question' && r.object ? { id: r.object, asker: r.by, at: r.since, text: r.what, cut: r.truncated, correction: r.correction, corrected: r.corrected } : undefined} approve={r.kind === 'approval'} />}
           </RowOpen>
         )}
       </div>
@@ -543,13 +550,15 @@ function askedMeta(r: OwedRow, now: number, me: string): ReactNode[] {
   return [
     r.owed_by ? `to ${partyWords(r.owed_by, me)}` : null,
     `asked ${dayClock(r.since, now)}`,
+    correctedWords(r, now),
     r.state === 'answered' && r.answer ? (
       <span className={s.ans} key="ans">
         <Check size={14} />
         answered {dayClock(r.answer.written || r.answer.at, now)}
+        {r.answer.corrected ? `, corrected ${dayClock(r.answer.corrected, now)}` : ''}
       </span>
     ) : replyAsk(r) && r.answer ? (
-      `replied ${dayClock(r.answer.written || r.answer.at, now)}`
+      `replied ${dayClock(r.answer.written || r.answer.at, now)}${r.answer.corrected ? `, corrected ${dayClock(r.answer.corrected, now)}` : ''}`
     ) : null,
   ]
 }
@@ -566,23 +575,26 @@ function AnswerLine({ r }: { r: OwedRow }) {
   const a = r.answer!
   // An open question's newest reply (R306), read whole by its own entry.
   const reply = replyAsk(r) ? a.entry : undefined
+  // Corrected (BAT-316), it is read by its correction.
+  const by = a.correction ?? reply
   const [open, setOpen] = useState(false)
   const [whole, setWhole] = useState<EntryView>()
   const [error, setError] = useState<unknown>()
   const line = useRef<HTMLSpanElement>(null)
   const cut = useOverflow(line, [open, a.text])
   useOnRedaction(() => setWhole(undefined))
+  useEffect(() => setWhole(undefined), [by])
   useEffect(() => {
     if (!open || whole || !r.ticket || !r.object) return
     let live = true
-    readAnswer(r.ticket, r.object, reply).then(
+    readAnswer(r.ticket, r.object, by).then(
       (e) => live && setWhole(e),
       (e) => live && setError(e),
     )
     return () => {
       live = false
     }
-  }, [open, whole, r.ticket, r.object, reply])
+  }, [open, whole, r.ticket, r.object, by])
   return (
     <div className={s.answer}>
       <div className={s.answerHead}>
@@ -611,6 +623,15 @@ function AnswerLine({ r }: { r: OwedRow }) {
       {error !== undefined && <ProblemNotice error={error} title="The answer could not be read." />}
     </div>
   )
+}
+
+/** How a mention or a reply, its correction (BAT-316), or that being taken back (BAT-325), was for the viewer. */
+function toldAs(r: CheckRow): string {
+  if (!r.corrects) return r.source === 'mention' ? 'mentioned you' : 'replied to you'
+  const type = typeWord(r.corrects)
+  const did = r.taken_back ? `${r.actor ?? 'Someone'} took back a correction of` : 'corrected'
+  if (r.source === 'mention') return `${did} ${/^[aeiou]/.test(type) ? 'an' : 'a'} ${type} that mentions you`
+  return `${did} ${r.corrects === 'question' ? 'a question you answered' : r.corrects === 'answer' ? 'an answer to you' : 'a reply to you'}`
 }
 
 /** An entry type in a sentence: "status", "hand-off". */
@@ -906,6 +927,7 @@ export function CheckRowView({ r, now, fresh, testid = 'needs-check-row', member
   // agent's row says what it tried and on what; its line, why, and where a
   // person can do it or that there is nothing to do.
   const satisfied = r.source === 'wait_satisfied'
+  const made = r.source === 'agent_made'
   // A ticket filed as distinct from the person's leads with the ticket
   // filed and quotes the agent's because, or that ticket's title.
   const distinct = r.source === 'not_duplicate'
@@ -915,7 +937,7 @@ export function CheckRowView({ r, now, fresh, testid = 'needs-check-row', member
     <>
       {key && <span className={s.key}>{key}</span>}
       <span className={s.txt} title={chose ? r.what : undefined}>
-        {satisfied ? satisfiedWords(r) : distinct ? notDuplicateWords(r) : (chose ?? refused?.title ?? r.what)}
+        {satisfied ? satisfiedWords(r) : distinct ? notDuplicateWords(r) : made ? <MadeAgentWords r={r} /> : (chose ?? refused?.title ?? r.what)}
       </span>
     </>
   )
@@ -928,7 +950,7 @@ export function CheckRowView({ r, now, fresh, testid = 'needs-check-row', member
   )
   const source = refused
     ? [why, ...(refused.notes ?? []), refused.where]
-    : [satisfied || (chose && r.source === 'answered_for_you') ? null : distinct ? (r.what ? `“${r.what}”` : null) : checkSource(r)]
+    : [satisfied || made || (chose && r.source === 'answered_for_you') ? null : distinct ? (r.what ? `“${r.what}”` : null) : checkSource(r)]
   return (
     <li className={cx(s.row, member && s.member)} data-testid={testid} data-source={r.source} data-id={r.id} data-key={member ? r.ticket : undefined} data-fresh={fresh ? '' : undefined}>
       {member ? <span className={s.tileBox} aria-hidden="true" /> : <RowTile ws={r.workspace} />}
@@ -958,6 +980,8 @@ export function CheckRowView({ r, now, fresh, testid = 'needs-check-row', member
         <MergedUndo r={r} onChanged={onChanged} />
       ) : r.source === 'workspace_made' ? (
         <MadeActions r={r} href={href} className={s.acts} rest={href && <Go />} />
+      ) : r.source === 'agent_made' && r.object ? (
+        <MadeAgentUndo r={r} className={s.acts} onChanged={onChanged} />
       ) : (
         href && <Go />
       )}
@@ -1467,12 +1491,14 @@ function ReplyRowView({ r, now, fresh, testid, onChanged }: { r: CheckRow; now: 
           {r.ticket && <span className={s.key}>{r.ticket}</span>}
           <span className={s.txt}>{r.title ?? plainText(r.what, { cut: r.truncated })}</span>
         </Link>
-        <Meta>{[type.meta, ...(r.source === 'mention' ? [`mentioned you ${atDayClock(r.at, now)}`] : r.source === 'replied' ? [`replied to you ${atDayClock(r.at, now)}`] : ['you filed it', `${byBaton ? 'a note' : 'a reply'} ${atDayClock(r.at, now)}`])]}</Meta>
+        <Meta noLead>{[type.meta, ...(r.source === 'mention' || r.source === 'replied' ? [`${toldAs(r)} ${atDayClock(r.at, now)}`] : ['you filed it', `${byBaton ? 'a note' : 'a reply'} ${atDayClock(r.at, now)}`])]}</Meta>
         <span className={s.latest} data-testid="needs-reply-words">
           <Note size={14} className={s.latestIcon} />
           <span className={s.latestWho}>
             {byBaton
               ? 'Baton:'
+              : r.taken_back
+              ? 'This holds again:' // the words of whoever wrote them, not of who took the correction back
               : r.entry_type === 'summary'
               ? `${r.actor ?? 'Someone'} in the ${summaryFieldWord(r.section)}:`
               : r.entry_type === 'step'

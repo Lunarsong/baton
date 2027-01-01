@@ -20,7 +20,7 @@
 // r replies (an open question's answer, else a note to the entry's writer,
 // as Reply beside the "…"), . opens its menu. It reads nothing from the
 // route, so the in-place ticket panel can show it.
-import { useCallback, useEffect, useImperativeHandle, useLayoutEffect, useRef, useState, type ReactNode, type Ref } from 'react'
+import { useCallback, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type Ref } from 'react'
 import { api, ApiError, busyDelays, call } from '../../api/client'
 import { getEntry, useConfig } from '../../api/queries'
 import type { EntryRow, EntryView, EvidenceRef, MemberView } from '../../api/types'
@@ -36,7 +36,7 @@ import { wsOfTicket } from '../../lib/current'
 import { stateLabel } from '../../lib/workflow'
 import { cx } from '../../lib/cx'
 import { askedAutomatically } from '../../lib/autoAssign'
-import { ACTIVITY_CHIPS, answeredBy, answeredQuestions, authorOf, chipOf, drawnCollapsed, entryName, entryTitle, evidenceName, filterQuery, filtersOn, groupStream, NO_FILTERS, repliesTo, runText, STATE_CHOICES, TYPE_LABELS, whyText, writerOf, type EntryFilters, type StreamItem } from '../../lib/entries'
+import { ACTIVITY_CHIPS, answeredBy, answeredQuestions, authorOf, chipOf, drawnCollapsed, entryName, entryTitle, evidenceName, filterQuery, filtersOn, groupStream, NO_FILTERS, repliesTo, runText, STATE_CHOICES, TYPE_LABELS, whyText, wordsNow, writerOf, type EntryFilters, type StreamItem } from '../../lib/entries'
 import { EARLIER, NEW_MARK, weave } from '../../lib/arcStory'
 import { ago, agoTight, dateTime, dayClock, plural, shortId } from '../../lib/format'
 import { rememberFocus, rememberPlace } from '../../lib/holdPlace'
@@ -136,6 +136,8 @@ export interface StreamProps {
   collapsedCount?: number
   /** The chips' counts. */
   counts?: ChipCounts
+  /** The ticket's open questions, each with its newest correction, once read (useQuestionsToMe). */
+  asked?: EntryRow[]
   /** Entries whose state the feed reported changed, re-read in place. */
   changed: { id: string; seq: number }[]
   onShownNew: () => void
@@ -169,7 +171,10 @@ const REACH_ROWS = 200
 
 export function Stream(p: StreamProps) {
   const [filters, setFilters] = useState<EntryFilters>(NO_FILTERS)
-  const [rows, setRows] = useState<EntryRow[]>([])
+  const [read, setRows] = useState<EntryRow[]>([])
+  // An open question's correction, as the ticket's open questions were last read: that read follows each correction.
+  const { asked } = p
+  const rows = useMemo(() => (asked ? read.map((r) => (r.type === 'question' ? { ...r, correction: asked.find((q) => q.id === r.id)?.correction } : r)) : read), [read, asked])
   // The list's refs: the attachments its pages' entries cite (slice 4).
   // What the reads said of replies: the lines under each entry, and what each reply answers.
   const [known, setKnown] = useState(NO_REPLIES)
@@ -1050,6 +1055,24 @@ export function EntryCard(p: CardProps) {
         </span>
       </header>
       {p.top}
+      {/* A corrected question (BAT-325): the words that hold, then those it was asked in. */}
+      {openQuestion && r.correction && (
+        <div className={s.corrected} data-testid="entry-corrected">
+          <p>
+            <b>Corrected {dayClock(r.correction.created_at, Date.now())}:</b> {wordsNow(r)}{' '}
+            <a
+              href={`#entry-${r.correction.id}`}
+              onClick={(e) => {
+                e.preventDefault()
+                p.onGo(r.correction!.id)
+              }}
+            >
+              Go to the correction
+            </a>
+          </p>
+          <p className={s.askedAs}>As it was asked:</p>
+        </div>
+      )}
       {text && r.type !== 'decision' && (
         <div ref={body} className={cx(s.body, !p.showAll && s.clamped)} data-cut={cut && !p.showAll ? 'true' : undefined} data-testid="entry-body">
           <Markdown text={text} headingBase={4} place={`${entryTitle(r)} of ${dayClock(r.created_at, Date.now())}`} refs={refs} pictureSet={p.ticket} mentions={wsOfTicket(p.ticket)} />

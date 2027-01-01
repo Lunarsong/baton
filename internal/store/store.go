@@ -119,9 +119,11 @@ type Store struct {
 	// leaves out.
 	holds holdClock
 	// clear bounds a clear beside people (SetClearLimits), and clearSlow
-	// says that one was stopped after its hold.
-	clear     ClearLimits
-	clearSlow atomic.Bool
+	// says that one was stopped after its hold; clearFailing is since when
+	// they fail (SetClearFailing).
+	clear        ClearLimits
+	clearSlow    atomic.Bool
+	clearFailing atomic.Int64
 	// connects counts connections opened to the server (PostgreSQL only).
 	connects atomic.Int64
 	// lockTimeout and nonDurable are Options', for a connection of Warm's.

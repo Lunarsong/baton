@@ -78,6 +78,8 @@ for (const [days, form] of [
     await expect(row.getByTestId('needs-row-meta')).toHaveText(days === 3 ? /asked (Sun|Mon|Tue|Wed|Thu|Fri|Sat)[ \u00a0]\d\d:\d\d/ : /asked \d{1,2}[ \u00a0][A-Z][a-z]{2}/)
     await oneLine(page, `[data-testid="needs-section"][data-section="answer"] li[data-object="${q}"]`)
     await openTicket(page, t)
+    // The bar with the answer's time is read after the ticket.
+    await expect(page.getByTestId('asked-bar-line')).toBeVisible()
     await oneLine(page, 'main')
   })
 }

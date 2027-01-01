@@ -383,15 +383,20 @@ func everyWriter(t *testing.T, w *World) {
 	lead.Call("grant.revoke", P{"id": grant.Grant.ID}, map[string]any{"idempotency_key": key("grant"), "reason": "The setup is done",
 		"cascade": true}).WantStatus(t, http.StatusOK)
 
-	// Enrolment requests: a new agent's and an existing agent's, each
-	// approved with a key, and the new agent's picked up.
-	request := func(addr, host, agent string, newAgent bool) (api.EnrolmentRequestOut, string) {
+	// Enrolment requests: a new agent's for one workspace, which its account
+	// is then made for, one for two, made for neither, and an existing
+	// agent's, each approved with a key, and the first picked up.
+	request := func(addr, host, agent string, newAgent bool, more ...string) (api.EnrolmentRequestOut, string) {
 		t.Helper()
 		install := clock.Secret(16)
 		var out api.EnrolmentRequestOut
+		ws := []map[string]string{{"workspace": PA, "role": "coordinator"}}
+		for _, k := range more {
+			ws = append(ws, map[string]string{"workspace": k, "role": "coordinator"})
+		}
 		w.Anonymous().From(addr).Call("enrolment.request", nil, map[string]any{"install_id": install, "host_label": host,
 			"client_version": ClientVersion, "agent": agent, "new_agent": newAgent,
-			"workspaces": []map[string]string{{"workspace": PA, "role": "coordinator"}}, "scopes": []string{"read", "write"}}).
+			"workspaces": ws, "scopes": []string{"read", "write"}}).
 			WantStatus(t, http.StatusCreated).JSON(t, &out)
 		return out, install
 	}
@@ -406,6 +411,8 @@ func everyWriter(t *testing.T, w *World) {
 	approve(asked, "new_address", "new_agent")
 	w.Token(asked.RequestCode).From("10.200.1.10").Call("connection.enroll", nil, map[string]any{"install_id": install, "host_label": "box-n",
 		"client_version": ClientVersion}).WantStatus(t, http.StatusCreated)
+	both, _ := request("10.200.3.10", "box-r", "coord-3", true, PB)
+	approve(both, "new_address", "new_agent")
 	again, _ := request("10.200.2.10", "box-o", "coord-1", false)
 	approve(again, "new_address", "existing_agent")
 

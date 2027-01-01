@@ -746,7 +746,7 @@ func appendApply(c *core.Cmd, in *api.EntryAppendIn, t *appendTarget) (*api.Entr
 		if err != nil {
 			return nil, err
 		}
-		if answer, target, err = ticket.AnswerAsNote(c, t.ref.ID, t.ref.Key, body); err != nil {
+		if answer, target, err = ticket.AnswerAsNote(c, t.ref.ID, t.ref.Key, body, wordsOf); err != nil {
 			return nil, err
 		}
 		if asked == "" || asked != target {
@@ -831,6 +831,11 @@ func appendApply(c *core.Cmd, in *api.EntryAppendIn, t *appendTarget) (*api.Entr
 		out.Warnings = append(out.Warnings, choices...)
 	}
 	out.Warnings = append(out.Warnings, ment.warning(c.WSKey, "body")...)
+	unheard, err := t.unheard(c, b.Type, ment.unknown)
+	if err != nil {
+		return nil, err
+	}
+	out.Warnings = append(out.Warnings, unheard...)
 	return out, nil
 }
 

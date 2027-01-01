@@ -82,6 +82,9 @@ func questionOpen(c *core.Cmd, ticketID string) ([]problem.Violation, string, er
 	} else {
 		asker += "'s"
 	}
+	if x.body, err = wordsOf(c, x.id, x.body); err != nil {
+		return nil, "", err
+	}
 	words, _ := core.CutText(strings.Join(strings.Fields(x.body), " "), questionWordsCut)
 	detail := fmt.Sprintf("%s question %s of %s UTC asks %s and is still open: \"%s\" A note does not answer it. Answer with type answer and fields.target %s.",
 		asker, x.id, time.UnixMilli(x.at).UTC().Format("15:04"), asks, words, x.id)

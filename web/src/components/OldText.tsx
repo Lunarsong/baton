@@ -1,14 +1,20 @@
 // Where the old text may still be after a redaction (BAT-32): in the places
-// the plan offered and nobody ticked, in the database's own files, for as
+// the plan offered and nobody ticked, in a lint rule made of the same words, in the database's own files, for as
 // long as the server's old_text says, and in every copy made before it. The words say who can do something about it: a
 // person who runs this server, who alone sees Server admin and its command.
 // Nothing here says the text is gone from the file: at the answer it never
-// is, and only a count of 0 (not_cleared) says so later, in Server admin.
+// is, and only a count of 0 (not_cleared) says so later: in Server admin, and
+// on Lint by its line's going.
+import { Fragment, useEffect } from 'react'
 import { Link } from 'react-router'
+import { api, call } from '../api/client'
 import type { components } from '../api/schema'
+import { useApi } from '../api/useApi'
+import { dayClock, plural } from '../lib/format'
 import s from './RedactDialog.module.css'
 
-type State = components['schemas']['RedactionOldText']['state']
+type Old = components['schemas']['RedactionOldText']
+type State = Old['state']
 
 /** Before Redact, in one sentence or two: what becomes of the old text in the database's files. */
 export function oldTextBefore(state: State, runsServer: boolean): string {
@@ -19,6 +25,8 @@ export function oldTextBefore(state: State, runsServer: boolean): string {
       return `Baton’s database file is too large to clear while people work: it keeps what you redact until ${runsServer ? 'you stop the server and run the command that Server admin then shows' : 'a person who runs this server clears it'}.`
     case 'no_space':
       return `The disk has too little room to clear Baton’s database file: it keeps what you redact until ${runsServer ? 'you make room; once you redact, Server admin says how much' : 'a person who runs this server makes room'}.`
+    case 'failing':
+      return `Clearing Baton’s database file fails at present: it keeps what you redact until a later try succeeds or ${runsServer ? 'you clear it yourself; once you redact, Server admin shows how' : 'a person who runs this server clears it'}.`
     case 'server':
       return `PostgreSQL’s own files may keep what you redact for a time that Baton can’t see or shorten. ${shortenPostgres(runsServer)}`
   }
@@ -27,9 +35,59 @@ export function oldTextBefore(state: State, runsServer: boolean): string {
 // Not "clear": what the README gives leaves the text in the log until PostgreSQL writes over it.
 const shortenPostgres = (runsServer: boolean) => (runsServer ? 'Baton’s README says how you can, under Security notes.' : 'A person who runs this server can shorten it.')
 
-/** After it: each place that may still hold the old text, and what to do there; first the left places in Baton that the plan offered and nobody ticked. */
-export function StillHeld({ left, state, runsServer }: { left: number; state: State; runsServer: boolean }) {
+/** Why the old text is still in the file, or for how long yet, and who can do what about it: after "Baton’s database file: ". */
+function FileHolds({ old, runsServer }: { old: Old; runsServer: boolean }) {
   const admin = <Link to="/admin#workspaces">Server admin</Link>
+  switch (old.state) {
+    case 'soon':
+      return <>Baton clears it on its own, usually within a minute.{runsServer && <> {admin} says when none is left.</>}</>
+    case 'by_hand':
+      return runsServer ? (
+        <>too large to clear while people work. Stop the server and run the command that {admin} shows.</>
+      ) : (
+        'too large to clear while people work. Ask a person who runs this server to clear it; Server admin shows them how.'
+      )
+    case 'no_space':
+      return runsServer ? (
+        <>the disk has too little room to clear it. Make the room that {admin} names; Baton then clears it on its own.</>
+      ) : (
+        'the disk has too little room to clear it. Ask a person who runs this server to make room; Baton then clears it on its own.'
+      )
+    case 'failing':
+      return (
+        <>
+          clearing it has failed{old.failing_since ? ` since ${dayClock(old.failing_since, Date.now())}` : ''}. Baton goes on trying;{' '}
+          {runsServer ? <>{admin} shows how to clear it yourself.</> : 'a person who runs this server can clear it, and Server admin shows them how.'}
+        </>
+      )
+    case 'server':
+      return `for a time that Baton can’t see or shorten. ${shortenPostgres(runsServer)}`
+  }
+}
+
+/** How often the figure is read again while some redactions wait. */
+const AGAIN_MS = 15_000
+
+/** Lint's one line for a workspace's admin, who may not see Server admin: how many redactions' old text is still in the file. Nothing once it is out, nor on PostgreSQL, where nobody can tell. */
+export function OldTextLine({ ws, runsServer }: { ws: string; runsServer: boolean }) {
+  const { data, reload } = useApi(`workspace.storage:${ws}`, () => call(() => api.GET('/v1/workspaces/{ws}/storage', { params: { path: { ws } } })))
+  const n = data?.old_text.not_cleared ?? 0
+  useEffect(() => {
+    if (n === 0) return
+    const t = setInterval(() => void reload(), AGAIN_MS)
+    return () => clearInterval(t)
+  }, [n, reload])
+  if (!data || n === 0) return null
+  return (
+    <p className={s.stillLine} data-testid="lint-old-text">
+      The old text of {plural(n, 'redaction')} is still in Baton’s database file: <FileHolds old={data.old_text} runsServer={runsServer} />
+    </p>
+  )
+}
+
+/** After it: each place that may still hold the old text, and what to do there; first the left places in Baton that the plan offered and nobody ticked, and the lint rules made of the words. */
+export function StillHeld({ ws, left, rules = [], ruleCount = 0, old, runsServer, onLeave }: { ws: string; left: number; rules?: string[]; ruleCount?: number; old: Old; runsServer: boolean; onLeave: () => void }) {
+  const more = ruleCount - rules.length
   return (
     <>
       <h3 className={s.sub}>Where it may still be</h3>
@@ -42,24 +100,38 @@ export function StillHeld({ left, state, runsServer }: { left: number; state: St
             </span>
           </li>
         )}
+        {rules.length > 0 && (
+          <li data-testid="redact-rules">
+            <span className={s.w}>
+              <b>{ruleCount === 1 ? 'The lint rule' : 'The lint rules'}</b>{' '}
+              {rules.map((r, i) => (
+                <Fragment key={r}>
+                  {i > 0 && (i === rules.length - 1 && more === 0 ? ' and ' : ', ')}
+                  <Link to={`/w/${ws}/admin/lint#rule-${r}`} onClick={onLeave}>
+                    {r}
+                  </Link>
+                </Fragment>
+              ))}
+              {more > 0 && ` and ${more} more`}
+              {ruleCount === 1 ? ': its pattern holds some words of the text you redacted. If they have to go too, edit the rule: a removed rule keeps its pattern.' : ': their patterns hold some words of the text you redacted. If they have to go too, edit the rules: a removed rule keeps its pattern.'}
+            </span>
+          </li>
+        )}
         <li>
           <span className={s.w}>
-            <b>{state === 'server' ? 'PostgreSQL’s own files' : 'Baton’s database file'}</b>
+            <b>{old.state === 'server' ? 'PostgreSQL’s own files' : 'Baton’s database file'}</b>
             {': '}
-            {state === 'soon' && <>cleared on its own, usually within a minute.{runsServer && <> {admin} says when none is left.</>}</>}
-            {state === 'by_hand' &&
-              (runsServer ? (
-                <>too large to clear while people work. Stop the server and run the command that {admin} shows.</>
-              ) : (
-                'too large to clear while people work. Ask a person who runs this server to clear it; Server admin shows them how.'
-              ))}
-            {state === 'no_space' &&
-              (runsServer ? (
-                <>the disk has too little room to clear it. Make the room that {admin} names; Baton then clears it on its own.</>
-              ) : (
-                'the disk has too little room to clear it. Ask a person who runs this server to make room; Baton then clears it on its own.'
-              ))}
-            {state === 'server' && `for a time that Baton can’t see or shorten. ${shortenPostgres(runsServer)}`}
+            <FileHolds old={old} runsServer={runsServer} />
+            {!runsServer && old.state !== 'server' && (
+              <>
+                {' '}
+                Until then,{' '}
+                <Link to={`/w/${ws}/admin/lint`} onClick={onLeave}>
+                  Lint
+                </Link>{' '}
+                says that it is still there.
+              </>
+            )}
           </span>
         </li>
         <li>

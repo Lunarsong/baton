@@ -305,7 +305,7 @@ func (s *svc) authorizeGrantCreate(c *core.Cmd, in *api.GrantCreateIn, t *grantC
 	}
 	if in.Body.NewAgents && !cs.operator {
 		who := c.WhoCan(core.WhoCanQuery{Operators: true, Credential: core.CredWebSession})
-		return s.refuse(c, problem.AccessRequired("A grant that may create agents needs an operator, as agent.create does.", who))
+		return s.refuse(c, problem.AccessRequired("A grant that may create agents needs an operator.", who))
 	}
 	off, err := switchedOff(c, t.ws)
 	if err != nil {

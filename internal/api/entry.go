@@ -197,6 +197,19 @@ type EntryRow struct {
 	// in its text, fields or evidence, or a file it cites: its version stays
 	// as it was, so this is how one who read it whole learns to read it again.
 	Redacted bool `json:"redacted,omitempty" doc:"Words of its text, fields or evidence, or a file it cites, were redacted, which leaves its version as it was: if you keep the entry from an earlier read, read it again"`
+	// Correction is beside the row's budget: few rows have one.
+	Correction *CorrectionLine `json:"correction,omitempty" doc:"An open question's newest correction: answer its words, which hold now; excerpt keeps those it was asked in"`
+}
+
+// CorrectionLine is what holds of an open question since it was corrected
+// (BAT-325): its newest correction that is not withdrawn.
+type CorrectionLine struct {
+	ID        string `json:"id" doc:"The correction's entry id" example:"e_01JA6Z3E4M7Q8R2S5T6V7W8X9Z"`
+	Seq       int64  `json:"seq" doc:"The event that appended it"`
+	CreatedAt int64  `json:"created_at" doc:"When it was written, in UTC milliseconds"`
+	Author    string `json:"author" doc:"Its author's handle" example:"lead"`
+	Excerpt   string `json:"excerpt" doc:"Its text's start, on one line" example:"I mean Thursday: shall I send it then?"`
+	Truncated bool   `json:"truncated,omitempty" doc:"The excerpt is cut; entry.get returns the correction whole"`
 }
 
 // EntryView is one entry, whole.
@@ -229,8 +242,10 @@ type EntryView struct {
 	Closed  *Changed `json:"closed,omitempty" doc:"When and by whom it left its current or open state"`
 	// Corrections, Answers and Replies are the entries pointing at it.
 	Corrections []string `json:"corrections" doc:"Corrections of this entry, oldest first"`
-	Answers     []string `json:"answers" doc:"Answers to this question, oldest first"`
-	Replies     []string `json:"replies" doc:"Notes that reply to this entry, oldest first"`
+	// Correction is the one whose words hold, of an open question.
+	Correction *CorrectionLine `json:"correction,omitempty" doc:"An open question's newest correction: answer its words, which hold now; body keeps those it was asked in"`
+	Answers    []string        `json:"answers" doc:"Answers to this question, oldest first"`
+	Replies    []string        `json:"replies" doc:"Notes that reply to this entry, oldest first"`
 	// Moves are the moves its state allows, and who may make each.
 	Moves []EntryMove `json:"moves"`
 	// Refs are the attachments its body and evidence cite, as
@@ -299,7 +314,7 @@ type EntryAppendOut struct {
 	// question and how to answer it (R209); bare_attachment names the
 	// attachment ids its body writes bare, with the line that cites the
 	// first (R223.2).
-	Warnings []problem.Violation `json:"warnings,omitempty" doc:"What was kept but is worth a look: question_open, for an agent's note where a question to it is open, names the question and how to answer it; wait_open, for an agent's entry sent without satisfies on a ticket with an open wait on it or on the role it acts as, names those waits and why, the satisfies to send with the result, and the wait.close that closes each now; bare_attachment names the attachment ids the body writes bare, each file of the workspace shown as a small chip and an id of no file as text, with the line that cites the first picture; unknown_mention names the body's @handles that name no member of the workspace, which stay text; choices_as_question, on body, for an agent's question that offers a person choices, gives the decision.raise that asks it in Decide and the call that withdraws the question; working_unheld, for an agent's note or hand-off on a backlog or ready ticket it holds no claim on, says to claim it if it is working on it (none for a reply to others: an answer, a correction, a note that replies to, mentions or asks someone or sits under another's open question, or an entry of someone a wait on the ticket is on or that satisfies one; none for the agent's lone first write in the ticket's first hour, nor on a ticket it filed that no one has claimed); done_unmoved, for an agent's note or hand-off that says the work is done on a ticket not yet in review, names the move to review. These two ride outside the reply budget"`
+	Warnings []problem.Violation `json:"warnings,omitempty" doc:"What was kept but is worth a look: question_open, for an agent's note where a question to it is open, names the question and how to answer it; wait_open, for an agent's entry sent without satisfies on a ticket with an open wait on it or on the role it acts as, names those waits and why, the satisfies to send with the result, and the wait.close that closes each now; bare_attachment names the attachment ids the body writes bare, each file of the workspace shown as a small chip and an id of no file as text, with the line that cites the first picture; unknown_mention names the body's @handles that name no member of the workspace, which stay text; reply_unheard, on fields.target, for a note or an answer that replies to someone who is not a member now, says that it tells them nothing; choices_as_question, on body, for an agent's question that offers a person choices, gives the decision.raise that asks it in Decide and the call that withdraws the question; working_unheld, for an agent's note or hand-off on a backlog or ready ticket it holds no claim on, says to claim it if it is working on it (none for a reply to others: an answer, a correction, a note that replies to, mentions or asks someone or sits under another's open question, or an entry of someone a wait on the ticket is on or that satisfies one; none for the agent's lone first write in the ticket's first hour, nor on a ticket it filed that no one has claimed); done_unmoved, for an agent's note or hand-off that says the work is done on a ticket not yet in review, names the move to review. These two ride outside the reply budget"`
 	// RelatedOpen lists, for a hand-off, the open tickets the work may
 	// also resolve (find-step plan, section 6).
 	RelatedOpen *RelatedOpen `json:"related_open,omitempty" doc:"For a hand-off: open tickets this work may also resolve, at most 3 and a count; link one fixed-by or relates-to, or dismiss it with similar.dismiss"`
@@ -418,7 +433,7 @@ type EntrySetStateIn struct {
 type EntrySetStateBody struct {
 	IdempotencyKey  string      `json:"idempotency_key,omitempty" lint:"identifier" maxLength:"128" pattern:"^[A-Za-z0-9._:-]{1,128}$" doc:"Makes a retry take effect once"`
 	ExpectedVersion *int64      `json:"expected_version,omitempty" minimum:"1" doc:"The entry's version as last read; required (428 without it)" example:"1"`
-	State           string      `json:"state" lint:"identifier" enum:"resolved,declined,withdrawn,superseded,answered,open" doc:"The new state; open takes an answered question back, by its asker or, within 10 minutes, whoever marked it answered" example:"resolved"`
+	State           string      `json:"state" lint:"identifier" enum:"resolved,declined,withdrawn,superseded,answered,open" doc:"The new state; open takes an answered question back, by its asker or, within 10 minutes, whoever marked it answered; withdrawing a correction makes the entry it took the place of current again, unless another correction of it, or a newer status or evidence of its key, holds" example:"resolved"`
 	Resolution      *Resolution `json:"resolution,omitempty" doc:"To resolved: what resolved the finding"`
 	Reason          string      `json:"reason,omitempty" lint:"text" maxLength:"200" doc:"To declined: why; to withdrawn, optionally; at most 200 characters"`
 	SupersededBy    string      `json:"superseded_by,omitempty" lint:"identifier" pattern:"^e_[0-9A-HJKMNP-TV-Z]{26}$" doc:"To superseded: the newer entry of the ticket that supersedes it" example:"e_01JA6Z3E4M7Q8R2S5T6V7W8X9Y"`

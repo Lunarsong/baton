@@ -58,10 +58,9 @@ describe('paths on Baton’s origin', () => {
 
 describe('words', () => {
   it('sizes files in bytes, KB and MB', () => {
-    expect(bytesText(860)).toBe('860 bytes')
-    expect(bytesText(312_000)).toBe('312 KB')
-    expect(bytesText(1_200_000)).toBe('1.2 MB')
-    expect(bytesText(31_400_000)).toBe('31.4 MB')
+    // The terminal names a size alike: these are TestSizeTextIsThePages' (internal/cli/size_test.go).
+    const sizes: [number, string][] = [[1, '1 byte'], [860, '860 bytes'], [1000, '1 KB'], [312_000, '312 KB'], [1_200_000, '1.2 MB'], [3_000_000, '3 MB'], [31_400_000, '31.4 MB'], [610_140_000, '610 MB'], [1_400_000_000, '1.4 GB'], [2_500_000_000_000, '2.5 TB']]
+    for (const [n, words] of sizes) expect(bytesText(n)).toBe(words)
   })
   it('names a pasted screenshot by its time, and a picked file by its name', () => {
     expect(screenshotName(new Date(2026, 9, 12, 10, 41))).toBe('Screenshot 10:41')

@@ -72,7 +72,7 @@ func Module() deps.Module {
 				{Name: "identity.request_sweep", Every: RequestSweepEvery, Run: s.sweepRequests},
 			}
 		},
-		Checks: slices.Concat(checks(), grantAudit(), workspaceGrantAudit(), archiveAudit()),
+		Checks: slices.Concat(checks(), grantAudit(), workspaceGrantAudit(), makerAudit(), archiveAudit()),
 		Start: func(ctx context.Context, d deps.Deps) error {
 			s.init(d)
 			return s.startSetupLink(ctx)

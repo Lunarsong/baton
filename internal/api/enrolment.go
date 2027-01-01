@@ -21,8 +21,11 @@ type EnrolmentWorkspace struct {
 // asked for, or none, and then the workspace's default role when the
 // reader may approve there, which an approval leaving the role out gives.
 type EnrolmentWorkspaceAsked struct {
-	Workspace   string `json:"workspace" example:"PA"`
-	Role        string `json:"role,omitempty" doc:"The role asked for; absent when the request names none" example:"coordinator"`
+	Workspace string `json:"workspace" example:"PA"`
+	Role      string `json:"role,omitempty" doc:"The role asked for; absent when the request names none" example:"coordinator"`
+	// NextAgentAt is sent on the card of a request for a new agent, to an
+	// admin of the workspace who doesn't run the server.
+	NextAgentAt int64  `json:"next_agent_at,omitempty" doc:"The workspace's admins have made as many new agents as they may: from when you can approve this one here, in UTC milliseconds; an operator can now. Absent when you can now"`
 	DefaultRole string `json:"default_role,omitempty" doc:"Sent when the request names no role here: the workspace's default role, which the approval gives unless the approver picks another; absent for a workspace the reader cannot see" example:"implementer"`
 }
 
@@ -164,6 +167,11 @@ type EnrolmentRequestView struct {
 	// handle names no agent in a workspace it administers, whether or not
 	// one exists elsewhere (finding r-13).
 	AgentUnknown bool `json:"agent_unknown,omitempty" doc:"No agent of this handle is in a workspace you administer: whether one exists elsewhere is not shown to you; an operator sees it"`
+	// HandleRefused and LooksLike say, before the reader approves a pending
+	// request for a new agent, that they can't for its handle, or that an
+	// operator has to confirm it.
+	HandleRefused bool   `json:"handle_refused,omitempty" doc:"You can only deny this request for a new agent: its handle is taken, reserved or, unless you are an operator, could be taken for another's. Absent when you can approve it: an operator for the workspaces asked for, an admin for one of those they administer"`
+	LooksLike     string `json:"looks_like,omitempty" doc:"The handle, of an account you may see, that the new agent's could be taken for; an operator confirms it with like_handle" example:"rev-13"`
 	// AgentConnections are the agent's live connections, by host label.
 	AgentConnections      []ConnectionBrief         `json:"agent_connections" doc:"The agent's live connections listing a workspace you administer; at most 10, the rest counted"`
 	AgentConnectionsCount int                       `json:"agent_connections_count,omitempty" doc:"How many live connections the agent has, its connections elsewhere included, sent when agent_connections lists only some"`
@@ -227,8 +235,8 @@ type EnrolmentGranted struct {
 // enrolment.approve
 
 // EnrolmentApproveIn approves a request as one command in the approver's
-// name: agent.create for a new agent (an operator's), member.add or a
-// role per workspace and connection.add (an admin's of every workspace), the
+// name: agent.create for a new agent (an operator's, or for one workspace
+// a person's who administers it), member.add or a role per workspace and connection.add (an admin's of every workspace), the
 // request code becoming the connection's code. Only a human's web session
 // approves (the floor), with the authority of what it creates.
 type EnrolmentApproveIn struct {
@@ -257,7 +265,7 @@ type EnrolmentApproveBody struct {
 	// record that the code came with the page's link: the server cannot
 	// know where a code came from, so it never asks for that tick, and only
 	// keeps it in enrolment.approved (finding r-33).
-	Confirm        []string             `json:"confirm,omitempty" lint:"identifier" uniqueItems:"true" enum:"user_code_prefilled,new_address,label_in_use,new_agent,existing_agent,binding_off,decide,propose,provision,arcs_propose,arcs,arcs_approve" doc:"A tick for each warning shown: a new address, a label in use, a new or an existing agent, binding off, and each of decide, propose, provision, arcs_propose, arcs and arcs_approve granted. user_code_prefilled is recorded but never required: the server cannot know where a code came from"`
+	Confirm        []string             `json:"confirm,omitempty" lint:"identifier" uniqueItems:"true" enum:"user_code_prefilled,new_address,label_in_use,new_agent,like_handle,existing_agent,binding_off,decide,propose,provision,arcs_propose,arcs,arcs_approve" doc:"A tick for each warning shown: a new address, a label in use, a new or an existing agent, a new agent's handle that could be taken for looks_like's (an operator's tick), binding off, and each of decide, propose, provision, arcs_propose, arcs and arcs_approve granted. user_code_prefilled is recorded but never required: the server cannot know where a code came from"`
 	Workspaces     []EnrolmentWorkspace `json:"workspaces,omitempty" maxItems:"50" doc:"Those asked for, or fewer, each with the role asked for or another; all asked for when absent"`
 	Scopes         []string             `json:"scopes,omitempty" lint:"identifier" uniqueItems:"true" enum:"read,write,claim,decide,propose,provision,attach,arcs_propose,arcs,arcs_approve" doc:"Those asked for, or fewer; decide, propose, provision and an arcs level start unticked on the card, and each needs its tick; attach, which is no power, needs none"`
 	AddressBinding string               `json:"address_binding,omitempty" lint:"identifier" enum:"subnet,exact,off" doc:"No looser than asked; as asked when absent"`

@@ -702,3 +702,7 @@ fail ui_let_agent_as_read src/pages/AgentWorkspaces.test.tsx letting an agent ma
 fail ui_let_agent_says_what_changed src/pages/AgentWorkspaces.test.tsx letting an agent make workspaces > refused, keeps what was filled in, says what changed in its own words, and sends the new only on another press (ui_let_agent_says_what_changed)
 fail ui_let_agent_one_each src/pages/AgentWorkspaces.test.tsx letting an agent make workspaces > shows an agent that may make some already, and lets no one choose it (ui_let_agent_one_each)
 fail ui_let_agent_end_live src/pages/AgentWorkspaces.test.tsx Check’s row of a workspace an agent made > offers no end of what is over (ui_let_agent_end_live)
+
+# BAT-313: a question that comes to the viewer by time, with no event: the page looks when the bar's counts say to
+fail ui_needs_look_again src/pages/needs/lookAgain.test.tsx looking again when a question may have come by time > looks once when the time the counts gave is over, counted from when they came (ui_needs_look_again)
+fail ui_needs_look_kept src/pages/needs/lookAgain.test.tsx looking again when a question may have come by time > keeps the soonest time said, also when counts read as it comes say another or none (ui_needs_look_kept)

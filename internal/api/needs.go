@@ -126,6 +126,10 @@ type Party struct {
 	// to it, and to the others once it is gone (entry.ToldSession). Empty
 	// for a person, and when no session is read.
 	Session string `json:"-"`
+	// MovesAt is where entry.Owed puts when the first open question that
+	// names no one, in Workspaces, may move on to someone else by time, in
+	// ms, and 0 for never. Nil when the reader does not ask.
+	MovesAt *int64 `json:"-"`
 }
 
 // Why a question that names no one goes to whom it does (OwedRow.Why).
@@ -190,6 +194,14 @@ type OwedRow struct {
 	// leave, cut and marked. A question's words come with its own first
 	// (R288), so the cut keeps the asker's words.
 	What string `json:"what" doc:"What waits, in words; cut to fit, marked truncated. A question's words have its own lines first: outside a fenced block or a > quote, then those blocks" example:"approve: in awaiting-approval"`
+	// Correction is the correction whose words What has, Corrected when it
+	// was written, and TakenBack when a newer one was withdrawn (BAT-325).
+	Correction string `json:"correction,omitempty" doc:"On a question row, when the question was corrected: its newest correction's entry id, whose words what has; object stays the question's, which an answer names; never cut" example:"e_01JA6Z3E4M7Q8R2S5T6V7W8X9Z"`
+	Corrected  int64  `json:"corrected,omitempty" doc:"When that correction was written, in UTC milliseconds; since stays when the question was asked"`
+	TakenBack  int64  `json:"taken_back,omitempty" doc:"On a question row: when the question's newest correction was withdrawn, in UTC milliseconds; what has the words that hold since, an earlier correction's or the question's own"`
+	// Told is when the reader was told of either, by somebody else: New
+	// goes by it.
+	Told int64 `json:"-"`
 	// Cost is C5's cost of delay: what it blocks and when it escalates.
 	Cost   string `json:"cost,omitempty" doc:"What waiting costs: blocks PA-42 · escalates Fri 17:00"`
 	OwedBy string `json:"owed_by,omitempty" doc:"With dir=to: the party that owes it; on an approval row, in either direction, the party it waits on, never cut in part: for a project's plan or outcome the person who asked for the plan (asked_by then says who asked), or arcs_approvers when it waits on everyone who may approve it; on a review row, role:<label> when it waits on a role the caller acts in, any_human when it waits on any person of the workspace, none when it is assigned to the caller" example:"lead"`
@@ -257,7 +269,7 @@ type OwedRow struct {
 	SharedBy string `json:"shared_by,omitempty" doc:"On a Decide or Approve row: who shared the decision or the approval with the caller (\"for you, shared by lead\", or with lean \"lead asks your view\"), by handle" example:"lead"`
 	Lean     bool   `json:"lean,omitempty" doc:"On a Decide or Approve row: the caller is asked to weigh in, not to answer (for an agent: lean, don't answer): lean toward an option with a line on why or toward Other in your own words (decision.lean), or to approve or send back with a line on why (approval.lean), counted until they lean; an answer or the move is refused (403 weigh_in_only)"`
 	// New is set only on a read with since.
-	New bool `json:"new,omitempty" doc:"With since: the row began after its workspace's cursor. A hint for order; a row without it still waits"`
+	New bool `json:"new,omitempty" doc:"With since: the row began after its workspace's cursor, or its question was corrected after it, or that was taken back, by somebody else. A hint for order; a row without it still waits"`
 	// Read names the read that returns it whole.
 	Read      string `json:"read" doc:"The read that returns it whole" example:"ticket.get"`
 	Truncated bool   `json:"truncated,omitempty" doc:"Something was cut; the read named returns it whole"`
@@ -288,7 +300,11 @@ type OwedAnswer struct {
 	At      int64  `json:"at" doc:"When the question was answered, in UTC milliseconds: what Accept sends as at; on an open question, when the reply was written, what Reopen sends as at"`
 	Entry   string `json:"entry,omitempty" doc:"The answer's entry id, the one the question's resolution names, or an open question's reply; never cut" example:"e_01JA6Z3E4M7Q8R2S5T6V7W8X9Y"`
 	Written int64  `json:"written,omitempty" doc:"When the answer's entry was written, in UTC milliseconds; none without an entry"`
-	Text    string `json:"text,omitempty" doc:"The answer's words, at most 160 bytes; cut to fit, marked truncated" example:"Yes: 214 refunds, in the same file."`
+	Text    string `json:"text,omitempty" doc:"The answer's words, at most 160 bytes; cut to fit, marked truncated. When it was corrected, its newest correction's" example:"Yes: 214 refunds, in the same file."`
+	// Correction is the correction whose words Text has, and Corrected when
+	// it was written (BAT-316).
+	Correction string `json:"correction,omitempty" doc:"When the answer was corrected: its newest correction's entry id, whose words text has; entry stays the answer's, which Accept and Reopen name; never cut" example:"e_01JA6Z3E4M7Q8R2S5T6V7W8X9Z"`
+	Corrected  int64  `json:"corrected,omitempty" doc:"When that correction was written, in UTC milliseconds"`
 }
 
 // LabelQuestion is the label of a question ticket Ask makes: Accept on its
@@ -303,12 +319,18 @@ const CheckReply = "reply"
 // under the person's workspace grant (BAT-4); its object is the grant.
 const CheckWorkspaceMade = "workspace_made"
 
+// CheckAgentMade is a Check row's source, for each operator, for an agent a
+// workspace's admin made for it (BAT-D140 A), until its account is disabled,
+// which undoes it; its object is the agent, and by its maker.
+const CheckAgentMade = "agent_made"
+
 // CheckMention is an FYI row's source for an entry by someone else that
 // mentions the person (BAT-67), shown for ReplyDays (R254).
 const CheckMention = "mention"
 
 // CheckReplied is an FYI row's source for a note by someone else that
-// replies to an entry the person wrote (BAT-78), shown for ReplyDays.
+// replies to an entry the person wrote (BAT-78), or a correction of one or
+// of an answer to their question (BAT-316), shown for ReplyDays.
 const CheckReplied = "replied"
 
 // FinishedByReview and FinishedByCoordinator are a Finished row's by
@@ -381,10 +403,10 @@ type CheckRow struct {
 	ID string `json:"id" doc:"The row's id, opaque: what read_marker.set takes to acknowledge through it, for a person on the web; an agent marks its FYI read with fyi.read and the workspace's head from heads" example:"e3.1203"`
 	At int64  `json:"at" doc:"When, in UTC milliseconds"`
 	// Source says what the row is.
-	Source    string `json:"source" enum:"default_applied,delegation_resolved,agent_answer,answered_for_you,human_only_refused,connection_mismatch,grant_used,workspace_made,pickup_refused,moot,superseded,overridden,stood,wait_satisfied,item_dropped,behind,claim_forced,claim_stranded,claim_stopped,stale,steps_without_tickets,tickets_closed,merged,fixed_by,not_duplicate,reply,mention,replied,answered,delegated,ratified,withdrawn,reclassified,question_answered,wait_closed,wait_cancelled,claim_lost,claim_lapsing" doc:"What the row is. News alone gives answered, delegated, ratified, withdrawn, reclassified, question_answered, wait_closed, wait_cancelled and claim_lost, on the caller's own decision, question, wait or claim; claim_lost in an agent's Check is a ticket it held until its claim ran out or its session ended, until someone holds it, it moves on or its agent hands it off; claim_lapsing is the session's own claim in the last third of its lease, in Check on a read with since" example:"default_applied"`
+	Source    string `json:"source" enum:"default_applied,delegation_resolved,agent_answer,answered_for_you,human_only_refused,connection_mismatch,grant_used,workspace_made,agent_made,pickup_refused,moot,superseded,overridden,stood,wait_satisfied,item_dropped,behind,claim_forced,claim_stranded,claim_stopped,stale,steps_without_tickets,tickets_closed,merged,fixed_by,not_duplicate,reply,mention,replied,answered,delegated,ratified,withdrawn,reclassified,question_answered,wait_closed,wait_cancelled,claim_lost,claim_lapsing" doc:"What the row is. News alone gives answered, delegated, ratified, withdrawn, reclassified, question_answered, wait_closed, wait_cancelled and claim_lost, on the caller's own decision, question, wait or claim; claim_lost in an agent's Check is a ticket it held until its claim ran out or its session ended, until someone holds it, it moves on or its agent hands it off; claim_lapsing is the session's own claim in the last third of its lease, in Check on a read with since" example:"default_applied"`
 	Workspace string `json:"workspace,omitempty" example:"PA"`
 	Ticket    string `json:"ticket,omitempty" example:"PA-7"`
-	Object    string `json:"object,omitempty" doc:"The decision's key, the wait's or item's id, a reply's or mention's entry, or for fixed_by the fixed-by link, which link.remove takes to say it was not fixed" example:"PA-D7"`
+	Object    string `json:"object,omitempty" doc:"The decision's key, the wait's or item's id, a reply's or mention's entry, for agent_made the agent, or for fixed_by the fixed-by link, which link.remove takes to say it was not fixed" example:"PA-D7"`
 	// Arc and TicketType are the row's project or effort and its ticket's
 	// type, as an owed row's (R465).
 	Arc        string `json:"arc,omitempty" doc:"The project or effort the row belongs to, by key: its ticket's nearest arc, or the arc itself on an arc's own row. The read's arcs list gives its title and steps" example:"PA-2"`
@@ -393,6 +415,11 @@ type CheckRow struct {
 	// and the entry's type ("coord-1's note").
 	Title     string `json:"title,omitempty" doc:"For a reply or a mention: its ticket's title, and for steps_without_tickets and tickets_closed the arc's; cut to fit, marked truncated, and left out of a step's mention's row that needs the room for the step's words" example:"A print view for invoices"`
 	EntryType string `json:"entry_type,omitempty" doc:"For a reply or a mention: the entry's type; doc_comment for a document comment's mention, summary for a summary's, step for a step's detail's (object is the step)" example:"note"`
+	// Corrects is a correction's: the type of the entry it corrects, or that
+	// the correction it corrects does (BAT-316).
+	Corrects string `json:"corrects,omitempty" doc:"For a correction of an entry that was for the caller: that entry's type. The row stands in the entry's place, with the correction's words: source replied for a reply to the caller's entry (note), an answer to its question (answer) or a question it answered (question), mention for an entry that mentions it" example:"answer"`
+	// TakenBack is a withdrawn correction's (BAT-325).
+	TakenBack bool `json:"taken_back,omitempty" doc:"With corrects: the correction was withdrawn, at at. what, object and entry_type are those of the entry whose words hold since, an earlier correction or the entry itself"`
 	// Section is a document comment's mention's (doc.read with the section
 	// opens the comment among its open comments, R365) or a summary's (the
 	// field that mentions, R376). Step is a step's detail's mention's: the
@@ -406,7 +433,7 @@ type CheckRow struct {
 	Actor  string `json:"actor,omitempty" doc:"The agent concerned, who answered or acted (none on a lapsed claim or for what the server did by itself, as a default), or who wrote a reply or a mention, by handle; for steps_without_tickets and tickets_closed in a person's Check, the agent that planned or holds the arc, or the person themselves, as when it is assigned to them or they asked for its plan" example:"impl-1"`
 	// By, Reason and ProgressAt say who took an agent's claim over by
 	// force, why, and when the agent last reported progress before it.
-	By         string `json:"by,omitempty" doc:"For claim_forced: who took the claim over, by handle" example:"ops"`
+	By         string `json:"by,omitempty" doc:"For claim_forced: who took the claim over; for agent_made: who made the agent; by handle" example:"ops"`
 	Reason     string `json:"reason,omitempty" doc:"For claim_forced: the takeover's reason; for withdrawn: why; cut to fit, marked truncated" example:"Needed for today's release."`
 	ProgressAt int64  `json:"progress_at,omitempty" doc:"For claim_forced: when the agent last reported progress before it, in UTC milliseconds"`
 	// State is the state of a row's ticket, when its subject is one: a
@@ -518,6 +545,12 @@ type NeedsGetOut struct {
 	// runs out is not read. An unread section counts 0, so the one count
 	// leaves it out.
 	Unread []string `json:"unread,omitempty" enum:"decide,ratify,approve,answer,unblock,review,check,fyi,asked,finished,news" doc:"Sections not read in time because the server is busy: each counts 0 and is left out of counts.total; read one again with section="`
+	// LookAgainS is for a reader that waits for events: a question that
+	// names no one moves on by the clock, with none (BAT-313). It is a
+	// length of time, as the reader's clock may differ from the server's.
+	// One asked since is not in it, so a reader asks from time to time
+	// besides: the bar of every page does, for the counts.
+	LookAgainS int64 `json:"look_again_s,omitempty" doc:"Read again after this many seconds, if no event has you read before: a question that names no one may have come to you by then, with no event, as the agent that has it was not there. Absent when none may move on now; one asked later may, so read from time to time besides"`
 	// Redactions tells an open page that a redaction took words out since
 	// it last read the counts; the bar of every page reads them.
 	Redactions int64 `json:"redactions,omitempty" doc:"With fields=counts: how many redactions have been applied in the caller's workspaces, absent while there is none. When it has grown, read again what you show or keep: a redaction took words out of it"`

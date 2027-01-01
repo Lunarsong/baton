@@ -29,7 +29,7 @@ test('Enrol an agent sends confirm for decide; Edit permissions confirms propose
   await add.getByLabel('Role').fill('implementer')
   await add.getByLabel('Host label').fill('box-c')
   await add.getByRole('checkbox', { name: 'decide', exact: true }).check()
-  await add.getByRole('button', { name: 'Add connection' }).click()
+  await add.getByRole('button', { name: 'Make the agent' }).click()
   // Adding decide asks once, in words, before anything is sent.
   await expect(add.getByTestId('permission-confirm')).toContainText('impl-7 may answer the decisions its roles cover.')
   const created = sent(page, 'POST', '/v1/agents')

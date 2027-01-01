@@ -2,7 +2,7 @@
   "about": "The human-only web-session floor, the owner's decision: only a person, in a web session, does what is on it (R117c). TestFloorPinned requires the registry and the credential maps to match this file exactly. operations: every operation on the floor (IsFloor), with Creds.Kinds(), Access and Scope. row_kinds: auth.RowKinds, each token letter to its credential row kind. cred_kinds: auth.CredKinds, each credential row kind to the actor's credential. registry_creds: core.CredKindOf, each actor credential and actor kind to the registry credential kind it is admitted as, none_of_them for one no request carries.",
   "operations": [
     {"name": "admin.storage", "creds": ["web_session"], "access": "operator", "scope": "none"},
-    {"name": "agent.create", "creds": ["web_session"], "access": "operator", "scope": "none"},
+    {"name": "agent.create", "creds": ["web_session"], "access": "admin", "scope": "none"},
     {"name": "agent.get", "creds": ["web_session"], "access": "admin", "scope": "none"},
     {"name": "agent.list", "creds": ["web_session"], "access": "admin", "scope": "none"},
     {"name": "agent.update", "creds": ["web_session"], "access": "operator", "scope": "none"},

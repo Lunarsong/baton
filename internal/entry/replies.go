@@ -1,9 +1,13 @@
 package entry
 
 import (
+	"cmp"
 	"context"
+	"database/sql"
 	"encoding/json"
 	"fmt"
+	"maps"
+	"slices"
 	"strings"
 	"unicode"
 	"unicode/utf8"
@@ -102,7 +106,7 @@ const replyTextLen = 120
 // person's own shows none; an answer to one of the person's own
 // questions is left out, since You asked shows it, and so is a question
 // in answer, the questions the person's Answer lists, by entry id
-// (BAT-212), a lapsed claim's note, of which only its agent is told
+// (BAT-212), and a correction of one, a lapsed claim's note, of which only its agent is told
 // (BAT-247), and a decision an agent recorded as its own, which waits
 // under Ratify (BAT-185). A finding written with its
 // review, in the same review.submit, folds into the review's row (R294):
@@ -113,6 +117,12 @@ const replyTextLen = 120
 func Replies(ctx context.Context, q store.Queryer, human string, answer map[string]bool, ws []int64, days *store.Since, since int64, words bool) ([]api.CheckRow, error) {
 	var out []api.CheckRow
 	own, asked := !guardReplyOwn.Off(), !guardReplySkipsAsked.Off()
+	fixes := map[string]bool{} // the corrections of the questions in answer
+	if len(answer) > 0 && !guardCorrectedQuestionOnce.Off() {
+		if err := eachCorrection(ctx, q, slices.Collect(maps.Keys(answer)), func(_ string, c Correction, _ string, _ int64) { fixes[c.ID] = true }); err != nil {
+			return nil, err
+		}
+	}
 	for _, w := range ws {
 		from, err := days.Seq(ctx, q, w)
 		if err != nil {
@@ -158,7 +168,7 @@ func Replies(ctx context.Context, q store.Queryer, human string, answer map[stri
 			if typ == api.EntryNote && author == core.System("").ID && strings.HasPrefix(body, ticket.LapseNote) {
 				continue
 			}
-			if seen[ticketID] || len(seen) >= RepliesMax || own && asker == human || asked && typ == api.EntryQuestion && answer[id] {
+			if seen[ticketID] || len(seen) >= RepliesMax || own && asker == human || asked && (typ == api.EntryQuestion && answer[id] || fixes[id]) {
 				continue
 			}
 			// The person's own entry, newer than the rest, answers them.
@@ -205,10 +215,17 @@ const MentionsMax = 50
 // an answer to the person's own question (You asked shows it). Beside them
 // stand the notes that reply to an entry the person wrote (fields.target),
 // of source replied: one that mentions them too is shown once, as a reply.
+// A correction of an entry that was for the person, by its root (Roots),
+// stands in its place with corrects, the root's type: source replied when
+// the root replied to them, answered their question or is one they answered,
+// else mention. Of an entry and its corrections the newest is shown; one
+// taken back since it was told has a row of its own event (takenBack), with
+// the words that hold now. A question that is in the person's Answer, which
+// inAnswer says of those named, has its corrections there and no row.
 // With words false a row carries no title or text, for a read that counts
 // them. The replies are found by their events' audience, from days on, a
 // time no later than since whose place in each workspace is known.
-func MentionRows(ctx context.Context, q store.Queryer, human, handle string, ws []int64, days *store.Since, since int64, words bool) ([]api.CheckRow, error) {
+func MentionRows(ctx context.Context, q store.Queryer, human, handle string, ws []int64, days *store.Since, since int64, words bool, inAnswer func(ids []string) (map[string]bool, error)) ([]api.CheckRow, error) {
 	if guardFyiMentions.Off() {
 		return nil, nil
 	}
@@ -217,6 +234,10 @@ func MentionRows(ctx context.Context, q store.Queryer, human, handle string, ws 
 	replied := api.EntryNote
 	if guardFyiReplied.Off() {
 		replied = ""
+	}
+	corrected := api.EntryCorrection
+	if guardCorrectedFyi.Off() {
+		corrected = ""
 	}
 	for _, w := range ws {
 		from, err := days.Seq(ctx, q, w)
@@ -228,50 +249,214 @@ func MentionRows(ctx context.Context, q store.Queryer, human, handle string, ws 
 		rows, err := q.QueryContext(ctx, `SELECT e.id, k.key, t.number, t.title, e.type, e.body, COALESCE(e.fields, ''), e.created_at, e.created_seq,
 			COALESCE(a.handle, ''), COALESCE(e.addressee, ''), COALESCE(x.author_id, ''), m.replied
 			FROM (SELECT workspace_id, entry_id, 0 AS replied FROM entry_mention WHERE actor_id = ? AND workspace_id = ? AND created_at >= ?
-				UNION ALL SELECT r.workspace_id, r.id, 1 FROM event_audience u CROSS JOIN event v
+				UNION ALL SELECT r.workspace_id, r.id, CASE WHEN r.type = ? THEN 2 ELSE 1 END FROM event_audience u CROSS JOIN event v
 					JOIN entry r ON r.workspace_id = v.workspace_id AND r.id = v.object_id
 					JOIN entry y ON y.workspace_id = r.workspace_id AND y.id = r.target_entry_id
 					WHERE v.workspace_id = u.workspace_id AND v.seq = u.seq AND u.workspace_id = ? AND u.party = ? AND u.seq > ?
-					AND v.type = ? AND r.type = ? AND r.created_at >= ? AND y.author_id = ? AND r.author_id <> ?) m
+					AND v.type = ? AND (r.type = ? AND y.author_id = ? OR r.type = ?) AND r.created_at >= ? AND r.author_id <> ?) m
 			JOIN entry e ON e.workspace_id = m.workspace_id AND e.id = m.entry_id
 			JOIN ticket t ON t.workspace_id = e.workspace_id AND t.id = e.ticket_id
 			JOIN workspace k ON k.id = e.workspace_id
 			LEFT JOIN actor a ON a.id = e.author_id
 			LEFT JOIN entry x ON e.type = ? AND x.workspace_id = e.workspace_id AND x.id = e.target_entry_id
 			WHERE e.state <> ?
-			ORDER BY e.created_seq DESC, m.replied DESC`, human, w, since, w, core.AudienceActor+human, from, EventAppended, replied, since, human, human,
+			ORDER BY e.created_seq DESC, m.replied DESC`, human, w, since, api.EntryCorrection, w, core.AudienceActor+human, from, EventAppended,
+			replied, human, corrected, since, human,
 			api.EntryAnswer, api.EntryWithdrawn)
 		if err != nil {
 			return nil, err
 		}
-		n, last := 0, ""
+		var found []mentionRow
+		var corrections []string
 		for rows.Next() {
-			var id, key, title, typ, body, fields, by, addressee, asker string
-			var num, at, seq, reply int64
-			if err := rows.Scan(&id, &key, &num, &title, &typ, &body, &fields, &at, &seq, &by, &addressee, &asker, &reply); err != nil {
+			var x mentionRow
+			var key, title, body, fields, by, addressee, asker string
+			var num, at, seq int64
+			if err := rows.Scan(&x.Object, &key, &num, &title, &x.EntryType, &body, &fields, &at, &seq, &by, &addressee, &asker, &x.reply); err != nil {
 				rows.Close()
 				return nil, err
 			}
-			if n >= MentionsMax || id == last || skip && (typ == api.EntryQuestion && addressee == handle || asker == human) {
+			if skip && (x.EntryType == api.EntryQuestion && addressee == handle || asker == human) {
 				continue
 			}
-			n, last = n+1, id
-			r := api.CheckRow{ID: fmt.Sprintf("e%d.%d", w, seq), At: at, Source: api.CheckMention, Workspace: key,
-				Ticket: fmt.Sprintf("%s-%d", key, num), Object: id, Actor: by, EntryType: typ, Read: "entry.get"}
-			if reply == 1 {
-				r.Source = api.CheckReplied
+			x.seq, x.ID, x.At, x.Source, x.Workspace = seq, fmt.Sprintf("e%d.%d", w, seq), at, api.CheckMention, key
+			x.Ticket, x.Actor, x.Read = fmt.Sprintf("%s-%d", key, num), by, "entry.get"
+			if x.reply == 1 {
+				x.Source = api.CheckReplied
 			}
 			if words {
-				r.Title, _ = core.CutText(title, 80)
-				r.What, _ = core.CutText(ownFirst(typ, body, fields), replyTextLen)
+				x.Title, _ = core.CutText(title, 80)
+				x.What, _ = core.CutText(ownFirst(x.EntryType, body, fields), replyTextLen)
 			}
-			out = append(out, r)
+			if x.EntryType == api.EntryCorrection {
+				corrections = append(corrections, x.Object)
+			}
+			found = append(found, x)
 		}
 		err = rows.Err()
 		rows.Close()
 		if err != nil {
 			return nil, err
 		}
+		back, err := takenBack(ctx, q, w, human, from, since)
+		if err != nil {
+			return nil, err
+		}
+		for _, x := range back {
+			corrections = append(corrections, x.Object)
+		}
+		roots, err := Roots(ctx, q, w, human, corrections)
+		if err != nil {
+			return nil, err
+		}
+		if back, err = wordsBack(ctx, q, w, back, roots, words); err != nil {
+			return nil, err
+		}
+		if found = append(found, back...); len(back) > 0 {
+			slices.SortStableFunc(found, func(a, b mentionRow) int { return cmp.Compare(b.seq, a.seq) })
+		}
+		answer := map[string]bool{}
+		if inAnswer != nil && !guardCorrectedQuestionOnce.Off() {
+			var open []string
+			for _, r := range roots {
+				if r.Type == api.EntryQuestion && r.State == api.EntryOpen {
+					open = append(open, r.ID)
+				}
+			}
+			if len(open) > 0 {
+				if answer, err = inAnswer(open); err != nil {
+					return nil, err
+				}
+			}
+		}
+		out = append(out, newestOf(found, roots, human, answer)...)
 	}
 	return out, nil
+}
+
+// mentionRow is a row MentionRows found: reply is 0 for a mention, 1 for a
+// reply to the reader's entry and 2 for a correction addressed to it, which
+// may be for being assigned to its ticket. seq is its event's, and fix the
+// correction it is about when that is not Object: one taken back.
+type mentionRow struct {
+	api.CheckRow
+	reply, seq int64
+	fix        string
+}
+
+// takenBack lists the corrections withdrawn since since, in workspace w,
+// whose withdrawal was addressed to human (takenBackAudience), or to the
+// assigned of its ticket: rows of the withdrawal, each with its correction
+// as Object until wordsBack.
+func takenBack(ctx context.Context, q store.Queryer, w int64, human string, from, since int64) ([]mentionRow, error) {
+	if guardTakenBackFyi.Off() {
+		return nil, nil
+	}
+	rows, err := q.QueryContext(ctx, `SELECT r.id, k.key, t.number, t.title, v.at, v.seq, COALESCE(a.handle, ''),
+		CASE WHEN EXISTS (SELECT 1 FROM entry_mention m WHERE m.workspace_id = r.workspace_id AND m.entry_id = r.id AND m.actor_id = ?) THEN 0 ELSE 2 END
+		FROM event_audience u CROSS JOIN event v
+		JOIN entry r ON r.workspace_id = v.workspace_id AND r.id = v.object_id
+		JOIN ticket t ON t.workspace_id = r.workspace_id AND t.id = r.ticket_id
+		JOIN workspace k ON k.id = r.workspace_id
+		LEFT JOIN actor a ON a.id = v.actor_id
+		WHERE v.workspace_id = u.workspace_id AND v.seq = u.seq AND u.workspace_id = ? AND u.party = ? AND u.seq > ?
+		AND v.type = ? AND v.at >= ? AND v.actor_id <> ? AND r.type = ? AND r.state = ?`,
+		human, w, core.AudienceActor+human, from, EventStateSet, since, human, api.EntryCorrection, api.EntryWithdrawn)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []mentionRow
+	for rows.Next() {
+		var x mentionRow
+		var num int64
+		if err := rows.Scan(&x.Object, &x.Workspace, &num, &x.Title, &x.At, &x.seq, &x.Actor, &x.reply); err != nil {
+			return nil, err
+		}
+		x.ID, x.Source, x.Read, x.TakenBack, x.fix = fmt.Sprintf("e%d.%d", w, x.seq), api.CheckMention, "entry.get", true, x.Object
+		x.Ticket = fmt.Sprintf("%s-%d", x.Workspace, num)
+		out = append(out, x)
+	}
+	return out, rows.Err()
+}
+
+// wordsBack gives each of back the entry whose words hold since: its root's
+// newest correction, else the root. One whose root is withdrawn, or whose
+// words did not hold when it was withdrawn, is left out.
+func wordsBack(ctx context.Context, q store.Queryer, w int64, back []mentionRow, roots map[string]*Root, words bool) ([]mentionRow, error) {
+	var ids []string
+	for _, x := range back {
+		ids = append(ids, roots[x.fix].ID)
+	}
+	on, err := corrections(ctx, q, ids)
+	if err != nil {
+		return nil, err
+	}
+	back = slices.DeleteFunc(back, func(x mentionRow) bool {
+		r := roots[x.fix]
+		return r.ID == "" || r.State == api.EntryWithdrawn || on[r.ID].back != x.fix
+	})
+	at := map[string][]int{}
+	var holds []string
+	for i := range back {
+		x := &back[i]
+		if x.Object = roots[x.fix].ID; on[x.Object].ID != "" {
+			x.Object = on[x.Object].ID
+		}
+		if at[x.Object] == nil {
+			holds = append(holds, x.Object)
+		}
+		at[x.Object] = append(at[x.Object], i)
+	}
+	return back, store.EachIn(ctx, q, "SELECT id, type, body, COALESCE(fields, '') FROM entry WHERE workspace_id = ? AND id IN (?...)", []any{w}, holds, func(rows *sql.Rows) error {
+		var id, typ, body, fields string
+		if err := rows.Scan(&id, &typ, &body, &fields); err != nil {
+			return err
+		}
+		for _, i := range at[id] {
+			x := &back[i]
+			if x.EntryType = typ; !words {
+				x.Title = ""
+				continue
+			}
+			x.Title, _ = core.CutText(x.Title, 80)
+			x.What, _ = core.CutText(ownFirst(typ, body, fields), replyTextLen)
+		}
+		return nil
+	})
+}
+
+// newestOf is found, newest first, as MentionRows gives it to human: each
+// entry once, and of an entry and its corrections, whose roots are roots,
+// the newest alone, and none of a question in answer; MentionsMax at most.
+func newestOf(found []mentionRow, roots map[string]*Root, human string, answer map[string]bool) []api.CheckRow {
+	var out []api.CheckRow
+	seen := map[string]bool{}
+	for _, x := range found {
+		root := x.Object
+		if r := roots[cmp.Or(x.fix, x.Object)]; r != nil {
+			if answer[r.ID] {
+				seen[r.ID], seen[x.Object] = true, true
+				continue
+			}
+			as := r.ToldAs(human)
+			if as == "" && x.reply == 2 && !guardCorrectedForMe.Off() {
+				continue
+			}
+			if as != "" && !guardCorrectedFyi.Off() {
+				x.Source, x.Corrects = as, r.Type
+			} else if x.TakenBack {
+				x.Corrects = r.Type
+			}
+			if r.ID != "" && !guardCorrectedOnce.Off() {
+				root = r.ID
+			}
+		}
+		if len(out) >= MentionsMax || seen[root] || seen[x.Object] {
+			continue
+		}
+		seen[root], seen[x.Object] = true, true
+		out = append(out, x.CheckRow)
+	}
+	return out
 }

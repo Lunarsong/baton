@@ -86,7 +86,7 @@ spec template.retire floor writer admin
 
 # Operator operations: never an agent's.
 spec admin.storage operator closed
-spec agent.create operator closed
+spec agent.create admin closed
 spec agent.update operator closed
 spec person.create operator closed
 spec person.reset_link operator closed
@@ -210,10 +210,12 @@ identity/workspacegrant.go svc.listWorkspaceGrants KindHuman 1 closed
 identity/permissions.go sessionDetail KindHuman 1 closed
 identity/session.go sessionVisible CredWebSession 1 closed
 identity/session.go svc.listSessions CredWebSession 1 closed
+# An agent that holds Admin approves an enrolment request, never one that makes a new agent (BAT-D140 A).
+identity/makeagent.go svc.authorizeApprovedAgent KindHuman 1 closed
 needs/needs.go partyOf KindHuman 1 na
 entry/needs.go ActingRoles KindHuman 1 na
 entry/needs.go WaitingOn KindHuman 1 na
-entry/needs.go AnswersOf KindHuman 1 na
+entry/needs.go AnswersIn KindHuman 1 na
 # Owes: whether a decision reads as the reader's by name or as anyone's.
 decision/needs.go Owes KindHuman 1 na
 needs/notify.go partiesOf KindHuman 1 na

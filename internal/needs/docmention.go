@@ -78,7 +78,8 @@ func docMentionRows(ctx context.Context, q store.Queryer, actor string, ws []int
 // digest's mentions part. Each carries its page on the web as its link; a
 // person's FYI row leaves it out, so its title fits the row's 420 bytes.
 // With guard fyi_agent_mention off there are none.
-func Mentions(ctx context.Context, q store.Queryer, actor, handle string, ws []int64, now int64, words bool) ([]api.CheckRow, error) {
+func Mentions(ctx context.Context, q store.Queryer, me *core.Actor, ws []int64, now int64, words bool) ([]api.CheckRow, error) {
+	actor := me.ID
 	if guardFyiAgent.Off() {
 		return nil, nil
 	}
@@ -88,7 +89,9 @@ func Mentions(ctx context.Context, q store.Queryer, actor, handle string, ws []i
 		return nil, err
 	}
 	if !guardFyiAgentEntry.Off() {
-		ents, err := entry.MentionRows(ctx, q, actor, handle, ws, store.NewSince(since), since, words)
+		ents, err := entry.MentionRows(ctx, q, actor, me.Handle, ws, store.NewSince(since), since, words, func(ids []string) (map[string]bool, error) {
+			return entry.AnswersIn(ctx, q, me, ws, ids)
+		})
 		if err != nil {
 			return nil, err
 		}

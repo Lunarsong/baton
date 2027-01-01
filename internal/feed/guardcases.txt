@@ -186,3 +186,7 @@ fail postgres feed_focus_by_ticket ./internal/focus TestEventsByProject
 # BAT-82: a project's page reads the last of its history first.
 fail sqlite feed_newest ./internal/feed TestReadNewestFirst
 fail postgres feed_newest ./internal/feed TestReadNewestFirst
+
+# BAT-316: a correction's wake says what it corrects.
+fail sqlite corrected_why ./internal/needs TestCorrected
+fail postgres corrected_why ./internal/needs TestCorrected

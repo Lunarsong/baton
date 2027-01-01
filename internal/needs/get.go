@@ -217,11 +217,17 @@ func needsGet(ctx context.Context, c *core.ReadCmd, in *api.NeedsGetIn) (*api.Ne
 		acts := actsOnce(c.Actor, spaces, days)
 		read := map[string]func(ctx context.Context, q store.Queryer) error{
 			partOwed: func(ctx context.Context, q store.Queryer) (err error) {
+				p, movesAt := p, int64(0)
+				p.MovesAt = &movesAt
 				if rows, err = owedRows(ctx, q, p, api.OwedDirBy, c.Now); err != nil {
 					return errorf("needs.get", err)
 				}
 				if rows, err = coordinatorRows(ctx, q, c.Actor, p, rows, c.Now); err != nil {
 					return errorf("needs.get: coordinator", err)
+				}
+				if movesAt > 0 {
+					// Rounded up, so that the time has come when it is read again.
+					out.LookAgainS = max((movesAt-c.Now+999)/1000, 1)
 				}
 				if in.Fields != "counts" {
 					if err = mayTake(ctx, q, c.Actor, spaces, rows, c.Now); err != nil {
@@ -892,7 +898,7 @@ func checkRows(ctx context.Context, q store.Queryer, c *core.ReadCmd, spaces []s
 		}
 		checks = append(checks, lost...)
 		sortChecks(checks)
-		fyis, err = Mentions(ctx, q, c.Actor.ID, c.Actor.Handle, ids, c.Now, words)
+		fyis, err = Mentions(ctx, q, c.Actor, ids, c.Now, words)
 		// A question its Answer lists is no mention as well (BAT-228).
 		fyis = slices.DeleteFunc(fyis, func(r api.CheckRow) bool { return r.Read == "entry.get" && answer[r.Object] })
 		return checks, fyis, 0, err
@@ -925,7 +931,7 @@ func checkRows(ctx context.Context, q store.Queryer, c *core.ReadCmd, spaces []s
 	if guardFyiReplyDays.Off() {
 		replies = since.At
 	}
-	mentions, err := entry.MentionRows(ctx, q, human, c.Actor.Handle, ids, days, replies, words)
+	mentions, err := entry.MentionRows(ctx, q, human, c.Actor.Handle, ids, days, replies, words, func([]string) (map[string]bool, error) { return answer, nil })
 	// A question their Answer lists, to a role they hold, say, is no
 	// mention as well (BAT-228).
 	mentions = slices.DeleteFunc(mentions, func(r api.CheckRow) bool { return answer[r.Object] })

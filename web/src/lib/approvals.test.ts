@@ -4,6 +4,7 @@ import {
   confirmWords,
   moveChange,
   moveConfirms,
+  proposalAsks,
   reviewConfirmable,
   proposalTitle,
   agentCase,
@@ -49,6 +50,8 @@ import {
   withSetting,
   withEdits,
   batchOutcomeText,
+  oneOf,
+  onlyDenyText,
 } from './approvals'
 
 const NOW = Date.UTC(2026, 9, 12, 10, 30)
@@ -472,13 +475,37 @@ describe('requestState past the pickup deadline (finding r-20)', () => {
 })
 
 describe('approverProblem: the approver\'s authority on the card (finding r-35)', () => {
-  const admin = { operator: false, admin: (ws: string) => ws === 'PA' }
-  it('a non-operator cannot create an agent, and is told so before sending', () => {
+  const admin = { operator: false, admin: (ws: string) => ws === 'PA', runs: ['lead'] }
+  it('an admin approves a new agent for one workspace they administer, and an operator for all (BAT-322)', () => {
     const v = view()
     const g = { ...initialGrant(v, admin), scopes: ['read', 'write'] }
-    expect(approverProblem(v, g, admin)).toMatch(/needs an operator/)
-    expect(approveProblem(v, g, 'WDJB-MJHT', false, new Set(['new_agent']), admin)).toMatch(/needs an operator/)
-    expect(approverProblem(v, g, { operator: true, admin: () => false })).toBe('')
+    expect([approverProblem(v, g, admin), approveProblem(v, g, 'WDJB-MJHT', false, new Set(['new_agent']), admin)]).toEqual(['', ''])
+    const both = view({ workspaces: [{ workspace: 'PA', role: 'x' }, { workspace: 'PB', role: 'x' }] })
+    const two = { operator: false, admin: () => true }
+    const all = initialGrant(both, two)
+    expect([oneOf(both, two), approverProblem(both, all, two)]).toEqual([['PA', 'PB'], `Approve ${v.agent} for one of PA, PB, and leave the others out: you can add it to them afterwards.`])
+    expect(approverProblem(both, { ...all, workspaces: all.workspaces.map((w, i) => ({ ...w, on: i === 1 })) }, two)).toBe('')
+    const op = { operator: true, admin: () => false }
+    expect([oneOf(both, op), approverProblem(both, all, op)]).toEqual([[], ''])
+  })
+  it('a full month stops an admin, who picks another workspace or asks who runs the server (BAT-322)', () => {
+    const at = Date.now() + 20 * 86_400_000
+    const v = view({ workspaces: [{ workspace: 'PA', role: 'x', next_agent_at: at }, { workspace: 'PB', role: 'x' }] })
+    expect(approverProblem(v, initialGrant(v, admin), admin)).toMatch(/^PA’s admins have made as many new agents as they may in 30 days: ask lead to approve it now, or have the device ask again from .+\.$/)
+    expect(onlyDenyText(v, admin)).toMatch(/^PA’s admins/)
+    expect(onlyDenyText(v, { ...admin, runs: [] })).toContain('ask the person who runs this server to approve it now')
+    // PB is not full, so whoever administers both picks it.
+    expect(onlyDenyText(v, { operator: false, admin: () => true })).toBe('')
+    expect(onlyDenyText(v, { operator: true, admin: () => true })).toBe('')
+  })
+  it('a name that is taken or reads like another can only be denied; an operator ticks one that reads like another (BAT-322)', () => {
+    const refused = view({ handle_refused: true })
+    expect(blockedText({ ...refused, looks_like: 'rev-13' })).toBe(`${refused.agent} reads like rev-13, so it cannot be approved. Deny it, and have the device ask again with another name.`)
+    expect(blockedText(refused)).toBe(`${refused.agent}, or a name that reads like it, is in use on this server, so it cannot be approved. Deny it, and have the device ask again with another name.`)
+    const like = view({ looks_like: 'rev-13' })
+    const g = initialGrant(like)
+    expect([blockedText(like), approveStop(like, g, 'WDJB-MJHT', false, new Set(['new_agent']))?.text]).toEqual(['', 'Tick the warning: a name like another’s.'])
+    expect(approveBody(like, g, 'WDJB-MJHT', false, new Set(['new_agent', 'like_handle'])).confirm).toEqual(expect.arrayContaining(['new_agent', 'like_handle']))
   })
   it('a workspace the approver does not administer starts off, and granting it is refused', () => {
     const v = view({ new_agent: false, agent_exists: true, workspaces: [{ workspace: 'PA', role: 'coordinator' }, { workspace: 'PB', role: 'coordinator' }] })
@@ -491,11 +518,11 @@ describe('approverProblem: the approver\'s authority on the card (finding r-35)'
 })
 
 describe('approveStop: a phone bar\'s short words where the sentence is longer than its two lines', () => {
-  const admin = { operator: false, admin: (ws: string) => ws === 'PA' }
+  const admin = { operator: false, admin: (ws: string) => ws === 'PA', runs: ['lead'] }
   it('gives short words for the authority and the expiry, and none where the sentence fits', () => {
     const v = view()
-    const g = { ...initialGrant(v, admin), scopes: ['read', 'write'] }
-    expect(approveStop(v, g, 'WDJB-MJHT', false, new Set(['new_agent']), admin)).toEqual({ text: expect.stringMatching(/needs an operator/), short: 'An operator must approve it.' })
+    const full = view({ workspaces: [{ workspace: 'PA', role: 'x', next_agent_at: Date.now() }] })
+    expect(approveStop(full, initialGrant(full, admin), 'WDJB-MJHT', false, new Set(['new_agent']), admin)).toEqual({ text: expect.stringMatching(/ask lead/), short: 'The month is full: ask lead.' })
     const adds = view({ new_agent: false, agent_exists: true, workspaces: [{ workspace: 'PA', role: 'coordinator' }, { workspace: 'PB', role: 'coordinator' }] })
     const both = { ...initialGrant(adds, admin), workspaces: initialGrant(adds, admin).workspaces.map((w) => ({ ...w, on: true })) }
     expect(approveStop(adds, both, 'WDJB-MJHT', false, new Set(), admin)).toEqual({ text: 'You do not administer PB: leave it out.', short: 'Leave out what you do not administer.' })
@@ -620,6 +647,16 @@ describe('a move proposal (BAT-42, R244, R246)', () => {
     expect(approvalRequest(move, 'k2', undefined, ['confirm_open_waits', 'confirm_wip']).body).toMatchObject({ confirm_open_waits: true, confirm_wip: true })
     // Only a move takes one.
     expect(approvalRequest(proposal(), 'k3', undefined, ['confirm_wip']).body).not.toHaveProperty('confirm_wip')
+  })
+  it('a new agent whose name reads like another is approved once its person says the name is meant (BAT-322)', () => {
+    const agent = proposal({ operation: 'agent.create', params: {}, body: { handle: 'rev-l3' } })
+    const refused = { code: 'confirmation_required', like: 'rev-13' }
+    expect([proposalAsks(agent, refused), confirmWords(['like_handle'])]).toEqual([['like_handle'], 'Make it anyway'])
+    expect(approvalRequest(agent, 'k1', undefined, ['like_handle']).body).toEqual({ handle: 'rev-l3', proposal: agent.key, idempotency_key: 'k1', confirm: ['like_handle'] })
+    expect(approvalRequest(agent, 'k2').body).not.toHaveProperty('confirm')
+    // Nothing else is asked for, of it or of another operation; a move's asks are its own.
+    expect([proposalAsks(agent, { code: 'validation_failed' }), proposalAsks(agent, undefined), proposalAsks(proposal(), refused), proposalAsks(move, { code: 'wip_limit_reached' })]).toEqual([[], [], [], ['confirm_wip']])
+    expect(approvalRequest(proposal(), 'k3', undefined, ['like_handle']).body).not.toMatchObject({ confirm: ['like_handle'] })
   })
   it('asks for a confirm only where a move past it may go, as the move dialog does', () => {
     expect(moveConfirms({ code: 'wip_limit_reached' })).toEqual(['confirm_wip'])

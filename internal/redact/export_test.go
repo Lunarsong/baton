@@ -3,6 +3,7 @@ package redact
 import (
 	"context"
 	"testing"
+	"time"
 
 	"baton/internal/store"
 )
@@ -16,6 +17,14 @@ func NameTickets(t *testing.T, n int) {
 	was := ticketsNamedMax
 	ticketsNamedMax = n
 	t.Cleanup(func() { ticketsNamedMax = was })
+}
+
+// RuleLook has a redaction look for what expressions match for d, until the
+// test ends.
+func RuleLook(t *testing.T, d time.Duration) {
+	was := ruleLook
+	ruleLook = d
+	t.Cleanup(func() { ruleLook = was })
 }
 
 // PlanSearches runs redaction.plan's searches for the targets' words

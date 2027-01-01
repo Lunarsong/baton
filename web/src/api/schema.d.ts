@@ -31,7 +31,7 @@ export interface paths {
         /** List agents: every one for an operator, those in the caller's workspaces for an admin */
         get: operations["agent.list"];
         put?: never;
-        /** Create an agent; an agent may propose it, for a person to approve */
+        /** Create an agent: an operator any, a workspace's admin one for that workspace, a member of it at once; an agent may propose one for no workspace, for an operator to approve */
         post: operations["agent.create"];
         delete?: never;
         options?: never;
@@ -2796,7 +2796,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Read a workspace's stored bytes against its attachment quota; an admin's read, which the workspace's Config page shows */
+        /** Read a workspace's stored bytes against its attachment quota, and how many of its redactions still have their old text in the database's files; an admin's read, which the workspace's Config and Lint pages show */
         get: operations["workspace.storage"];
         put?: never;
         post?: never;
@@ -3131,10 +3131,12 @@ export interface components {
             ticket?: string;
         };
         AgentCreateBody: {
+            /** @description An operator's tick: the handle could be taken for the one the refusal names in like, and the agent is made all the same */
+            confirm?: "like_handle"[] | null;
             /** @description Defaults to the handle */
             display_name?: string;
             /**
-             * @description Unique among people and agents; "me" and "system" are reserved
+             * @description Unique among people and agents; "me" and "system" are reserved. One that could be taken for another's (l, i and 1 read alike, as do o and 0, and -, _ and . are read over, but for a dot between two digits) is refused to an admin, 400 naming it in like when they may see it, and an operator confirms it; one in use is refused with taken true
              * @example impl-1
              */
             handle: string;
@@ -3145,6 +3147,18 @@ export interface components {
              * @example PA-P7
              */
             proposal?: string;
+            /**
+             * @description Its role labels in workspace, as member.add takes them
+             * @example [
+             *       "implementer"
+             *     ]
+             */
+            roles?: string[] | null;
+            /**
+             * @description The workspace it is made for, by key: the agent is a member there, with access agent, from the same write. A person who doesn't run the server must name one they administer, whose admins together make 10 agents in 30 days (403 access_required with limit and next_at past that; an operator's own don't count). No proposal names one
+             * @example PA
+             */
+            workspace?: string;
         };
         AgentCreateOut: {
             agent: components["schemas"]["AgentCreated"];
@@ -3212,6 +3226,16 @@ export interface components {
             hosts_count?: number;
             /** @description agent.list with in: whether the agent is a member of that workspace, whatever workspaces lists */
             in_workspace?: boolean;
+            /**
+             * @description Who made the agent, by handle, told to an operator and to an admin of made_for: they answer for it. An agent's handle is one that made it under a grant
+             * @example pat
+             */
+            made_by?: string;
+            /**
+             * @description The workspace it was made for, by key, told to an operator and to that workspace's admins; absent for one made for none or for several, or before Baton kept it
+             * @example PA
+             */
+            made_for?: string;
             /** @description The display name was cut to fit the row; agent.get returns it whole */
             truncated?: boolean;
             /** Format: int64 */
@@ -4387,7 +4411,7 @@ export interface components {
              */
             at: number;
             /**
-             * @description For claim_forced: who took the claim over, by handle
+             * @description For claim_forced: who took the claim over; for agent_made: who made the agent; by handle
              * @example ops
              */
             by?: string;
@@ -4396,6 +4420,11 @@ export interface components {
              * @example human_only
              */
             code?: string;
+            /**
+             * @description For a correction of an entry that was for the caller: that entry's type. The row stands in the entry's place, with the correction's words: source replied for a reply to the caller's entry (note), an answer to its question (answer) or a question it answered (question), mention for an entry that mentions it
+             * @example answer
+             */
+            corrects?: string;
             /**
              * Format: int64
              * @description How many the row stands for: refused attempts on one day, a group's tickets, or an arc's open steps with no ticket made from them (steps_without_tickets)
@@ -4429,7 +4458,7 @@ export interface components {
             /** @description With since, on a Check or FYI row: it began after its workspace's cursor. A hint for order; a row without it still waits */
             new?: boolean;
             /**
-             * @description The decision's key, the wait's or item's id, a reply's or mention's entry, or for fixed_by the fixed-by link, which link.remove takes to say it was not fixed
+             * @description The decision's key, the wait's or item's id, a reply's or mention's entry, for agent_made the agent, or for fixed_by the fixed-by link, which link.remove takes to say it was not fixed
              * @example PA-D7
              */
             object?: string;
@@ -4468,7 +4497,7 @@ export interface components {
              * @example default_applied
              * @enum {string}
              */
-            source: "default_applied" | "delegation_resolved" | "agent_answer" | "answered_for_you" | "human_only_refused" | "connection_mismatch" | "grant_used" | "workspace_made" | "pickup_refused" | "moot" | "superseded" | "overridden" | "stood" | "wait_satisfied" | "item_dropped" | "behind" | "claim_forced" | "claim_stranded" | "claim_stopped" | "stale" | "steps_without_tickets" | "tickets_closed" | "merged" | "fixed_by" | "not_duplicate" | "reply" | "mention" | "replied" | "answered" | "delegated" | "ratified" | "withdrawn" | "reclassified" | "question_answered" | "wait_closed" | "wait_cancelled" | "claim_lost" | "claim_lapsing";
+            source: "default_applied" | "delegation_resolved" | "agent_answer" | "answered_for_you" | "human_only_refused" | "connection_mismatch" | "grant_used" | "workspace_made" | "agent_made" | "pickup_refused" | "moot" | "superseded" | "overridden" | "stood" | "wait_satisfied" | "item_dropped" | "behind" | "claim_forced" | "claim_stranded" | "claim_stopped" | "stale" | "steps_without_tickets" | "tickets_closed" | "merged" | "fixed_by" | "not_duplicate" | "reply" | "mention" | "replied" | "answered" | "delegated" | "ratified" | "withdrawn" | "reclassified" | "question_answered" | "wait_closed" | "wait_cancelled" | "claim_lost" | "claim_lapsing";
             /**
              * Format: int64
              * @description For stale: how long, in seconds, the ticket has stood unchanged, the workspace's stale_active_s; for behind: how long, in seconds, it has been behind
@@ -4490,6 +4519,8 @@ export interface components {
              * @example The receipt reads well
              */
             step?: string;
+            /** @description With corrects: the correction was withdrawn, at at. what, object and entry_type are those of the entry whose words hold since, an earlier correction or the entry itself */
+            taken_back?: boolean;
             /**
              * @description For superseded in news: the decision that superseded it, by key; for reclassified: the decision that takes its place, by key, none for one that was still open; for a satisfied, closed or cancelled wait: what it waited on, as people name it (a ticket's or decision's key, a handle, role:<label> or an external wait's reference), cut to 40 characters; for merged: the ticket the duplicate went into, or came out of in an unmerge, by key
              * @example PA-5
@@ -5463,6 +5494,35 @@ export interface components {
             /** @description Role labels an agent acts with, none of them default_role; at most 10, each at most 40 characters */
             roles?: string[] | null;
         };
+        CorrectionLine: {
+            /**
+             * @description Its author's handle
+             * @example lead
+             */
+            author: string;
+            /**
+             * Format: int64
+             * @description When it was written, in UTC milliseconds
+             */
+            created_at: number;
+            /**
+             * @description Its text's start, on one line
+             * @example I mean Thursday: shall I send it then?
+             */
+            excerpt: string;
+            /**
+             * @description The correction's entry id
+             * @example e_01JA6Z3E4M7Q8R2S5T6V7W8X9Z
+             */
+            id: string;
+            /**
+             * Format: int64
+             * @description The event that appended it
+             */
+            seq: number;
+            /** @description The excerpt is cut; entry.get returns the correction whole */
+            truncated?: boolean;
+        };
         CurrentApproval: {
             /**
              * @description On a project's plan or outcome that waits on the person who asked for the plan: who asked, by handle, that person or an agent they are responsible for
@@ -5572,10 +5632,15 @@ export interface components {
         };
         DatabaseFigures: {
             /**
-             * @description With by_hand and something not cleared: what to run in a shell on the server's computer, with the server stopped
+             * @description With by_hand or failing, and something not cleared: what to run in a shell on the server's computer, with the server stopped
              * @example baton redaction clear --data /srv/baton
              */
             command?: string;
+            /**
+             * Format: int64
+             * @description With failing: since when no clear has succeeded, in UTC milliseconds; why is in the server's log
+             */
+            failing_since?: number;
             /** @description The folder whose disk is short of space; present with need_bytes */
             folder?: string;
             /**
@@ -5597,7 +5662,7 @@ export interface components {
              * @description How the old text of a redaction leaves the database's files, as redaction.plan says it
              * @enum {string}
              */
-            old_text: "soon" | "by_hand" | "no_space" | "server";
+            old_text: "soon" | "by_hand" | "no_space" | "failing" | "server";
             /**
              * Format: int64
              * @description The SQLite database's size; absent on PostgreSQL
@@ -7809,8 +7874,8 @@ export interface components {
              * @enum {string}
              */
             address_binding?: "subnet" | "exact" | "off";
-            /** @description A tick for each warning shown: a new address, a label in use, a new or an existing agent, binding off, and each of decide, propose, provision, arcs_propose, arcs and arcs_approve granted. user_code_prefilled is recorded but never required: the server cannot know where a code came from */
-            confirm?: ("user_code_prefilled" | "new_address" | "label_in_use" | "new_agent" | "existing_agent" | "binding_off" | "decide" | "propose" | "provision" | "arcs_propose" | "arcs" | "arcs_approve")[] | null;
+            /** @description A tick for each warning shown: a new address, a label in use, a new or an existing agent, a new agent's handle that could be taken for looks_like's (an operator's tick), binding off, and each of decide, propose, provision, arcs_propose, arcs and arcs_approve granted. user_code_prefilled is recorded but never required: the server cannot know where a code came from */
+            confirm?: ("user_code_prefilled" | "new_address" | "label_in_use" | "new_agent" | "like_handle" | "existing_agent" | "binding_off" | "decide" | "propose" | "provision" | "arcs_propose" | "arcs" | "arcs_approve")[] | null;
             /**
              * Format: int64
              * @description The request's version as last read; required (428 without it)
@@ -8062,6 +8127,8 @@ export interface components {
             /** @description The agent's live connection enrolled from this install id, which the request proved it holds by sending its token: approving adds the workspaces and roles to it, and its permissions, binding, expiry and responsible human stay as they are; each of decide, propose and provision it holds then applies in the workspaces added, and needs its tick, as does a binding of off */
             extends?: components["schemas"]["ExtendedConnection"];
             granted?: components["schemas"]["EnrolmentGranted"];
+            /** @description You can only deny this request for a new agent: its handle is taken, reserved or, unless you are an operator, could be taken for another's. Absent when you can approve it: an operator for the workspaces asked for, an admin for one of those they administer */
+            handle_refused?: boolean;
             /**
              * @description The device's claim, not editable
              * @example box-k
@@ -8073,6 +8140,11 @@ export interface components {
             install_id: string;
             /** @description A live connection in a workspace you administer already uses this host label; approving needs a tick */
             label_in_use: boolean;
+            /**
+             * @description The handle, of an account you may see, that the new agent's could be taken for; an operator confirms it with like_handle
+             * @example rev-13
+             */
+            looks_like?: string;
             /** @description The request asks for a new agent */
             new_agent?: boolean;
             /** @description Plain text, as typed; cut last to fit, marked truncated */
@@ -8149,6 +8221,11 @@ export interface components {
              */
             default_role?: string;
             /**
+             * Format: int64
+             * @description The workspace's admins have made as many new agents as they may: from when you can approve this one here, in UTC milliseconds; an operator can now. Absent when you can now
+             */
+            next_agent_at?: number;
+            /**
              * @description The role asked for; absent when the request names none
              * @example coordinator
              */
@@ -8208,7 +8285,7 @@ export interface components {
             related_open?: components["schemas"]["RelatedOpen"];
             /** @description The waits it closed, named in satisfies: their count, and as many ids as the reply has room for, at most 5 */
             waits?: components["schemas"]["Effects"];
-            /** @description What was kept but is worth a look: question_open, for an agent's note where a question to it is open, names the question and how to answer it; wait_open, for an agent's entry sent without satisfies on a ticket with an open wait on it or on the role it acts as, names those waits and why, the satisfies to send with the result, and the wait.close that closes each now; bare_attachment names the attachment ids the body writes bare, each file of the workspace shown as a small chip and an id of no file as text, with the line that cites the first picture; unknown_mention names the body's @handles that name no member of the workspace, which stay text; choices_as_question, on body, for an agent's question that offers a person choices, gives the decision.raise that asks it in Decide and the call that withdraws the question; working_unheld, for an agent's note or hand-off on a backlog or ready ticket it holds no claim on, says to claim it if it is working on it (none for a reply to others: an answer, a correction, a note that replies to, mentions or asks someone or sits under another's open question, or an entry of someone a wait on the ticket is on or that satisfies one; none for the agent's lone first write in the ticket's first hour, nor on a ticket it filed that no one has claimed); done_unmoved, for an agent's note or hand-off that says the work is done on a ticket not yet in review, names the move to review. These two ride outside the reply budget */
+            /** @description What was kept but is worth a look: question_open, for an agent's note where a question to it is open, names the question and how to answer it; wait_open, for an agent's entry sent without satisfies on a ticket with an open wait on it or on the role it acts as, names those waits and why, the satisfies to send with the result, and the wait.close that closes each now; bare_attachment names the attachment ids the body writes bare, each file of the workspace shown as a small chip and an id of no file as text, with the line that cites the first picture; unknown_mention names the body's @handles that name no member of the workspace, which stay text; reply_unheard, on fields.target, for a note or an answer that replies to someone who is not a member now, says that it tells them nothing; choices_as_question, on body, for an agent's question that offers a person choices, gives the decision.raise that asks it in Decide and the call that withdraws the question; working_unheld, for an agent's note or hand-off on a backlog or ready ticket it holds no claim on, says to claim it if it is working on it (none for a reply to others: an answer, a correction, a note that replies to, mentions or asks someone or sits under another's open question, or an entry of someone a wait on the ticket is on or that satisfies one; none for the agent's lone first write in the ticket's first hour, nor on a ticket it filed that no one has claimed); done_unmoved, for an agent's note or hand-off that says the work is done on a ticket not yet in review, names the move to review. These two ride outside the reply budget */
             warnings?: components["schemas"]["Violation"][] | null;
             /**
              * @description For an agent's question with no addressee, in a sentence: whom it went to (those it mentions, else the workspace's coordinators, else the ticket's assigned person, the person responsible for the agent or any person), and how to ask a person
@@ -8433,6 +8510,8 @@ export interface components {
             author_kind: "human" | "agent" | "system";
             /** @enum {string} */
             confidence?: "verified" | "inferred" | "assumed";
+            /** @description An open question's newest correction: answer its words, which hold now; excerpt keeps those it was asked in */
+            correction?: components["schemas"]["CorrectionLine"];
             /**
              * Format: int64
              * @description When it was appended, in UTC milliseconds
@@ -8509,7 +8588,7 @@ export interface components {
             /** @description To resolved: what resolved the finding */
             resolution?: components["schemas"]["Resolution"];
             /**
-             * @description The new state; open takes an answered question back, by its asker or, within 10 minutes, whoever marked it answered
+             * @description The new state; open takes an answered question back, by its asker or, within 10 minutes, whoever marked it answered; withdrawing a correction makes the entry it took the place of current again, unless another correction of it, or a newer status or evidence of its key, holds
              * @example resolved
              * @enum {string}
              */
@@ -8537,6 +8616,8 @@ export interface components {
             closed?: components["schemas"]["Changed"];
             /** @enum {string} */
             confidence?: "verified" | "inferred" | "assumed";
+            /** @description An open question's newest correction: answer its words, which hold now; body keeps those it was asked in */
+            correction?: components["schemas"]["CorrectionLine"];
             /** @description Corrections of this entry, oldest first */
             corrections: string[] | null;
             created: components["schemas"]["Changed"];
@@ -8605,7 +8686,7 @@ export interface components {
              */
             version?: number;
             /**
-             * @description With addressed_to=me, why the event concerns the caller: a question to you, a question to any person, which you may answer (a coordinator that answers for people), an answer (to your question), a reply to you (a note that replies to your entry), a mention, an assignment, a review for you (a ticket that entered review and waits on you), passed to you (an item an agent did not pick up in time, sent on to you, its person), not picked up (your item, or one you asked, that its agent did not pick up in time), your claim on a ticket lapsed (with where the ticket is and what to do); else your ticket, a decision, a wait, an item or a proposal
+             * @description With addressed_to=me, why the event concerns the caller: a question to you, a question to any person, which you may answer (a coordinator that answers for people), an answer (to your question), a reply to you (a note that replies to your entry), a correction of an answer or a reply to you, of a question to you or one you answered, or of an entry that mentions you, or that such a correction was taken back, a mention, an assignment, a review for you (a ticket that entered review and waits on you), passed to you (an item an agent did not pick up in time, sent on to you, its person), not picked up (your item, or one you asked, that its agent did not pick up in time), your claim on a ticket lapsed (with where the ticket is and what to do); else your ticket, a decision, a wait, an item or a proposal
              * @example a mention
              */
             why?: string;
@@ -10875,6 +10956,11 @@ export interface components {
             /** @description With since: the workspaces since names that the caller may not read now, or that do not exist, by key; next_since keeps the place of each, so its news goes on from there once the caller may read it */
             left_out?: string[] | null;
             /**
+             * Format: int64
+             * @description Read again after this many seconds, if no event has you read before: a question that names no one may have come to you by then, with no event, as the agent that has it was not there. Absent when none may move on now; one asked later may, so read from time to time besides
+             */
+            look_again_s?: number;
+            /**
              * @description With since: send it as since on the next read. It passes only the news this answer gives: a workspace with more news stands at its last row given, and one whose news this read does not show, or did not read in time, stays where it was
              * @example PA:1290-5e6f7a8b,PB:91-0a1b2c3d,PC:9-7d6e5f4a
              */
@@ -11026,12 +11112,22 @@ export interface components {
              */
             by: string;
             /**
+             * Format: int64
+             * @description When that correction was written, in UTC milliseconds
+             */
+            corrected?: number;
+            /**
+             * @description When the answer was corrected: its newest correction's entry id, whose words text has; entry stays the answer's, which Accept and Reopen name; never cut
+             * @example e_01JA6Z3E4M7Q8R2S5T6V7W8X9Z
+             */
+            correction?: string;
+            /**
              * @description The answer's entry id, the one the question's resolution names, or an open question's reply; never cut
              * @example e_01JA6Z3E4M7Q8R2S5T6V7W8X9Y
              */
             entry?: string;
             /**
-             * @description The answer's words, at most 160 bytes; cut to fit, marked truncated
+             * @description The answer's words, at most 160 bytes; cut to fit, marked truncated. When it was corrected, its newest correction's
              * @example Yes: 214 refunds, in the same file.
              */
             text?: string;
@@ -11133,6 +11229,16 @@ export interface components {
              * @example rev-1
              */
             by?: string;
+            /**
+             * Format: int64
+             * @description When that correction was written, in UTC milliseconds; since stays when the question was asked
+             */
+            corrected?: number;
+            /**
+             * @description On a question row, when the question was corrected: its newest correction's entry id, whose words what has; object stays the question's, which an answer names; never cut
+             * @example e_01JA6Z3E4M7Q8R2S5T6V7W8X9Z
+             */
+            correction?: string;
             /** @description What waiting costs: blocks PA-42 · escalates Fri 17:00 */
             cost?: string;
             /**
@@ -11181,7 +11287,7 @@ export interface components {
              *     ]
              */
             may_take?: string[] | null;
-            /** @description With since: the row began after its workspace's cursor. A hint for order; a row without it still waits */
+            /** @description With since: the row began after its workspace's cursor, or its question was corrected after it, or that was taken back, by somebody else. A hint for order; a row without it still waits */
             new?: boolean;
             /** @example PA-D7 */
             object?: string;
@@ -11240,6 +11346,11 @@ export interface components {
              * @example awaiting-approval
              */
             state?: string;
+            /**
+             * Format: int64
+             * @description On a question row: when the question's newest correction was withdrawn, in UTC milliseconds; what has the words that hold since, an earlier correction's or the question's own
+             */
+            taken_back?: number;
             /** @example PA-9 */
             ticket?: string;
             /**
@@ -12139,6 +12250,18 @@ export interface components {
             /** @example rd_01JA6Z3E4M7Q8R2S5T6V7W8X9Y */
             id: string;
             /**
+             * @description The ids of active lint rules, at most 5, whose own pattern holds words this redaction took out, so the database keeps them there. Change such a rule's pattern to be rid of them: a removed rule keeps its own
+             * @example [
+             *       "partner-name"
+             *     ]
+             */
+            lint_rules?: string[] | null;
+            /**
+             * Format: int64
+             * @description How many were found; absent for none. Looking for them in very long texts stops after a second
+             */
+            lint_rules_count?: number;
+            /**
              * @description What now stands in each place
              * @example redacted by lead, 12 Oct: token in screenshot
              */
@@ -12277,14 +12400,19 @@ export interface components {
         RedactionOldText: {
             /**
              * Format: int64
+             * @description With failing: since when no clear has succeeded, in UTC milliseconds
+             */
+            failing_since?: number;
+            /**
+             * Format: int64
              * @description The workspace's redactions whose old text may still be in the database's files; absent on PostgreSQL, where Baton cannot tell
              */
             not_cleared?: number;
             /**
-             * @description soon: Baton clears its database file, usually within a minute, and a save meanwhile waits a moment; by_hand: the file is so large that saves would wait too long, so it stays there until the person who runs the server stops it and runs the command that admin.storage gives; no_space: it is cleared once the disk has room for that, and admin.storage says how much; server: on PostgreSQL, whose files and log (pg_wal) keep the text for a time that Baton neither shortens nor knows
+             * @description soon: Baton clears its database file, usually within a minute, and a save meanwhile waits a moment; by_hand: the file is so large that saves would wait too long, so it stays there until the person who runs the server stops it and runs the command that admin.storage gives; no_space: it is cleared once the disk has room for that, and admin.storage says how much; failing: clearing it has failed since failing_since, and Baton goes on trying, after an hour or so at the longest, or the person who runs the server clears it as with by_hand; server: on PostgreSQL, whose files and log (pg_wal) keep the text for a time that Baton neither shortens nor knows
              * @enum {string}
              */
-            state: "soon" | "by_hand" | "no_space" | "server";
+            state: "soon" | "by_hand" | "no_space" | "failing" | "server";
         };
         RedactionPlace: {
             /** @example comment */
@@ -15563,6 +15691,8 @@ export interface components {
              * @description The workspace's sequence number the read saw
              */
             as_of_seq: number;
+            /** @description Whether the old text of the workspace's redactions has left the database's own files: not_cleared is 0 once it has */
+            old_text: components["schemas"]["RedactionOldText"];
             /**
              * Format: int64
              * @description Its config's attachments.quota_bytes: an upload past it is refused with 507 quota_exceeded
@@ -15863,7 +15993,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["ProblemDocument"];
                 };
             };
-            /** @description Conflict: request_closed */
+            /** @description Conflict: request_closed, workspace_archived */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -15890,7 +16020,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["ProblemDocument"];
                 };
             };
-            /** @description Unprocessable Entity: idempotency_key_reused, invalid_reference, not_proposable, proposal_mismatch, redaction_lint */
+            /** @description Unprocessable Entity: confirmation_required, idempotency_key_reused, invalid_reference, not_proposable, proposal_mismatch, redaction_lint */
             422: {
                 headers: {
                     [name: string]: unknown;

@@ -39,6 +39,8 @@ describe('ownLines', () => {
 
   it('marks words a row cut', () => {
     expect(ownLines([row('a', { excerpt: 'Hide the', truncated: true })], 'lead', now)[0]!.words).toBe('Hide the…')
+    // A corrected question's are those that hold now (BAT-325).
+    expect(ownLines([row('q', { type: 'question', excerpt: 'On Tuesday?', correction: { id: 'c', seq: 2, created_at: 2, author: 'lead', excerpt: 'On Thursday?' } })], 'lead', now)[0]!.words).toBe('On Thursday?')
   })
 })
 

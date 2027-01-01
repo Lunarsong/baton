@@ -166,9 +166,9 @@ func TestPendingGrantsNothing(t *testing.T) {
 
 // TestApproveNeedsCreatorsAuthority: an approval needs the authority of
 // what it creates (guard approve_authority). An admin of PA alone cannot
-// approve a request for PA and PB as asked, but may narrow it to PA; a
-// non-operator cannot approve a new agent, which an operator can. A
-// member sees no request at all.
+// approve a request for PA and PB as asked, one for a new agent included,
+// which an operator can, but may narrow it to PA (a new agent's:
+// TestAdminApprovesNewAgent). A member sees no request at all.
 func TestApproveNeedsCreatorsAuthority(t *testing.T) {
 	testenv.ForEach(t, func(t *testing.T, engine store.Engine) {
 		w := realWorld(t, engine)
@@ -190,17 +190,15 @@ func TestApproveNeedsCreatorsAuthority(t *testing.T) {
 			"responsible": "dev-1"}
 		approve(t, dev, d, narrowed).WantStatus(t, http.StatusOK)
 
-		// A new agent needs an operator.
+		// A new agent for PA and PB needs an operator.
 		n := newDevice(4, "box-n")
-		ask(t, w, n, askBody(n, "impl-9", true, map[string]string{apitest.PA: "implementer"}))
-		newTick := body{"confirm": []string{"new_address", "new_agent"}, "responsible": "dev-1"}
+		ask(t, w, n, askBody(n, "impl-9", true, both))
+		newTick := body{"confirm": []string{"new_address", "new_agent"}, "responsible": "lead"}
 		approve(t, dev, n, newTick).WantProblem(t, http.StatusForbidden, "access_required")
-		if c := count(t, w, "actor WHERE handle = 'impl-9'"); c != 0 {
-			t.Fatalf("a refused approval created impl-9")
-		}
+		noneMade(t, w, "impl-9")
 		var out api.EnrolmentApproveOut
 		approve(t, w.Lead(), n, body{"confirm": []string{"new_address", "new_agent"}}).WantStatus(t, http.StatusOK).JSON(t, &out)
-		if !out.AgentCreated || out.MembersAdded != 1 {
+		if !out.AgentCreated || out.MembersAdded != 2 {
 			t.Errorf("the operator's approval: %+v", out)
 		}
 		w.Check(t)

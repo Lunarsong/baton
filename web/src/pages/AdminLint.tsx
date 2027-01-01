@@ -15,13 +15,15 @@
 // - Baton's rules, always on and read only.
 //
 // One primary: Add a rule.
-import { useMemo, useState } from 'react'
-import { Link, useParams } from 'react-router'
+import { useMemo, useState, type RefObject } from 'react'
+import { Link, useLocation, useParams } from 'react-router'
 import { api, ApiError, call } from '../api/client'
 import type { components } from '../api/schema'
 import { useApi, invalidate } from '../api/useApi'
 import { Page } from '../components/Page'
 import { ProblemNotice } from '../components/ProblemNotice'
+import { OldTextLine } from '../components/OldText'
+import { useNamedSection } from '../lib/hooks'
 import { fieldName, RedactDialog, type RedactionTarget } from '../components/RedactDialog'
 import { Lock, Plus, Scan } from '../icons'
 import { cx } from '../lib/cx'
@@ -182,7 +184,7 @@ function MarksPanel({ ws }: { ws: string }) {
           ws={ws}
           targets={[{ object: 'entry', id: redact.entry, field: 'body' }]}
           subject={markPlace(redact).text}
-          about="The entry’s text, whole: span redaction is not built, so the text becomes the marker."
+          about="The whole text of the entry is redacted, not only its paths."
           onClose={() => setRedact(undefined)}
           onDone={() => setGone((g) => [...g, redact.entry])}
         />
@@ -329,7 +331,7 @@ export function hitTarget(h: Hit): RedactionTarget {
 
 export function AdminLintPage() {
   const { ws = '' } = useParams()
-  const { membership } = useSession()
+  const { me, membership } = useSession()
   const m = membership(ws)
   const admin = m?.access === 'admin'
   const rules = useApi(ws && admin ? lintKeys.rules(ws) : null, () => allPages((cursor?: string) => call(() => api.GET('/v1/workspaces/{ws}/lint/rules', { params: { path: { ws }, query: { limit: 100, cursor } } })), 'rules'))
@@ -345,6 +347,9 @@ export function AdminLintPage() {
   const waiting = (proposals.data?.proposals ?? []).filter((p) => p.operation === 'lint_allow.add')
   const ruleName = useMemo(() => new Map((rules.data?.rules ?? []).map((r) => [r.rule, r.reason ?? ''])), [rules.data])
   const ruleset = rules.data?.ruleset
+  // The rule a redaction led here for: /w/PA/admin/lint#rule-partner-name.
+  const named = useLocation().hash.slice(1)
+  const namedRule = useNamedSection(named.startsWith('rule-') ? named : 'rule-', !!rules.data)
 
   if (!admin) {
     return (
@@ -370,6 +375,7 @@ export function AdminLintPage() {
       testid="lint-page"
     >
       <div className={s.stack}>
+      <OldTextLine ws={ws} runsServer={!!me?.person.operator} />
       <ProblemNotice error={rules.error} title="The rules could not be read." />
       <Panel title="This workspace’s rules" count={own.length} testid="lint-rules">
         {own.length === 0 ? (
@@ -390,7 +396,7 @@ export function AdminLintPage() {
             </thead>
             <tbody>
               {own.map((r) => (
-                <tr key={r.id} data-testid="lint-rule" data-rule={r.rule}>
+                <tr key={r.id} data-testid="lint-rule" data-rule={r.rule} ref={named === `rule-${r.rule}` ? (namedRule as RefObject<HTMLTableRowElement | null>) : undefined}>
                   <td>
                     <code className={s.pattern}>{r.pattern ?? '(confidential)'}</code>
                     <span className={s.meta}>
@@ -649,7 +655,7 @@ function ScanPanel({ ws, names, ruleset }: { ws: string; names: Map<string, stri
           ws={ws}
           targets={[hitTarget(redact)]}
           subject={hitPlace(redact).text}
-          about={redact.object === 'attachment' ? undefined : `The ${fieldName(redact.field ?? 'text')} that ${redact.rule} matched, whole: span redaction is not built, so the field becomes the marker.`}
+          about={redact.object === 'attachment' ? undefined : `The whole ${redact.field && redact.field !== 'body' ? fieldName(redact.field) : 'text'} is redacted, not only the part that ${redact.rule} matched.`}
           onClose={() => setRedact(undefined)}
           onDone={() => setHits((h) => (h ?? []).filter((x) => x !== redact))}
         />
