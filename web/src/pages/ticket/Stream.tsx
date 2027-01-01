@@ -41,7 +41,6 @@ import { EARLIER, NEW_MARK, weave } from '../../lib/arcStory'
 import { ago, agoTight, dateTime, dayClock, plural, shortId } from '../../lib/format'
 import { rememberFocus, rememberPlace } from '../../lib/holdPlace'
 import { useOverflow } from '../../lib/hooks'
-import { plainText } from '../../lib/markdown'
 import { allPages } from '../../lib/pages'
 import { afterRedaction, useOnRedaction, useRedactions } from '../../lib/redacted'
 import { limiter } from '../../lib/queue'
@@ -177,7 +176,7 @@ export function Stream(p: StreamProps) {
   const { asked } = p
   const rows = useMemo(() => {
     const open = new Map(asked?.map((q) => [q.id, q]))
-    return open.size ? read.map((r) => (open.has(r.id) ? { ...r, correction: open.get(r.id)?.correction } : r)) : read
+    return open.size ? read.map((r) => (r.state === 'open' && open.has(r.id) ? { ...r, correction: open.get(r.id)?.correction } : r)) : read
   }, [read, asked])
   // The list's refs: the attachments its pages' entries cite (slice 4).
   // What the reads said of replies: the lines under each entry, and what each reply answers.

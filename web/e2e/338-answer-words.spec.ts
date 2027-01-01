@@ -133,8 +133,8 @@ test('answered on the ticket page by the keyboard, its reads lost: the refusal i
   await page.keyboard.press('ControlOrMeta+Enter')
   await expect.poll(state).toBe('answered')
   expect(press.sent).toEqual([q, press.fix])
-  // The question's card, read before the correction, has the words that were answered.
-  await expect(page.locator(`article[data-entry="${q}"]`).getByTestId('entry-corrected')).toContainText(THURSDAY)
+  // The question's line, its row read before the correction, has the words that were answered.
+  await expect(page.locator(`[data-testid="collapsed-entry"][data-entry="${q}"]`)).toContainText(`Question corrected: ${THURSDAY}`)
 })
 
 test('Reply on the question: its box names the words it shows, and has the new ones after the refusal', async ({ page, context, lead }) => {
