@@ -342,6 +342,11 @@
   font-size: var(--text-xs);
 }
 
+/* Between what an answer replies to and its words. */
+.givenTo {
+  margin-bottom: 4px;
+}
+
 /* The entry's text (.ebody): body text, 15 / 22. */
 .body {
   min-width: 0;

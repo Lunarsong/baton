@@ -305,6 +305,19 @@ type OwedAnswer struct {
 	// it was written (BAT-316).
 	Correction string `json:"correction,omitempty" doc:"When the answer was corrected: its newest correction's entry id, whose words text has; entry stays the answer's, which Accept and Reopen name; never cut" example:"e_01JA6Z3E4M7Q8R2S5T6V7W8X9Z"`
 	Corrected  int64  `json:"corrected,omitempty" doc:"When that correction was written, in UTC milliseconds"`
+	// GivenTo is the words it was given to, when others hold now (BAT-326).
+	GivenTo *AnswerGivenTo `json:"given_to,omitempty" doc:"When other words of the question hold now: those it was given to"`
+}
+
+// AnswerGivenMax is the bytes of AnswerGivenTo's text.
+const AnswerGivenMax = 120
+
+// AnswerGivenTo is the words of a question that its answer was given to,
+// which hold no more.
+type AnswerGivenTo struct {
+	ID        string `json:"id" doc:"The entry whose words they are: the question's, or a correction's" example:"e_01JA6Z3E4M7Q8R2S5T6V7W8X9Y"`
+	Text      string `json:"text,omitempty" doc:"Their start, at most 120 bytes; none when the correction was taken back" example:"Shall I send it on Tuesday?"`
+	TakenBack bool   `json:"taken_back,omitempty" doc:"They were a correction's, which was taken back since"`
 }
 
 // LabelQuestion is the label of a question ticket Ask makes: Accept on its
@@ -536,6 +549,9 @@ type NeedsGetIn struct {
 type NeedsGetOut struct {
 	Counts   NeedsCounts    `json:"counts"`
 	Sections []NeedsSection `json:"sections,omitempty" doc:"Absent with fields=counts"`
+	// AnswerWith says how a question under answer is answered, once for
+	// them all, as the digest's does (BAT-326).
+	AnswerWith string `json:"answer_with,omitempty" doc:"How a question under answer is answered, when one is listed: the operation, its type, its target, the row's object, and as_read, the entry whose words the row has; key is the row's ticket" example:"entry.append type=answer fields.target=<object> fields.as_read=<correction, else object>"`
 	// Heads are the workspace heads the read saw, by key, at most 10,
 	// then a count.
 	Heads     map[string]int64 `json:"heads,omitempty" doc:"Each workspace's head the read saw, at most 10"`

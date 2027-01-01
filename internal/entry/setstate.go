@@ -307,8 +307,14 @@ func setStateHandler() core.Write[api.EntrySetStateIn, setTarget, api.EntrySetSt
 			return problem.NotAuthor(detail, whoCanMove(to, t.author, t.e.Addressee, person, t.cfg))
 		},
 		Version: func(c *core.Cmd, in *api.EntrySetStateIn, t *setTarget) error {
-			return c.CheckVersion(in.Body.ExpectedVersion, t.e.Version,
-				api.EntryRef{ID: t.e.ID, Type: t.e.Type, State: t.e.State, Version: t.e.Version, Number: t.e.number()})
+			if err := c.CheckVersion(in.Body.ExpectedVersion, t.e.Version,
+				api.EntryRef{ID: t.e.ID, Type: t.e.Type, State: t.e.State, Version: t.e.Version, Number: t.e.number()}); err != nil {
+				return err
+			}
+			if in.Body.State != api.EntryAnswered {
+				return nil
+			}
+			return asRead(c, t.e, in.Body.AsRead, "as_read")
 		},
 		Rules: func(c *core.Cmd, in *api.EntrySetStateIn, t *setTarget, v *core.Violations) {
 			setRules(in, t, v)
@@ -409,7 +415,13 @@ func setStateHandler() core.Write[api.EntrySetStateIn, setTarget, api.EntrySetSt
 					return nil, err
 				}
 			}
-			return &api.EntrySetStateOut{Entry: api.EntryRef{ID: e.ID, Type: e.Type, State: b.State, Version: next, Number: e.number()},
+			var untold []problem.Violation
+			if b.State == api.EntryAnswered {
+				if untold, err = asReadUntold(c, e, b.AsRead); err != nil {
+					return nil, err
+				}
+			}
+			return &api.EntrySetStateOut{Warnings: untold, Entry: api.EntryRef{ID: e.ID, Type: e.Type, State: b.State, Version: next, Number: e.number()},
 				EventSeq: seq}, nil
 		},
 	}

@@ -12,6 +12,7 @@ import { plainText } from './markdown'
 
 const countsNew = guard('ui_reply_lines_new', 'a reply loaded since its entry was read is neither counted nor shown under it')
 const readsAgain = guard('ui_reply_lines_again', "a reply's line keeps the words it had before its entry was read again, redacted since")
+const quotesGiven = guard('ui_answering_words', 'an answer to a corrected question quotes the words it was first asked in')
 const saysGone = guard('ui_reply_lines_say', "a withdrawn, redacted, corrected or superseded reply's line looks like any other")
 
 /** How many replies stand under an entry before "n earlier replies". */
@@ -51,18 +52,18 @@ export function learn(k: KnownReplies, page: Pick<EntryList, 'as_of_seq' | 'answ
 }
 
 /** A line once its entry was read again, its state moved; k itself when it holds none. */
-export function relearn(k: KnownReplies, e: Pick<EntryView, 'id' | 'state' | 'why'>): KnownReplies {
+export function relearn(k: KnownReplies, e: Pick<EntryView, 'id' | 'state' | 'why' | 'correction'>): KnownReplies {
   const was = k.lines.get(e.id)
   if (!was) return k
-  const line = { ...was, state: e.state, corrected: e.why?.reason === 'corrected' }
+  const line = { ...was, state: e.state, corrected: e.why?.reason === 'corrected', correction: e.correction }
   if (line.state === 'withdrawn') delete line.excerpt
   return { ...k, lines: new Map(k.lines).set(e.id, line) }
 }
 
 /** A loaded row as a line, its writer named whole by the members. */
 export function lineOf(r: EntryRow, members?: readonly MemberView[]): EntryLine {
-  const { id, type, state, seq, created_at, author_kind, truncated } = r
-  return { id, type, state, seq, created_at, author: authorOf(r, members), author_kind, truncated, corrected: r.why?.reason === 'corrected', excerpt: state === 'withdrawn' ? undefined : r.excerpt }
+  const { id, type, state, seq, created_at, author_kind, truncated, correction, given_to } = r
+  return { id, type, state, seq, created_at, author: authorOf(r, members), author_kind, truncated, correction, given_to, corrected: r.why?.reason === 'corrected', excerpt: state === 'withdrawn' ? undefined : r.excerpt }
 }
 
 /** An entry's replies as the page shows them: how many, and those read, oldest first. */
@@ -91,12 +92,18 @@ export function repliesOf(rows: readonly EntryRow[], k: KnownReplies, members?: 
   return out
 }
 
-/** What a reply answers, as a line: from its page's read, or its row; undefined while neither names it. */
+/**
+ * What a reply answers, as a line: from its page's read, or its row;
+ * undefined while neither names it. A corrected question has the words the
+ * answer was given to: those that hold, unless the answer names others.
+ */
 export function answeredLine(r: EntryRow, k: KnownReplies, rowOf: (id: string) => EntryRow | undefined, members?: readonly MemberView[]): EntryLine | undefined {
   const to = answersTo(r)
   if (!to) return undefined
   const row = rowOf(to)
-  return k.lines.get(to) ?? (row && lineOf(row, members))
+  const line = k.lines.get(to) ?? (row && lineOf(row, members))
+  const words = r.given_to ?? line?.correction
+  return line && words && r.type === 'answer' && !quotesGiven.off() ? { ...line, excerpt: words.excerpt, truncated: words.truncated, redacted: false } : line
 }
 
 /** What became of an entry, before its words or in their place: "Withdrawn", "Redacted", "Corrected", "Superseded". */

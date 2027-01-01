@@ -706,3 +706,12 @@ fail ui_let_agent_end_live src/pages/AgentWorkspaces.test.tsx Check’s row of a
 # BAT-313: a question that comes to the viewer by time, with no event: the page looks when the bar's counts say to
 fail ui_needs_look_again src/pages/needs/lookAgain.test.tsx looking again when a question may have come by time > looks once when the time the counts gave is over, counted from when they came (ui_needs_look_again)
 fail ui_needs_look_kept src/pages/needs/lookAgain.test.tsx looking again when a question may have come by time > keeps the soonest time said, also when counts read as it comes say another or none (ui_needs_look_kept)
+
+# BAT-326: an answer names the words of the question that the page shows; refused since others hold, the page shows those; an answer given to earlier words says so
+fail ui_answer_as_read src/lib/answerWords.test.ts the words an answer names (ui_answer_as_read)
+fail ui_answer_as_read src/pages/needs/OpenTicketAnswer.test.tsx an answer refused since its question was corrected, or a correction was taken back, is kept beside the words that hold
+fail ui_answer_held src/lib/answerWords.test.ts the words that hold, from a refusal (ui_answer_held) > are the correction’s, or the question’s own once it was taken back
+fail ui_answer_held src/pages/needs/OpenTicketAnswer.test.tsx an answer refused since its question was corrected, or a correction was taken back, is kept beside the words that hold
+fail ui_answer_held src/pages/ticket/MarkAnswered.test.tsx Mark answered…: the entries written since, from the server (R209 item 2) > names the words it shows; refused since others hold, it shows those, and the next press names them (BAT-326)
+fail ui_answering_words src/lib/replies.test.ts the question an answer quotes (ui_answering_words)
+fail ui_given_to src/lib/answerWords.test.ts what an answer says of the words it was given to (ui_given_to)

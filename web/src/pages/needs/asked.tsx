@@ -18,6 +18,8 @@ import { ArrowRight, Check, Reply } from '../../icons'
 import { fieldLabel } from '../../lib/format'
 import { plainText } from '../../lib/markdown'
 import { rowHref } from '../../lib/needs'
+import { useWordsAtPress, type RowWords } from '../../lib/answerWords'
+import { QuestionMoved } from '../../components/AnswerWords'
 import { problemText } from '../../lib/problem'
 import { newKey } from '../../lib/useSubmit'
 import { categoryOf, stateLabel } from '../../lib/workflow'
@@ -198,6 +200,9 @@ export function firstWords(text: string, max = 80, cut = false): string {
   return `${words.slice(0, at > max / 2 ? at : max).replace(/[\s,;:.]+$/, '')}…`
 }
 
+/** The words a question's row on the Dashboard shows, and whose they are (BAT-325). */
+export const askedWords = (r: OwedRow): RowWords => ({ question: r.object ?? '', read: r.correction ?? r.object ?? '', words: `${plainText(r.what, { cut: r.truncated })}${r.truncated ? '…' : ''}`, at: r.corrected ?? 0 })
+
 /** The viewer's You asked row for a question on a ticket, while it offers Accept, Reply and Reopen (R263). */
 export function askedRowOf(asked: readonly OwedRow[] | undefined, ticket: string, question: string): OwedRow | undefined {
   return asked?.find((r) => answeredAsk(r) && r.ticket === ticket && r.object === question)
@@ -223,7 +228,7 @@ export function askedReply(r: OwedRow, rows: readonly EntryRow[]): ComposerStart
 
 /** An entry read whole, as a composer names what it answers. */
 export function entryTarget(e: EntryView): NonNullable<ComposerStart['target']> {
-  return { id: e.id, type: e.type, number: e.number, author: e.created?.by?.handle ?? '', excerpt: e.body.slice(0, 200), truncated: e.body.length > 200 }
+  return { id: e.id, type: e.type, number: e.number, author: e.created?.by?.handle ?? '', excerpt: e.body.slice(0, 200), truncated: e.body.length > 200, correction: e.correction }
 }
 
 /** The answer that settled a question, whole: the entry the question's resolution names, read with entry.get; an open question's reply, by its entry. */
@@ -254,6 +259,7 @@ export function AskedActions({ r, onChanged, onReply, onShow, primary, className
   const toast = useToast()
   const [busy, setBusy] = useState<'accept' | 'reopen'>()
   const [error, setError] = useState<unknown>()
+  const press = useWordsAtPress(askedWords(r))
   const reopenId = useId()
   const key = r.ticket ?? ''
   const id = r.object ?? ''
@@ -289,13 +295,14 @@ export function AskedActions({ r, onChanged, onReply, onShow, primary, className
       if (reply) {
         // The question answered with the reply, by its asker, which takes it out of You asked.
         const q = await getEntry(key, id)
-        await call(() => api.POST('/v1/tickets/{key}/entries/{id}/state', { params: { path: { key, id } }, body: { state: 'answered', answer: reply, expected_version: q.version, idempotency_key: newKey() } as never }))
+        await call(() => api.POST('/v1/tickets/{key}/entries/{id}/state', { params: { path: { key, id } }, body: { state: 'answered', answer: reply, as_read: press.read, expected_version: q.version, idempotency_key: newKey() } as never }))
       } else await call(() => api.POST('/v1/read-markers', { body: { scope: 'question', workspace: r.workspace, entry: id, at: r.answer?.at ?? 0 } }))
     } catch (e) {
-      setError(e)
+      if (!press.refused(e)) setError(e)
       setBusy(undefined)
       return
     }
+    press.done()
     toast(r.question_ticket ? await close() : reply ? `You accepted ${who} as the answer on ${key}.` : `You accepted ${who} on ${key}.`, 'success')
     setBusy(undefined)
     invalidate(needsKeys.all)
@@ -352,6 +359,7 @@ export function AskedActions({ r, onChanged, onReply, onShow, primary, className
       <span id={reopenId} hidden>
         {reopenWords(r.answer?.by, !!reply)}
       </span>
+      <QuestionMoved inRow moved={press.moved} then="Nothing is accepted yet: press Accept again if the reply answers that." />
       {error !== undefined && <ProblemNotice error={error} />}
     </div>
   )

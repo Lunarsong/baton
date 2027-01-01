@@ -384,3 +384,17 @@ fail sqlite corrected_own_class ./internal/entry TestCorrectedUnnamed
 fail postgres corrected_own_class ./internal/entry TestCorrectedUnnamed
 fail sqlite corrected_question_audience ./internal/pickup TestCorrectedQuestionSentOn
 fail postgres corrected_question_audience ./internal/pickup TestCorrectedQuestionSentOn
+fail sqlite answer_as_read ./internal/needs TestAnswerNamesWords
+fail postgres answer_as_read ./internal/needs TestAnswerNamesWords
+fail sqlite answer_as_read_other ./internal/needs TestAnswerNamesWords
+fail postgres answer_as_read_other ./internal/needs TestAnswerNamesWords
+fail sqlite answer_given_to ./internal/needs TestAnswerToOldWords
+fail postgres answer_given_to ./internal/needs TestAnswerToOldWords
+fail sqlite answer_given_to_back ./internal/needs TestAnswerNamesWords
+fail postgres answer_given_to_back ./internal/needs TestAnswerNamesWords
+fail sqlite answer_as_read_untold ./internal/needs TestAnswerUntold
+fail postgres answer_as_read_untold ./internal/needs TestAnswerUntold
+fail sqlite answer_as_read ./internal/needs TestAnswerRacesCorrection
+fail postgres answer_as_read ./internal/needs TestAnswerRacesCorrection
+fail sqlite answer_given_to ./internal/needs TestWarningsNameWords
+fail postgres answer_given_to ./internal/needs TestWarningsNameWords

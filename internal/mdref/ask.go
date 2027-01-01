@@ -53,8 +53,10 @@ type Ask struct {
 	Sentence  string
 	Addressee string
 	Kind      string
-	// Target is the open question an answer answers.
-	Target string
+	// Target is the open question an answer answers, and Corrected that it
+	// has a correction, or had one: the caller's to say.
+	Target    string
+	Corrected bool
 }
 
 var (

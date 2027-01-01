@@ -129,8 +129,8 @@ function work(d: EntryDraft) {
   return Object.keys(w).length ? w : undefined
 }
 
-/** The entry.append body for a draft: its type's own fields only, under fields. */
-export function appendBody(d: EntryDraft): Omit<EntryAppendBody, 'idempotency_key'> {
+/** The entry.append body for a draft: its type's own fields only, under fields. read: the entry whose words of its question an answer is given to (BAT-326). */
+export function appendBody(d: EntryDraft, read?: string): Omit<EntryAppendBody, 'idempotency_key'> {
   const body: Omit<EntryAppendBody, 'idempotency_key'> = { type: d.type as EntryType }
   if (d.body.trim()) body.body = d.body
   if (d.confidence) body.confidence = d.confidence
@@ -146,6 +146,7 @@ export function appendBody(d: EntryDraft): Omit<EntryAppendBody, 'idempotency_ke
     next: lines(d.next).length ? lines(d.next) : undefined,
     work: work(d),
     target: (d.type === 'note' ? !replyTarget.off() && d.reply : d.target) || undefined,
+    as_read: read,
   }
   const own: Record<ComposerType, (keyof typeof all)[]> = {
     note: ['target'],
@@ -154,7 +155,7 @@ export function appendBody(d: EntryDraft): Omit<EntryAppendBody, 'idempotency_ke
     question: ['addressee', 'assign'],
     finding: ['severity', 'at'],
     handoff: ['stopped_at', 'next', 'work'],
-    answer: ['target'],
+    answer: ['target', 'as_read'],
     correction: ['target'],
   }
   const keep = typeFields.off() ? (Object.keys(all) as (keyof typeof all)[]) : own[d.type]
@@ -512,7 +513,7 @@ export function drawnCollapsed(r: EntryRow, replies: ReadonlyMap<string, Replies
   return collapsed(r) && !(!threadAnswers.off() && r.type === 'question' && replies.get(r.id)?.lines.some((l) => l.type === 'answer')) && !waiting?.has(r.id)
 }
 
-/** The words of an entry that hold now: an open question's as its newest correction has them (BAT-325), else its own. */
+/** The words of an entry that hold now: a question's as its newest correction has them (BAT-325), else its own. */
 export function wordsNow(r: Pick<EntryRow, 'excerpt' | 'truncated' | 'correction'>): string {
   const w = r.correction ?? r
   return plainText(w.excerpt, { cut: w.truncated })

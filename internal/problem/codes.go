@@ -25,6 +25,7 @@ const (
 	CodeCSRFFailed             = "csrf_failed"
 	CodeNotFound               = "not_found"
 	CodeVersionConflict        = "version_conflict"
+	CodeQuestionCorrected      = "question_corrected"
 	CodeBlocked                = "blocked"
 	CodeTooLarge               = "too_large"
 	CodeUnsupportedMediaType   = "unsupported_media_type"
@@ -223,6 +224,7 @@ func init() {
 		{CodeCSRFFailed, 403, false, "Reload the page, which fetches the token again, and resend from the server's own origin."},
 		{CodeNotFound, 404, false, "Check the key or id."},
 		{CodeVersionConflict, 409, false, "Merge your change into 'current' and resend with its version."},
+		{CodeQuestionCorrected, 409, false, "Read the words in 'current', and send the answer that fits them with their id in as_read."},
 		{CodeTextRedacted, 409, false, "Read the text again, take the redacted words out of yours, and resend it with \"over_redacted\": true."},
 		{CodeBlocked, 409, false, "Wait for the waits to close; a human may confirm and resend."},
 		{CodeTooLarge, 413, false, "Send less: split the request or shorten the field."},

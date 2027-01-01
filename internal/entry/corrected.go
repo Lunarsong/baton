@@ -47,7 +47,7 @@ var (
 	guardCorrectedQuestionOnce = guard.Declare("corrected_question_once",
 		"FYI shows a corrected question that stands in Answer")
 	guardListCorrection = guard.Declare("list_correction",
-		"a ticket's entries give an open question's words without saying that they were corrected")
+		"a ticket's entries give a question's words without saying that they were corrected")
 	guardTakenBackCurrent = guard.Declare("taken_back_current",
 		"an entry stays marked as corrected once its correction is withdrawn")
 	guardTakenBackAudience = guard.Declare("taken_back_audience",
@@ -421,11 +421,21 @@ func eachCorrection(ctx context.Context, q store.Queryer, ids []string, each fun
 	return nil
 }
 
-// wordsOf is the words that hold of open question id, asked as own.
-func wordsOf(c *core.Cmd, id, own string) (string, error) {
+// wordsOf is the words that hold of open question id, asked as own, and the
+// entry they are from: the question, or its correction.
+func wordsOf(c *core.Cmd, id, own string) (read, words string, err error) {
 	list := []openQuestion{{id: id, body: own}}
-	err := correctedQuestions(c.Ctx, c.Q, list)
-	return list[0].body, err
+	err = correctedQuestions(c.Ctx, c.Q, list)
+	return list[0].read(), list[0].body, err
+}
+
+// read is the entry whose words x's body has, as an answer names it
+// (as_read), once correctedQuestions has given it those that hold.
+func (x openQuestion) read() string {
+	if x.fixed != nil && x.fixed.ID != "" {
+		return x.fixed.ID
+	}
+	return x.id
 }
 
 // correctedQuestions gives each of list that was corrected the words that

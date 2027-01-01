@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"cmp"
 	"fmt"
 	"runtime"
 	"slices"
@@ -135,10 +136,25 @@ func answerLines(d *api.Digest, rows []api.DigestRow) []string {
 	for i, r := range rows {
 		if r.Entry != "" && !guardDigestAnswer.Off() {
 			ws, _, _ := strings.Cut(r.Ticket, "-")
-			lines[i] = `Answer it, your words in body (an apostrophe as \u0027): ` + api.AnswerCommand(r.Ticket, r.Entry, "", asOf[ws])
+			// A digest over its bytes leaves answer_with out; only a server
+			// that takes as_read gives a row its correction.
+			read := wordsRead(api.TakesAsRead(d.AnswerWith) || r.Correction != "", r.Correction, r.Entry)
+			lines[i] = `Answer it, your words in body (an apostrophe as \u0027): ` + api.AnswerCommand(r.Ticket, r.Entry, read, "", asOf[ws])
 		}
 	}
 	return lines
+}
+
+var guardAsReadTaken = guard.Declare("cli_as_read_taken",
+	"the command under a question names the words it answers to a server that refuses as_read, so it never runs (BAT-326)")
+
+// wordsRead is the entry whose words a row of question has, as its command
+// names it in as_read: "" when the server is not known to take that.
+func wordsRead(taken bool, correction, question string) string {
+	if !taken && !guardAsReadTaken.Off() {
+		return ""
+	}
+	return cmp.Or(correction, question)
 }
 
 // listCommands is the commands that list a part's rows in all, from the

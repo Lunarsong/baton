@@ -7,6 +7,28 @@ const row = (id: string, seq: number, over: Partial<EntryRow> = {}): EntryRow =>
 const line = (id: string, seq: number, over: Partial<EntryLine> = {}): EntryLine => ({ ...lineOf(row(id, seq)), corrected: undefined, ...over })
 const F = row('f', 1, { type: 'finding', author: 'codex-2' })
 
+describe('the question an answer quotes (ui_answering_words)', () => {
+  const fix = { id: 'c', seq: 3, created_at: 3, author: 'lead', excerpt: 'On Thursday?' }
+  const was = { ...fix, id: 'q', seq: 1, excerpt: 'On Tuesday?' }
+  const q = line('q', 1, { type: 'question', excerpt: 'On Tuesday?', correction: fix })
+  const says = (over: Partial<EntryRow>, to = q) => answeredLine(row('a', 4, { type: 'answer', target: 'q', ...over }), learn(NO_REPLIES, { as_of_seq: 5, answering: [to] }), () => undefined)
+  it('has the words it was given to: those that hold, unless given_to says others', () => {
+    expect(says({})?.excerpt).toBe('On Thursday?')
+    expect(says({}, { ...q, correction: undefined })?.excerpt).toBe('On Tuesday?')
+    expect(says({ given_to: was })?.excerpt).toBe('On Tuesday?')
+    expect(says({ given_to: { ...fix, excerpt: '', taken_back: true } }, { ...q, correction: undefined })?.excerpt).toBe('')
+    // The question's own words are redacted, its correction's are not.
+    expect(says({}, { ...q, redacted: true, excerpt: undefined })).toMatchObject({ excerpt: 'On Thursday?', redacted: false })
+  })
+  it('follows a correction that the page reads after the line, and leaves a note’s quote as it is', () => {
+    const k = learn(NO_REPLIES, { as_of_seq: 2, answering: [{ ...q, correction: undefined }] })
+    const a = row('a', 4, { type: 'answer', target: 'q' })
+    expect(answeredLine(a, relearn(k, { id: 'q', state: 'answered', correction: fix } as never), () => undefined)?.excerpt).toBe('On Thursday?')
+    expect(answeredLine(a, learn(k, { as_of_seq: 5, entries: [row('q', 1, { type: 'question', correction: fix })] }), () => undefined)?.excerpt).toBe('On Thursday?')
+    expect(says({ type: 'note' })?.excerpt).toBe('On Tuesday?')
+  })
+})
+
 describe('repliesOf (ui_reply_lines_new)', () => {
   const read = learn(NO_REPLIES, { as_of_seq: 9, replies: [{ entry: 'f', total: 5, lines: [line('c', 5), line('d', 6), line('e', 7)] }] })
   it('counts a reply loaded since its entry was read, once, and gives it its line', () => {
