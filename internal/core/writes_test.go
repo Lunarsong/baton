@@ -640,9 +640,9 @@ func TestEveryWriteRechecksCredential(t *testing.T) {
 	})
 }
 
-// waitForWriters returns once n writers wait at the gate in front of the one
-// writer connection (SQLite), however long a loaded computer takes to bring
-// them there; or after a pause (PostgreSQL, which has no gate).
+// waitForWriters returns once n writers wait for the one writer connection
+// (SQLite), however long a loaded computer takes to bring them there; or
+// after a pause (PostgreSQL, where they wait on the lock row).
 func (f *fx) waitForWriters(n int) {
 	f.t.Helper()
 	if f.eng != store.SQLite {
@@ -654,7 +654,7 @@ func (f *fx) waitForWriters(n int) {
 		waiting := 0
 		for _, g := range strings.Split(string(buf[:runtime.Stack(buf, true)]), "\n\n") {
 			head, calls, _ := strings.Cut(g, "\n")
-			if strings.Contains(head, "[select") && strings.Contains(calls, "store.(*Store).AcquireWriter") {
+			if strings.Contains(head, "[select") && strings.Contains(calls, "core.(*Engine).begin(") {
 				waiting++
 			}
 		}
@@ -662,7 +662,7 @@ func (f *fx) waitForWriters(n int) {
 			return
 		}
 	}
-	f.t.Fatalf("%d writers never waited at the gate", n)
+	f.t.Fatalf("%d writers never waited for the connection", n)
 }
 
 // Do writers take the lock in arrival order? Eight writers arrive one after
@@ -674,7 +674,8 @@ func (f *fx) waitForWriters(n int) {
 // the order and requires only that every writer got the lock.
 func TestWritersStartInArrivalOrder(t *testing.T) {
 	testenv.ForEach(t, func(t *testing.T, eng store.Engine) {
-		f := newFx(t, eng)
+		// The eight wait at once, so the first one's wait is as long as all take to arrive.
+		f := newFx(t, eng, func(c *core.Config) { c.LockTimeout = time.Minute })
 		tok := f.token("impl-1")
 		held, release := holdAt(&f.hooks.BeforeCommit, "test.ticket_create")
 		done := make(chan error, 1)
