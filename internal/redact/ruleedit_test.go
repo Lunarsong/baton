@@ -126,6 +126,9 @@ func TestWhichRuleEditsOweAClear(t *testing.T) {
 				if out.OldText.State != api.OldTextServer || out.OldText.NotCleared != nil {
 					t.Errorf("%s: %+v, want PostgreSQL's own state and no count", what, out.OldText)
 				}
+				if n := one[int](t, w.Store().R, "SELECT COUNT(*) FROM redaction WHERE again_seq IS NOT NULL OR again_first IS NOT NULL"); n != 0 {
+					t.Errorf("%s: %d redactions are owed a clear", what, n)
+				}
 				return
 			}
 			edits := want

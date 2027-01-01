@@ -62,9 +62,9 @@ var (
 // told, since Baton keeps them nowhere, and a redaction names only the rules
 // it is sure of; so each such edit counts, and none in a workspace that has
 // redacted nothing. A removed rule keeps its pattern, and owes nothing. On
-// PostgreSQL no redaction is ever cleared, so this changes nothing there.
+// PostgreSQL, whose files Baton doesn't clear, nothing is owed.
 func patternLeft(c *core.Cmd, was, is string, seq int64) error {
-	if was == is && !guardRuleEditPattern.Off() || guardRuleEditOwed.Off() {
+	if c.Engine().Store().Engine != store.SQLite || was == is && !guardRuleEditPattern.Off() || guardRuleEditOwed.Off() {
 		return nil
 	}
 	_, err := c.Q.ExecContext(c.Ctx, `UPDATE redaction SET again_first = CASE WHEN cleared_at IS NULL THEN again_first ELSE ? END, again_seq = ?,
