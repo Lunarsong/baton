@@ -65,10 +65,19 @@ function FileHolds({ old, runsServer }: { old: Old; runsServer: boolean }) {
   }
 }
 
-/** What is still in the file: after an edit of a lint rule, the redaction itself was cleared before. */
-export function whatHolds({ not_cleared = 0, rule_edits = 0 }: { not_cleared?: number; rule_edits?: number }): string {
-  return rule_edits === not_cleared ? 'old pattern of an edited lint rule' : `old text of ${plural(not_cleared, 'redaction')}`
+interface Count {
+  not_cleared?: number
+  rule_edits?: number
 }
+
+/** What is still in the file: the old text of redactions, and that of rules and allowed texts edited since theirs was cleared. */
+export function whatHolds({ not_cleared = 0, rule_edits = 0 }: Count): string {
+  const redactions = not_cleared > rule_edits && plural(not_cleared - rule_edits, 'redaction')
+  return `old text of ${[redactions, rule_edits > 0 && 'edited lint rules or allowed texts'].filter(Boolean).join(' and ')}`
+}
+
+/** What is said too while only edits wait and somebody has to do something for it: each edit counts, whatever the rule held. */
+export const canWait = ({ not_cleared = 0, rule_edits = 0 }: Count) => (rule_edits > 0 && rule_edits === not_cleared ? 'Baton can’t tell whether it held redacted words: if it didn’t, this can wait.' : '')
 
 /** How often the figure is read again while some redactions wait. */
 const AGAIN_MS = 15_000
@@ -89,6 +98,7 @@ export function OldTextLine({ ws, runsServer }: { ws: string; runsServer: boolea
   return (
     <p className={s.stillLine} data-testid="lint-old-text">
       The {whatHolds(data.old_text)} is still in Baton’s database file: <FileHolds old={data.old_text} runsServer={runsServer} />
+      {data.old_text.state !== 'soon' && canWait(data.old_text) && ` ${canWait(data.old_text)}`}
     </p>
   )
 }

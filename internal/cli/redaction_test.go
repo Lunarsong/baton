@@ -164,8 +164,8 @@ func TestRedactionClearAfterARuleEdit(t *testing.T) {
 			t.Fatal("the files do not hold an old pattern before the clear: this shows nothing")
 		}
 		args := []string{"redaction", "clear", "--data", cfg.Data, "--json=false"}
-		if r := mustRun(t, args...); !strings.HasPrefix(r.stdout, "cleared the old text of 1 redaction in ") || held() {
-			t.Errorf("after the edits: %q; an old pattern in the files: %v", r.stdout, held())
+		if r := mustRun(t, args...); !strings.HasPrefix(r.stdout, "cleared the old text of edited lint rules or allowed texts in ") || !strings.HasPrefix(r.stderr, "clearing the old text of edited lint rules or allowed texts from the database, ") || held() {
+			t.Errorf("after the edits: %q, %q; an old pattern in the files: %v", r.stderr, r.stdout, held())
 		}
 		if r := mustRun(t, args...); !strings.HasPrefix(r.stdout, "nothing to clear") {
 			t.Errorf("a second time: %q", r.stdout)

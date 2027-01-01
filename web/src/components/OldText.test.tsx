@@ -74,13 +74,18 @@ describe('Lint on the old text of redactions', () => {
     ],
     [
       { state: 'soon', not_cleared: 1, rule_edits: 1 },
-      'The old pattern of an edited lint rule is still in Baton’s database file: Baton clears it on its own, usually within a minute.',
-      'The old pattern of an edited lint rule is still in Baton’s database file: Baton clears it on its own, usually within a minute. Server admin says when none is left.',
+      'The old text of edited lint rules or allowed texts is still in Baton’s database file: Baton clears it on its own, usually within a minute.',
+      'The old text of edited lint rules or allowed texts is still in Baton’s database file: Baton clears it on its own, usually within a minute. Server admin says when none is left.',
     ],
     [
       { state: 'soon', not_cleared: 2, rule_edits: 1 },
-      'The old text of 2 redactions is still in Baton’s database file: Baton clears it on its own, usually within a minute.',
-      'The old text of 2 redactions is still in Baton’s database file: Baton clears it on its own, usually within a minute. Server admin says when none is left.',
+      'The old text of 1 redaction and edited lint rules or allowed texts is still in Baton’s database file: Baton clears it on its own, usually within a minute.',
+      'The old text of 1 redaction and edited lint rules or allowed texts is still in Baton’s database file: Baton clears it on its own, usually within a minute. Server admin says when none is left.',
+    ],
+    [
+      { state: 'by_hand', not_cleared: 1, rule_edits: 1 },
+      'The old text of edited lint rules or allowed texts is still in Baton’s database file: too large to clear while people work. Ask a person who runs this server to clear it; Server admin shows them how. Baton can’t tell whether it held redacted words: if it didn’t, this can wait.',
+      'The old text of edited lint rules or allowed texts is still in Baton’s database file: too large to clear while people work. Stop the server and run the command that Server admin shows. Baton can’t tell whether it held redacted words: if it didn’t, this can wait.',
     ],
     [{ state: 'soon', not_cleared: 0 }, '', ''],
     [{ state: 'by_hand', not_cleared: 0 }, '', ''],

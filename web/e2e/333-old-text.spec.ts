@@ -77,7 +77,7 @@ test('a redaction is cleared from the database file by itself, and Server admin 
   await page.goto('/admin#workspaces')
   await expect(page).toHaveURL(/\/admin#workspaces$/)
   // Whichever it says first, the page reads again until none waits.
-  await expect(page.getByTestId('database-line')).toHaveText(/^Database [\d.]+ [KM]B · no redacted text left in its file$/, { timeout: 60_000 })
+  await expect(page.getByTestId('database-line')).toHaveText(/^Database [\d.]+ [KM]B · no old text of redactions left in its file$/, { timeout: 60_000 })
   expect(want(await lead.web.call('GET', '/v1/admin/storage'), 200, 'admin.storage').database).toMatchObject({ old_text: 'soon', not_cleared: 0 })
 })
 
@@ -112,12 +112,12 @@ test('a lint rule edited after a redaction leaves the file by itself, and Lint a
   await row.getByRole('button', { name: 'Edit rule partner' }).click()
   await page.getByTestId('lint-rule-pattern').fill('larkspur')
   await page.getByTestId('lint-rule-save').click()
-  await expect(line).toHaveText('The old pattern of an edited lint rule is still in Baton’s database file: Baton clears it on its own, usually within a minute. Server admin says when none is left.')
+  await expect(line).toHaveText('The old text of edited lint rules or allowed texts is still in Baton’s database file: Baton clears it on its own, usually within a minute. Server admin says when none is left.')
   expect(first, 'Lint read the figure again after the edit').toBeDefined()
   await expect(page.getByTestId('lint-rule-dialog')).toHaveCount(0)
   await look(page, 'lint-rule-edit-2', '[data-testid="lint-page"]', '[data-testid="lint-old-text"]')
   await page.goto('/admin#workspaces')
-  await expect(page.getByTestId('database-line')).toHaveText(/no redacted text left in its file$/, { timeout: 60_000 })
+  await expect(page.getByTestId('database-line')).toHaveText(/no old text of redactions left in its file$/, { timeout: 60_000 })
   expect(await figures()).toMatchObject({ old_text: 'soon', not_cleared: 0 })
 })
 
@@ -193,7 +193,7 @@ for (const theme of ['light', 'dark'] as const) {
       ['none', { state: 'soon', not_cleared: 0 }, null],
       ['server', { state: 'server' }, null],
       ['soon', { state: 'soon', not_cleared: 1 }, /^The old text of 1 redaction is still in Baton’s database file: Baton clears it on its own, usually within a minute\.$/],
-      ['rule', { state: 'soon', not_cleared: 1, rule_edits: 1 }, /^The old pattern of an edited lint rule is still in Baton’s database file: Baton clears it on its own, usually within a minute\.$/],
+      ['rule', { state: 'soon', not_cleared: 1, rule_edits: 1 }, /^The old text of edited lint rules or allowed texts is still in Baton’s database file: Baton clears it on its own, usually within a minute\.$/],
       ['by-hand', { state: 'by_hand', not_cleared: 2 }, /too large to clear while people work\. Ask a person who runs this server/],
       ['no-space', { state: 'no_space', not_cleared: 2 }, /too little room to clear it\. Ask a person who runs this server/],
       ['failing', { state: 'failing', not_cleared: 2, failing_since: Date.now() }, /has failed since \d\d:\d\d\. Baton goes on trying; a person who runs this server can clear it/],
@@ -223,11 +223,12 @@ for (const theme of ['light', 'dark'] as const) {
     const owed = page.getByTestId('database-owed')
     const command = 'baton redaction clear --data /srv/baton/data-of-the-office-server'
     const states: [string, Schemas['DatabaseFigures'], RegExp, boolean][] = [
-      ['none', { old_text: 'soon', size_bytes: 318e6, not_cleared: 0 }, /no redacted text left in its file$/, false],
+      ['none', { old_text: 'soon', size_bytes: 318e6, not_cleared: 0 }, /no old text of redactions left in its file$/, false],
       ['soon', { old_text: 'soon', size_bytes: 318e6, not_cleared: 2 }, /the old text of 2 redactions leaves its file on its own/, false],
-      ['rule', { old_text: 'soon', size_bytes: 318e6, not_cleared: 1, rule_edits: 1 }, /the old pattern of an edited lint rule leaves its file on its own/, false],
+      ['rule', { old_text: 'soon', size_bytes: 318e6, not_cleared: 1, rule_edits: 1 }, /the old text of edited lint rules or allowed texts leaves its file on its own/, false],
       ['by-hand-none', { old_text: 'by_hand', size_bytes: 700e6, not_cleared: 0 }, /too large to clear the next while people work$/, false],
       ['server', { old_text: 'server' }, /^PostgreSQL’s own files may keep redacted text/, false],
+      ['by-hand-rule', { old_text: 'by_hand', size_bytes: 700e6, not_cleared: 1, rule_edits: 1, command }, /old text of edited lint rules or allowed texts is still in the database file.*if it didn’t, this can wait.*Stop the server/, true],
       ['by-hand', { old_text: 'by_hand', size_bytes: 700e6, not_cleared: 3, command }, /old text of 3 redactions is still in the database file.*Stop the server/, true],
       ['by-hand-no-room', { old_text: 'by_hand', size_bytes: 700e6, not_cleared: 3, command, need_bytes: 1.4e9, free_bytes: 0.9e9, folder: '/srv/baton/data-of-the-office-server' }, /First make room: .* 500 MB more than there is/, true],
       ['failing', { old_text: 'failing', size_bytes: 318e6, not_cleared: 2, failing_since: Date.now(), command }, /old text of 2 redactions is still.*Clearing it has failed since \d\d:\d\d\. Baton goes on trying.*To clear it now, stop the server/, true],
