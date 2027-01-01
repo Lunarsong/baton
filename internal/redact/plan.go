@@ -193,9 +193,13 @@ func planRedaction(ctx context.Context, c *core.ReadCmd, in *api.RedactionPlanIn
 			out.LintRules = kept.rules[:min(len(kept.rules), api.RedactionRulesMax)]
 			out.LintAllow = kept.allow[:min(len(kept.allow), api.RedactionRulesMax)]
 			for _, r := range kept.removed {
-				if !slices.ContainsFunc(occ, func(o api.RedactionOccurrence) bool {
+				offered := slices.ContainsFunc(occ, func(o api.RedactionOccurrence) bool {
 					return o.Object == r.Object && o.ID == r.ID && o.Field == r.Field
-				}) {
+				})
+				own := slices.ContainsFunc(texts, func(s *spot) bool {
+					return s.t.Object == r.Object && s.rowID == r.ID && canonicalField(s.t.Field) == r.Field
+				})
+				if !offered && !own {
 					occ = append(occ, r)
 				}
 			}
