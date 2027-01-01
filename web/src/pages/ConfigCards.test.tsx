@@ -512,17 +512,26 @@ describe('the Decisions and Agents and claims cards', () => {
     expect(m.tid('cfg-changes')?.textContent ?? '').not.toMatch(/change/)
   })
 
-  it('Decisions: People only takes the agents’ roles off a kind; back to agents, the roles as read', async () => {
-    const m = mount(true, 'decisions')
+  // Each step draws every kind again, so these name one: nothing here waits, and under load a long row of steps alone took the 5 s.
+  const oneKind = { ...cfg, decision_kinds: [{ name: 'process', answerable_by: ['human', 'role:coordinator'], ratification: 'required', auto_default: true }] } as Config
+
+  it('Decisions: People only takes the agents’ roles off a kind', async () => {
+    const m = mount(true, 'decisions', { config: oneKind })
     m.type('cfg-kind-agents-process', 'coordinator, lead')
-    m.pick('cfg-kind-who-process', 'people')
-    m.pick('cfg-kind-who-process', 'agents')
-    expect((m.tid('cfg-kind-agents-process') as HTMLInputElement).value).toBe('coordinator')
     m.pick('cfg-kind-who-process', 'people')
     expect(m.tid('cfg-changes')?.textContent).toBe('1 change')
     act(() => m.tid('cfg-save')!.click())
     await flush()
-    expect((sent().decision_kinds as unknown[])[4]).toMatchObject({ name: 'process', answerable_by: ['human'], ratification: 'required', auto_default: true })
+    expect((sent().decision_kinds as unknown[])[0]).toMatchObject({ name: 'process', answerable_by: ['human'], ratification: 'required', auto_default: true })
+  })
+
+  it('Decisions: from People only back to agents, a kind has the roles as read, not as typed before', () => {
+    const m = mount(true, 'decisions', { config: oneKind })
+    m.type('cfg-kind-agents-process', 'coordinator, lead')
+    m.pick('cfg-kind-who-process', 'people')
+    m.pick('cfg-kind-who-process', 'agents')
+    expect((m.tid('cfg-kind-agents-process') as HTMLInputElement).value).toBe('coordinator')
+    expect(m.tid('cfg-changes')?.textContent).toBe('')
   })
 
   it('Decisions: reversal, required whenever kinds are named, has no Remove; a list emptied stays marked removed and says the default kinds apply', async () => {
