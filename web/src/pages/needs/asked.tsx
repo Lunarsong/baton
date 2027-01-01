@@ -228,7 +228,7 @@ export function askedReply(r: OwedRow, rows: readonly EntryRow[]): ComposerStart
 
 /** An entry read whole, as a composer names what it answers. */
 export function entryTarget(e: EntryView): NonNullable<ComposerStart['target']> {
-  return { id: e.id, type: e.type, number: e.number, author: e.created?.by?.handle ?? '', excerpt: e.body.slice(0, 200), truncated: e.body.length > 200 }
+  return { id: e.id, type: e.type, number: e.number, author: e.created?.by?.handle ?? '', excerpt: e.body.slice(0, 200), truncated: e.body.length > 200, correction: e.correction }
 }
 
 /** The answer that settled a question, whole: the entry the question's resolution names, read with entry.get; an open question's reply, by its entry. */
