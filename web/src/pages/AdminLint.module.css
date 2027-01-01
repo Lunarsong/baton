@@ -33,6 +33,11 @@
   vertical-align: middle;
   overflow-wrap: anywhere;
 }
+/* The row that a redaction led here for. */
+.table tr[aria-current='true'] {
+  background: var(--surface-2);
+  box-shadow: inset 3px 0 0 var(--accent);
+}
 .pattern {
   display: block;
   padding: 0;

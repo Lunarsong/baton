@@ -154,6 +154,9 @@ for (const theme of ['light', 'dark'] as const) {
     await expect(page).toHaveURL(new RegExp(`/w/PA/admin/lint#allow-${id}$`))
     const row = page.locator(`[data-testid="lint-allow-row"][data-allow="${id}"]`)
     await expect(row).toBeInViewport()
+    // The one she was led to is marked among the others.
+    await expect(page.locator('[data-testid="lint-page"] tr[aria-current="true"]')).toHaveCount(1)
+    await expect(row).toHaveAttribute('aria-current', 'true')
     await look(page, `allowed-${theme}-3`, '[data-testid="lint-page"]', `[data-allow="${id}"]`)
     // Remove says what it leaves, and Edit takes it out.
     await row.getByRole('button', { name: `Remove the allowed text ${ADDRESS}` }).click()
@@ -161,7 +164,7 @@ for (const theme of ['light', 'dark'] as const) {
     await look(page, `allowed-${theme}-4`, '[data-testid="lint-remove-dialog"]')
     await page.getByTestId('lint-remove-dialog').getByRole('button', { name: 'Cancel' }).click()
     await row.getByRole('button', { name: `Edit the allowed text ${ADDRESS}` }).click()
-    await expect(page.getByTestId('lint-allow-dialog')).toContainText('It passes the rule email.')
+    await expect(page.getByTestId('lint-allow-dialog')).toContainText('It passes the rule email. Once saved, a text it no longer covers meets that rule again.')
     await look(page, `allowed-${theme}-5`, '[data-testid="lint-allow-dialog"]')
     await page.getByTestId('lint-allow-pattern').fill('desk@customer.example')
     await page.getByTestId('lint-allow-reason').fill('The customer’s desk')
@@ -172,6 +175,38 @@ for (const theme of ['light', 'dark'] as const) {
     expect(now.allow).toMatchObject({ id, rule: 'email', kind: 'literal', pattern: 'desk@customer.example', reason: 'The customer’s desk', version: 2 })
   })
 }
+
+// Lint's list cuts a long row to fit. An edit starts from the whole text, so a
+// save of another reason keeps every word that the list leaves out.
+test('a long rule or allowed text is edited whole, and Remove says that a rule keeps its pattern @desktop', async ({ leadPage: page, lead }) => {
+  const pattern = `${'the desk answers every letter of this customer, '.repeat(7)}and no other`
+  const at = { rules: '', allow: '' }
+  for (const what of ['rules', 'allow'] as const) {
+    const made = want(await lead.web.call('POST', `/v1/workspaces/PA/lint/${what}`, { rule: what === 'rules' ? 'letters' : 'email', kind: 'literal', pattern, reason: 'What the desk was told to let pass, or to refuse, in the spring of that year', idempotency_key: `e2e:${what}:${Date.now()}` }), 201, what)
+    at[what] = (made.rule ?? made.allow).id
+  }
+  await page.goto('/w/PA/admin/lint')
+  for (const [what, name, get] of [['rules', 'rule', 'lint_rule.get'], ['allow', 'allow', 'lint_allow.get']] as const) {
+    await page.getByTestId(what === 'rules' ? 'lint-rules' : 'lint-allow').getByRole('button', { name: /^Edit/ }).click()
+    await expect(page.getByTestId(`lint-${name}-pattern`)).toHaveValue(pattern)
+    await page.getByTestId(`lint-${name}-reason`).fill('Another reason')
+    await page.getByTestId(`lint-${name}-save`).click()
+    await expect(page.getByTestId(`lint-${name}-dialog`)).toHaveCount(0)
+    const now = want(await lead.web.call('GET', `/v1/workspaces/PA/lint/${what}/${at[what]}`), 200, get)
+    expect(now.rule ?? now.allow).toMatchObject({ pattern, reason: 'Another reason', version: 2 })
+  }
+  // Somebody else saves while the list is open: Edit has their text, and the row does too.
+  want(await lead.web.call('PATCH', `/v1/workspaces/PA/lint/allow/${at.allow}`, { pattern: 'their text', reason: 'Theirs', expected_version: 2, idempotency_key: `e2e:theirs:${Date.now()}` }), 200, 'lint_allow.update')
+  const row = page.getByTestId('lint-allow-row')
+  await expect(row).toContainText('the desk answers')
+  await row.getByRole('button', { name: /^Edit/ }).click()
+  await expect(page.getByTestId('lint-allow-pattern')).toHaveValue('their text')
+  await expect(row).toContainText('their text')
+  await page.getByTestId('lint-allow-dialog').getByRole('button', { name: 'Cancel' }).click()
+  await page.getByTestId('dialog-discard-confirm').click()
+  await page.getByRole('button', { name: 'Remove rule letters' }).click()
+  await expect(page.getByTestId('lint-remove-dialog')).toContainText('Baton keeps a removed rule’s pattern in its records. If its words have to go, edit it first, then remove it.')
+})
 
 /** For each state, what the dialog says of it before and after, to a person who runs the server and to one who doesn't. */
 const DIALOG: Record<State, { before: [RegExp, RegExp]; after: [RegExp, RegExp] }> = {

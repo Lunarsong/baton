@@ -340,6 +340,18 @@ export function AdminLintPage() {
   const [adding, setAdding] = useState<Rule | 'new'>()
   const [allowing, setAllowing] = useState<Allow | 'new'>()
   const [removing, setRemoving] = useState<{ kind: 'rule' | 'allow'; id: string; name: string; version: number }>()
+  // The list cuts a long row to fit, so an edit starts from the rule or
+  // allowed text as it is now, whole: a save would keep the cut.
+  const editRule = useSubmit(async (row: Rule) => {
+    const now = (await call(() => api.GET('/v1/workspaces/{ws}/lint/rules/{id}', { params: { path: { ws, id: row.id } } }))).rule
+    if (now.version !== row.version) reload()
+    setAdding(now)
+  })
+  const editAllow = useSubmit(async (row: Allow) => {
+    const now = (await call(() => api.GET('/v1/workspaces/{ws}/lint/allow/{id}', { params: { path: { ws, id: row.id } } }))).allow
+    if (now.version !== row.version) reload()
+    setAllowing(now)
+  })
   // Baton's own rules come first, each with its words (lint_rule.list's
   // builtin rows): the text rules and the two that read a picture's metadata.
   const own = (rules.data?.rules ?? []).filter((r) => !r.builtin)
@@ -378,7 +390,7 @@ export function AdminLintPage() {
     >
       <div className={s.stack}>
       <OldTextLine ws={ws} runsServer={!!me?.person.operator} />
-      <ProblemNotice error={rules.error} title="The rules could not be read." />
+      <ProblemNotice error={rules.error ?? editRule.error} title="The rules could not be read." />
       <Panel title="This workspace’s rules" count={own.length} testid="lint-rules">
         {own.length === 0 ? (
           <div className={s.body}>
@@ -398,7 +410,7 @@ export function AdminLintPage() {
             </thead>
             <tbody>
               {own.map((r) => (
-                <tr key={r.id} data-testid="lint-rule" data-rule={r.rule} ref={named === `rule-${r.rule}` ? namedRow : undefined}>
+                <tr key={r.id} data-testid="lint-rule" data-rule={r.rule} aria-current={named === `rule-${r.rule}` || undefined} ref={named === `rule-${r.rule}` ? namedRow : undefined}>
                   <td>
                     <code className={s.pattern}>{r.pattern ?? '(confidential)'}</code>
                     <span className={s.meta}>
@@ -413,7 +425,7 @@ export function AdminLintPage() {
                   <td>{r.reason}</td>
                   <td className={s.cell}>{r.added ? `${r.added.by?.handle ?? ''} · ${agoShort(r.added.at, Date.now())}` : ''}</td>
                   <td className={s.acts}>
-                    <Button variant="ghost" size="sm" onClick={() => setAdding(r)} aria-label={`Edit rule ${r.rule}`}>
+                    <Button variant="ghost" size="sm" onClick={() => void editRule.run(r)} aria-label={`Edit rule ${r.rule}`}>
                       Edit
                     </Button>
                     <Button variant="danger" size="sm" className={s.remove} onClick={() => setRemoving({ kind: 'rule', id: r.id, name: r.rule, version: r.version })} aria-label={`Remove rule ${r.rule}`}>
@@ -438,7 +450,7 @@ export function AdminLintPage() {
           </Button>
         }
       >
-        <ProblemNotice error={allow.error} title="The allowed texts could not be read." />
+        <ProblemNotice error={allow.error ?? editAllow.error} title="The allowed texts could not be read." />
         {(allow.data?.allow ?? []).length + waiting.length === 0 ? (
           <div className={s.body}>
             <EmptyState title="Nothing is allowed past a rule.">An agent proposes what to allow, and a person approves it here.</EmptyState>
@@ -458,7 +470,7 @@ export function AdminLintPage() {
             </thead>
             <tbody>
               {(allow.data?.allow ?? []).map((a: Allow) => (
-                <tr key={a.id} data-testid="lint-allow-row" data-allow={a.id} ref={named === `allow-${a.id}` ? namedRow : undefined}>
+                <tr key={a.id} data-testid="lint-allow-row" data-allow={a.id} aria-current={named === `allow-${a.id}` || undefined} ref={named === `allow-${a.id}` ? namedRow : undefined}>
                   <td>
                     <code className={s.pattern}>{a.pattern}</code>
                   </td>
@@ -473,7 +485,7 @@ export function AdminLintPage() {
                   <td>{a.reason}</td>
                   <td className={s.cell}>{a.added ? `${a.added.by?.handle ?? ''} · ${agoShort(a.added.at, Date.now())}` : ''}</td>
                   <td className={s.acts}>
-                    <Button variant="ghost" size="sm" onClick={() => setAllowing(a)} aria-label={`Edit the allowed text ${a.pattern}`}>
+                    <Button variant="ghost" size="sm" onClick={() => void editAllow.run(a)} aria-label={`Edit the allowed text ${a.pattern}`}>
                       Edit
                     </Button>
                     <Button variant="danger" size="sm" className={s.remove} onClick={() => setRemoving({ kind: 'allow', id: a.id, name: a.pattern, version: a.version })} aria-label={`Remove the allowed text ${a.pattern}`}>
@@ -776,7 +788,7 @@ function AllowDialog({ ws, entry, rules, onClose, onDone }: { ws: string; entry?
       <ProblemNotice error={save.error} />
       {entry && (
         <p className={s.lead}>
-          It passes the rule <code>{entry.rule}</code>.
+          It passes the rule <code>{entry.rule}</code>. Once saved, a text it no longer covers meets that rule again.
         </p>
       )}
       <div className={s.form}>
@@ -834,7 +846,7 @@ function RemoveDialog({ ws, what, onClose, onDone }: { ws: string; what: { kind:
       }
     >
       <ProblemNotice error={go.error} />
-      <p className={s.lead}>{what.kind === 'rule' ? 'Text that only this rule refused is kept from now on. Text already kept stays as it is.' : `${what.name} meets its rule again from now on. Baton keeps a removed text in its records. If its words have to go, edit it first, then remove it.`}</p>
+      <p className={s.lead}>{what.kind === 'rule' ? 'Text that only this rule refused is kept from now on. Text already kept stays as it is. Baton keeps a removed rule’s pattern in its records. If its words have to go, edit it first, then remove it.' : `${what.name} meets its rule again from now on. Baton keeps a removed text in its records. If its words have to go, edit it first, then remove it.`}</p>
       <TextField label="Why" value={reason} onChange={(e) => setReason(e.target.value)} maxLength={200} />
     </Dialog>
   )
