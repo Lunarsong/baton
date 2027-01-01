@@ -175,11 +175,9 @@ func planRedaction(ctx context.Context, c *core.ReadCmd, in *api.RedactionPlanIn
 		if err != nil {
 			return err
 		}
-		if occ, err = withItemsMade(ctx, q, c.WS, c.WSKey, texts, occ); err != nil {
-			return err
-		}
 		// The lint rules and allow entries made of the targets' words: an
-		// active one is named, a removed one offered as another place.
+		// active one is named, a removed one offered as another place, before
+		// texts that a page or a search finds: no page lists it.
 		if !guardPlanLint.Off() {
 			words := make([]string, len(texts))
 			for i, s := range texts {
@@ -192,17 +190,21 @@ func planRedaction(ctx context.Context, c *core.ReadCmd, in *api.RedactionPlanIn
 			out.LintRulesCount, out.LintAllowCount = len(kept.rules), len(kept.allow)
 			out.LintRules = kept.rules[:min(len(kept.rules), api.RedactionRulesMax)]
 			out.LintAllow = kept.allow[:min(len(kept.allow), api.RedactionRulesMax)]
+			var removed []api.RedactionOccurrence
 			for _, r := range kept.removed {
-				offered := slices.ContainsFunc(occ, func(o api.RedactionOccurrence) bool {
-					return o.Object == r.Object && o.ID == r.ID && o.Field == r.Field
-				})
-				own := slices.ContainsFunc(texts, func(s *spot) bool {
+				if !slices.ContainsFunc(texts, func(s *spot) bool {
 					return s.t.Object == r.Object && s.rowID == r.ID && canonicalField(s.t.Field) == r.Field
-				})
-				if !offered && !own {
-					occ = append(occ, r)
+				}) {
+					removed = append(removed, r)
 				}
+				occ = slices.DeleteFunc(occ, func(o api.RedactionOccurrence) bool {
+					return o.Seq == 0 && o.Object == r.Object && o.ID == r.ID && o.Field == r.Field
+				})
 			}
+			occ = append(removed, occ...)
+		}
+		if occ, err = withItemsMade(ctx, q, c.WS, c.WSKey, texts, occ); err != nil {
+			return err
 		}
 		out.OccurrencesCount += len(occ)
 		for _, o := range occ {

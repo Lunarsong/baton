@@ -22396,7 +22396,7 @@
             ]
           },
           "occurrences": {
-            "description": "At most 20 other places: first the items made of a target entry, then those holding 16 or more of the same characters, then the removed lint rules and allow entries whose pattern holds words of a target's text",
+            "description": "At most 20 other places: first the items made of a target entry, then the removed lint rules and allow entries whose pattern holds words of a target's text, then those holding 16 or more of the same characters",
             "items": {
               "$ref": "#/components/schemas/RedactionOccurrence"
             },

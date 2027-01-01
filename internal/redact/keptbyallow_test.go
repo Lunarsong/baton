@@ -96,6 +96,11 @@ func TestWordsAnAllowedTextKeeps(t *testing.T) {
 				t.Errorf("the %s does not say which rule the entry's text passes: %+v", name, got)
 			}
 		}
+		for _, o := range plan.Occurrences {
+			if o.Object == "lint_allow" && o.ID != not[3] {
+				t.Errorf("the plan offers to redact active allow entry %s, which only an edit changes", o.ID)
+			}
+		}
 		for name, sent := range map[string]string{"plan": sentPlan, "redaction": sentAck} {
 			_, list, _ := strings.Cut(sent, `"lint_allow":`)
 			list, _, _ = strings.Cut(list, "]")
@@ -173,5 +178,33 @@ func TestRemovedLintOfferedToRedact(t *testing.T) {
 		}
 		w.Check(t)
 		w.Audit(t)
+	})
+}
+
+// No page lists a removed rule or allow entry, so the plan offers each that
+// holds the words before other texts that do, which may be more than it names.
+func TestRemovedLintOfferedAmongMany(t *testing.T) {
+	redact.RuleLook(t, time.Hour)
+	testenv.ForEach(t, func(t *testing.T, engine store.Engine) {
+		w := apitest.New(t, engine)
+		allowText(t, w, "email", "literal", "@customer.example")
+		want := []string{addRule(t, w, "a-name", "literal", "Quill").ID, allowText(t, w, "email", "literal", address)}
+		for i, op := range []string{"lint_rule.remove", "lint_allow.remove"} {
+			w.Lead().Call(op, apitest.P{"ws": apitest.PA, "id": want[i]}, body{"reason": "Not needed", "expected_version": 1, "idempotency_key": op}).WantStatus(t, http.StatusOK)
+		}
+		target := addressTicket(t, w)
+		for range api.RedactionPlacesMax {
+			addressTicket(t, w)
+		}
+		plan, sent := planned(t, w, target)
+		var got []string
+		for _, o := range plan.Occurrences {
+			if o.Object == "lint_rule" || o.Object == "lint_allow" {
+				got = append(got, o.ID)
+			}
+		}
+		if !slices.Equal(got, want) || len(plan.Occurrences) != api.RedactionPlacesMax {
+			t.Errorf("of %d other places the plan offers the removed %q, want %q: %s", plan.OccurrencesCount, got, want, sent)
+		}
 	})
 }

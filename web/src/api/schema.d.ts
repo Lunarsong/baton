@@ -12499,7 +12499,7 @@ export interface components {
             lint_rules_count?: number;
             /** @description At most 5 lines, from what keeps copies outside Baton */
             observers: string[] | null;
-            /** @description At most 20 other places: first the items made of a target entry, then those holding 16 or more of the same characters, then the removed lint rules and allow entries whose pattern holds words of a target's text */
+            /** @description At most 20 other places: first the items made of a target entry, then the removed lint rules and allow entries whose pattern holds words of a target's text, then those holding 16 or more of the same characters */
             occurrences: components["schemas"]["RedactionOccurrence"][] | null;
             /** Format: int64 */
             occurrences_count: number;

@@ -141,7 +141,7 @@ type RedactionPlanBody struct {
 type RedactionPlanOut struct {
 	Places      []RedactionPlace      `json:"places" doc:"At most 20 places, then counts"`
 	Counts      RedactionCounts       `json:"counts"`
-	Occurrences []RedactionOccurrence `json:"occurrences" doc:"At most 20 other places: first the items made of a target entry, then those holding 16 or more of the same characters, then the removed lint rules and allow entries whose pattern holds words of a target's text"`
+	Occurrences []RedactionOccurrence `json:"occurrences" doc:"At most 20 other places: first the items made of a target entry, then the removed lint rules and allow entries whose pattern holds words of a target's text, then those holding 16 or more of the same characters"`
 	// OccurrencesCount counts them all.
 	OccurrencesCount int `json:"occurrences_count"`
 	// Observers are what each registered observer reports it would do
