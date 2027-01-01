@@ -130,7 +130,7 @@ const pictureText = `News (3)
   PA-30   your wait on PA-28 was met               baton call ticket.get key=PA-30
 Waiting on you (3; 1 new)
   new     PA-33  impl-4 asks: Which currency does the total use?
-          baton call entry.append key=PA-33 --body '{"body":"","fields":{"target":"e_01JA6Z3E4M7Q8R2S5T6V7W8XA0"},"idempotency_key":"PA-33:answer:e_01JA6Z3E4M7Q8R2S5T6V7W8XA0:1290","type":"answer"}'
+          baton call entry.append key=PA-33 --body '{"body":"","fields":{"as_read":"e_01JA6Z3E4M7Q8R2S5T6V7W8XA0","target":"e_01JA6Z3E4M7Q8R2S5T6V7W8XA0"},"idempotency_key":"PA-33:answer:e_01JA6Z3E4M7Q8R2S5T6V7W8XA0:1290","type":"answer"}'
           PB-7   review it with review.submit: Returns page
           baton call ticket.get key=PB-7
           PA-12  your claim lapses in 6 min: renew it

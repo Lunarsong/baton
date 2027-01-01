@@ -167,10 +167,10 @@ func TestAnswerNamesWords(t *testing.T) {
 		mark := func(read string) *apitest.Response {
 			return w.pat.Call("entry.set_state", apitest.P{"key": w.key, "id": q}, body{"expected_version": 1, "state": "answered", "answer": note, "as_read": read})
 		}
-		w.refused("marked by the old words", mark(q), first, "I mean Thursday.")
+		w.refused("marked by words that hold no more", mark(q), first, "I mean Thursday.")
 		mark(first).WantStatus(t, http.StatusOK)
 		if g := w.given(w.lead, note); g == nil || g.ID != q {
-			t.Fatalf("a note written to the old words says %+v", g)
+			t.Fatalf("a note written to words that hold no more says %+v", g)
 		}
 		if r, _, _ := w.row(w.lead, api.SectionAsked, q); r.Answer == nil || r.Answer.GivenTo == nil || r.Answer.GivenTo.Text != "Shall I send it on Tuesday?" {
 			t.Fatalf("You asked has the note as %+v", r.Answer)
