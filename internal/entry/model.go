@@ -243,7 +243,7 @@ type view struct {
 	corrections map[string][]*entry
 	// marked are its questions, by the entry each was answered with, once
 	// givenTo has read them.
-	marked map[string]*entry
+	marked map[string][]*entry
 }
 
 func newView(list []*entry, now int64) *view {

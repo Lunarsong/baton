@@ -142,28 +142,38 @@ func wordsAt(ctx context.Context, q store.Queryer, questions []string) (func(que
 // givenTo is the entry whose words e was given to, an answer or an entry
 // that a question was marked answered with, when others hold now; nil when
 // those hold, and for any other entry. They are what held when it was
-// written, which an answer that names them was checked against (asRead).
+// written, which an answer that names them was checked against (asRead). Of
+// several questions that e answers, it is the oldest's that has others now.
 func (v *view) givenTo(e *entry) *entry {
 	if guardGivenTo.Off() {
 		return nil
 	}
-	var q *entry
 	if e.Type == api.EntryAnswer {
-		q = v.byID[e.Target]
-	} else {
-		if v.marked == nil {
-			v.marked = map[string]*entry{}
-			for _, x := range v.list {
-				if id := closer(x); id != "" && x.Type == api.EntryQuestion {
-					v.marked[id] = x
-				}
-			}
+		if q := v.byID[e.Target]; q != nil && q.Type == api.EntryQuestion {
+			return v.wordsThen(q, e)
 		}
-		q = v.marked[e.ID]
-	}
-	if q == nil || q.Type != api.EntryQuestion {
 		return nil
 	}
+	if v.marked == nil {
+		v.marked = map[string][]*entry{}
+		for _, x := range v.list {
+			if id := closer(x); id != "" && x.Type == api.EntryQuestion {
+				v.marked[id] = append(v.marked[id], x)
+			}
+		}
+	}
+	var given, of *entry
+	for _, q := range v.marked[e.ID] {
+		if x := v.wordsThen(q, e); x != nil && (of == nil || q.CreatedSeq < of.CreatedSeq) {
+			given, of = x, q
+		}
+	}
+	return given
+}
+
+// wordsThen is the entry whose words question q had when e was written, nil
+// when those hold now.
+func (v *view) wordsThen(q, e *entry) *entry {
 	then, now := q, q
 	v.eachCorrection(q, func(x *entry) {
 		if x.State != api.EntryWithdrawn && (now == q || x.CreatedSeq > now.CreatedSeq) {
@@ -194,11 +204,11 @@ func givenLine(x *entry, d *details) *api.CorrectionLine {
 // answersGiven gives each of list that is answered with an entry the words
 // that entry was given to, when others hold now (You asked).
 func answersGiven(ctx context.Context, q store.Queryer, list []askedQuestion, out []api.OwedRow) error {
-	at := map[string]int{}
+	at := map[string][]int{} // an entry may answer several questions
 	var ids, entries []string
 	for i, x := range list {
 		if a := out[i].Answer; x.state == api.EntryAnswered && a != nil && a.Entry != "" {
-			at[a.Entry], ids, entries = i, append(ids, x.id), append(entries, a.Entry)
+			at[a.Entry], ids, entries = append(at[a.Entry], i), append(ids, x.id), append(entries, a.Entry)
 		}
 	}
 	if len(ids) == 0 || guardGivenTo.Off() {
@@ -218,13 +228,14 @@ func answersGiven(ctx context.Context, q store.Queryer, list []askedQuestion, ou
 		if err := rows.Scan(&id, &seq, &written); err != nil {
 			return err
 		}
-		i := at[id]
 		// A corrected answer is as new as the correction whose words it has.
 		own := newer[id]
 		if own.ID != "" {
 			seq, written = own.seq, own.At
 		}
-		out[i].Answer.GivenTo = givenAnswer(held, list[i], seq, written)
+		for _, i := range at[id] {
+			out[i].Answer.GivenTo = givenAnswer(held, list[i], seq, written)
+		}
 		return nil
 	})
 }

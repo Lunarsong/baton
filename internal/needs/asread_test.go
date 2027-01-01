@@ -84,6 +84,46 @@ func TestAnswerToOldWords(t *testing.T) {
 	})
 }
 
+// TestNoteAnswersTwo (BAT-326; guard answer_given_to): a note that two
+// questions were marked answered with says to which words it was given in the
+// row of each that was corrected since, and on the ticket.
+func TestNoteAnswersTwo(t *testing.T) {
+	testenv.ForEach(t, func(t *testing.T, engine store.Engine) {
+		w := asks{newWorld(t, engine), ""}
+		w.key = w.ticket(apitest.PA, "The monthly report")
+		var q [2]string
+		for i, text := range []string{"Shall I send it on Tuesday?", "And the invoice on Monday?"} {
+			q[i] = w.add(w.lead, "question", text, body{"addressee": "pat"})
+		}
+		note := w.add(w.pat, "note", "Yes to both.", nil)
+		for _, id := range q {
+			w.pat.Call("entry.set_state", apitest.P{"key": w.key, "id": id}, body{"expected_version": 1, "state": "answered", "answer": note, "as_read": id}).WantStatus(t, http.StatusOK)
+		}
+		want := func(when string, ticket string, asked ...string) {
+			t.Helper()
+			if g := w.given(w.lead, note); g == nil || g.Excerpt != ticket {
+				t.Errorf("%s: on the ticket, the note was given to %+v; want %q", when, g, ticket)
+			}
+			for i, text := range asked {
+				r, _, _ := w.row(w.lead, api.SectionAsked, q[i])
+				got := ""
+				if r.Answer != nil && r.Answer.GivenTo != nil {
+					got = r.Answer.GivenTo.Text
+				}
+				if got != text {
+					t.Errorf("%s: question %d's answer was given to %q; want %q", when, i+1, got, text)
+				}
+			}
+		}
+		fix := w.correct(w.impl, q[1], "And the invoice on Sunday?")
+		want("the second corrected", "And the invoice on Monday?", "", "And the invoice on Monday?")
+		w.correct(w.impl, q[0], "On Thursday?")
+		want("both corrected", "Shall I send it on Tuesday?", "Shall I send it on Tuesday?", "And the invoice on Monday?")
+		w.set(w.impl, fix, "withdrawn", nil)
+		want("the second's taken back", "Shall I send it on Tuesday?", "Shall I send it on Tuesday?", "")
+	})
+}
+
 // refused fails unless r says that the question was corrected and that the
 // words of entry id hold, which begin with words.
 func (w asks) refused(when string, r *apitest.Response, id, words string) {
