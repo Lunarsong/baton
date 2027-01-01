@@ -192,7 +192,11 @@ func TestRemovedLintOfferedAmongMany(t *testing.T) {
 		for i, op := range []string{"lint_rule.remove", "lint_allow.remove"} {
 			w.Lead().Call(op, apitest.P{"ws": apitest.PA, "id": want[i]}, body{"reason": "Not needed", "expected_version": 1, "idempotency_key": op}).WantStatus(t, http.StatusOK)
 		}
-		target := addressTicket(t, w)
+		// The entry holds this target's whole text, so the plan's search for
+		// that finds it too: it is offered once.
+		var tk api.TicketCreateOut
+		w.Lead().Call("ticket.create", apitest.P{"ws": apitest.PA}, body{"title": "Receipts", "summary": body{"goal": address}}).WantStatus(t, http.StatusCreated).JSON(t, &tk)
+		target := body{"object": "summary", "id": tk.Ticket.Key, "field": "goal"}
 		for range api.RedactionPlacesMax {
 			addressTicket(t, w)
 		}
@@ -203,8 +207,36 @@ func TestRemovedLintOfferedAmongMany(t *testing.T) {
 				got = append(got, o.ID)
 			}
 		}
-		if !slices.Equal(got, want) || len(plan.Occurrences) != api.RedactionPlacesMax {
+		// Each other ticket is its summary's row and its event.
+		if all := 2*api.RedactionPlacesMax + len(want); !slices.Equal(got, want) || len(plan.Occurrences) != api.RedactionPlacesMax || plan.OccurrencesCount != all {
 			t.Errorf("of %d other places the plan offers the removed %q, want %q: %s", plan.OccurrencesCount, got, want, sent)
+		}
+	})
+}
+
+// The plan and the redaction name at most five rules and five allow entries,
+// count all of them, and say nothing of another workspace's.
+func TestLintNamedAtMostFive(t *testing.T) {
+	redact.RuleLook(t, time.Hour)
+	testenv.ForEach(t, func(t *testing.T, engine store.Engine) {
+		w := apitest.New(t, engine)
+		target := addressTicket(t, w)
+		for _, ws := range []string{apitest.PA, apitest.PB} {
+			for i := range api.RedactionRulesMax + 1 {
+				p := strings.ToLower(address[i:])
+				w.Lead().Call("lint_rule.add", apitest.P{"ws": ws}, body{"rule": fmt.Sprint("a-", i), "kind": "literal", "pattern": p, "reason": "A name", "idempotency_key": fmt.Sprint(ws, i)}).WantStatus(t, http.StatusCreated)
+				w.Lead().Call("lint_allow.add", apitest.P{"ws": ws}, body{"rule": "email", "kind": "literal", "pattern": p, "reason": "A customer", "idempotency_key": fmt.Sprint(ws, "allow", i)}).WantStatus(t, http.StatusCreated)
+			}
+		}
+		plan, _ := planned(t, w, target)
+		ack, _ := applied(t, w, plan.AsOfSeq, target)
+		for name, got := range map[string][4]int{
+			"plan":      {len(plan.LintRules), plan.LintRulesCount, len(plan.LintAllow), plan.LintAllowCount},
+			"redaction": {len(ack.LintRules), ack.LintRulesCount, len(ack.LintAllow), ack.LintAllowCount},
+		} {
+			if want := [4]int{api.RedactionRulesMax, api.RedactionRulesMax + 1, api.RedactionRulesMax, api.RedactionRulesMax + 1}; got != want {
+				t.Errorf("the %s names and counts rules and allow entries as %v, want %v", name, got, want)
+			}
 		}
 	})
 }
