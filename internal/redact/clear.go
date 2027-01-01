@@ -31,9 +31,9 @@ var (
 )
 
 // When a clear begins, in the engine's milliseconds: once nobody has
-// redacted, or edited a lint rule's pattern, for clearQuiet, or clearLatest after the first; and after one, not
-// before clearRest times as long as it took, so that saves wait a tenth of
-// the time at most. A clear that failed is tried again after clearAgain, and
+// redacted, or edited a lint rule's pattern, for clearQuiet, or clearLatest
+// after the first; and after one, not before clearRest times as long as it
+// took, so that saves wait a tenth of the time at most. A clear that failed is tried again after clearAgain, and
 // after twice as long at each failure that follows, up to clearFails times.
 // A log that a reader has kept for clearKept counts as a failure too.
 // What an earlier run of the server left owed waits for clearStart after the

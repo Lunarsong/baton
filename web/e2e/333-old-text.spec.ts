@@ -99,7 +99,7 @@ test('a lint rule edited after a redaction leaves the file by itself, and Lint a
   await expect(row).toBeVisible()
   const line = page.getByTestId('lint-old-text')
   await expect(line).toHaveCount(0)
-  await look(page, 'lint-rule-edit-1', '[data-testid="lint-page"]')
+  await look(page, 'lint-rule-edit-1', '[data-testid="lint-page"]', '[data-testid="lint-rule"]')
 
   // The first answer after the edit stays, whatever the clear has done since.
   let first: unknown
@@ -115,7 +115,7 @@ test('a lint rule edited after a redaction leaves the file by itself, and Lint a
   await expect(line).toHaveText('The old pattern of an edited lint rule is still in Baton’s database file: Baton clears it on its own, usually within a minute. Server admin says when none is left.')
   expect(first, 'Lint read the figure again after the edit').toBeDefined()
   await expect(page.getByTestId('lint-rule-dialog')).toHaveCount(0)
-  await look(page, 'lint-rule-edit-2', '[data-testid="lint-page"]')
+  await look(page, 'lint-rule-edit-2', '[data-testid="lint-page"]', '[data-testid="lint-old-text"]')
   await page.goto('/admin#workspaces')
   await expect(page.getByTestId('database-line')).toHaveText(/no redacted text left in its file$/, { timeout: 60_000 })
   expect(await figures()).toMatchObject({ old_text: 'soon', not_cleared: 0 })
