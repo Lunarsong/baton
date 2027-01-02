@@ -506,13 +506,24 @@ func itemsSettledUnmoved(ctx context.Context, q store.Queryer, ws int64, cfg *wo
 	if not, more := notBuilt(cfg, guardSettledBuilt); not != "" {
 		cond, args = cond+" AND (NOT EXISTS (SELECT 1 FROM ticket k WHERE k.workspace_id = t.workspace_id AND k.parent_id = t.id) OR "+not+")", append(args, more...)
 	}
+	// The open tickets by their states, then each one's items: SQLite, which
+	// has no statistics, would read the workspace's every item.
+	from := "ticket t CROSS JOIN item i"
+	if guardSettledByTicket.Off() {
+		from = "item i CROSS JOIN ticket t"
+	} else if len(only) == 0 {
+		by, states := ByState(cfg, workflow.CategoryBacklog, workflow.CategoryReady, workflow.CategoryActive, workflow.CategoryReview)
+		cond, args = cond+" AND "+by, append(args, states...)
+	}
 	marks := map[string]BehindMark{}
-	err := newest(ctx, q, marks, `SELECT i.ticket_id, i.closed_seq, COALESCE(i.closed_at, 0), COALESCE(i.closed_by, '') FROM item i
-		JOIN ticket t ON t.workspace_id = i.workspace_id AND t.id = i.ticket_id
-		WHERE `+cond+` AND i.closed_seq > t.state_entered_seq
+	err := newest(ctx, q, marks, `SELECT i.ticket_id, i.closed_seq, COALESCE(i.closed_at, 0), COALESCE(i.closed_by, '') FROM `+from+`
+		WHERE i.workspace_id = t.workspace_id AND i.ticket_id = t.id AND `+cond+` AND i.closed_seq > t.state_entered_seq
 		AND NOT EXISTS (SELECT 1 FROM item o WHERE o.workspace_id = i.workspace_id AND o.ticket_id = i.ticket_id AND o.state = 'open')`, args...)
 	return marks, err
 }
+
+var guardSettledByTicket = guard.Declare("settled_by_ticket",
+	"on SQLite, the tickets whose items are all settled are looked for among the workspace's every item")
 
 var guardHandoffUntaken = guard.Declare("handoff_unmoved_untaken",
 	"a ticket someone claimed after its hand-off is still Not moved · handed off (R384)")
