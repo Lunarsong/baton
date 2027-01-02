@@ -9,6 +9,21 @@ import (
 	"baton/internal/testenv"
 )
 
+// TestReadsWalkNoWorkspace (BAT-338): on SQLite, which keeps no statistics,
+// a claim's notes are found by the claim, not among the workspace's every
+// event.
+func TestReadsWalkNoWorkspace(t *testing.T) {
+	ctx := context.Background()
+	st := testenv.Open(t, store.SQLite)
+	t.Run("notes", func(t *testing.T) {
+		p := &testenv.Planned{Queryer: st.R, T: t}
+		if _, _, err := claimProgress(ctx, p, 1, []any{"c_1", "c_2"}); err != nil {
+			t.Fatal(err)
+		}
+		p.Want(`^SEARCH event USING INDEX event_object \(workspace_id=\? AND object_id=\?\)`, `INDEX sqlite_autoindex_event_1`)
+	})
+}
+
 // TestFirstSince (BAT-338): the first event since a time is the first at or
 // after it, looked for from near that time and not from the first event on.
 func TestFirstSince(t *testing.T) {
