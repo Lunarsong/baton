@@ -47,24 +47,36 @@ func TestBookkeepWaitsForAClear(t *testing.T) {
 			kept(2)
 			return
 		}
-		const own, hold = 500 * time.Millisecond, 1500 * time.Millisecond
-		held, cleared := make(chan struct{}), make(chan error, 1)
-		go func() {
-			_, err := st.Clear(ctx, false, func(context.Context, store.Queryer) error {
-				close(held)
-				time.Sleep(hold)
-				return nil
-			})
-			cleared <- err
-		}()
-		<-held
-		dated, cancel := context.WithTimeout(ctx, own)
-		defer cancel()
-		if err := keep(dated); err != nil {
-			t.Errorf("beside a clear: %v", err)
+		// The clear outlasts the caller's time by a second. The write after it
+		// has that time whole; where a loaded computer needs longer for it, it is
+		// tried with more, which helps no wait that counts the clear.
+		beside := func(own time.Duration) error {
+			t.Helper()
+			held, cleared := make(chan struct{}), make(chan error, 1)
+			go func() {
+				_, err := st.Clear(ctx, false, func(context.Context, store.Queryer) error {
+					close(held)
+					time.Sleep(own + time.Second)
+					return nil
+				})
+				cleared <- err
+			}()
+			<-held
+			dated, cancel := context.WithTimeout(ctx, own)
+			defer cancel()
+			err := keep(dated)
+			if err := <-cleared; err != nil {
+				t.Fatal(err)
+			}
+			return err
 		}
-		if err := <-cleared; err != nil {
-			t.Fatal(err)
+		const own = 500 * time.Millisecond
+		err := beside(own)
+		for more := 8 * own; errors.Is(err, context.DeadlineExceeded) && more <= 64*own; more *= 8 {
+			err = beside(more)
+		}
+		if err != nil {
+			t.Errorf("beside a clear: %v", err)
 		}
 		kept(2)
 
@@ -72,7 +84,7 @@ func TestBookkeepWaitsForAClear(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		dated, cancel = context.WithTimeout(ctx, own)
+		dated, cancel := context.WithTimeout(ctx, own)
 		defer cancel()
 		if err := keep(dated); !errors.Is(err, context.DeadlineExceeded) {
 			t.Errorf("behind a write that does not end: %v", err)
