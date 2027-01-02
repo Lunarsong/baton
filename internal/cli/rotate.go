@@ -31,16 +31,16 @@ type sender func(context.Context, client.Request) (*client.Response, error)
 
 // claimedPages lists, in each workspace the session acts in, the tickets
 // whose live claim the caller's actor holds (ticket.list claimed_by=me, sent
-// with do), calling each with the row; rows say holder "me" when the
-// caller's session holds it.
-func claimedPages(ctx context.Context, do sender, s api.SessionView, each func(ws string, row api.TicketRow) error) error {
+// with do), calling each with a page's rows, and whether that is the last
+// page; rows say holder "me" when the caller's session holds it.
+func claimedPages(ctx context.Context, do sender, s api.SessionView, each func(rows []api.TicketRow, last bool) error) error {
 	spec, _ := operations().Spec("ticket.list")
 	wss := make([]string, 0, len(s.ActingRoles))
 	for ws := range s.ActingRoles {
 		wss = append(wss, ws)
 	}
 	sort.Strings(wss)
-	for _, ws := range wss {
+	for i, ws := range wss {
 		path, err := client.FillPath(spec.Path, map[string]string{"ws": ws})
 		if err != nil {
 			return err
@@ -61,10 +61,8 @@ func claimedPages(ctx context.Context, do sender, s api.SessionView, each func(w
 			if err := json.Unmarshal(res.Body, &page); err != nil {
 				return fmt.Errorf("listing the tickets held in %s: %w", ws, err)
 			}
-			for _, row := range page.Tickets {
-				if err := each(ws, row); err != nil {
-					return err
-				}
+			if err := each(page.Tickets, page.NextCursor == "" && i == len(wss)-1); err != nil {
+				return err
 			}
 			if page.NextCursor == "" {
 				break
@@ -86,9 +84,11 @@ func isGone(res *client.Response, ws string) bool {
 // token, for --replace's refusal.
 func heldKeys(ctx context.Context, c *client.Client, held *sessionState) ([]string, error) {
 	var keys []string
-	err := claimedPages(ctx, c.Do, held.Session, func(_ string, row api.TicketRow) error {
-		if row.Holder == api.RowHolderMe {
-			keys = append(keys, row.Key)
+	err := claimedPages(ctx, c.Do, held.Session, func(rows []api.TicketRow, _ bool) error {
+		for _, row := range rows {
+			if row.Holder == api.RowHolderMe {
+				keys = append(keys, row.Key)
+			}
 		}
 		return nil
 	})

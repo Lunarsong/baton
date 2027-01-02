@@ -291,7 +291,7 @@ renews lapses.`,
 			if held != nil {
 				// The held session's token stays beside the new one's until
 				// that session has ended.
-				st.Before, st.Left, st.RotatedAt = held.all(), held.Left, time.Now().UnixMilli()
+				st.Before, st.Left, st.Unread, st.RotatedAt = held.all(), held.Left, held.Unread, time.Now().UnixMilli()
 			}
 			if err := d.writeSession(&st); err != nil {
 				return endUnstored(cmd, g, d.path, srv, ca, out.Session.ID, out.SessionToken, err)

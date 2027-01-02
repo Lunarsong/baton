@@ -27,6 +27,7 @@ var (
 	guardRotateKept  = guard.Declare("cli_rotate_kept", "baton session start --rotate writes the new session without the token of the one before, so nobody can take what is left there or end it")
 	guardRotateHere  = guard.Declare("cli_rotate_here", "baton session start --rotate, run again to finish a rotation, starts another session")
 	guardRotateGone  = guard.Declare("cli_rotate_gone", "baton session start --rotate finishes a rotation in the session it started though the server no longer takes that one, so a change of network in between leaves the agent cut off")
+	guardRotateNotes = guard.Declare("cli_rotate_notes", "baton session start --rotate records only the tickets that it asked for, so one it did not come to is lost without a word once the session before ends")
 	guardRotateSays  = guard.Declare("cli_rotate_says", "baton session start --rotate says nothing of a claim that got no answer and ended before it was asked for again")
 	guardRotateAll   = guard.Declare("cli_rotate_all", "baton session end, start and enroll forget the sessions that a rotation left, so their tokens stay live with no record here")
 )
@@ -199,35 +200,45 @@ func (f *finishing) run(ctx context.Context) *rotation {
 		f.gone = f.gone || callerRefused(res)
 		return res, err
 	}
-	err := claimedPages(ctx, do, of, func(_ string, row api.TicketRow) error {
-		met[row.Key] = true
-		if row.Holder == api.RowHolderMe {
-			// Taken by a call whose answer was lost.
-			if slices.Contains(f.st.Left, row.Key) {
+	all := false
+	err := claimedPages(ctx, do, of, func(rows []api.TicketRow, last bool) error {
+		all = last
+		var ask []string
+		for _, row := range rows {
+			met[row.Key] = true
+			switch {
+			case row.Holder != api.RowHolderMe:
+				// Noted before any is asked for, so that the next command
+				// names it if this one does not come to it.
+				if !slices.Contains(f.st.waiting(), row.Key) && !guardRotateNotes.Off() {
+					f.st.Unread = append(f.st.Unread, row.Key)
+				}
+				ask = append(ask, row.Key)
+			case slices.Contains(f.st.waiting(), row.Key):
+				// Taken by a call whose answer was lost.
 				r.Resumed = append(r.Resumed, row.Key)
 				f.settle(row.Key)
 			}
-			return nil
 		}
-		w, err := f.take(ctx, r, old, row.Key)
-		why = cmp.Or(w, why)
-		return err
+		for _, key := range ask {
+			w, err := f.take(ctx, r, old, key)
+			if why = cmp.Or(w, why); err != nil {
+				return err
+			}
+		}
+		return nil
 	})
-	switch {
-	case err == nil:
-		for _, key := range slices.Clone(f.st.Left) {
+	if all {
+		for _, key := range f.st.waiting() {
 			if !met[key] {
 				f.ended(r, key)
 			}
 		}
-	case !errors.Is(err, errSilent):
+	}
+	if err != nil && !errors.Is(err, errSilent) {
 		why = err
 	}
-	for _, key := range f.st.Left {
-		if !slices.Contains(r.Left, key) {
-			r.Left = append(r.Left, key)
-		}
-	}
+	r.Left = f.st.waiting()
 	if len(r.NotResumed) > 0 {
 		r.undid = append(r.undid, "these claims were not resumed: "+strings.Join(r.NotResumed, "; "))
 	}
@@ -235,7 +246,7 @@ func (f *finishing) run(ctx context.Context) *rotation {
 		holds := "claims"
 		if len(r.Left) > 0 {
 			holds = strings.Join(r.Left, ", ")
-			if err != nil {
+			if !all {
 				holds += " and perhaps others"
 			}
 		}
@@ -276,18 +287,15 @@ func (f *finishing) take(ctx context.Context, r *rotation, old map[string]bool, 
 	if err == nil && (a == nil || !old[a.Session]) {
 		// Ended since the list, or another session's of this agent.
 		f.silent = 0
-		if a == nil && slices.Contains(f.st.Left, key) {
+		if a == nil {
 			f.ended(r, key)
 		}
 		f.settle(key)
 		return nil, nil
 	}
 	if err == nil {
-		// Recorded before it is asked for: the next command names it if its
-		// claim ends meanwhile.
-		if !slices.Contains(f.st.Left, key) {
-			f.st.Left = append(f.st.Left, key)
-		}
+		f.settle(key)
+		f.st.Left = append(f.st.Left, key)
 		res, err = call("claim.takeover", api.ClaimTakeoverBody{IdempotencyKey: "rotate:" + f.st.Session.ID + ":" + key,
 			ExpectedClaimID: a.ID, ExpectedClaimVersion: a.Version, Reason: rotateReason, Resume: true})
 	}
@@ -297,7 +305,6 @@ func (f *finishing) take(ctx context.Context, r *rotation, old map[string]bool, 
 	case settled(res):
 		r.NotResumed = append(r.NotResumed, fmt.Sprintf("%s (%v)", key, err))
 	default:
-		r.Left = append(r.Left, key)
 		if f.silent++; f.silent == rotateSilent || f.gone || ctx.Err() != nil {
 			return err, errSilent
 		}
@@ -308,17 +315,27 @@ func (f *finishing) take(ctx context.Context, r *rotation, old map[string]bool, 
 	return nil, nil
 }
 
-// settle drops key from the claims that wait for an answer.
-func (f *finishing) settle(key string) {
-	f.st.Left = slices.DeleteFunc(f.st.Left, func(k string) bool { return k == key })
+// waiting are the tickets that the sessions before s may still hold.
+func (s *sessionState) waiting() []string {
+	return slices.Concat(s.Left, s.Unread)
 }
 
-// ended says that key's claim, which got no answer, ended meanwhile: it
-// lapsed, or somebody else took it.
+// settle drops key from the claims that wait for an answer.
+func (f *finishing) settle(key string) {
+	is := func(k string) bool { return k == key }
+	f.st.Left, f.st.Unread = slices.DeleteFunc(f.st.Left, is), slices.DeleteFunc(f.st.Unread, is)
+}
+
+// ended says that key's claim, which waited for an answer, ended meanwhile:
+// it lapsed, its session ended, or somebody else took it.
 func (f *finishing) ended(r *rotation, key string) {
+	why := "its claim ended before it could be resumed: take it again if it is still free"
+	if !slices.Contains(f.st.Left, key) {
+		why = "a session of this agent held it, and its claim has ended: take it again if you still need it and it is free"
+	}
 	f.settle(key)
 	if !guardRotateSays.Off() {
-		r.NotResumed = append(r.NotResumed, key+" (its claim ended before it could be resumed: take it again if it is still free)")
+		r.NotResumed = append(r.NotResumed, key+" ("+why+")")
 	}
 }
 
@@ -349,7 +366,7 @@ func (f *finishing) end(ctx context.Context, r *rotation) {
 // store writes the session with what is left of those before it.
 func (f *finishing) store() error {
 	if len(f.st.Before) == 0 {
-		f.st.Left, f.st.RotatedAt = nil, 0
+		f.st.Left, f.st.Unread, f.st.RotatedAt = nil, nil, 0
 	}
 	return f.d.writeSession(f.st)
 }
@@ -441,10 +458,10 @@ func releaseHeld(cmd *cobra.Command, g *Globals, d *configDir, replace bool, rea
 	}
 	for len(held.Before) > 0 && !guardRotateAll.Off() {
 		old := &held.Before[0]
-		if replace && len(held.Left) > 0 && held.fresh(time.Now()) {
+		if replace && len(held.waiting()) > 0 && held.fresh(time.Now()) {
 			// Whether it still holds them got no answer then, and may get
 			// none now.
-			err = replaceRefusal(d, old, held.Left, notDone)
+			err = replaceRefusal(d, old, held.waiting(), notDone)
 		}
 		if err == nil {
 			_, err = releaseOne(cmd, g, d, old, replace, reason, notDone)
@@ -501,6 +518,6 @@ func endBefore(ctx context.Context, g *Globals, d *configDir, st *sessionState, 
 // all is s and the sessions before it, oldest first, each alone.
 func (s *sessionState) all() []sessionState {
 	held := *s
-	held.Before, held.Left, held.RotatedAt = nil, nil, 0
+	held.Before, held.Left, held.Unread, held.RotatedAt = nil, nil, nil, 0
 	return append(slices.Clone(s.Before), held)
 }

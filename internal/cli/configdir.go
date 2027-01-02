@@ -145,11 +145,13 @@ type sessionState struct {
 	SessionToken string          `json:"session_token"`
 	// Before are the sessions that baton session start --rotate replaced
 	// with this one and that may still be live, each with its token, until
-	// it has ended; Left the tickets whose claims there got no answer; and
-	// RotatedAt when this session started, by this host's clock. A CLI that
-	// does not know them leaves them out of what it writes.
+	// it has ended; Left the tickets whose claims there got no answer;
+	// Unread those that one of this agent's other sessions held, which one
+	// not read yet; and RotatedAt when this session started, by this host's
+	// clock. A CLI that does not know them leaves them out of what it writes.
 	Before    []sessionState `json:"before,omitempty"`
 	Left      []string       `json:"left,omitempty"`
+	Unread    []string       `json:"unread,omitempty"`
 	RotatedAt int64          `json:"rotated_at,omitempty"`
 }
 

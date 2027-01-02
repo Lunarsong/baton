@@ -55,7 +55,11 @@ func newLine(t *testing.T, server string) *line {
 	if err != nil {
 		t.Fatal(err)
 	}
-	proxy := &httputil.ReverseProxy{Rewrite: func(r *httputil.ProxyRequest) { r.SetURL(to) }}
+	// Its own connections to the server, closed first: the server waits 5 s
+	// for one that it never heard from.
+	out := &http.Transport{}
+	t.Cleanup(out.CloseIdleConnections)
+	proxy := &httputil.ReverseProxy{Transport: out, Rewrite: func(r *httputil.ProxyRequest) { r.SetURL(to) }}
 	l := &line{auth: map[string]bool{}}
 	l.Server = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		call := r.Method + " " + r.URL.Path
@@ -391,7 +395,7 @@ func TestRotateOneSilentClaim(t *testing.T) {
 			first := tr.held()
 			r := rotate(tr, t.Context(), lost, tr.keys...)
 			calls := tr.line.calls()
-			if r.code != 1 || !strings.Contains(r.stderr, " and perhaps others, for want of an answer") || len(calls) > 7 {
+			if r.code != 1 || !strings.Contains(r.stderr, " may still hold "+strings.Join(tr.keys, ", ")+", for want of an answer") || len(calls) > 7 {
 				t.Fatalf("--rotate: exit %d after %q; want it to stop after two claims\n%s%s", r.code, calls, r.stdout, r.stderr)
 			}
 			tr.must("session", "start", "--role", "PA=implementer", "--rotate")
@@ -633,6 +637,35 @@ func TestRotateNamedSession(t *testing.T) {
 		mustRun(t, strings.Fields(cmd)...)
 		if now := tr.holder(key); now == held || !strings.Contains(named(), now) || strings.Contains(named(), held) || tr.live(held) || tr.held() != first || !tr.live(first) {
 			t.Errorf("baton %s: %s held by %q, session %s live %v, the first session %s live %v", cmd, key, now, held, tr.live(held), first, tr.live(first))
+		}
+	})
+}
+
+// TestRotateNamesWhatItDidNotComeTo: a line that goes down at the third of
+// five tickets leaves three, and the command names all three; the next one
+// comes after the session before has ended with their claims, and names all
+// three again, as lost. None is lost without a word (BAT-331).
+func TestRotateNamesWhatItDidNotComeTo(t *testing.T) {
+	testenv.ForEach(t, func(t *testing.T, eng store.Engine) {
+		tr := newTrain(t, eng, 5)
+		first, down := tr.held(), false
+		tr.line.loses(func(call string) loss {
+			if down = down || call == takeover(tr.keys[2]); down {
+				return lost
+			}
+			return arrives
+		})
+		r := tr.rotate()
+		tr.line.loses(nil)
+		if left := strings.Join(tr.keys[2:], ", "); r.code != 1 || !strings.Contains(r.stderr, " may still hold "+left+", for want of an answer") {
+			t.Fatalf("--rotate: exit %d; want %s named as left\n%s%s", r.code, left, r.stdout, r.stderr)
+		}
+		tr.w.Lead().Call("session.revoke", apitest.P{"id": first}, map[string]any{"reason": "A test."}).WantSuccess(t)
+		r = tr.rotate()
+		for _, k := range tr.keys[2:] {
+			if r.code != 1 || !strings.Contains(r.stderr, k+" (") {
+				t.Errorf("the next --rotate: exit %d; want %s named as lost\n%s%s", r.code, k, r.stdout, r.stderr)
+			}
 		}
 	})
 }
