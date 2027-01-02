@@ -56,8 +56,10 @@ func scanLint(ctx context.Context, c *core.ReadCmd, in *api.LintScanIn) (*api.Li
 				return err
 			}
 			out.Hits, out.Next = hits, next
-			fitScan(out)
-			return nil
+			if fitScan(out); len(out.Hits) < len(hits) { // the next is then after the last that went
+				_, out.Next, err = s.Scan(ctx, q, c.WS, rules, in.After, len(out.Hits))
+			}
+			return err
 		}
 		return scanRows(ctx, q, c.WS, c.WSKey, rules, in.After, limit, out)
 	})
@@ -436,11 +438,13 @@ func fieldsOf(name, value string, isJSON bool) []lint.Field {
 	return out
 }
 
-// fitScan keeps a page within 8 KB, its last hits left for the next call.
+// fitScan keeps a page within 8 KB with the cursor it then carries, its last
+// hits left for the next call.
 func fitScan(out *api.LintScanOut) {
 	n := core.FitPage(len(out.Hits), core.PageBudget, func(k int) int {
 		p := *out
 		p.Hits = out.Hits[:k]
+		p.Next = "0000000000:at_00000000000000000000000000:000000"
 		return core.EncodedLen(&p)
 	})
 	out.Hits = out.Hits[:n]

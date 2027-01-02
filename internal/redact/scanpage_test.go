@@ -11,6 +11,7 @@ import (
 
 	"baton/internal/api"
 	"baton/internal/apitest"
+	"baton/internal/core"
 	"baton/internal/store"
 	"baton/internal/testenv"
 )
@@ -158,6 +159,31 @@ func TestScanPastLongText(t *testing.T) {
 			if told[ids[0]+"2"] != 1 || told[ids[1]+"6"] != 1 {
 				t.Errorf("%s: the long text or the one after it is not told: %v", scope, told)
 			}
+		}
+	})
+}
+
+// TestScanFilePagesMeet: a page of files' hits that ends by 8 KB goes on with
+// the hit after the last that went, so each line is told once.
+func TestScanFilePagesMeet(t *testing.T) {
+	testenv.ForEach(t, func(t *testing.T, engine store.Engine) {
+		w, key, _ := scanWorld(t, engine, nil)
+		impl := w.Agent("impl-1", "box-a", "implementer", apitest.WithScopes("read", "write", "attach"))
+		impl.Upload(key, "build.log", []byte(strings.Repeat("On a.corp.example.org.\n", 120)), apitest.UploadForm{IdempotencyKey: "u:1", FileType: "text/plain"}).
+			WantStatus(t, http.StatusCreated)
+		line := 0
+		for _, page := range scanPages(t, w, "attachments", "200") {
+			if n := core.EncodedLen(&page); n > core.PageBudget {
+				t.Errorf("a page of %d bytes", n)
+			}
+			for _, h := range page.Hits {
+				if line++; h.Line != line {
+					t.Fatalf("line %d is told where %d is next", h.Line, line)
+				}
+			}
+		}
+		if line != 120 {
+			t.Errorf("%d lines are told, want 120", line)
 		}
 	})
 }
