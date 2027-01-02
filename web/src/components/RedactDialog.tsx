@@ -38,6 +38,7 @@ export type RedactionTarget = components['schemas']['RedactionTarget']
 type Plan = components['schemas']['RedactionPlanOut']
 type Place = components['schemas']['RedactionPlace']
 type Counts = components['schemas']['RedactionCounts']
+type Occurrence = components['schemas']['RedactionOccurrence']
 
 /** The word typed to confirm. */
 export const CONFIRM_WORD = 'redact'
@@ -45,15 +46,16 @@ export const CONFIRM_WORD = 'redact'
 /**
  * An object no redaction changes, and its field, as its admin edits it: an
  * event of it waits, unticked, until the object no longer holds the words
- * (R165). A rule or allow entry is one while active; once removed, its
- * fields are targets of their own (R167).
+ * (R165). A rule or allowed text is one while active; once removed, its
+ * fields are targets of their own (R167). Each goes by the rule it is or
+ * passes where the plan gives that, as no page shows its id.
  */
-export function holdName(h: components['schemas']['RedactionHold']): string {
+export function holdName(h: components['schemas']['RedactionHold'], rule?: string): string {
   switch (h.object) {
     case 'lint_rule':
-      return `lint rule ${h.id}’s ${h.field}`
+      return `lint rule ${rule ?? h.id}’s ${h.field}`
     case 'lint_allow':
-      return `allow entry ${h.id}’s ${h.field}`
+      return `${rule ? 'that allowed text' : `allowed text ${h.id}`}${h.field === 'pattern' ? '' : `’s ${h.field}`}`
     case 'config':
       return `${h.id}’s config`
     case 'member':
@@ -67,22 +69,28 @@ export function fieldName(field: string): string {
 }
 
 /**
- * A place in words. A template, lint rule or allow entry is a place only
- * once retired or removed, since no operation changes it then (R167): "the
- * retired template’s reason", "the removed lint rule’s pattern" (R167-G3).
- * Any other object is named with its field, as "entry body".
+ * A place in words, after its ticket where it is on one. A template, lint rule
+ * or allowed text is a place only once retired or removed, since no operation
+ * changes it then (R167): "the retired template’s reason", "the removed lint
+ * rule partner-name’s pattern" (R167-G3), "a removed allowed text for the rule
+ * email". An agent's request goes by its key: "request PA-P3: an allowed text
+ * for the rule email". Any other object is named with its field, as
+ * "PA-7 entry body".
  */
-export function placeName(object: string, field?: string): string {
-  const f = fieldName(field ?? '')
+export function placeName({ object, field = '', ticket, rule }: { object: string; field?: string; ticket?: string; rule?: string }): string {
+  const f = fieldName(field)
+  const allowed = `allowed text${rule ? ` for the rule ${rule}` : ''}`
   switch (object) {
     case 'template':
       return `the retired template’s ${f}`
     case 'lint_rule':
-      return `the removed lint rule’s ${f}`
+      return `the removed lint rule${rule ? ` ${rule}` : ''}’s ${f}`
     case 'lint_allow':
-      return `the removed allow entry’s ${f}`
+      return field === 'pattern' ? `a removed ${allowed}` : `the ${f} of a removed ${allowed}`
+    case 'proposal':
+      return `request${ticket ? ` ${ticket}` : ''}: ${rule && field === 'body.pattern' ? `an ${allowed}` : rule && field === 'body.reason' ? 'the allowed text’s reason' : `its ${f}`}`
   }
-  return [object, field].filter(Boolean).join(' ')
+  return [ticket, object, field].filter(Boolean).join(' ')
 }
 
 const heldObjects = new Set(['template', 'lint_rule', 'lint_allow'])
@@ -90,16 +98,40 @@ const heldObjects = new Set(['template', 'lint_rule', 'lint_allow'])
 /**
  * A redaction's other occurrence in words: a row, by its place; an event
  * of a retired or removed object, by that object; an event of any other
- * object, or of an active rule or allow entry that names what to edit
- * first, by its object and field.
+ * object, or of an active rule or allowed text that names what to edit
+ * first, by its object and field. A request still open says what becomes of it.
  */
-export function occurrenceName(o: { object: string; field: string; seq?: number | null; edit_first?: readonly unknown[] | null }): string {
-  if (!o.seq) return placeName(o.object, o.field)
-  if (heldObjects.has(o.object) && !o.edit_first?.length) return `an event of ${placeName(o.object, o.field)}`
-  return `an event of its ${o.object.replace(/_/g, ' ')}, ${fieldName(o.field)}`
+export function occurrenceName(o: Pick<Occurrence, 'object' | 'field' | 'ticket' | 'rule' | 'open' | 'seq'> & { edit_first?: readonly unknown[] | null }): string {
+  if (!o.seq) return `${placeName(o)}${o.open ? ', still open: once redacted it can only be denied' : ''}`
+  if (heldObjects.has(o.object) && !o.edit_first?.length) return `an event of ${placeName(o)}`
+  if (o.object === 'proposal') return `an event of request ${o.ticket ?? ''}, ${fieldName(o.field)}`
+  if (o.object === 'lint_allow' && o.rule) return `an event of an allowed text for the rule ${o.rule}, ${fieldName(o.field)}`
+  return `${o.ticket ? `${o.ticket} ` : ''}an event of its ${objectWord(o.object)}, ${fieldName(o.field)}`
 }
 
-/** What takes the words out of the held objects: an active rule or allow entry is edited or removed. */
+/** An object's kind as the pages call it. */
+const objectWord = (object: string) => ({ proposal: 'request', lint_allow: 'allowed text' })[object] ?? object.replace(/_/g, ' ')
+
+/**
+ * Each other place's whole line: what it is, which characters of a longer text
+ * (a rule's or an allowed text's own pattern is redacted whole), what goes with
+ * it or has to be edited first. Lines that would read the same are numbered.
+ */
+export function occurrenceLines(os: readonly Occurrence[]): string[] {
+  const whole = (o: Occurrence) => !o.seq && ((heldObjects.has(o.object) && o.field === 'pattern') || (!!o.rule && o.field === 'body.pattern'))
+  const lines = os.map((o) =>
+    [
+      `${occurrenceName(o)}${o.span && !whole(o) ? `, characters ${o.span[0]} to ${o.span[1]}` : ''}`,
+      o.seq && o.needs?.length && `with ${o.needs.map((n) => `its ${objectWord(n.object)}’s ${n.field}`).join(', ')}, which still holds the words`,
+      o.edit_first?.length && `${o.edit_first.map((h) => holdName(h, o.rule)).join(', ')} still holds the words, which no redaction changes: ${holdFix(o.edit_first)}`,
+    ]
+      .filter(Boolean)
+      .join('; '),
+  )
+  return lines.map((l, i) => (lines.filter((x) => x === l).length > 1 ? `${l} (${lines.slice(0, i + 1).filter((x) => x === l).length})` : l))
+}
+
+/** What takes the words out of the held objects: an active rule or allowed text is edited or removed. */
 export function holdFix(holds: readonly components['schemas']['RedactionHold'][]): string {
   return holds.some((h) => h.object === 'lint_rule' || h.object === 'lint_allow') ? 'edit or remove it first' : 'edit it first'
 }
@@ -124,7 +156,7 @@ export function placeLines(places: readonly Place[], counts: Counts): { n: numbe
     if (n === 0) continue
     const where = ps
       .slice(0, 4)
-      .map((p) => [p.ticket, p.object && placeName(p.object, p.field)].filter(Boolean).join(' '))
+      .map((p) => (p.object ? placeName({ ...p, object: p.object }) : (p.ticket ?? '')))
       .join('; ')
     out.push({ n, what: n === 1 ? words[kind][0] : words[kind][1], where })
   }
@@ -336,11 +368,11 @@ export function RedactDialog({ ws, targets: first, subject, about, onClose, onDo
             <>
               <h3 className={s.sub}>The same words elsewhere</h3>
               <div className={s.also}>
-                {(plan.occurrences ?? []).map((o, i) => (
+                {occurrenceLines(plan.occurrences ?? []).map((line, i) => (
                   <Checkbox
                     key={i}
-                    label={`${[o.ticket, occurrenceName(o)].filter(Boolean).join(' ')}${o.span ? `, characters ${o.span[0]} to ${o.span[1]}` : ''}${o.seq && o.needs?.length ? `; with ${o.needs.map((n) => `its ${n.object}’s ${n.field}`).join(', ')}, which still holds the words` : ''}${o.edit_first?.length ? `; ${o.edit_first.map(holdName).join(', ')} still holds the words, which no redaction changes: ${holdFix(o.edit_first)}` : ''}`}
-                    disabled={!!o.edit_first?.length}
+                    label={line}
+                    disabled={!!plan.occurrences?.[i]?.edit_first?.length}
                     checked={also.has(i)}
                     onChange={(e) =>
                       setAlso((cur) => {

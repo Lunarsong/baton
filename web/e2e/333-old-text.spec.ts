@@ -10,7 +10,9 @@ import { join } from 'node:path'
 import AxeBuilder from '@axe-core/playwright'
 import type { Page } from '@playwright/test'
 import type { components } from '../src/api/schema'
-import { want, type WebClient } from './support/api'
+import { agentOn, want, type WebClient } from './support/api'
+import { proposal, propose } from './support/approve'
+import { undoWindow } from './support/decision'
 import { expect, test } from './support/fixtures'
 import { settled } from './support/settled'
 import { append, newTicket, scrollsSideways, setLook } from './support/ticket'
@@ -173,6 +175,43 @@ for (const theme of ['light', 'dark'] as const) {
     await expect(page.getByTestId('lint-page')).not.toContainText('quill')
     const now = want(await lead.web.call('GET', `/v1/workspaces/PA/lint/allow/${id}`), 200, 'lint_allow.get')
     expect(now.allow).toMatchObject({ id, rule: 'email', kind: 'literal', pattern: 'desk@customer.example', reason: 'The customer’s desk', version: 2 })
+  })
+}
+
+// BAT-329: what an agent asked Lint to allow stays in its request. Redact…
+// offers each request and each removed allowed text by the rule it is for, and
+// says what becomes of a request still open; who approves that one is told why
+// it can only be denied.
+for (const theme of ['light', 'dark'] as const) {
+  test(`a request for an allowed text that holds the redacted words is offered with them, in ${theme} @desktop`, async ({ leadPage: page, lead }) => {
+    test.setTimeout(120_000)
+    await undoWindow(page, 0)
+    const coord = await agentOn(lead.web, 'PA', 'coord-1', 'box-c', 'coordinator', ['read', 'write', 'propose'])
+    const asked = { rule: 'email', kind: 'literal', pattern: ADDRESS, reason: 'The customer who tests receipts' }
+    const first = await propose(coord.session, 'PA', 'lint_allow.add', asked)
+    const made = want(await lead.web.call('POST', '/v1/workspaces/PA/lint/allow', { ...asked, proposal: first }), 201, 'lint_allow.add').allow
+    await append(lead.web, await newTicket(lead.web, 'Send the receipts again', { goal: 'Sent.' }), { type: 'note', body: `Send the receipts to ${ADDRESS} again.` })
+    want(await lead.web.call('POST', `/v1/workspaces/PA/lint/allow/${made.id}/remove`, { reason: 'Not needed', expected_version: made.version }), 200, 'lint_allow.remove')
+    const open = await propose(coord.session, 'PA', 'lint_allow.add', { ...asked, pattern: ADDRESS.slice(5) })
+    want(await lead.web.call('POST', '/v1/workspaces/PA/lint/rules', { rule: 'customer', kind: 're2', pattern: 'rosa[.]q[a-z]+', reason: 'A customer’s name', idempotency_key: `e2e:rule:${Date.now()}` }), 201, 'lint_rule.add')
+    await setLook(lead, theme, { page, path: '/w/PA/admin/lint' })
+    await page.reload()
+    await openDialog(page)
+    const also = dialog(page).getByRole('checkbox', { name: /allowed text|request|proposal|allow entry/ })
+    await look(page, `asked-${theme}-1`, '[data-testid="redact-dialog"]', '[data-testid="redact-dialog"] h3')
+    for (const name of ['a removed allowed text for the rule email', `request ${first}: an allowed text for the rule email`, `request ${open}: an allowed text for the rule email, still open: once redacted it can only be denied`])
+      await expect.soft(dialog(page).getByRole('checkbox', { name, exact: true })).toBeVisible()
+    await expect.soft(dialog(page)).not.toContainText('quill')
+    await expect(also).toHaveCount(3)
+    for (const box of await also.all()) await box.check()
+    await redact(page)
+    await dialog(page).getByRole('button', { name: 'Close' }).last().click()
+    for (const key of [first, open]) expect((await proposal(lead.web, key)).body.pattern).toMatch(/^redacted by lead/)
+    await page.goto(`/p/${open}`)
+    await page.getByTestId('proposal-send-bar').getByRole('button', { name: 'Approve' }).click()
+    await expect(page.getByText(/was redacted after it was proposed/)).toBeVisible()
+    await look(page, `asked-${theme}-2`, 'main')
+    expect((await proposal(lead.web, open)).state).toBe('pending')
   })
 }
 

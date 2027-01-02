@@ -10,7 +10,7 @@ import { MemoryRouter } from 'react-router'
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 import { ApiError } from '../api/client'
 import { dayClock } from '../lib/format'
-import { occurrenceName, placeLines, RedactDialog } from './RedactDialog'
+import { occurrenceLines, occurrenceName, placeLines, RedactDialog } from './RedactDialog'
 
 const plan = {
   as_of_seq: 30,
@@ -94,12 +94,42 @@ describe('held places in words (R167-G3)', () => {
       ] as never,
       { rows: 3, events: 0, copies: 0, files: 0, pictures: 0, responses: 0 },
     )
-    expect(lines[0].where).toBe('the removed lint rule’s pattern; the retired template’s reason; the removed allow entry’s reason')
+    expect(lines[0].where).toBe('the removed lint rule’s pattern; the retired template’s reason; the reason of a removed allowed text')
     expect(occurrenceName({ object: 'lint_rule', field: 'pattern' })).toBe('the removed lint rule’s pattern')
     expect(occurrenceName({ object: 'template', field: 'retire_reason', seq: 4 })).toBe('an event of the retired template’s reason')
     // An active rule's event names its object; its hold says what to edit first.
     expect(occurrenceName({ object: 'lint_rule', field: 'reason', seq: 7, edit_first: [{}] })).toBe('an event of its lint rule, reason')
     expect(occurrenceName({ object: 'entry', field: 'body' })).toBe('entry body')
+  })
+
+  it('tells a removed rule, a removed allowed text and a request for one by the rule, and what becomes of an open request', () => {
+    const span = [0, 27]
+    const la = { object: 'lint_allow', id: 'la_1', rule: 'email', span }
+    expect(
+      occurrenceLines([
+        { object: 'lint_rule', id: 'lr_1', field: 'pattern', rule: 'partner-name', span },
+        { ...la, field: 'pattern' },
+        { ...la, id: 'la_2', field: 'pattern' },
+        { ...la, field: 'reason' },
+        { object: 'proposal', id: 'pr_1', ticket: 'PA-P3', field: 'body.pattern', rule: 'email', span },
+        { object: 'proposal', id: 'pr_2', ticket: 'PA-P4', field: 'body.pattern', rule: 'email', open: true, span },
+        { object: 'proposal', id: 'pr_2', ticket: 'PA-P4', field: 'reason', span },
+        { object: 'proposal', id: 'pr_2', ticket: 'PA-P4', field: 'reason', seq: 9, span, needs: [{ object: 'proposal', id: 'pr_2', field: 'reason' }] },
+        { object: 'entry', id: 'e_1', ticket: 'PA-7', field: 'body', span },
+        { ...la, field: 'reason', seq: 8, edit_first: [{ object: 'lint_allow', id: 'la_1', field: 'reason' }] },
+      ]),
+    ).toEqual([
+      'the removed lint rule partner-name’s pattern',
+      'a removed allowed text for the rule email (1)',
+      'a removed allowed text for the rule email (2)',
+      'the reason of a removed allowed text for the rule email, characters 0 to 27',
+      'request PA-P3: an allowed text for the rule email',
+      'request PA-P4: an allowed text for the rule email, still open: once redacted it can only be denied',
+      'request PA-P4: its reason, characters 0 to 27',
+      'an event of request PA-P4, reason, characters 0 to 27; with its request’s reason, which still holds the words',
+      'PA-7 entry body, characters 0 to 27',
+      'an event of an allowed text for the rule email, reason, characters 0 to 27; that allowed text’s reason still holds the words, which no redaction changes: edit or remove it first',
+    ])
   })
 })
 
@@ -182,7 +212,7 @@ describe('RedactDialog, an event whose row still holds the words', () => {
       host.remove()
     })
     const boxes = [...document.querySelectorAll<HTMLInputElement>('input[type="checkbox"]:not([data-testid="redact-only-earlier"])')]
-    expect(boxes[2].parentElement!.textContent).toContain('with its proposal’s reason, which still holds the words')
+    expect(boxes[2].parentElement!.textContent).toContain('with its request’s reason, which still holds the words')
     for (const box of boxes) await act(async () => box.click())
     type(document.querySelector<HTMLInputElement>('[data-testid="redact-reason"]')!, 'an old host')
     type(document.querySelector<HTMLInputElement>('[data-testid="redact-confirm"]')!, 'redact')
