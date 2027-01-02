@@ -400,3 +400,20 @@ fail sqlite answer_as_read ./internal/needs TestAnswerRacesCorrection
 fail postgres answer_as_read ./internal/needs TestAnswerRacesCorrection
 fail sqlite answer_given_to ./internal/needs TestWarningsNameWords
 fail postgres answer_given_to ./internal/needs TestWarningsNameWords
+
+# BAT-332: a long ticket's reads.
+fail sqlite entry_details_files_first ./internal/entry TestLongTicketPlans
+fail sqlite entry_facts_open_types ./internal/entry TestLongTicketPlans
+fail sqlite entry_kept_fresh ./internal/entry TestKeptEntriesFresh
+fail postgres entry_kept_fresh ./internal/entry TestKeptEntriesFresh
+fail sqlite entry_kept_fresh ./internal/entry TestKeptEntriesTogether
+fail postgres entry_kept_fresh ./internal/entry TestKeptEntriesTogether
+fail sqlite entry_kept_older ./internal/entry TestKeptEntriesOlderRead
+fail postgres entry_kept_older ./internal/entry TestKeptEntriesOlderRead
+fail sqlite entry_kept_history ./internal/entry TestKeptEntriesOfAnotherHistory
+fail postgres entry_kept_history ./internal/entry TestKeptEntriesOfAnotherHistory
+fail sqlite entry_kept_in_read ./internal/entry TestKeptEntriesOfAWrite
+fail postgres entry_kept_in_read ./internal/entry TestKeptEntriesOfAWrite
+fail sqlite entry_kept_words ./internal/entry TestKeptEntriesHoldNoWords
+fail postgres entry_kept_words ./internal/entry TestKeptEntriesHoldNoWords
+fail none entry_kept_bound ./internal/entry TestKeptListsBound

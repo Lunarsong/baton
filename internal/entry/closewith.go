@@ -25,16 +25,11 @@ func (source) CloseQuestions(c *core.Cmd, t *ticket.Ref, reopen bool) error {
 	if reopen {
 		from, to = api.EntryClosed, api.EntryOpen
 	}
-	all, err := loadTicketEntries(c.Ctx, c.Q, c.WS, t.ID, 0)
+	questions, err := questionsIn(c, t.ID, from)
 	if err != nil {
 		return err
 	}
-	// Oldest first: the list is newest first.
-	for i := len(all) - 1; i >= 0; i-- {
-		e := all[i]
-		if e.Type != api.EntryQuestion || e.State != from {
-			continue
-		}
+	for _, e := range questions {
 		if reopen {
 			seq, err := closingSeq(c, e.ID)
 			if err != nil {
@@ -84,6 +79,25 @@ func (source) CloseQuestions(c *core.Cmd, t *ticket.Ref, reopen bool) error {
 		}
 	}
 	return nil
+}
+
+// questionsIn reads a ticket's questions in state, oldest first.
+func questionsIn(c *core.Cmd, ticketID, state string) ([]*entry, error) {
+	rows, err := c.Q.QueryContext(c.Ctx, "SELECT "+metaColumns+` FROM entry en WHERE en.workspace_id = ? AND en.ticket_id = ? AND en.type = ? AND en.state = ?
+		ORDER BY en.created_seq + 0`, c.WS, ticketID, api.EntryQuestion, state)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []*entry
+	for rows.Next() {
+		e, err := scanMeta(rows)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, e)
+	}
+	return out, rows.Err()
 }
 
 // closingSeq is the seq of a closed question's last entry.state_set, the

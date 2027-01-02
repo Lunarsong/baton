@@ -32,25 +32,38 @@ const (
 	AgedAfter = 14 * 24 * time.Hour
 )
 
+// outline is what the rows of a ticket's other entries need of an entry:
+// what it is, what it points at, what closed it and when. It holds none of
+// its words, so a ticket's outlines may be kept in memory (kept.go) though
+// a redaction takes the words out of the database.
+type outline struct {
+	ID, Type, State       string
+	Target, SupersededBy  string
+	ClosedWith            string // the entry its resolution names, such as the answer that closed a question
+	AuthorKind            string
+	Confidence            string
+	CreatedSeq, CreatedAt int64
+	ClosedAt              int64
+	// Reason is an entry's reason; of an outline read by itself only what
+	// a question closed with its ticket has: the state the ticket entered.
+	Reason string
+}
+
 // entry is one entry row. Its body is read only where a response needs it.
 type entry struct {
-	ID, TicketID, Type, State string
-	Body                      string
-	FieldsJSON                string
-	Fields                    api.EntryFields
-	Confidence                string
-	Evidence                  []api.EvidenceRef
-	EvidenceKey, Addressee    string
-	Target                    string
-	Resolution                *api.Resolution
-	Reason, SupersededBy      string
-	FindingNo                 int64
-	CreatedSeq, CreatedAt     int64
-	AuthorID, AuthorKind      string
-	AuthorSession             string // the session that wrote it; "" for one written outside a session
-	ClosedAt                  int64
-	ClosedBy                  string
-	Version                   int64
+	outline
+	TicketID               string
+	Body                   string
+	FieldsJSON             string
+	Fields                 api.EntryFields
+	Evidence               []api.EvidenceRef
+	EvidenceKey, Addressee string
+	Resolution             *api.Resolution
+	FindingNo              int64
+	AuthorID               string
+	AuthorSession          string // the session that wrote it; "" for one written outside a session
+	ClosedBy               string
+	Version                int64
 	// Decision holds a decision entry's own fields (slice 2b).
 	Decision *api.DecisionEntryFields
 	// Verdict is a review entry's verdict, its one field.
@@ -67,7 +80,7 @@ func (e *entry) number() string {
 
 // open reports whether the entry is in its type's first state: current, or
 // open for a question or finding.
-func (e *entry) open() bool { return e.State == api.EntryCurrent || e.State == api.EntryOpen }
+func (e *outline) open() bool { return e.State == api.EntryCurrent || e.State == api.EntryOpen }
 
 const metaColumns = `en.id, en.ticket_id, en.type, en.state, en.fields, en.confidence, en.evidence, en.evidence_key, en.addressee,
 	en.target_entry_id, en.resolution, en.reason, en.superseded_by, en.finding_no, en.created_seq, en.created_at,
@@ -112,29 +125,40 @@ func scanMeta(sc interface{ Scan(...any) error }, extra ...any) (*entry, error) 
 		if err := json.Unmarshal([]byte(res.String), e.Resolution); err != nil {
 			return nil, fmt.Errorf("entry %s: resolution: %w", e.ID, err)
 		}
+		e.ClosedWith = e.Resolution.Entry
 	}
 	return e, nil
 }
 
-// loadTicketEntries reads every entry of a ticket appended at or before
-// asOf (0: all), newest first, without bodies.
-func loadTicketEntries(ctx context.Context, q store.Queryer, ws int64, ticketID string, asOf int64) ([]*entry, error) {
-	query := "SELECT " + metaColumns + " FROM entry en WHERE en.workspace_id = ? AND en.ticket_id = ?"
-	args := []any{ws, ticketID}
-	if asOf > 0 {
-		query += " AND en.created_seq <= ?"
-		args = append(args, asOf)
+// loadOutlines reads the outline of every entry of a ticket, newest first.
+func loadOutlines(ctx context.Context, q store.Queryer, ws int64, ticketID string) ([]*outline, error) {
+	reason := "CASE WHEN en.state = '" + api.EntryClosed + "' THEN en.reason END"
+	if guardKeptWords.Off() {
+		reason = "en.reason"
 	}
-	rows, err := q.QueryContext(ctx, query+" ORDER BY en.created_seq DESC", args...)
+	rows, err := q.QueryContext(ctx, `SELECT en.id, en.type, en.state, en.target_entry_id, en.superseded_by, en.resolution, en.author_kind, en.confidence,
+		en.created_seq, en.created_at, en.closed_at, `+reason+` FROM entry en WHERE en.workspace_id = ? AND en.ticket_id = ? ORDER BY en.created_seq DESC`, ws, ticketID)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	var out []*entry
+	var out []*outline
 	for rows.Next() {
-		e, err := scanMeta(rows)
-		if err != nil {
+		e := &outline{}
+		var target, sup, res, conf, why sql.NullString
+		var closedAt sql.NullInt64
+		if err := rows.Scan(&e.ID, &e.Type, &e.State, &target, &sup, &res, &e.AuthorKind, &conf, &e.CreatedSeq, &e.CreatedAt, &closedAt, &why); err != nil {
 			return nil, err
+		}
+		e.Target, e.SupersededBy, e.Confidence, e.Reason, e.ClosedAt = target.String, sup.String, conf.String, why.String, closedAt.Int64
+		if res.Valid && res.String != "" {
+			var r struct {
+				Entry string `json:"entry"`
+			}
+			if err := json.Unmarshal([]byte(res.String), &r); err != nil {
+				return nil, fmt.Errorf("entry %s: resolution: %w", e.ID, err)
+			}
+			e.ClosedWith = r.Entry
 		}
 		out = append(out, e)
 	}
@@ -152,10 +176,12 @@ func loadOne(ctx context.Context, q store.Queryer, ws int64, ticketID, id string
 	return e, err
 }
 
-// details are what a response shows of an entry beyond its row: the start
-// of its body (or all of it), its author as its event recorded them (I4),
-// the handle of whoever closed it, and whether its event was redacted.
+// details are what a response shows of an entry beyond its outline: its
+// row, the start of its body (or all of it), its author as its event
+// recorded them (I4), the handle of whoever closed it, and whether its
+// event was redacted.
 type details struct {
+	entry      *entry
 	body       string
 	actor      string
 	closedBy   string
@@ -176,7 +202,7 @@ const questionChars = 4000
 
 // loadDetails reads the details of the entries named, keyed by id: the
 // body whole when whole, else its first excerptChars characters, a
-// question's or a correction's first questionChars.
+// question's or a correction's first questionChars. Each must exist.
 func loadDetails(ctx context.Context, q store.Queryer, ws int64, ids []string, whole bool) (map[string]*details, error) {
 	out := map[string]*details{}
 	if len(ids) == 0 {
@@ -190,9 +216,15 @@ func loadDetails(ctx context.Context, q store.Queryer, ws int64, ids []string, w
 	for _, id := range ids {
 		args = append(args, id)
 	}
-	rows, err := q.QueryContext(ctx, `SELECT en.id, `+body+`, length(en.body), COALESCE(ev.actor, '{}'), COALESCE(p.handle, ''), COALESCE(ev.redacted, 0),
-		CASE WHEN EXISTS (SELECT 1 FROM attachment_ref ar JOIN event f ON f.workspace_id = ar.workspace_id AND f.object_id = ar.attachment_id
-			WHERE ar.workspace_id = en.workspace_id AND ar.object = '`+RefObject+`' AND ar.object_id = en.id AND f.redacted = 1) THEN 1 ELSE 0 END
+	// The files it cites come first (CROSS JOIN): SQLite, which has no
+	// statistics, would read the workspace's every event for each entry.
+	files := "attachment_ref ar CROSS JOIN event f"
+	if guardDetailsFilesFirst.Off() {
+		files = "attachment_ref ar JOIN event f"
+	}
+	rows, err := q.QueryContext(ctx, `SELECT `+metaColumns+`, `+body+`, length(en.body), COALESCE(ev.actor, '{}'), COALESCE(p.handle, ''), COALESCE(ev.redacted, 0),
+		CASE WHEN EXISTS (SELECT 1 FROM `+files+` WHERE f.workspace_id = ar.workspace_id AND f.object_id = ar.attachment_id
+			AND ar.workspace_id = en.workspace_id AND ar.object = '`+RefObject+`' AND ar.object_id = en.id AND f.redacted = 1) THEN 1 ELSE 0 END
 		FROM entry en LEFT JOIN event ev ON ev.workspace_id = en.workspace_id AND ev.seq = en.created_seq
 		LEFT JOIN actor p ON p.id = en.closed_by
 		WHERE en.workspace_id = ? AND en.id IN (`+placeholders(len(ids))+")", args...)
@@ -201,16 +233,23 @@ func loadDetails(ctx context.Context, q store.Queryer, ws int64, ids []string, w
 	}
 	defer rows.Close()
 	for rows.Next() {
-		var id string
 		d := &details{}
 		var gone, fileGone int64
-		if err := rows.Scan(&id, &d.body, &d.bodyLength, &d.actor, &d.closedBy, &gone, &fileGone); err != nil {
+		if d.entry, err = scanMeta(rows, &d.body, &d.bodyLength, &d.actor, &d.closedBy, &gone, &fileGone); err != nil {
 			return nil, err
 		}
 		d.redacted, d.fileGone = gone != 0, fileGone != 0
-		out[id] = d
+		out[d.entry.ID] = d
 	}
-	return out, rows.Err()
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	for _, id := range ids {
+		if out[id] == nil {
+			return nil, fmt.Errorf("entry %s: no row has it", id)
+		}
+	}
+	return out, nil
 }
 
 // handleOf reads the handle from an event's actor JSON.
@@ -233,21 +272,21 @@ func actorOf(actorJSON string) api.Actor {
 // view is a ticket's entries as a read sees them: by id, with the last
 // current hand-off, so that each entry's collapse is worked out once.
 type view struct {
-	list []*entry // newest first
-	byID map[string]*entry
+	list []*outline // newest first
+	byID map[string]*outline
 	// lastHandoff is the newest current hand-off, or nil.
-	lastHandoff *entry
+	lastHandoff *outline
 	now         int64
 	// corrections are the ticket's, by the entry each corrects, once
 	// correction has read them.
-	corrections map[string][]*entry
+	corrections map[string][]*outline
 	// marked are its questions, by the entry each was answered with, once
 	// givenTo has read them.
-	marked map[string][]*entry
+	marked map[string][]*outline
 }
 
-func newView(list []*entry, now int64) *view {
-	v := &view{list: list, byID: make(map[string]*entry, len(list)), now: now}
+func newView(list []*outline, now int64) *view {
+	v := &view{list: list, byID: make(map[string]*outline, len(list)), now: now}
 	for _, e := range list {
 		v.byID[e.ID] = e
 		if e.Type == api.EntryHandoff && e.State == api.EntryCurrent && (v.lastHandoff == nil || e.CreatedSeq > v.lastHandoff.CreatedSeq) {
@@ -265,7 +304,7 @@ func newView(list []*entry, now int64) *view {
 // question already closed is a reply; a note
 // or correction older than the last hand-off, or than 14 days, collapses.
 // Actor is filled by the caller, from the closer's handle.
-func (v *view) why(e *entry) *api.CollapseWhy {
+func (v *view) why(e *outline) *api.CollapseWhy {
 	switch e.State {
 	case api.EntrySuperseded:
 		if guardCollapseWhy.Off() {
@@ -284,10 +323,7 @@ func (v *view) why(e *entry) *api.CollapseWhy {
 	case api.EntryResolved, api.EntryDeclined, api.EntryWithdrawn, api.EntryAnswered, api.EntryClosed:
 		// closed: a question closed with its ticket, Actor making the move
 		// into State, which the close stored as its reason.
-		w := &api.CollapseWhy{Reason: e.State, At: e.ClosedAt}
-		if e.Resolution != nil && e.Resolution.Entry != "" {
-			w.By = e.Resolution.Entry
-		}
+		w := &api.CollapseWhy{Reason: e.State, By: e.ClosedWith, At: e.ClosedAt}
 		if e.State == api.EntryClosed {
 			w.State = e.Reason
 		}
@@ -295,8 +331,8 @@ func (v *view) why(e *entry) *api.CollapseWhy {
 	}
 	if e.Type == api.EntryAnswer {
 		q := v.byID[e.Target]
-		if q != nil && q.Type == api.EntryQuestion && q.State != api.EntryOpen && closer(q) != e.ID {
-			by := closer(q)
+		if q != nil && q.Type == api.EntryQuestion && q.State != api.EntryOpen && q.ClosedWith != e.ID {
+			by := q.ClosedWith
 			if by == "" {
 				by = q.ID
 			}
@@ -322,12 +358,12 @@ func (v *view) why(e *entry) *api.CollapseWhy {
 // correction of one of its corrections, as Corrections finds it: the entry
 // whose words hold, also once e is answered. It is nil for any other entry,
 // and when there is none.
-func (v *view) correction(e *entry) *entry {
+func (v *view) correction(e *outline) *outline {
 	if e.Type != api.EntryQuestion || guardListCorrection.Off() {
 		return nil
 	}
-	var newest *entry
-	v.eachCorrection(e, func(x *entry) {
+	var newest *outline
+	v.eachCorrection(e, func(x *outline) {
 		if x.State != api.EntryWithdrawn && (newest == nil || x.CreatedSeq > newest.CreatedSeq) {
 			newest = x
 		}
@@ -336,9 +372,9 @@ func (v *view) correction(e *entry) *entry {
 }
 
 // eachCorrection gives each correction of e, and each of those.
-func (v *view) eachCorrection(e *entry, each func(x *entry)) {
+func (v *view) eachCorrection(e *outline, each func(x *outline)) {
 	if v.corrections == nil {
-		v.corrections = map[string][]*entry{}
+		v.corrections = map[string][]*outline{}
 		for _, x := range v.list {
 			if x.Type == api.EntryCorrection && x.Target != "" {
 				v.corrections[x.Target] = append(v.corrections[x.Target], x)
@@ -354,7 +390,7 @@ func (v *view) eachCorrection(e *entry, each func(x *entry)) {
 }
 
 // correctionOf is what a row says of correction x, whose details are d.
-func correctionOf(x *entry, d *details) *api.CorrectionLine {
+func correctionOf(x *outline, d *details) *api.CorrectionLine {
 	c := &api.CorrectionLine{ID: x.ID, Seq: x.CreatedSeq, CreatedAt: x.CreatedAt}
 	if d != nil {
 		c.Author = handleOf(d.actor)
@@ -362,14 +398,6 @@ func correctionOf(x *entry, d *details) *api.CorrectionLine {
 		c.Truncated = c.Truncated || d.bodyLength > utf8.RuneCountInString(d.body)
 	}
 	return c
-}
-
-// closer is the answer that closed a question, or "".
-func closer(q *entry) string {
-	if q.Resolution != nil {
-		return q.Resolution.Entry
-	}
-	return ""
 }
 
 // severityRank orders severities by the config's list, most severe first;

@@ -84,7 +84,7 @@ func wordsThatHold(c *core.Cmd, ticket, id string) (*api.CorrectionLine, error) 
 	if err != nil {
 		return nil, err
 	}
-	return correctionOf(x, ds[id]), nil
+	return correctionOf(&x.outline, ds[id]), nil
 }
 
 // asReadUntold warns of an answer to question q that names no words, when
@@ -146,7 +146,7 @@ func wordsAt(ctx context.Context, q store.Queryer, questions []string) (func(que
 // those hold, and for any other entry. They are what held when it was
 // written, which an answer that names them was checked against (asRead). Of
 // several questions that e answers, it is the oldest's that has others now.
-func (v *view) givenTo(e *entry) *entry {
+func (v *view) givenTo(e *outline) *outline {
 	if guardGivenTo.Off() {
 		return nil
 	}
@@ -157,14 +157,14 @@ func (v *view) givenTo(e *entry) *entry {
 		return nil
 	}
 	if v.marked == nil {
-		v.marked = map[string][]*entry{}
+		v.marked = map[string][]*outline{}
 		for _, x := range v.list {
-			if id := closer(x); id != "" && x.Type == api.EntryQuestion {
+			if id := x.ClosedWith; id != "" && x.Type == api.EntryQuestion {
 				v.marked[id] = append(v.marked[id], x)
 			}
 		}
 	}
-	var given, of *entry
+	var given, of *outline
 	for _, q := range v.marked[e.ID] {
 		if x := v.wordsThen(q, e); x != nil && (of == nil || q.CreatedSeq < of.CreatedSeq) {
 			given, of = x, q
@@ -175,9 +175,9 @@ func (v *view) givenTo(e *entry) *entry {
 
 // wordsThen is the entry whose words question q had when e was written, nil
 // when those hold now.
-func (v *view) wordsThen(q, e *entry) *entry {
+func (v *view) wordsThen(q, e *outline) *outline {
 	then, now := q, q
-	v.eachCorrection(q, func(x *entry) {
+	v.eachCorrection(q, func(x *outline) {
 		if x.State != api.EntryWithdrawn && (now == q || x.CreatedSeq > now.CreatedSeq) {
 			now = x
 		}
@@ -193,7 +193,7 @@ func (v *view) wordsThen(q, e *entry) *entry {
 
 // givenLine is what a row says of the words x that an answer was given to:
 // not what a correction that was taken back said.
-func givenLine(x *entry, d *details) *api.CorrectionLine {
+func givenLine(x *outline, d *details) *api.CorrectionLine {
 	l := correctionOf(x, d)
 	if x.State == api.EntryWithdrawn && x.Type == api.EntryCorrection {
 		if l.TakenBack = true; !guardGivenToBack.Off() {

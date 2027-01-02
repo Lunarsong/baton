@@ -74,6 +74,6 @@ func (t *appendTarget) unheard(c *core.Cmd, typ string, unknown []string) ([]pro
 // answersTo reports whether an entry replies to its target: an answer to
 // its question, or a note to any entry. A correction's target is what it
 // corrects, and a finding's its review.
-func (e *entry) answersTo() bool {
+func (e *outline) answersTo() bool {
 	return e.Target != "" && (e.Type == api.EntryNote || e.Type == api.EntryAnswer)
 }
