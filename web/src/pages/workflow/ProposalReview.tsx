@@ -7,12 +7,14 @@
 // primary with Undo and Send now; Deny… asks why; Copy into my draft leaves
 // it waiting (R91, R92). /p/:key stays the proposal's one detail page (R86).
 
-import { useEffect, useState } from 'react'
+import { useEffect, useId, useState } from 'react'
 import type { Config, ProposalView } from '../../api/types'
 import { Page } from '../../components/Page'
+import { redactedStop } from '../../lib/approvals'
 import { proposalHeading } from '../../lib/proposalWhy'
 import { ago } from '../../lib/format'
 import { useNow, usePhone } from '../../lib/hooks'
+import { useOnRedaction } from '../../lib/redacted'
 import { useSubmit } from '../../lib/useSubmit'
 import { reviewLabel } from '../../lib/workflow'
 import { Alert } from '../../ui/Alert'
@@ -60,6 +62,8 @@ export function ProposalReview(props: ProposalReviewProps) {
     // Once per key.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [props.pkey])
+  // A redaction may have taken words out of it, and with them its approval.
+  useOnRedaction(() => void load.run())
   const crumbs = [
     { label: props.wsLabel || props.ws, to: `/w/${props.ws}/board` },
     { label: 'Workflow', to: `/w/${props.ws}/admin/workflow` },
@@ -78,7 +82,7 @@ export function ProposalReview(props: ProposalReviewProps) {
 function Review({ p, setP, draft, setDraft, crumbs, ...props }: ProposalReviewProps & { p: ProposalView; setP: (p: ProposalView | undefined) => void; draft: ProposalDraft; setDraft: (d: ProposalDraft) => void; crumbs: { label: string; to?: string }[] }) {
   const { ws, base } = props
   const now = useNow(5_000)
-  const send = useProposalSend({ p, setP: (v) => setP(typeof v === 'function' ? v(p) : v), draft, onActed: props.onActed, now })
+  const send = useProposalSend({ p, setP: (v) => setP(typeof v === 'function' ? v(p) : v), draft, setDraft, onActed: props.onActed, now })
   const body = p.body as ProposedConfig | undefined
   // A state's name as proposed, or as stored for one the proposal removes.
   const label = reviewLabel(body?.config ?? base.cfg, base.cfg, props.steps)
@@ -96,6 +100,7 @@ function Review({ p, setP, draft, setDraft, crumbs, ...props }: ProposalReviewPr
   const moves = movesWords((check?.effects ?? []).reduce((a, e) => a + (e.remapped ?? 0), 0), check?.effects_more)
   const deny = send.state === 'pending' && draft.choice === 'deny'
   const proposer = p.proposed.by?.handle ?? 'The proposer'
+  const reasonId = useId()
 
   return (
     <Page
@@ -118,6 +123,12 @@ function Review({ p, setP, draft, setDraft, crumbs, ...props }: ProposalReviewPr
       }
     >
       {send.state === 'pending' && !send.cannotApprove && <ApprovalWhy p={p} />}
+      {send.state === 'pending' && redactedStop(p) && (
+        // Its denial is below the map, which fills a phone's first screens.
+        <Alert tone="neutral" role="none" testid="proposal-redacted" action={deny && <Button size="sm" onClick={() => document.getElementById(reasonId)?.focus()}>Deny…</Button>}>
+          {redactedStop(p)}
+        </Alert>
+      )}
       {(moved || p.stale) && (
         <Alert tone="warning" testid="wf-proposal-stale">
           <b>The workflow changed after this was proposed:</b> version {base.version} is saved now, and the changes below are against it. Approving would apply nothing; deny it and ask {proposer} for a fresh one, or copy it into your draft.
@@ -168,6 +179,7 @@ function Review({ p, setP, draft, setDraft, crumbs, ...props }: ProposalReviewPr
       <ProposalOutcome p={p} now={now} error={send.error} />
       {deny && (
         <TextArea
+          id={reasonId}
           label={`Why deny ${p.key}?`}
           rows={2}
           maxLength={DENY_MAX}

@@ -81,7 +81,7 @@ export function hitPlace(h: Pick<Hit, 'object' | 'id' | 'ticket' | 'member' | 'm
     case 'decision_answer':
       return { text: `${t ?? 'a decision'} · an answer`, to: t?.includes('-D') ? `/d/${t}` : undefined }
     case 'proposal':
-      return { text: `${h.ticket ?? shortId(h.id)} · a proposal` }
+      return { text: `${h.ticket ?? shortId(h.id)} · a request` }
     case 'attachment': {
       const at = h.member ? `${h.member}${h.line ? `, line ${h.line}` : ''}` : h.metadata ? `its ${h.metadata}` : h.line ? `line ${h.line}` : 'a file'
       return { text: `${t} · a file, ${at}`, to: h.ticket ? `/t/${h.ticket}#attachments` : undefined }
@@ -329,6 +329,16 @@ export function hitTarget(h: Hit): RedactionTarget {
   return { object: h.object as RedactionTarget['object'], id: h.id, field: h.field ?? 'body' }
 }
 
+/** Above a table: why some of its rows are marked, when a redaction led here. */
+function MarkedLine({ count }: { count: number }) {
+  if (count === 0) return null
+  return (
+    <p className={s.foot} data-testid="lint-marked">
+      {count === 1 ? 'The marked row holds' : `The ${count} marked rows hold`} some of the words that a redaction took out, unless edited since. If they have to go here too, edit {count === 1 ? 'it: a removed one keeps its text' : 'them: a removed one keeps its text'}.
+    </p>
+  )
+}
+
 export function AdminLintPage() {
   const { ws = '' } = useParams()
   const { me, membership } = useSession()
@@ -359,10 +369,13 @@ export function AdminLintPage() {
   const waiting = (proposals.data?.proposals ?? []).filter((p) => p.operation === 'lint_allow.add')
   const ruleName = useMemo(() => new Map((rules.data?.rules ?? []).map((r) => [r.rule, r.reason ?? ''])), [rules.data])
   const ruleset = rules.data?.ruleset
-  // The rule or allowed text a redaction led here for: /w/PA/admin/lint#rule-partner-name, #allow-la_….
-  const named = useLocation().hash.slice(1)
-  const ofAllow = named.startsWith('allow-')
-  const namedRow = useNamedSection(ofAllow || named.startsWith('rule-') ? named : 'rule-', ofAllow ? !!allow.data && !!rules.data : !!rules.data) as RefObject<HTMLTableRowElement | null>
+  // The rules and allowed texts a redaction led here for, the one followed
+  // first: /w/PA/admin/lint#rule-partner-name,allow-la_…. Its row comes to the
+  // middle, so that the line above the table, which says why, is seen too.
+  const hash = useLocation().hash.slice(1)
+  const named = /^(rule|allow)-/.test(hash) ? hash.split(',') : []
+  const namedRow = useNamedSection(named.length > 0 ? hash : 'rule-', !!rules.data && (!!allow.data || !named.some((n) => n.startsWith('allow-'))), 'center') as RefObject<HTMLTableRowElement | null>
+  const marking = (row: string) => ({ 'aria-current': named.includes(row) || undefined, ref: named[0] === row ? namedRow : undefined })
 
   if (!admin) {
     return (
@@ -397,6 +410,8 @@ export function AdminLintPage() {
             <EmptyState title="No rules of this workspace’s yet.">Baton’s own rules, under the list, always apply. Add a rule for a name or a number of your own that must never be kept.</EmptyState>
           </div>
         ) : (
+          <>
+          <MarkedLine count={own.filter((r) => named.includes(`rule-${r.rule}`)).length} />
           <table className={s.table}>
             <thead>
               <tr>
@@ -410,7 +425,7 @@ export function AdminLintPage() {
             </thead>
             <tbody>
               {own.map((r) => (
-                <tr key={r.id} data-testid="lint-rule" data-rule={r.rule} aria-current={named === `rule-${r.rule}` || undefined} ref={named === `rule-${r.rule}` ? namedRow : undefined}>
+                <tr key={r.id} data-testid="lint-rule" data-rule={r.rule} {...marking(`rule-${r.rule}`)}>
                   <td>
                     <code className={s.pattern}>{r.pattern ?? '(confidential)'}</code>
                     <span className={s.meta}>
@@ -436,6 +451,7 @@ export function AdminLintPage() {
               ))}
             </tbody>
           </table>
+          </>
         )}
         <p className={s.foot}>A confidential rule’s pattern shows only here. Agents and the command line see its id, in a refusal and a scan.</p>
       </Panel>
@@ -456,6 +472,8 @@ export function AdminLintPage() {
             <EmptyState title="Nothing is allowed past a rule.">An agent proposes what to allow, and a person approves it here.</EmptyState>
           </div>
         ) : (
+          <>
+          <MarkedLine count={(allow.data?.allow ?? []).filter((a: Allow) => named.includes(`allow-${a.id}`)).length} />
           <table className={s.table}>
             <thead>
               <tr>
@@ -470,7 +488,7 @@ export function AdminLintPage() {
             </thead>
             <tbody>
               {(allow.data?.allow ?? []).map((a: Allow) => (
-                <tr key={a.id} data-testid="lint-allow-row" data-allow={a.id} aria-current={named === `allow-${a.id}` || undefined} ref={named === `allow-${a.id}` ? namedRow : undefined}>
+                <tr key={a.id} data-testid="lint-allow-row" data-allow={a.id} {...marking(`allow-${a.id}`)}>
                   <td>
                     <code className={s.pattern}>{a.pattern}</code>
                   </td>
@@ -512,6 +530,7 @@ export function AdminLintPage() {
               ))}
             </tbody>
           </table>
+          </>
         )}
         <p className={s.foot}>An agent proposes what to allow, and a person approves it. Secrets never pass: no text is allowed for a token, a key or a password.</p>
       </Panel>

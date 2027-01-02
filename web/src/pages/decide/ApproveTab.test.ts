@@ -3,7 +3,7 @@ import type { OwedRow, ProposalView } from '../../api/types'
 import type { ApproveItem } from '../../lib/approvals'
 import { approveProposal } from '../approve/requests'
 import { newProposalDraft } from '../approve/ProposalCard'
-import { approvalRowHref, approvalRowWords, batchItems, sendProposal } from './ApproveTab'
+import { approvalRowHref, approvalRowWords, batchItems, cardRead, sendProposal } from './ApproveTab'
 
 vi.mock('../approve/requests', async (orig) => ({ ...(await orig<object>()), approveProposal: vi.fn(async () => ({})), denyProposal: vi.fn(async () => ({})) }))
 
@@ -29,6 +29,16 @@ describe('batchItems (ui_floor_alone; R444)', () => {
   it('never takes a config change that lowers the human-only floor: an admin approves it alone', () => {
     const items = [proposal('PA-P1'), proposal('PA-P2', true), proposal('PA-P3', false)]
     expect(batchItems(items.map((item) => ({ kind: 'proposal' as const, item }))).map((i) => i.id)).toEqual(['PA-P1', 'PA-P3'])
+  })
+})
+
+describe('cardRead (BAT-329)', () => {
+  const p = { key: 'PA-P4', operation: 'lint_allow.add', state: 'pending', may_approve: true } as ProposalView
+  it('lets go of an Approve that a redaction has made impossible, so the other cards can be sent, and of no other answer', () => {
+    const card = (choice: 'approve' | 'deny') => ({ id: p.key, draft: { ...newProposalDraft(choice), reason: 'Typed' } })
+    expect(cardRead(card('approve'), { ...p, redacted: true })).toMatchObject({ id: 'PA-P4', p: { redacted: true }, draft: { choice: '', reason: 'Typed' } })
+    expect(cardRead(card('deny'), { ...p, redacted: true }).draft.choice).toBe('deny')
+    expect(cardRead(card('approve'), p).draft.choice).toBe('approve')
   })
 })
 

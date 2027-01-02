@@ -295,10 +295,12 @@ func TestLongReadTurnNeverComes(t *testing.T) {
 // A caller who leaves ends its long read on the server, in the middle of a
 // statement, uncounted, and gives its turn and its connection back; one who
 // leaves while waiting gives its place back. Any other read runs on to its
-// end (G16; TestCancelledReadsKeepConnections).
+// end (G16; TestCancelledReadsKeepConnections). The read limit, which is over
+// what a read does before it waits too, is longer here than a loaded computer
+// needs, so that only the caller's leaving ends one.
 func TestLongReadEndsWhenItsCallerLeaves(t *testing.T) {
 	testenv.ForEach(t, func(t *testing.T, eng store.Engine) {
-		f := newLongFx(t, eng, 300*time.Millisecond, 20*time.Second)
+		f := newLongFx(t, eng, 10*time.Second, 20*time.Second)
 		started := make(chan struct{}, 1)
 		f.readFn = func(ctx context.Context, q store.Queryer) error {
 			started <- struct{}{}

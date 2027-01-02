@@ -3,7 +3,8 @@
 // said to be made at once, whatever becomes of the reads that offer to add
 // its proposer, and a read that failed says so and is tried again. Refused
 // together with others, its card reads its proposal again, so that a key
-// taken since says so with Approve off, as on the proposal's own page.
+// taken since says so with Approve off, as on the proposal's own page; so does
+// the card of any proposal whose words were redacted since it was read.
 import { act, type ReactNode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { MemoryRouter } from 'react-router'
@@ -190,4 +191,25 @@ it('together, a refusal takes no choice made on another card, and what was done 
   await m.click(m.one('send'))
   await m.pass(10_000)
   expect(sent.slice(2)).toEqual(['PA-P3 approved', 'PA-P4 denied: Not now.'])
+})
+
+it('together, an approval refused as its words were redacted meanwhile shows them no longer, and is not sent with the others again', async () => {
+  const ask = { operation: 'lint_allow.add', params: { ws: 'PA' }, what: 'Allow a text past email', workspace_facts: undefined } as Partial<ProposalView>
+  const text = (pattern: string) => proposal({ ...ask, body: { kind: 'literal', pattern, reason: 'A customer', rule: 'email' } as never })
+  reads = { 'PA-P1': text('rosa.quill@customer.example'), 'PA-P2': proposal({ key: 'PA-P2' }) }
+  post = async () => {
+    reads['PA-P1'] = text('redacted by lead, 2 Jan: an address')
+    return { error: refusal(422, 'proposal_mismatch', 'PA-P1’s text was redacted after it was proposed, so it can no longer be approved.').problem, response: new Response(null, { status: 422 }) }
+  }
+  const items = [{ kind: 'proposal', id: 'PA-P1' }, { kind: 'proposal', id: 'PA-P2' }]
+  const m = await mount(() => <ApproveTab {...({ queue: { items: [] }, source: { loading: false } } as object as Parameters<typeof ApproveTab>[0])} now={2} batch={items as never} onBatchDone={() => {}} />)
+  const [first] = m.all('proposal-card')
+  expect(first.textContent).toContain('rosa.quill')
+  await m.click(m.all('choose-approve', first)[0])
+  await m.click(m.one('send'))
+  await m.pass(10_000)
+  expect(first.textContent).toContain('it can no longer be approved')
+  expect(first.textContent).not.toContain('rosa.quill')
+  expect(first.textContent).toContain('redacted by lead')
+  expect((m.one('send') as HTMLButtonElement).disabled).toBe(true)
 })

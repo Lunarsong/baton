@@ -135,6 +135,9 @@ type ProposalRow struct {
 	// proposer is disabled, no longer a member of its workspace, or holds
 	// no live connection that may propose it (finding r-09; R256).
 	ProposerGone bool `json:"proposer_gone,omitempty" doc:"Its proposer is disabled, no longer a member here, or has no live connection that may propose it (with propose; for focus.change, an arcs level; for doc.save, write), so it cannot be approved; deny it"`
+	// Redacted says a pending proposal can only be denied: a redaction took
+	// words out of its body, so no approval is of what it proposed (BAT-329).
+	Redacted bool `json:"redacted,omitempty" doc:"Its body was redacted after it was proposed, so it cannot be approved, though may_approve can be true; deny it"`
 	// ApproverGone says no one can approve a pending proposal of a new
 	// workspace: the person it names as admin may no longer (BAT-4).
 	ApproverGone bool `json:"approver_gone,omitempty" doc:"For workspace.create: the person it names as admin, who alone approves it, no longer runs this server, is disabled or has left the proposal's workspace, so no one can approve it; deny or withdraw it, and propose it again naming another"`
@@ -202,6 +205,8 @@ type ProposalView struct {
 	Stale bool `json:"stale,omitempty" doc:"The object has moved since; approving it applies nothing"`
 	// ProposerGone: see ProposalRow.
 	ProposerGone bool `json:"proposer_gone,omitempty" doc:"Its proposer is disabled, no longer a member here, or has no live connection that may propose it (with propose; for focus.change, an arcs level; for doc.save, write), so it cannot be approved; deny it"`
+	// Redacted: see ProposalRow.
+	Redacted bool `json:"redacted,omitempty" doc:"Its body was redacted after it was proposed, so it cannot be approved, though may_approve can be true; deny it"`
 	// ApproverGone: see ProposalRow.
 	ApproverGone bool `json:"approver_gone,omitempty" doc:"For workspace.create: the person it names as admin, who alone approves it, no longer runs this server, is disabled or has left the proposal's workspace, so no one can approve it; deny or withdraw it, and propose it again naming another"`
 	// MayApprove: see ProposalRow.

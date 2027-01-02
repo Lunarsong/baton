@@ -80,6 +80,10 @@ type RedactionOccurrence struct {
 	Field  string `json:"field" doc:"The field, or the place in an event's payload" example:"body"`
 	Span   []int  `json:"span" doc:"Start and end, in characters"`
 	Seq    int64  `json:"seq,omitempty" doc:"An event's sequence number, for text in an event's payload: send it in the apply's events"`
+	// Rule tells what a place of the lint is, which its id doesn't.
+	Rule string `json:"rule,omitempty" doc:"For a place of a lint rule, its name; for one of an allow entry, or of an agent's request for one (object proposal), the rule it lets its text pass" example:"email"`
+	// Open says that what it is on is still to be decided.
+	Open bool `json:"open,omitempty" doc:"For an agent's request (object proposal): it still waits to be decided, and once its body is redacted it can only be denied"`
 	// Needs are, for an event, its object's fields that still hold the
 	// words: targets the apply requires beside the event.
 	Needs []RedactionTarget `json:"needs,omitempty" doc:"For an event whose object's row still holds the words: the targets to send with it"`
@@ -141,7 +145,7 @@ type RedactionPlanBody struct {
 type RedactionPlanOut struct {
 	Places      []RedactionPlace      `json:"places" doc:"At most 20 places, then counts"`
 	Counts      RedactionCounts       `json:"counts"`
-	Occurrences []RedactionOccurrence `json:"occurrences" doc:"At most 20 other places: first the items made of a target entry, then the removed lint rules and allow entries whose pattern holds words of a target's text, then those holding 16 or more of the same characters"`
+	Occurrences []RedactionOccurrence `json:"occurrences" doc:"At most 20 other places: first the items made of a target entry, then the removed lint rules and allow entries, and the agents' requests for an allow entry, decided or not, whose pattern holds words of a target's text, then those holding 16 or more of the same characters"`
 	// OccurrencesCount counts them all.
 	OccurrencesCount int `json:"occurrences_count"`
 	// Observers are what each registered observer reports it would do

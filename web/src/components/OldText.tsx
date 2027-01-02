@@ -11,6 +11,7 @@ import { api, call } from '../api/client'
 import type { components } from '../api/schema'
 import { useApi } from '../api/useApi'
 import { dayClock, plural } from '../lib/format'
+import { guard } from '../lib/guard'
 import s from './RedactDialog.module.css'
 
 type Old = components['schemas']['RedactionOldText']
@@ -133,9 +134,22 @@ function allowNames(allow: readonly components['schemas']['RedactionAllow'][]): 
   })
 }
 
+const namedTogether = guard('ui_redact_named_together', 'the name followed from a redaction’s dialog, which closes, is the only one that Lint marks, so the others that still hold the words are lost')
+
+/**
+ * Where a rule's or an allowed text's name leads: to its row on Lint, which
+ * marks the others that the dialog names as well, as following one closes it.
+ * The address holds rules' names and allowed texts' ids, never a pattern.
+ */
+function lintPath(ws: string, { lint_rules, lint_allow }: LintKeeps, to: string): string {
+  const all = namedTogether.off() ? [] : [...(lint_rules ?? []).map((r) => `rule-${r}`), ...(lint_allow ?? []).map((a) => `allow-${a.id}`)]
+  return `/w/${ws}/admin/lint#${[to, ...all.filter((x) => x !== to)].join(',')}`
+}
+
 /** After it: the allowed texts that hold the words, in one line, each leading to its own on Lint. */
-function AllowedStill({ ws, allow, count, onLeave }: { ws: string; allow: readonly components['schemas']['RedactionAllow'][]; count: number; onLeave: () => void }) {
-  const to = (id: string) => `/w/${ws}/admin/lint#allow-${id}`
+function AllowedStill({ ws, keeps, count, onLeave }: { ws: string; keeps: LintKeeps; count: number; onLeave: () => void }) {
+  const allow = keeps.lint_allow ?? []
+  const to = (id: string) => lintPath(ws, keeps, `allow-${id}`)
   const more = count - allow.length
   const names = allowNames(allow)
   return (
@@ -170,8 +184,26 @@ function AllowedStill({ ws, allow, count, onLeave }: { ws: string; allow: readon
   )
 }
 
+const scanSaid = guard('ui_redact_scan', 'a redaction that named an allowed text does not say that longer texts may hold the words as well, which it did not look for and Scan finds')
+
+/** After it, once an allowed text was named: what quotes the words among others, which the plan does not look for. Scan finds what a rule matches and no allowed text lets through. */
+function ScanFinds({ ws, keeps, onLeave }: { ws: string; keeps: LintKeeps; onLeave: () => void }) {
+  const named = [...(keeps.lint_rules ?? []).map((r) => `rule-${r}`), ...(keeps.lint_allow ?? []).map((a) => `allow-${a.id}`)][0]
+  return (
+    <li data-testid="redact-scan">
+      <span className={s.w}>
+        <b>Longer texts that hold the words</b>, such as a request’s reason: Scan on{' '}
+        <Link to={named ? lintPath(ws, keeps, named) : `/w/${ws}/admin/lint`} onClick={onLeave}>
+          Lint
+        </Link>{' '}
+        lists where they are, once no allowed text lets them through.
+      </span>
+    </li>
+  )
+}
+
 /** After it: each place that may still hold the old text, and what to do there; first the left places in Baton that the plan offered and nobody ticked, and the lint rules and allowed texts made of the words. */
-export function StillHeld({ ws, left, keeps, old, runsServer, onLeave }: { ws: string; left: number; keeps: LintKeeps; old: Old; runsServer: boolean; onLeave: () => void }) {
+export function StillHeld({ ws, left, keeps, allowed, old, runsServer, onLeave }: { ws: string; left: number; keeps: LintKeeps; /** Whether it named an allowed text, active, removed or only asked for. */ allowed: boolean; old: Old; runsServer: boolean; onLeave: () => void }) {
   const rules = keeps.lint_rules ?? []
   const ruleCount = keeps.lint_rules_count ?? 0
   const allowCount = keeps.lint_allow_count ?? 0
@@ -196,7 +228,7 @@ export function StillHeld({ ws, left, keeps, old, runsServer, onLeave }: { ws: s
               {rules.map((r, i) => (
                 <Fragment key={r}>
                   {i > 0 && (i === rules.length - 1 && more === 0 ? ' and ' : ', ')}
-                  <Link to={`/w/${ws}/admin/lint#rule-${r}`} onClick={onLeave}>
+                  <Link to={lintPath(ws, keeps, `rule-${r}`)} onClick={onLeave}>
                     {r}
                   </Link>
                 </Fragment>
@@ -206,7 +238,8 @@ export function StillHeld({ ws, left, keeps, old, runsServer, onLeave }: { ws: s
             </span>
           </li>
         )}
-        {allowCount > 0 && <AllowedStill ws={ws} allow={keeps.lint_allow ?? []} count={allowCount} onLeave={onLeave} />}
+        {allowCount > 0 && <AllowedStill ws={ws} keeps={keeps} count={allowCount} onLeave={onLeave} />}
+        {allowed && !scanSaid.off() && <ScanFinds ws={ws} keeps={keeps} onLeave={onLeave} />}
         <li>
           <span className={s.w}>
             <b>{old.state === 'server' ? 'PostgreSQL’s own files' : 'Baton’s database file'}</b>

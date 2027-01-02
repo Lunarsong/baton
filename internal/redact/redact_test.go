@@ -1061,8 +1061,8 @@ func TestRedactedProposal(t *testing.T) {
 		_ = json.Unmarshal(raw, &approve)
 		approve["proposal"] = made.Proposal.Key
 		p := lead.Call("template.edit", apitest.P{"ws": apitest.PA, "key": "incident"}, approve).WantProblem(t, http.StatusUnprocessableEntity, "proposal_mismatch")
-		if !strings.Contains(p.Detail, "redacted") || !strings.Contains(p.Detail, "deny it") {
-			t.Errorf("approving a redacted proposal: %q", p.Detail)
+		if !strings.Contains(p.Detail, "can no longer be approved") || !strings.HasPrefix(p.Fix, "Deny "+made.Proposal.Key) {
+			t.Errorf("approving a redacted proposal: %q, %q", p.Detail, p.Fix)
 		}
 		lead.Call("proposal.deny", apitest.P{"key": made.Proposal.Key}, body{"reason": "Its body is redacted"}).WantStatus(t, http.StatusOK)
 		if held := tablesHolding(t, w, engine, "build-07.staging"); len(held) > 0 {

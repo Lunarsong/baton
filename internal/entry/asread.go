@@ -33,6 +33,8 @@ var (
 		"an answer given to words that hold no more does not say so")
 	guardGivenToBack = guard.Declare("answer_given_to_back",
 		"an answer given to a correction that was taken back repeats its words")
+	guardAsReadField = guard.Declare("answer_as_read_field",
+		"a note, a finding or any other entry that is no answer keeps fields.as_read, unchecked, as if it had one to name")
 )
 
 // asRead refuses an answer to question q that names read, in field, when

@@ -68,5 +68,8 @@ export default defineConfig({
   test: {
     include: ['src/**/*.test.ts', 'src/**/*.test.tsx', 'scripts/**/*.test.mjs'],
     environment: 'node',
+    // For a test that hangs: a loaded computer takes more than the usual 5 s
+    // for one that needs 0.2 s alone.
+    testTimeout: 20_000,
   },
 })

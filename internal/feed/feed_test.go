@@ -153,12 +153,15 @@ func TestLongPollCommitBetweenReadAndWait(t *testing.T) {
 		f.feed.SetAfterRead(func(int64) {
 			if armed.CompareAndSwap(true, false) {
 				f.lead.create("PA", "Checkout flow") // commits after the empty read, before the wait
+				time.Sleep(200 * time.Millisecond)
 			}
 		})
 		// A wait that runs out returns the page it read before the commit,
-		// which is empty: the event says that the commit woke it, however
-		// long a loaded computer took.
-		p, err := a.read(ctx, api.EventReadIn{WS: "PA", After: after, Wait: 3})
+		// which is empty: the event says that the wait saw the commit,
+		// however long a loaded computer took. Its second counts from before
+		// the read, the recheck's of every second from 0.2 s after it, so what
+		// only the recheck would find is lost.
+		p, err := a.read(ctx, api.EventReadIn{WS: "PA", After: after, Wait: 1})
 		if err != nil {
 			t.Fatal(err)
 		}
