@@ -324,9 +324,11 @@ func locate(ctx context.Context, q store.Queryer, ws int64, wsKey string, t Targ
 	if len(path) == 0 {
 		s.text = s.raw
 	} else {
-		var doc any
-		if err := json.Unmarshal([]byte(s.raw), &doc); err != nil {
-			return nil, nil, fmt.Errorf("%s.%s: %w", s.table, column, err)
+		var doc any // none in a column with no value: the resolution of an open finding
+		if s.raw != "" {
+			if err := json.Unmarshal([]byte(s.raw), &doc); err != nil {
+				return nil, nil, fmt.Errorf("%s.%s: %w", s.table, column, err)
+			}
 		}
 		v, ok := at(doc, path)
 		str, isString := v.(string)
