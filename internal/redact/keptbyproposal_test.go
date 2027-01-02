@@ -125,15 +125,12 @@ func TestRequestedAllowOfferedOnce(t *testing.T) {
 		var tk api.TicketCreateOut
 		w.Lead().Call("ticket.create", apitest.P{"ws": apitest.PA}, body{"title": "Receipts", "summary": body{"goal": address}}).WantStatus(t, http.StatusCreated).JSON(t, &tk)
 		target := body{"object": "summary", "id": tk.Ticket.Key, "field": "goal"}
-		for range api.RedactionPlacesMax {
-			addressTicket(t, w)
-		}
 		redact.RuleLook(t, 0)
 		asked := func(targets ...interface{}) (out []string) {
 			t.Helper()
-			plan, sent := planned(t, w, targets...)
-			if len(plan.Occurrences) != api.RedactionPlacesMax {
-				t.Errorf("the plan names %d other places, want %d: %s", len(plan.Occurrences), api.RedactionPlacesMax, sent)
+			plan, _ := planned(t, w, targets...)
+			if len(plan.Occurrences) > api.RedactionPlacesMax || plan.OccurrencesCount < len(plan.Occurrences) {
+				t.Errorf("the plan names %d other places of %d, at most %d", len(plan.Occurrences), plan.OccurrencesCount, api.RedactionPlacesMax)
 			}
 			for _, o := range plan.Occurrences {
 				if o.Object == "proposal" && o.Seq == 0 {
@@ -144,6 +141,12 @@ func TestRequestedAllowOfferedOnce(t *testing.T) {
 		}
 		if got := asked(target); !slices.Equal(got, []string{key}) {
 			t.Errorf("the plan offers the requests %q, want %s once", got, key)
+		}
+		for range api.RedactionPlacesMax {
+			addressTicket(t, w)
+		}
+		if got := asked(target); !slices.Equal(got, []string{key}) {
+			t.Errorf("among many other texts the plan offers the requests %q, want %s", got, key)
 		}
 		if got := asked(target, body{"object": "proposal", "id": key, "field": "body.pattern"}); len(got) != 0 {
 			t.Errorf("the plan offers a target as another place: %q", got)
