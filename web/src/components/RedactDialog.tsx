@@ -264,7 +264,7 @@ export function RedactDialog({ ws, targets: first, subject, about, onClose, onDo
             . The record still verifies.
           </p>
         </Alert>
-        <StillHeld ws={ws} left={left} keeps={done} old={done.old_text} runsServer={!!me.person.operator} onLeave={onClose} />
+        <StillHeld ws={ws} left={left} keeps={done} allowed={(done.lint_allow_count ?? 0) > 0 || (plan?.occurrences ?? []).some((o) => !!o.rule && (o.object === 'lint_allow' || o.object === 'proposal'))} old={done.old_text} runsServer={!!me.person.operator} onLeave={onClose} />
       </Dialog>
     )
   }

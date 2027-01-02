@@ -32,10 +32,10 @@ async function hit(web: WebClient) {
 }
 
 const dialog = (page: Page) => page.getByTestId('redact-dialog')
-/** Opens Redact… from the scan's hit, on the page of the lint rules. */
-async function openDialog(page: Page) {
+/** Opens Redact… from the scan's first hit, in an object of that kind if given, on the page of the lint rules. */
+async function openDialog(page: Page, object?: string) {
   await page.getByTestId('lint-scan-run').click()
-  await page.getByTestId('lint-scan-redact').first().click()
+  await page.locator(`[data-testid="lint-scan-hit"]${object ? `[data-object="${object}"]` : ''}`).getByTestId('lint-scan-redact').first().click()
   await expect(dialog(page).getByTestId('redact-places')).toBeVisible()
 }
 async function redact(page: Page) {
@@ -190,12 +190,13 @@ for (const theme of ['light', 'dark'] as const) {
     const first = await propose(coord.session, 'PA', 'lint_allow.add', asked)
     const made = want(await lead.web.call('POST', '/v1/workspaces/PA/lint/allow', { ...asked, proposal: first }), 201, 'lint_allow.add').allow
     await append(lead.web, await newTicket(lead.web, 'Send the receipts again', { goal: 'Sent.' }), { type: 'note', body: `Send the receipts to ${ADDRESS} again.` })
+    // Written while the address was let through: a reason that quotes it, which the redaction does not look for.
+    const open = await propose(coord.session, 'PA', 'lint_allow.add', { ...asked, pattern: ADDRESS.slice(5), reason: `Receipts go to ${ADDRESS} first` })
     want(await lead.web.call('POST', `/v1/workspaces/PA/lint/allow/${made.id}/remove`, { reason: 'Not needed', expected_version: made.version }), 200, 'lint_allow.remove')
-    const open = await propose(coord.session, 'PA', 'lint_allow.add', { ...asked, pattern: ADDRESS.slice(5) })
     want(await lead.web.call('POST', '/v1/workspaces/PA/lint/rules', { rule: 'customer', kind: 're2', pattern: 'rosa[.]q[a-z]+', reason: 'A customer’s name', idempotency_key: `e2e:rule:${Date.now()}` }), 201, 'lint_rule.add')
     await setLook(lead, theme, { page, path: '/w/PA/admin/lint' })
     await page.reload()
-    await openDialog(page)
+    await openDialog(page, 'entry')
     const also = dialog(page).getByRole('checkbox', { name: /allowed text|request|proposal|allow entry/ })
     await look(page, `asked-${theme}-1`, '[data-testid="redact-dialog"]', '[data-testid="redact-dialog"] h3')
     for (const name of ['a removed allowed text for the rule email', `request ${first}: an allowed text for the rule email`, `request ${open}: an allowed text for the rule email, still open: once redacted it can only be denied`])
@@ -204,7 +205,13 @@ for (const theme of ['light', 'dark'] as const) {
     await expect(also).toHaveCount(3)
     for (const box of await also.all()) await box.check()
     await redact(page)
-    await dialog(page).getByRole('button', { name: 'Close' }).last().click()
+    const scan = dialog(page).getByTestId('redact-scan')
+    await expect(scan).toHaveText('Longer texts that hold the words, such as a request’s reason: Scan on Lint lists where they are, once no allowed text lets them through.')
+    await look(page, `asked-${theme}-done`, '[data-testid="redact-dialog"]', '[data-testid="redact-scan"]')
+    await scan.getByRole('link', { name: 'Lint' }).click()
+    await expect(dialog(page)).toHaveCount(0)
+    await page.getByTestId('lint-scan-run').click()
+    await expect(page.locator('[data-testid="lint-scan-hit"][data-object="proposal"]').filter({ hasText: 'reason' }).first()).toBeVisible()
     for (const key of [first, open]) expect((await proposal(lead.web, key)).body.pattern).toMatch(/^redacted by lead/)
     await page.goto(`/p/${open}`)
     await expect(page.getByTestId('proposal-cannot-approve')).toHaveText('Its text was redacted after it was proposed, so it can only be denied.')

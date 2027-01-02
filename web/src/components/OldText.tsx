@@ -184,8 +184,26 @@ function AllowedStill({ ws, keeps, count, onLeave }: { ws: string; keeps: LintKe
   )
 }
 
+const scanSaid = guard('ui_redact_scan', 'a redaction that named an allowed text does not say that longer texts may hold the words as well, which it did not look for and Scan finds')
+
+/** After it, once an allowed text was named: what quotes the words among others, which the plan does not look for. Scan finds what a rule matches and no allowed text lets through. */
+function ScanFinds({ ws, keeps, onLeave }: { ws: string; keeps: LintKeeps; onLeave: () => void }) {
+  const named = [...(keeps.lint_rules ?? []).map((r) => `rule-${r}`), ...(keeps.lint_allow ?? []).map((a) => `allow-${a.id}`)][0]
+  return (
+    <li data-testid="redact-scan">
+      <span className={s.w}>
+        <b>Longer texts that hold the words</b>, such as a request’s reason: Scan on{' '}
+        <Link to={named ? lintPath(ws, keeps, named) : `/w/${ws}/admin/lint`} onClick={onLeave}>
+          Lint
+        </Link>{' '}
+        lists where they are, once no allowed text lets them through.
+      </span>
+    </li>
+  )
+}
+
 /** After it: each place that may still hold the old text, and what to do there; first the left places in Baton that the plan offered and nobody ticked, and the lint rules and allowed texts made of the words. */
-export function StillHeld({ ws, left, keeps, old, runsServer, onLeave }: { ws: string; left: number; keeps: LintKeeps; old: Old; runsServer: boolean; onLeave: () => void }) {
+export function StillHeld({ ws, left, keeps, allowed, old, runsServer, onLeave }: { ws: string; left: number; keeps: LintKeeps; /** Whether it named an allowed text, active, removed or only asked for. */ allowed: boolean; old: Old; runsServer: boolean; onLeave: () => void }) {
   const rules = keeps.lint_rules ?? []
   const ruleCount = keeps.lint_rules_count ?? 0
   const allowCount = keeps.lint_allow_count ?? 0
@@ -221,6 +239,7 @@ export function StillHeld({ ws, left, keeps, old, runsServer, onLeave }: { ws: s
           </li>
         )}
         {allowCount > 0 && <AllowedStill ws={ws} keeps={keeps} count={allowCount} onLeave={onLeave} />}
+        {allowed && !scanSaid.off() && <ScanFinds ws={ws} keeps={keeps} onLeave={onLeave} />}
         <li>
           <span className={s.w}>
             <b>{old.state === 'server' ? 'PostgreSQL’s own files' : 'Baton’s database file'}</b>

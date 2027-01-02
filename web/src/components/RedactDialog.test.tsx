@@ -434,6 +434,7 @@ describe('RedactDialog, where the old text may still be (BAT-32)', () => {
   })
 
   const TAKE = 'If they have to go too, edit'
+  const SCAN = 'Longer texts that hold the words, such as a request’s reason: Scan on Lint lists where they are, once no allowed text lets them through.'
   it.each<[string, Record<string, unknown>, string | null, string | null, string[], string]>([
     ['none', {}, null, null, [], ''],
     [
@@ -494,9 +495,42 @@ describe('RedactDialog, where the old text may still be (BAT-32)', () => {
       ids.map((id) => `/w/PA/admin/lint#${[`allow-${id}`, ...all.filter((x) => x !== `allow-${id}`)].join(',')}`),
     )
     expect(document.querySelector('[data-testid="redact-still"]')!.lastElementChild!.textContent).toBe(COPIES.replace('before this', `before this${copies}`))
+    // What quotes the words is for Scan to find, which the rules alone need no word about.
+    const scan = document.querySelector('[data-testid="redact-scan"]')
+    expect(scan?.textContent ?? null).toBe(line && SCAN)
     if (!line) return
+    expect(scan!.querySelector('a')!.getAttribute('href')).toBe(`/w/PA/admin/lint#${all.join(',')}`)
     await act(async () => line.querySelector('a')!.click())
     expect(closed).toHaveBeenCalledOnce()
+  })
+
+  it.each([
+    ['a removed allowed text', { object: 'lint_allow', id: 'la_1', field: 'pattern', rule: 'email' }, SCAN],
+    ['a request for one', { object: 'proposal', id: 'pr_1', ticket: 'PA-P3', field: 'body.pattern', rule: 'email' }, SCAN],
+    ['a removed rule', { object: 'lint_rule', id: 'lr_1', field: 'pattern', rule: 'partner' }, null],
+    ['a note', { object: 'entry', id: 'e_3', ticket: 'PA-2', field: 'body' }, null],
+  ])('sends to Scan once it named a removed allowed text or a request for one, and for no other place: %s', async (_, place, said) => {
+    Object.assign(plan, { occurrences: [place], occurrences_count: 1, old_text: { state: 'soon', not_cleared: 0 } })
+    ack = { id: 'rd_1', marker: 'redacted by lead, 12 Oct: a key', counts: plan.counts, old_text: { state: 'soon', not_cleared: 1 } } as never
+    const host = document.body.appendChild(document.createElement('div'))
+    const root = createRoot(host)
+    await act(async () =>
+      root.render(
+        <MemoryRouter>
+          <RedactDialog ws="PA" targets={[{ object: 'entry', id: 'e_1', field: 'body' }]} subject="PA-9’s note" onClose={() => {}} />
+        </MemoryRouter>,
+      ),
+    )
+    cleanup.push(() => {
+      act(() => root.unmount())
+      host.remove()
+    })
+    type(document.querySelector<HTMLInputElement>('[data-testid="redact-reason"]')!, 'a key')
+    type(document.querySelector<HTMLInputElement>('[data-testid="redact-confirm"]')!, 'redact')
+    await act(async () => document.querySelector<HTMLButtonElement>('[data-testid="redact-apply"]')!.click())
+    const scan = document.querySelector('[data-testid="redact-scan"]')
+    expect(scan?.textContent ?? null).toBe(said)
+    expect(scan?.querySelector('a')?.getAttribute('href')).toBe(said ? '/w/PA/admin/lint' : undefined)
   })
 
   it('names first the places that nobody ticked, which people can still read', async () => {
