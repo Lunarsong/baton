@@ -10,6 +10,7 @@ import (
 
 	"baton/internal/api"
 	"baton/internal/core"
+	"baton/internal/guard"
 	"baton/internal/store"
 	"baton/internal/workflow"
 )
@@ -383,12 +384,21 @@ func relatedMissed(ctx context.Context, q store.Queryer, ws int64, related map[s
 	return nil
 }
 
+var guardPeersByTicket = guard.Declare("peers_by_ticket",
+	"on SQLite, similar.stats looks for the tickets that share a path with each one among the workspace's every path, and never ends")
+
 // structuralPeers are the tickets sharing a path, fingerprint, test or
 // commit row with ticket id.
 func structuralPeers(ctx context.Context, q store.Queryer, ws int64, id string) ([]string, error) {
-	rows, err := q.QueryContext(ctx, `SELECT DISTINCT b.ticket_id FROM ticket_signal a
-		JOIN ticket_signal b ON b.workspace_id = a.workspace_id AND b.kind = a.kind AND b.value = a.value
-		WHERE a.workspace_id = ? AND a.ticket_id = ? AND a.kind IN (?, ?, ?, ?) AND b.ticket_id <> a.ticket_id
+	// The ticket's own few rows first on SQLite (CROSS JOIN), which would
+	// look among the workspace's every row for those that match them.
+	by := " CROSS JOIN "
+	if guardPeersByTicket.Off() {
+		by = ", "
+	}
+	rows, err := q.QueryContext(ctx, `SELECT DISTINCT b.ticket_id FROM ticket_signal a`+by+`ticket_signal b
+		WHERE b.workspace_id = a.workspace_id AND b.kind = a.kind AND b.value = a.value
+		AND a.workspace_id = ? AND a.ticket_id = ? AND a.kind IN (?, ?, ?, ?) AND b.ticket_id <> a.ticket_id
 		ORDER BY b.ticket_id`, ws, id, kindPath, kindFP, kindTest, kindCommit)
 	if err != nil {
 		return nil, err

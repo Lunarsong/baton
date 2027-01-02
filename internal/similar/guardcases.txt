@@ -53,3 +53,6 @@ fail postgres related_dismissed ./internal/similar TestRelatedRescore
 # R450: handoff.write with a move lists related_open once (the guard is ticket's).
 fail sqlite handoff_related_once ./internal/similar TestRelatedHandoffOnce
 fail postgres handoff_related_once ./internal/similar TestRelatedHandoffOnce
+
+# BAT-338: similar.stats finds a ticket's peers from the ticket's own rows.
+fail none peers_by_ticket ./internal/similar TestPeersByTicket
