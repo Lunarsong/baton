@@ -287,6 +287,9 @@ fail ui_approver_authority src/lib/approvals.test.ts approverProblem: the approv
 # Ruling R281: the web offers Approve on a proposal only when its
 # may_approve, the server's whole rule for the caller, is true.
 fail ui_proposal_approver src/lib/approvals.test.ts proposalApproveProblem (R281)
+# BAT-329: nor one whose text was redacted since, which can only be denied.
+fail ui_proposal_redacted src/lib/approvals.test.ts a request whose text was redacted while it waited (ui_proposal_redacted)
+fail ui_proposal_redacted src/pages/approve/redactedRequest.test.tsx turns to Deny as its page hears of the redaction, and moves nobody's cursor
 
 # Ruling R109e (the proposals review's PS-24): Team names an outside agent's
 # workspaces only where the viewer shares them, and counts the rest.

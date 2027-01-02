@@ -24,7 +24,7 @@ import { proposalLink } from '../../lib/docProposal'
 import { proposalHeading, scopesWas } from '../../lib/proposalWhy'
 import { newWorkspace, workspaceDenial, workspaceStop } from '../../lib/newWorkspace'
 import { ApprovalWhy, whole } from './ApprovalWhy'
-import { bodyCut, bodyFields, confirmWords, FIELD_WORDS, focusFields, leftText, operationLabel, paramsText, POWER_WORDS, powerName, proposalApproveProblem, SCOPE_WORDS, sortScopes, type ProposalConfirm } from '../../lib/approvals'
+import { bodyCut, bodyFields, confirmWords, FIELD_WORDS, focusFields, leftText, operationLabel, paramsText, POWER_WORDS, powerName, proposalApproveProblem, redactedStop, SCOPE_WORDS, sortScopes, type ProposalConfirm } from '../../lib/approvals'
 import { Checkbox } from '../../ui/Check'
 import { cx } from '../../lib/cx'
 import { actorShort, ago, plural } from '../../lib/format'
@@ -127,6 +127,7 @@ export function ProposalFacts({ p, now, linkKey = false }: { p: ProposalView; no
       <Badge {...stateLook(state)}>{state}</Badge>
       {p.stale && <Badge tone="warning">stale</Badge>}
       {p.proposer_gone && open && <Badge tone="warning">proposer gone</Badge>}
+      {p.redacted && open && <Badge tone="warning">redacted</Badge>}
       {p.approver_gone && open && <Badge tone="warning">approver gone</Badge>}
       {open && <span className={cx(d.muted, d.nowrap)}>{leftText(p.expires_at, now)}</span>}
     </>
@@ -159,7 +160,8 @@ export function ProposalCard({ p, draft, onDraft, now, locked, focused, result, 
   const PartTitle = mode === 'page' ? 'h2' : 'h3'
   // Approving is the Send bar's on a page and in place; a batch's card chooses.
   const barSends = mode !== 'batch'
-  useDenyFocus(root, barSends && open && draft.choice === 'deny')
+  // A redaction leaves only Deny, whatever was chosen: that moves nobody's cursor.
+  useDenyFocus(root, barSends && open && draft.choice === 'deny' && !redactedStop(p))
   const bar = typeof footer === 'function' ? footer(open && barSends ? <DenyChoice choice={draft.choice} canApprove={approvable(p) && !cannotApprove} locked={locked} onChoice={(choice) => onDraft(chooseFor(p, draft, choice))} /> : null) : footer
 
   return (

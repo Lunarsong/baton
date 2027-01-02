@@ -180,8 +180,7 @@ for (const theme of ['light', 'dark'] as const) {
 
 // BAT-329: what an agent asked Lint to allow stays in its request. Redact…
 // offers each request and each removed allowed text by the rule it is for, and
-// says what becomes of a request still open; who approves that one is told why
-// it can only be denied.
+// says what becomes of a request still open, as its own page then does.
 for (const theme of ['light', 'dark'] as const) {
   test(`a request for an allowed text that holds the redacted words is offered with them, in ${theme} @desktop`, async ({ leadPage: page, lead }) => {
     test.setTimeout(120_000)
@@ -208,8 +207,8 @@ for (const theme of ['light', 'dark'] as const) {
     await dialog(page).getByRole('button', { name: 'Close' }).last().click()
     for (const key of [first, open]) expect((await proposal(lead.web, key)).body.pattern).toMatch(/^redacted by lead/)
     await page.goto(`/p/${open}`)
-    await page.getByTestId('proposal-send-bar').getByRole('button', { name: 'Approve' }).click()
-    await expect(page.getByText(/was redacted after it was proposed/)).toBeVisible()
+    await expect(page.getByTestId('proposal-cannot-approve')).toHaveText('Its text was redacted after it was proposed, so it can only be denied.')
+    await expect(page.getByTestId('proposal-send-bar').getByRole('button', { name: 'Approve' })).toHaveCount(0)
     await look(page, `asked-${theme}-2`, 'main')
     expect((await proposal(lead.web, open)).state).toBe('pending')
   })

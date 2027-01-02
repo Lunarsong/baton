@@ -285,6 +285,7 @@ function ProposalRowLink({ p, now }: { p: ProposalRow; now: number }) {
           </Badge>
           {p.stale && <Badge tone="warning">stale</Badge>}
           {p.proposer_gone && <Badge tone="warning">proposer gone</Badge>}
+          {p.redacted && <Badge tone="warning">redacted</Badge>}
         </span>
       </span>
       {/* Each fact whole on a wrap (round 3, R3-40). */}
@@ -349,6 +350,12 @@ const notAsProposed = (r?: Result) => !!r && !r.ok && r.error instanceof ApiErro
 /** An approval a redaction stopped is no longer chosen: it goes with the next Send only when its approver chooses it again. */
 const unchosen = (c: BatchCard): BatchCard => (c.kind === 'proposal' && c.draft.choice === 'approve' && (stoppedByRedaction(c.result) || notAsProposed(c.result)) ? { ...c, draft: { ...c.draft, choice: '' } } : c)
 
+/** A proposal's card as it reads now: an answer that can't be sent is no longer chosen, since it would hold up the other cards' Send. */
+export function cardRead<C extends { draft: ProposalDraft }>(c: C, p: ProposalView): C & { p: ProposalView } {
+  const off = p.state !== 'pending' || (c.draft.choice === 'approve' && (!approvable(p) || !!proposalApproveProblem(p)))
+  return { ...c, p, draft: off ? { ...c.draft, choice: '' } : c.draft }
+}
+
 /** Batch mode: the items' cards stacked, one Send for every card with a choice, one undo window, each its own command. */
 export const APPROVE_BATCH = 'batch:approve'
 export interface KeptApprovals {
@@ -400,15 +407,7 @@ function ApproveBatch({ items, now, onDone }: { items: ApproveItem[]; now: numbe
   useDraft(cards.some((c) => !c.result && !!c.draft?.reason.trim()) && !undo.waiting && !busy)
   const readAgain = (id: string) =>
     getProposal(id, true).then(
-      ({ proposal: p }) =>
-        setCards((cs) =>
-          cs.map((c) => {
-            if (c.id !== id || c.kind !== 'proposal') return c
-            // An answer that can't be sent again is no longer chosen: it would hold up the other cards' Send.
-            const off = p.state !== 'pending' || (c.draft.choice === 'approve' && (!approvable(p) || !!proposalApproveProblem(p)))
-            return { ...c, p, draft: off ? { ...c.draft, choice: '' } : c.draft }
-          }),
-        ),
+      ({ proposal: p }) => setCards((cs) => cs.map((c) => (c.id === id && c.kind === 'proposal' ? cardRead(c, p) : c))),
       () => undefined,
     )
 
@@ -425,7 +424,7 @@ function ApproveBatch({ items, now, onDone }: { items: ApproveItem[]; now: numbe
             if (live) setCards((cs) => cs.map((c) => (c.id === it.id && c.kind === 'request' ? { ...c, v, draft: c.draft ?? newRequestDraft(initialGrant(v, who)) } : c)))
           } else {
             const p = (await getProposal(it.id, true)).proposal
-            if (live) setCards((cs) => cs.map((c) => (c.id === it.id && c.kind === 'proposal' ? { ...c, p } : c)))
+            if (live) setCards((cs) => cs.map((c) => (c.id === it.id && c.kind === 'proposal' ? cardRead(c, p) : c)))
           }
         } catch (e) {
           if (live) setCards((cs) => cs.map((c) => (c.id === it.id ? { ...c, error: e } : c)))

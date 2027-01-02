@@ -22,6 +22,7 @@ import { ApproveNext } from './approve/Next'
 import { getProposal } from './approve/requests'
 import { useArcsLevel } from './arcs/data'
 import d from './decide/Decide.module.css'
+import { useOnRedaction } from '../lib/redacted'
 import { setTitle } from '../lib/title'
 import { decisionsHref } from '../lib/dashboard'
 
@@ -46,6 +47,8 @@ export function ProposalPage() {
     // Once per key.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key])
+  // A redaction may have taken words out of it, and with them its approval.
+  useOnRedaction(() => void load.run())
 
   if (!p) {
     return (

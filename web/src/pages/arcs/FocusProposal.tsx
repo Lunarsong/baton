@@ -4,7 +4,8 @@
 // would be, its details, and If you approve from focus.validate on its body.
 // Approve and Deny… send through the proposal Send bar's 10-second undo
 // (R91, R92); Approve and Change… are offered when the proposal's
-// may_approve says so (R281), Deny… alone at edit level without it.
+// may_approve says so (R281), Deny… alone at edit level without it, or once
+// its text was redacted: that leaves only its denial, which comes first.
 // Change… copies it into the draft of Change focus, and the proposal stays
 // open.
 import { useMemo, useState } from 'react'
@@ -17,8 +18,10 @@ import { invalidate, useApi } from '../../api/useApi'
 import { hasDraft } from '../../lib/drafts'
 import { Page } from '../../components/Page'
 import { Calendar, Handoff, Info } from '../../icons'
+import { redactedStop } from '../../lib/approvals'
 import { dueWords, finishedWord, focusLanes, progressParts, releaseLine, versionByWords, type ArcInfo, type Focus } from '../../lib/arcs'
 import { bodyOf, changeItems, draftOf, keepPlace, ownProposal, proposalHead, proposedFocus, staysAsItIs, type ChangeRow, type Draft } from '../../lib/focusDraft'
+import { cx } from '../../lib/cx'
 import { actorShort, ago, plural } from '../../lib/format'
 import { useNow } from '../../lib/hooks'
 import { useMe } from '../../session'
@@ -107,7 +110,8 @@ function Proposal({ ws, p, setP, level, focus, arcs, labels, head, now, onCopy }
   // R262: a person's own focus proposal, read on the web; they may withdraw it while it is open.
   const mine = ownProposal(p.proposed.by, useMe().person.handle)
   // R281: Approve is offered, and the proposal waits on the viewer, only when the server's view says they may approve it.
-  const may = pending && p.may_approve === true && !mine
+  const stopped = pending && redactedStop(p)
+  const may = pending && p.may_approve === true && !mine && !stopped
   const [withdrawing, setWithdrawing] = useState(false)
   const [why, setWhy] = useState('')
   const [taking, setTaking] = useState<{ busy: boolean; error?: unknown }>({ busy: false })
@@ -175,6 +179,7 @@ function Proposal({ ws, p, setP, level, focus, arcs, labels, head, now, onCopy }
         <Key>{p.key}</Key>
         {may && <Badge tone="accent">Waits on you</Badge>}
         {!pending && <Badge testid="fp-state">{p.state === 'approved' ? 'Approved' : p.state === 'denied' ? 'Denied' : p.state === 'withdrawn' ? 'Withdrawn' : 'Expired'}</Badge>}
+        {stopped && <Badge tone="warning">redacted</Badge>}
         <Badge>Focus change</Badge>
       </div>
       <p className={s.raiser} data-testid="fp-raiser">
@@ -221,7 +226,7 @@ function Proposal({ ws, p, setP, level, focus, arcs, labels, head, now, onCopy }
           <section className={s0.lane} aria-labelledby="fp-now" data-testid="fp-lane-now">
             <div className={s0.laneHead}>
               <h2 id="fp-now">Now</h2>
-              {pending && <span className={s0.rule}>if you approve</span>}
+              {pending && !stopped && <span className={s0.rule}>if you approve</span>}
               {after.release && (
                 <span className={s0.release}>
                   <Calendar size={14} /> <b>{after.release.name}</b> {dueWords(after.release.date, now)}
@@ -290,7 +295,7 @@ function Proposal({ ws, p, setP, level, focus, arcs, labels, head, now, onCopy }
               <dd>
                 Focus version {against}. {against === focus.version ? 'It is still the current version.' : `The focus is at version ${focus.version} now.`}
               </dd>
-              {pending ? (
+              {pending && !stopped ? (
                 <>
                   <dt>Approving</dt>
                   <dd>Saves focus version {focus.version + 1}. Agents hear it on their next call.</dd>
@@ -326,15 +331,15 @@ function Proposal({ ws, p, setP, level, focus, arcs, labels, head, now, onCopy }
             </dl>
           </Panel>
         </div>
-        {pending && <aside className={s.side} aria-label="If you approve">
-          <Panel title="If you approve" level={2} count={items.length} countOn={items.length > 0} countTitle={plural(items.length, 'change')} testid="fp-review">
+        {pending && <aside className={cx(s.side, stopped && s.first)} aria-label={stopped ? 'Your answer' : 'If you approve'}>
+          <Panel title={stopped ? 'Your answer' : 'If you approve'} level={2} count={stopped ? undefined : items.length} countOn={!stopped && items.length > 0} countTitle={stopped ? undefined : plural(items.length, 'change')} testid="fp-review">
             <div className={s.review}>
-            {check.data && (check.data.violations ?? []).length > 0 && (
+            {!stopped && check.data && (check.data.violations ?? []).length > 0 && (
               <Alert tone="danger" testid="fp-problems" title={`${plural((check.data.violations ?? []).length, 'problem')} with it as the focus is now`}>
                 <ul>{(check.data.violations ?? []).map((v, i) => <li key={i}>{violationText(v) || v.code}</li>)}</ul>
               </Alert>
             )}
-            {fx && (
+            {!stopped && fx && (
               <p className={s.cost} data-testid="fp-effects">
                 <Handoff size={15} />
                 <span>
@@ -342,7 +347,7 @@ function Proposal({ ws, p, setP, level, focus, arcs, labels, head, now, onCopy }
                 </span>
               </p>
             )}
-            {(check.data?.warnings ?? []).length > 0 && (
+            {!stopped && (check.data?.warnings ?? []).length > 0 && (
               <>
                 <h3 className={s.eyebrow}>What agents will see</h3>
                 <ol className={s.effects}>{(check.data?.warnings ?? []).map((v, i) => <li key={i}>{violationText(v) || v.code}</li>)}</ol>
@@ -372,7 +377,7 @@ function Proposal({ ws, p, setP, level, focus, arcs, labels, head, now, onCopy }
                   <>
                     <div className={s.sendText}>
                       <b>Your proposal is open</b>
-                      <span><Key>{p.key}</Key> · nothing changes until someone at edit level approves it</span>
+                      <span><Key>{p.key}</Key> · {stopped ? 'its text was redacted, so nobody can approve it' : 'nothing changes until someone at edit level approves it'}</span>
                     </div>
                     <Button aria-haspopup="dialog" onClick={() => setWithdrawing(true)} disabled={taking.busy} data-testid="fp-withdraw">Withdraw…</Button>
                   </>
@@ -391,7 +396,7 @@ function Proposal({ ws, p, setP, level, focus, arcs, labels, head, now, onCopy }
                     <Button aria-haspopup="dialog" onClick={() => setDenying(true)} data-testid="fp-deny">Deny…</Button>
                   </>
                 ) : (
-                  <p className={s.meta} data-testid="fp-propose-only">Your projects level here is propose: someone at edit level approves or denies it.</p>
+                  <p className={s.meta} data-testid="fp-propose-only">{stopped || 'Your projects level here is propose: someone at edit level approves or denies it.'}</p>
                 )}
               </div>
             )}
