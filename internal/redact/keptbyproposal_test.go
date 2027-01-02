@@ -97,8 +97,8 @@ func TestRequestedAllowOfferedToRedact(t *testing.T) {
 		// opened before shows it, whose approval would write the words back.
 		for name, b := range map[string]body{"as it reads now": approval(t, w, open), "as it read before": old} {
 			b["idempotency_key"] = strings.ReplaceAll(name, " ", "-")
-			if p := lead.Call("lint_allow.add", ws, b).WantProblem(t, http.StatusUnprocessableEntity, problem.CodeProposalMismatch); !strings.Contains(p.Detail, "was redacted") || !strings.Contains(p.Detail, "deny it") {
-				t.Errorf("an approval of the request %s: %q", name, p.Detail)
+			if p := lead.Call("lint_allow.add", ws, b).WantProblem(t, http.StatusUnprocessableEntity, problem.CodeProposalMismatch); !strings.Contains(p.Detail, "was redacted") || !strings.HasPrefix(p.Fix, "Deny "+open) {
+				t.Errorf("an approval of the request %s: %q, %q", name, p.Detail, p.Fix)
 			}
 		}
 		lead.Call("proposal.deny", apitest.P{"key": open}, body{"reason": "Its text is redacted"}).WantStatus(t, http.StatusOK)
