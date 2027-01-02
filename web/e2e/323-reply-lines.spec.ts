@@ -201,10 +201,21 @@ test('a line’s words end at a word at every width, and once the font lands @we
 
   for (const width of onPhone() ? [430, 390, 320] : [1440, 1280, 1000, 720, 390]) {
     await page.setViewportSize({ width, height: 800 })
-    // The page takes the new width in its own time.
-    await expect.poll(async () => Math.max(...(await cuts()).map((c) => c.over)), { message: `${width}: every line fits` }).toBeLessThanOrEqual(0)
-    const cs = await cuts()
-    expect(cs.length).toBe(6)
+    // The page takes the new width in its own time, and draws its lines anew
+    // on the way: what is judged is one look at six lines that two looks a
+    // frame apart found the same.
+    let cs: Awaited<ReturnType<typeof cuts>> = []
+    await expect
+      .poll(
+        async () => {
+          await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))))
+          const was = JSON.stringify(cs)
+          cs = await cuts()
+          return { lines: cs.length, over: cs.filter((c) => c.over > 0).map((c) => c.says), still: JSON.stringify(cs) === was }
+        },
+        { message: `${width}: every line fits` },
+      )
+      .toEqual({ lines: 6, over: [], still: true })
     for (const c of cs) {
       expect(c.over, `${width}: “${c.says}” fits`).toBeLessThanOrEqual(0)
       const all = words[c.id]

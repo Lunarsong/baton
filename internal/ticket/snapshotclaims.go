@@ -193,7 +193,13 @@ func claimProgress(ctx context.Context, q store.Queryer, ws int64, ids []any) ([
 	if err := q.QueryRowContext(ctx, `SELECT COUNT(*) `+notes, args...).Scan(&total); err != nil {
 		return nil, 0, err
 	}
-	rows, err := q.QueryContext(ctx, `SELECT at, object_id, payload `+notes+` ORDER BY seq DESC LIMIT ?`, append(args, claimNotes)...)
+	// With seq bare, SQLite walks the workspace's every event back from the
+	// newest, to sort nothing; +seq reads the claims' own.
+	by := "+seq"
+	if guardNotesByClaim.Off() {
+		by = "seq"
+	}
+	rows, err := q.QueryContext(ctx, `SELECT at, object_id, payload `+notes+` ORDER BY `+by+` DESC LIMIT ?`, append(args, claimNotes)...)
 	if err != nil {
 		return nil, 0, err
 	}

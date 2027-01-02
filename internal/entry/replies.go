@@ -91,6 +91,9 @@ var guardOwnRecordQuiet = guard.Declare("own_record_quiet",
 var guardReplyOwn = guard.Declare("fyi_reply_own",
 	"FYI shows the person's own entries on a ticket it filed, and answers to its own questions, which You asked shows")
 
+var guardReplyNewest = guard.Declare("reply_newest",
+	"each ticket a person filed brings its every entry of 7 days into FYI's read, which shows one")
+
 // RepliesMax is how many tickets' replies FYI reads at most: the newest
 // go in, the oldest are left out.
 const RepliesMax = 50
@@ -123,52 +126,80 @@ func Replies(ctx context.Context, q store.Queryer, human string, answer map[stri
 			return nil, err
 		}
 	}
+	// counts is when entry x of a ticket is the one that its row can show: the
+	// entries it skips leave the ticket to an older one.
+	counts, skips := "", []any{}
+	if !guardOwnRecordQuiet.Off() {
+		counts += ` AND NOT EXISTS (SELECT 1 FROM decision d WHERE d.workspace_id = x.workspace_id AND d.id = x.decision_id
+			AND d.source IS NOT NULL AND d.raised_by_kind = 'agent' AND d.raised_by = x.author_id)`
+	}
+	counts += fmt.Sprintf(" AND NOT (x.type = ? AND x.author_id = ? AND substr(x.body, 1, %d) = ?)", len(ticket.LapseNote))
+	skips = append(skips, api.EntryNote, core.System("").ID, ticket.LapseNote)
+	if own {
+		counts += ` AND NOT (x.type = ? AND EXISTS (SELECT 1 FROM entry y WHERE y.workspace_id = x.workspace_id AND y.id = x.target_entry_id AND y.author_id = ?))`
+		skips = append(skips, api.EntryAnswer, human)
+	}
+	if asked && len(answer) > 0 {
+		counts += " AND NOT (x.type = ? AND x.id IN " + store.Marks(len(answer)) + ")"
+		skips = append(skips, api.EntryQuestion)
+		for id := range answer {
+			skips = append(skips, id)
+		}
+	}
+	if asked && len(fixes) > 0 {
+		counts += " AND x.id NOT IN " + store.Marks(len(fixes))
+		for id := range fixes {
+			skips = append(skips, id)
+		}
+	}
+	only := "="
+	if guardReplyNewest.Off() {
+		only = "<="
+	}
 	for _, w := range ws {
 		from, err := days.Seq(ctx, q, w)
 		if err != nil {
 			return nil, err
 		}
+		// The person's tickets first, each with the place of its newest entry
+		// that counts (n), walked back from the newest by entry_ticket_seq;
+		// then those entries whole, of the newest RepliesMax tickets alone
+		// (top). CROSS JOIN keeps that order on SQLite.
 		// r is the review a finding names as its target, by the finding's
 		// author in the same write: only review.submit gives a finding a
 		// target, and it writes the review and its findings at one time.
-		// CROSS JOIN reads the person's tickets first, then each one's
-		// entries, on SQLite, which would walk the workspace's every entry.
-		rows, err := q.QueryContext(ctx, `SELECT e.id, e.ticket_id, k.key, t.number, t.title, e.type, e.body, COALESCE(e.fields, ''), e.created_at, e.created_seq,
-			COALESCE(a.handle, ''), e.author_id, COALESCE(x.author_id, ''),
-			COALESCE(r.id, ''), COALESCE(r.body, ''), COALESCE(r.fields, ''), COALESCE(r.created_seq, 0),
-			CASE WHEN d.source IS NOT NULL AND d.raised_by_kind = 'agent' AND d.raised_by = e.author_id THEN 1 ELSE 0 END
-			FROM ticket t CROSS JOIN entry e
+		args := append([]any{from, since, api.EntryWithdrawn}, skips...)
+		args = append(args, w, human, RepliesMax, api.EntryFinding, api.EntryReview, w, from)
+		rows, err := q.QueryContext(ctx, `WITH n AS MATERIALIZED (SELECT t.id AS id, (SELECT x.created_seq FROM entry x
+				WHERE x.workspace_id = t.workspace_id AND x.ticket_id = t.id AND x.created_seq > ? AND x.created_at >= ? AND x.state <> ?`+counts+`
+				ORDER BY x.created_seq DESC LIMIT 1) AS seq FROM ticket t WHERE t.workspace_id = ? AND t.created_by = ?),
+			top AS MATERIALIZED (SELECT n.id AS id, n.seq AS seq FROM n WHERE n.seq IS NOT NULL ORDER BY n.seq DESC LIMIT ?)
+			SELECT e.id, e.ticket_id, k.key, t.number, t.title, e.type, e.body, COALESCE(e.fields, ''), e.created_at, e.created_seq,
+			COALESCE(a.handle, ''), e.author_id, COALESCE(r.id, ''), COALESCE(r.body, ''), COALESCE(r.fields, ''), COALESCE(r.created_seq, 0)
+			FROM top CROSS JOIN entry e
+			JOIN ticket t ON t.workspace_id = e.workspace_id AND t.id = e.ticket_id
 			JOIN workspace k ON k.id = e.workspace_id
 			LEFT JOIN actor a ON a.id = e.author_id
-			LEFT JOIN entry x ON e.type = ? AND x.workspace_id = e.workspace_id AND x.id = e.target_entry_id
 			LEFT JOIN entry r ON e.type = ? AND r.workspace_id = e.workspace_id AND r.id = e.target_entry_id AND r.type = ?
 				AND r.author_id = e.author_id AND r.created_at = e.created_at
-			LEFT JOIN decision d ON d.workspace_id = e.workspace_id AND d.id = e.decision_id
-			WHERE t.workspace_id = ? AND e.workspace_id = t.workspace_id AND e.ticket_id = t.id AND t.created_by = ?
-			AND e.created_seq > ? AND e.created_at >= ? AND e.state <> ?
-			ORDER BY e.created_seq DESC`, api.EntryAnswer, api.EntryFinding, api.EntryReview, w, human, from, since, api.EntryWithdrawn)
+			WHERE e.workspace_id = ? AND e.ticket_id = top.id AND e.created_seq `+only+` top.seq AND e.created_seq > ?
+			ORDER BY e.created_seq DESC`, args...)
 		if err != nil {
 			return nil, err
 		}
 		seen := map[string]bool{}
 		for rows.Next() {
-			var id, ticketID, key, title, typ, body, fields, by, author, asker, review, rbody, rfields string
-			var n, at, seq, rseq, ownRecord int64
-			if err := rows.Scan(&id, &ticketID, &key, &n, &title, &typ, &body, &fields, &at, &seq, &by, &author, &asker,
-				&review, &rbody, &rfields, &rseq, &ownRecord); err != nil {
+			var id, ticketID, key, title, typ, body, fields, by, author, review, rbody, rfields string
+			var n, at, seq, rseq int64
+			if err := rows.Scan(&id, &ticketID, &key, &n, &title, &typ, &body, &fields, &at, &seq, &by, &author,
+				&review, &rbody, &rfields, &rseq); err != nil {
 				rows.Close()
 				return nil, err
 			}
 			if review != "" {
 				id, typ, seq, body = review, api.EntryReview, rseq, verdictFirst(rfields, rbody)
 			}
-			if ownRecord == 1 && !guardOwnRecordQuiet.Off() {
-				continue
-			}
-			if typ == api.EntryNote && author == core.System("").ID && strings.HasPrefix(body, ticket.LapseNote) {
-				continue
-			}
-			if seen[ticketID] || len(seen) >= RepliesMax || own && asker == human || asked && (typ == api.EntryQuestion && answer[id] || fixes[id]) {
+			if seen[ticketID] {
 				continue
 			}
 			// The person's own entry, newer than the rest, answers them.

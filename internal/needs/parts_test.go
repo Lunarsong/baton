@@ -143,7 +143,7 @@ func TestNeedsLongRead(t *testing.T) {
 		long := w.lead.AskingFor(30)
 
 		// The rows that must be read take 1.5 s, and each later part a while.
-		needspkg.PartTakes(t, 1500*time.Millisecond, "owed", "check")
+		took := needspkg.PartTakes(t, 1500*time.Millisecond, "owed", "check")
 		w.lead.CallQuery("needs.get", nil, nil, nil).WantProblem(t, http.StatusServiceUnavailable, "busy")
 		for _, q := range []url.Values{nil, {"fields": {"counts"}}} {
 			out := needsOnce(t, long, q)
@@ -156,10 +156,10 @@ func TestNeedsLongRead(t *testing.T) {
 		// past the read limit.
 		check := url.Values{"section": {api.SectionCheck}}
 		w.lead.CallQuery("needs.get", nil, check, nil).WantProblem(t, http.StatusServiceUnavailable, "busy")
-		begin := time.Now()
+		took()
 		out := needsOnce(t, long, check)
-		if d := time.Since(begin); d > 2500*time.Millisecond {
-			t.Errorf("section=check, a long read of 1.5 s, took %v: the owed rows' 1.5 s with it", d)
+		if got := took(); !slices.Equal(got, []string{"check"}) {
+			t.Errorf("section=check, a long read, waited for all of %v; want Check's rows alone", got)
 		}
 		if len(out.Sections) != 1 || out.Sections[0].Section != api.SectionCheck || slices.Contains(out.Unread, api.SectionCheck) {
 			t.Errorf("section=check, a long read: sections %+v, unread %v; want Check read", out.Sections, out.Unread)

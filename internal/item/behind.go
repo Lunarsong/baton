@@ -45,8 +45,8 @@ var (
 // package-level list, and every app built in a process provides again.
 func addBehindReasons() {
 	addBehind.Do(func() {
-		ticket.AddBehindReason(ticket.BehindReason{Code: api.BehindClaimed, Read: claimedUnmoved})
-		ticket.AddBehindReason(ticket.BehindReason{Code: api.BehindItemsUntouched, Read: itemsUntouched})
+		ticket.AddBehindReason(ticket.BehindReason{Code: api.BehindClaimed, In: ticket.InCategories(ticket.NotBegun...), Read: claimedUnmoved})
+		ticket.AddBehindReason(ticket.BehindReason{Code: api.BehindItemsUntouched, In: ticket.InCategories(ticket.NotReviewed...), Read: itemsUntouched})
 	})
 }
 
@@ -89,7 +89,7 @@ func claimedUnmoved(ctx context.Context, q store.Queryer, ws int64, cfg *workflo
 	if guardBehindClaimed.Off() {
 		return nil, nil
 	}
-	cond, args, ok := behindIn(ws, cfg, only, workflow.CategoryBacklog, workflow.CategoryReady)
+	cond, args, ok := behindIn(ws, cfg, only, ticket.NotBegun...)
 	if !ok {
 		return nil, nil
 	}
@@ -127,7 +127,7 @@ func itemsUntouched(ctx context.Context, q store.Queryer, ws int64, cfg *workflo
 	if guardItemsUntouched.Off() {
 		return nil, nil
 	}
-	cond, args, ok := behindIn(ws, cfg, only, workflow.CategoryBacklog, workflow.CategoryReady, workflow.CategoryActive)
+	cond, args, ok := behindIn(ws, cfg, only, ticket.NotReviewed...)
 	if !ok {
 		return nil, nil
 	}

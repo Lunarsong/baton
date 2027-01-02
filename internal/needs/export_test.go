@@ -67,15 +67,21 @@ func SlowPart(t testing.TB, engine store.Engine, part string, before ...string) 
 	t.Cleanup(func() { slowPart.Store(nil) })
 }
 
-// PartTakes makes each of needs.get's parts named take d, or until its
-// context ends, before it reads, until the test ends.
-func PartTakes(t testing.TB, d time.Duration, parts ...string) {
+// PartTakes makes each of parts take d, until the test ends or calls it
+// again; the func returned hands back those that took it whole since its last
+// call, not stopped on the way.
+func PartTakes(t testing.TB, d time.Duration, parts ...string) func() []string {
+	var mu sync.Mutex
+	var whole []string
 	f := func(ctx context.Context, _ store.Queryer, p string) error {
 		if !slices.Contains(parts, p) {
 			return nil
 		}
 		select {
 		case <-time.After(d):
+			mu.Lock()
+			defer mu.Unlock()
+			whole = append(whole, p)
 			return nil
 		case <-ctx.Done():
 			return ctx.Err()
@@ -83,6 +89,13 @@ func PartTakes(t testing.TB, d time.Duration, parts ...string) {
 	}
 	slowPart.Store(&f)
 	t.Cleanup(func() { slowPart.Store(nil) })
+	return func() []string {
+		mu.Lock()
+		defer mu.Unlock()
+		out := whole
+		whole = nil
+		return out
+	}
 }
 
 // PartStart is when one of needs.get's parts started.
