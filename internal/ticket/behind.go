@@ -49,11 +49,14 @@ type BehindMark struct {
 	ToDo int
 }
 
-// A BehindReason is one of R106's reasons. Read gives each ticket of
-// workspace ws it finds behind, by id, the newest change that makes it so;
-// only, when not empty, names the tickets to read.
+// A BehindReason is one of R106's reasons. In says whether a ticket of type
+// typ in state can be behind for it at all: a read of named tickets asks it
+// about those alone. Read gives each ticket of workspace ws it finds behind,
+// by id, the newest change that makes it so; only, when not empty, names the
+// tickets to read.
 type BehindReason struct {
 	Code string
+	In   func(cfg *workflow.Config, typ, state string) bool
 	Read func(ctx context.Context, q store.Queryer, ws int64, cfg *workflow.Config, only []string, now int64) (map[string]BehindMark, error)
 }
 
@@ -61,12 +64,28 @@ type BehindReason struct {
 // reasons: 2d's three. The find step, the GitHub step and slice 3 add
 // theirs with AddBehindReason.
 var behindReasons = []BehindReason{
-	{Code: api.BehindWorking, Read: workingUnmoved},
-	{Code: api.BehindItemsSettled, Read: itemsSettledUnmoved},
-	{Code: api.BehindHandoff, Read: handoffUnmoved},
-	{Code: api.BehindUnheld, Read: flowMarks(api.BehindUnheld, true, workflow.CategoryBacklog, workflow.CategoryReady)},
-	{Code: api.BehindDone, Read: flowMarks(api.BehindDone, false, workflow.CategoryBacklog, workflow.CategoryReady, workflow.CategoryActive)},
-	{Code: api.BehindApproved, Read: approvedUnmoved},
+	{Code: api.BehindWorking, In: InCategories(NotBegun...), Read: workingUnmoved},
+	{Code: api.BehindItemsSettled, In: InCategories(notOver...), Read: itemsSettledUnmoved},
+	{Code: api.BehindHandoff, In: InCategories(workflow.CategoryActive), Read: handoffUnmoved},
+	{Code: api.BehindUnheld, In: InCategories(NotBegun...), Read: flowMarks(api.BehindUnheld, true, NotBegun...)},
+	{Code: api.BehindDone, In: InCategories(NotReviewed...), Read: flowMarks(api.BehindDone, false, NotReviewed...)},
+	{Code: api.BehindApproved, In: closes, Read: approvedUnmoved},
+}
+
+// The categories the reasons read in: a ticket nobody works on yet, one not
+// in review yet, and one not over.
+var (
+	NotBegun    = []string{workflow.CategoryBacklog, workflow.CategoryReady}
+	NotReviewed = append(slices.Clip(NotBegun), workflow.CategoryActive)
+	notOver     = append(slices.Clip(NotReviewed), workflow.CategoryReview)
+)
+
+// InCategories is the In of a reason that reads tickets in the states of
+// cats in their own workflow.
+func InCategories(cats ...string) func(*workflow.Config, string, string) bool {
+	return func(cfg *workflow.Config, typ, state string) bool {
+		return slices.Contains(cats, categoryOf(cfg.ForType(typ), state))
+	}
 }
 
 // AddBehindReason adds a reason to the registry. It is called before the
@@ -156,16 +175,28 @@ func (f *BehindFlag) newestMark() BehindMark {
 // or for all of them when only is empty. A ticket that is not behind is
 // absent from the map.
 func Behind(ctx context.Context, q store.Queryer, ws int64, cfg *workflow.Config, only []string, now int64) (map[string]*BehindFlag, error) {
-	out, err := behindFor(ctx, q, ws, cfg, only, now, "")
+	var of map[string]numbered
+	if len(only) > 0 {
+		var err error
+		if of, err = numbersOf(ctx, q, ws, only); err != nil {
+			return nil, err
+		}
+	}
+	out, err := behindFor(ctx, q, ws, cfg, only, of, now, "")
 	if err != nil {
 		return nil, err
 	}
 	return out, behindBy(ctx, q, out)
 }
 
+var guardBehindInStates = guard.Declare("behind_in_states",
+	"a read of named tickets asks every Not moved reason about them, those of other states too: an agent holding a ticket pays for it on every request")
+
 // behindFor is Behind without the reason skip and without the handles
-// behindBy gives.
-func behindFor(ctx context.Context, q store.Queryer, ws int64, cfg *workflow.Config, only []string, now int64, skip string) (map[string]*BehindFlag, error) {
+// behindBy gives. of are the types and states of the tickets named in only:
+// a reason is asked about those of them it can hold for, and not at all when
+// there are none.
+func behindFor(ctx context.Context, q store.Queryer, ws int64, cfg *workflow.Config, only []string, of map[string]numbered, now int64, skip string) (map[string]*BehindFlag, error) {
 	out := map[string]*BehindFlag{}
 	if guardBehindFlag.Off() {
 		return out, nil
@@ -174,7 +205,14 @@ func behindFor(ctx context.Context, q store.Queryer, ws int64, cfg *workflow.Con
 		if r.Code == skip {
 			continue
 		}
-		marks, err := r.Read(ctx, q, ws, cfg, only, now)
+		named := only
+		if len(only) > 0 && !guardBehindInStates.Off() {
+			named = slices.DeleteFunc(slices.Clone(only), func(id string) bool { return !r.In(cfg, of[id].typ, of[id].state) })
+			if len(named) == 0 {
+				continue // None named would read every ticket.
+			}
+		}
+		marks, err := r.Read(ctx, q, ws, cfg, named, now)
 		if err != nil {
 			return nil, fmt.Errorf("behind %s: %w", r.Code, err)
 		}
@@ -230,15 +268,60 @@ func behindBy(ctx context.Context, q store.Queryer, flags map[string]*BehindFlag
 	return nil
 }
 
-// BehindIn reads R106's flag, as Behind does, under workspace ws's stored
-// config: notice's behind notice reads it through the hook app sets
-// (R217, B3-G20).
-func BehindIn(ctx context.Context, q store.Queryer, ws int64, only []string, now int64) (map[string]*BehindFlag, error) {
+// Held is what the holder of some tickets of a workspace is told of them:
+// those Not moved, by id, without the handles of who made them so, but for
+// one that reads approved_unmoved: its holder is told that it still holds it,
+// and its agent's own list says to close it (BAT-269); those in a review
+// state, which it is told to release (R482); and the workspace's ClaimedWait.
+type Held struct {
+	Behind   map[string]*BehindFlag
+	InReview map[string]bool
+	Wait     int64
+}
+
+// HeldOf reads Held of the tickets ids of workspace ws, under its stored
+// config. Every reply to an agent that holds a ticket pays for it: the config
+// and the tickets' states are read once.
+func HeldOf(ctx context.Context, q store.Queryer, ws int64, ids []string, now int64) (*Held, error) {
+	out := &Held{InReview: map[string]bool{}}
+	if len(ids) == 0 {
+		return out, nil
+	}
 	sp, err := loadSpace(ctx, q, ws)
 	if err != nil {
 		return nil, err
 	}
-	return Behind(ctx, q, ws, &sp.Config, only, now)
+	of, err := numbersOf(ctx, q, ws, ids)
+	if err != nil {
+		return nil, err
+	}
+	reviewed := InCategories(workflow.CategoryReview)
+	for id, t := range of {
+		if reviewed(&sp.Config, t.typ, t.state) {
+			out.InReview[id] = true
+		}
+	}
+	out.Wait = ClaimedWait(&sp.Config)
+	if out.Behind, err = behindFor(ctx, q, ws, &sp.Config, ids, of, now, api.BehindApproved); err != nil {
+		return nil, err
+	}
+	// An approval is read only where it can matter: beside another reason.
+	var both []string
+	for id := range out.Behind {
+		if closes(&sp.Config, of[id].typ, of[id].state) {
+			both = append(both, id)
+		}
+	}
+	if len(both) == 0 {
+		return out, nil
+	}
+	approved, err := approvedUnmoved(ctx, q, ws, &sp.Config, both, now)
+	for id, m := range approved {
+		if m.Seq >= out.Behind[id].Since {
+			delete(out.Behind, id)
+		}
+	}
+	return out, err
 }
 
 var guardBehindFor = guard.Declare("behind_for",
@@ -349,38 +432,6 @@ func ClaimedWait(cfg *workflow.Config) int64 {
 	return int64(cfg.TimingSet().IdleLimitS) * 1000 / 2
 }
 
-// InReview names, by id, the tickets of workspace ws in ids that are in a
-// review state of their workflow (an arc's in the arc workflow), and gives
-// the workspace's ClaimedWait: a holder that keeps its claim on one is told
-// to release it (R482). It reads nothing when ids is empty.
-func InReview(ctx context.Context, q store.Queryer, ws int64, ids []string) (map[string]bool, int64, error) {
-	out := map[string]bool{}
-	if len(ids) == 0 {
-		return out, 0, nil
-	}
-	sp, err := loadSpace(ctx, q, ws)
-	if err != nil {
-		return nil, 0, err
-	}
-	cond, args := behindScope(ws, &sp.Config, ids, workflow.CategoryReview)
-	if cond == "" {
-		return out, ClaimedWait(&sp.Config), nil
-	}
-	rows, err := q.QueryContext(ctx, "SELECT t.id FROM ticket t WHERE "+cond, args...)
-	if err != nil {
-		return nil, 0, err
-	}
-	defer rows.Close()
-	for rows.Next() {
-		var id string
-		if err := rows.Scan(&id); err != nil {
-			return nil, 0, err
-		}
-		out[id] = true
-	}
-	return out, ClaimedWait(&sp.Config), rows.Err()
-}
-
 // newest reads rows of (ticket id, seq, at, actor) into marks, keeping each
 // ticket's newest.
 func newest(ctx context.Context, q store.Queryer, marks map[string]BehindMark, query string, args ...any) error {
@@ -410,7 +461,7 @@ func newest(ctx context.Context, q store.Queryer, marks map[string]BehindMark, q
 // that has not held the claim since then. A ticket that waits on a person
 // or a role is not flagged: it shows what it waits on (R381, R386).
 func workingUnmoved(ctx context.Context, q store.Queryer, ws int64, cfg *workflow.Config, only []string, _ int64) (map[string]BehindMark, error) {
-	cond, args := behindScope(ws, cfg, only, workflow.CategoryBacklog, workflow.CategoryReady)
+	cond, args := behindScope(ws, cfg, only, NotBegun...)
 	if cond == "" {
 		return nil, nil
 	}
@@ -422,7 +473,7 @@ func workingUnmoved(ctx context.Context, q store.Queryer, ws int64, cfg *workflo
 	// newest entry's row off entry_ticket_author, which holds all of the holder's; PostgreSQL reads it as a join.
 	waits, more := waitsOnPersonIn(ws, "h.ws", "h.id", len(only) > 0)
 	if len(only) == 0 { // Tickets named are read by id, which ByState would have SQLite pass over.
-		by, states := ByState(cfg, workflow.CategoryBacklog, workflow.CategoryReady)
+		by, states := ByState(cfg, NotBegun...)
 		cond, args = cond+" AND "+by, append(args, states...)
 	}
 	err := newest(ctx, q, marks, `WITH cl AS MATERIALIZED (SELECT t.workspace_id AS ws, t.id AS id, t.state_entered_seq AS since, t.state_entered_at AS entered,
@@ -497,7 +548,7 @@ const takenOverSince = `n.replaces IS NOT NULL AND c.claim = n.replaces AND c.id
 // itemsSettledUnmoved: a ticket that is not done or closed has items, none
 // of them open, and one was closed since it entered its state.
 func itemsSettledUnmoved(ctx context.Context, q store.Queryer, ws int64, cfg *workflow.Config, only []string, _ int64) (map[string]BehindMark, error) {
-	cond, args := behindScope(ws, cfg, only, workflow.CategoryBacklog, workflow.CategoryReady, workflow.CategoryActive, workflow.CategoryReview)
+	cond, args := behindScope(ws, cfg, only, notOver...)
 	if cond == "" {
 		return nil, nil
 	}
@@ -506,13 +557,24 @@ func itemsSettledUnmoved(ctx context.Context, q store.Queryer, ws int64, cfg *wo
 	if not, more := notBuilt(cfg, guardSettledBuilt); not != "" {
 		cond, args = cond+" AND (NOT EXISTS (SELECT 1 FROM ticket k WHERE k.workspace_id = t.workspace_id AND k.parent_id = t.id) OR "+not+")", append(args, more...)
 	}
+	// The open tickets by their states, then each one's items: SQLite, which
+	// has no statistics, would read the workspace's every item.
+	from := "ticket t CROSS JOIN item i"
+	if guardSettledByTicket.Off() {
+		from = "item i CROSS JOIN ticket t"
+	} else if len(only) == 0 {
+		by, states := ByState(cfg, notOver...)
+		cond, args = cond+" AND "+by, append(args, states...)
+	}
 	marks := map[string]BehindMark{}
-	err := newest(ctx, q, marks, `SELECT i.ticket_id, i.closed_seq, COALESCE(i.closed_at, 0), COALESCE(i.closed_by, '') FROM item i
-		JOIN ticket t ON t.workspace_id = i.workspace_id AND t.id = i.ticket_id
-		WHERE `+cond+` AND i.closed_seq > t.state_entered_seq
+	err := newest(ctx, q, marks, `SELECT i.ticket_id, i.closed_seq, COALESCE(i.closed_at, 0), COALESCE(i.closed_by, '') FROM `+from+`
+		WHERE i.workspace_id = t.workspace_id AND i.ticket_id = t.id AND `+cond+` AND i.closed_seq > t.state_entered_seq
 		AND NOT EXISTS (SELECT 1 FROM item o WHERE o.workspace_id = i.workspace_id AND o.ticket_id = i.ticket_id AND o.state = 'open')`, args...)
 	return marks, err
 }
+
+var guardSettledByTicket = guard.Declare("settled_by_ticket",
+	"on SQLite, the tickets whose items are all settled are looked for among the workspace's every item")
 
 var guardHandoffUntaken = guard.Declare("handoff_unmoved_untaken",
 	"a ticket someone claimed after its hand-off is still Not moved · handed off (R384)")
@@ -627,7 +689,7 @@ func Check(ctx context.Context, q store.Queryer, human string, workspaces []int6
 			return nil, err
 		}
 		claimedDue := ClaimedWait(&sp.Config)
-		flags, err := behindFor(ctx, q, ws, &sp.Config, nil, now, api.BehindUnheld)
+		flags, err := behindFor(ctx, q, ws, &sp.Config, nil, nil, now, api.BehindUnheld)
 		if err != nil {
 			return nil, err
 		}

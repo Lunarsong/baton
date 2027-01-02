@@ -49,3 +49,8 @@ fail sqlite notice_gained ./internal/notice TestNoticeGained
 fail postgres notice_gained ./internal/notice TestNoticeGained
 fail sqlite notice_gained_waits ./internal/notice TestNoticeGained
 fail postgres notice_gained_waits ./internal/notice TestNoticeGained
+
+# BAT-338: every request of an agent asks for its notices, which read of the
+# tickets it holds only what their states can have.
+fail sqlite behind_in_states ./internal/notice TestNoticeReadsWhatItHolds
+fail postgres behind_in_states ./internal/notice TestNoticeReadsWhatItHolds

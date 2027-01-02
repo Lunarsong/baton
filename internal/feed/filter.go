@@ -25,6 +25,10 @@ var (
 		"addressed_to=me leaves out the events addressed to the arcs approvers, so an approver misses an arc's approval wait")
 	feedCoordQuestions = guard.Declare("audience_coord_questions",
 		"addressed_to=me leaves out, for a coordinator that answers for people, the questions asked of any person, so its baton wait sleeps on while needs.get lists them")
+	feedFound = guard.Declare("feed_found_by_index",
+		"on SQLite, a page of a decision's events, or of some types, walks the workspace's every event for them")
+	feedTicketFrom = guard.Declare("feed_ticket_from",
+		"a page of a ticket's events looks for them among the events before the ticket was made")
 	feedOwnCorrection = guard.Declare("corrected_own_class",
 		"whoever corrects a question to any person, or to a role they hold, is told of their own correction, and of taking it back")
 	feedFocusByTicket = guard.Declare("feed_focus_by_ticket",

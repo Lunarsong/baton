@@ -252,16 +252,26 @@ func owedRow(w owedWait, n Named, handles map[string]string, dir api.OwedDir) ap
 	return r
 }
 
+var guardOpenUnmet = guard.Declare("open_waits_unmet",
+	"on SQLite, the open waits are looked for among the workspace's every wait")
+
 // openWaits lists a workspace's open waits, oldest first, with their
 // tickets' keys and titles, and a ticket wait's target's.
 func openWaits(ctx context.Context, q store.Queryer, ws int64) ([]owedWait, error) {
+	// An open wait has no event that met it (close and reopen set the two
+	// together): said here, it has SQLite read these by wait_satisfied_by,
+	// and not every wait the workspace ever had.
+	unmet := " AND x.satisfied_by_seq IS NULL"
+	if guardOpenUnmet.Off() {
+		unmet = ""
+	}
 	rows, err := q.QueryContext(ctx, `SELECT x.id, x.ticket_id, w.key, t.number, t.title, x.kind, x.target, COALESCE(x.condition, ''),
 		COALESCE(x.reason, ''), COALESCE(x.owed_by, ''), COALESCE(x.owed_to, ''), x.created_by, x.due_at, x.created_at,
 		g.number, COALESCE(g.title, '')
 		FROM wait x JOIN ticket t ON t.workspace_id = x.workspace_id AND t.id = x.ticket_id
 		JOIN workspace w ON w.id = x.workspace_id
 		LEFT JOIN ticket g ON x.kind = 'ticket' AND g.workspace_id = x.workspace_id AND g.id = x.target
-		WHERE x.workspace_id = ? AND x.state = 'open' ORDER BY x.created_at, x.id`, ws)
+		WHERE x.workspace_id = ? AND x.state = 'open'`+unmet+` ORDER BY x.created_at, x.id`, ws)
 	if err != nil {
 		return nil, err
 	}

@@ -103,13 +103,20 @@ func TestCheckReadsWhatItShows(t *testing.T) {
 		}
 		// The flags of tickets named read those tickets, not every one in their states.
 		// Three, for which SQLite would take the states' index were they named too.
-		var id string
-		if err := w.Store().R.QueryRowContext(context.Background(), "SELECT id FROM ticket WHERE workspace_id = ? AND number = ?",
-			w.WS(apitest.PA), numberOf(t, made.Ticket.Key)).Scan(&id); err != nil {
-			t.Fatal(err)
+		var ids []string
+		for _, title := range []string{"Discounts", "Gift cards", "Refunds"} {
+			var x api.TicketCreateOut
+			w.lead.Call("ticket.create", apitest.P{"ws": apitest.PA}, body{"idempotency_key": w.key("cost"), "title": title,
+				"summary": body{"goal": title + " are right."}}).WantStatus(t, http.StatusCreated).JSON(t, &x)
+			var id string
+			if err := w.Store().R.QueryRowContext(context.Background(), "SELECT id FROM ticket WHERE workspace_id = ? AND number = ?",
+				w.WS(apitest.PA), numberOf(t, x.Ticket.Key)).Scan(&id); err != nil {
+				t.Fatal(err)
+			}
+			ids = append(ids, id)
 		}
 		one, named := &planReads{Queryer: w.Store().R}, 0
-		if _, err := ticket.BehindIn(context.Background(), one, w.WS(apitest.PA), []string{id, "t_none", "t_other"}, now); err != nil {
+		if _, err := ticket.HeldOf(context.Background(), one, w.WS(apitest.PA), ids, now); err != nil {
 			t.Fatal(err)
 		}
 		for i, s := range one.stmts {

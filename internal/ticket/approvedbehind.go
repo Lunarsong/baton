@@ -42,6 +42,13 @@ func closingStates(cfg *workflow.Config) []string {
 	return out
 }
 
+// closes is approvedUnmoved's In: state is one of closingStates in the
+// workflow of a ticket of type typ.
+func closes(cfg *workflow.Config, typ, state string) bool {
+	_, ok := cfg.ForType(typ).ClosingMove(state)
+	return ok
+}
+
 // approvedUnmoved (BAT-269): a ticket was approved more than
 // ApprovedUnmovedAfter ago, by the move that took it into its state
 // (Approves), an agent may close it (ClosingMove, in the

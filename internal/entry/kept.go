@@ -2,8 +2,11 @@ package entry
 
 import (
 	"context"
+	"fmt"
+	"slices"
 	"sort"
 	"sync"
+	"testing"
 
 	"baton/internal/guard"
 	"baton/internal/store"
@@ -16,10 +19,11 @@ import (
 //
 // What is kept is good while no event since names its ticket: every command
 // that writes an entry, or moves one, records an event that names the
-// entry's ticket, in the same commit. It is asked at every read, in the
-// read's own transaction. A database put back under a running server, such as
-// by PostgreSQL's change to a copy that lost the last commits, has other events
-// under the same numbers, so the event it is as of is known by its hash too.
+// entry's ticket, in the same commit; under test a read fails where one did
+// not (named). It is asked at every read, in the read's own transaction. A
+// database put back under a running server, such as by PostgreSQL's change to
+// a copy that lost the last commits, has other events under the same numbers,
+// so the event it is as of is known by its hash too.
 // Who may read the ticket is not decided here.
 
 var (
@@ -150,6 +154,11 @@ func outlines(ctx context.Context, q store.Queryer, ws int64, ticketID string) (
 	if list, err = loadOutlines(ctx, q, ws, ticketID); err != nil {
 		return nil, 0, err
 	}
+	if keep && testing.Testing() {
+		if err := named(ctx, q, k, head, hash, list); err != nil {
+			return nil, 0, err
+		}
+	}
 	if keep && len(list) >= keepFrom {
 		kept.put(k, head, hash, list)
 	}
@@ -182,6 +191,27 @@ func (l *keptList) holds(ctx context.Context, q store.Queryer, k keptKey, head i
 	err := q.QueryRowContext(ctx, `SELECT COUNT(*) FROM event WHERE workspace_id = ? AND seq >= ?
 		AND (seq = ? AND `+another+` OR seq > ? AND (ticket_ids LIKE ?`+redaction+`))`, k.ws, l.seq, l.seq, l.hash, l.seq, `%"`+k.ticket+`"%`).Scan(&changed)
 	return changed == 0, err
+}
+
+// lastSeen are the outlines that tests last read of each ticket, however few.
+var lastSeen = &keptLists{max: keptMax}
+
+// named fails a read under test that finds other entries in a ticket than the
+// read before it did, where what is kept would hold: a command wrote an entry,
+// or moved one, without an event that names its ticket (BAT-337). Long tickets
+// are rare in tests, so it looks at every ticket.
+func named(ctx context.Context, q store.Queryer, k keptKey, head int64, hash string, list []*outline) error {
+	if l := lastSeen.get(k); l != nil {
+		holds, err := l.holds(ctx, q, k, head, hash)
+		if err != nil {
+			return err
+		}
+		if holds && !slices.EqualFunc(l.list, list, func(a, b *outline) bool { return *a == *b }) {
+			return fmt.Errorf("the entries of ticket %s changed after event %d, and no event since names it: what writes an entry records an event with its ticket in ticket_ids (internal/entry/kept.go)", k.ticket, l.seq)
+		}
+	}
+	lastSeen.put(k, head, hash, list)
+	return nil
 }
 
 // through is the part of list, a ticket's outlines, that was written at or

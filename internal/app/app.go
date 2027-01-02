@@ -193,33 +193,23 @@ func noticeHooks() deps.Module {
 		// through app, since it may import neither ticket nor item (R217,
 		// B3-G20).
 		notice.UseTickets(&notice.Tickets{
-			Behind: func(ctx context.Context, q store.Queryer, ws int64, ids []string) (map[string]notice.BehindMark, int64, error) {
+			Held: func(ctx context.Context, q store.Queryer, ws int64, ids []string) (*notice.HeldMarks, error) {
 				now := d.Clock.NowMs()
-				flags, err := ticket.BehindIn(ctx, q, ws, ids, now)
+				held, err := ticket.HeldOf(ctx, q, ws, ids, now)
 				if err != nil {
-					return nil, 0, err
+					return nil, err
 				}
-				out := make(map[string]notice.BehindMark, len(flags))
-				for id, f := range flags {
-					// An approved ticket's holder is told that it still
-					// holds it (InReview); its agent's own list says to
-					// close it (BAT-269).
-					if f.Newest == api.BehindApproved {
-						continue
-					}
+				out := &notice.HeldMarks{Behind: make(map[string]notice.BehindMark, len(held.Behind)), InReview: held.InReview, Again: held.Wait, Now: now}
+				for id, f := range held.Behind {
 					var newest ticket.BehindMark
 					for _, m := range f.Marks {
 						if m.Seq > newest.Seq {
 							newest = m
 						}
 					}
-					out[id] = notice.BehindMark{At: newest.At, Seq: newest.Seq}
+					out.Behind[id] = notice.BehindMark{At: newest.At, Seq: newest.Seq}
 				}
-				return out, now, nil
-			},
-			InReview: func(ctx context.Context, q store.Queryer, ws int64, ids []string) (map[string]bool, int64, int64, error) {
-				in, again, err := ticket.InReview(ctx, q, ws, ids)
-				return in, again, d.Clock.NowMs(), err
+				return out, nil
 			},
 			Lost: func(ctx context.Context, q store.Queryer, actorID string) ([]api.LostTicket, error) {
 				return ticket.Lost(ctx, q, actorID, nil, "", d.Clock.NowMs())

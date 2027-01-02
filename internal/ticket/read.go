@@ -560,9 +560,8 @@ func listThrough(ctx context.Context, c *core.ReadCmd, in *api.TicketListIn,
 		if in.ChangedSince != "" {
 			// The first event at or after the time, read as of the scan's
 			// pin so every page resolves alike; with none, the next event.
-			var first sql.NullInt64
-			if err := q.QueryRowContext(ctx, "SELECT MIN(seq) FROM event WHERE workspace_id = ? AND seq <= ? AND at >= ?",
-				c.WS, asOf, sinceAt).Scan(&first); err != nil {
+			first, err := firstSince(ctx, q, c.WS, asOf, sinceAt)
+			if err != nil {
 				return err
 			}
 			out.ResolvedSeq = asOf + 1
@@ -792,6 +791,20 @@ func listThrough(ctx context.Context, c *core.ReadCmd, in *api.TicketListIn,
 		return nil
 	})
 	return out, err
+}
+
+// firstSince is the first event of workspace ws at time at or later, no later
+// than asOf; none when there is none. It reads on from near that time
+// (store.SeqBefore), not from the workspace's first event.
+func firstSince(ctx context.Context, q store.Queryer, ws, asOf, at int64) (first sql.NullInt64, err error) {
+	var from int64
+	if !guardSinceNear.Off() {
+		if from, err = store.SeqBefore(ctx, q, ws, at); err != nil {
+			return first, err
+		}
+	}
+	err = q.QueryRowContext(ctx, "SELECT MIN(seq) FROM event WHERE workspace_id = ? AND seq > ? AND seq <= ? AND at >= ?", ws, from, asOf, at).Scan(&first)
+	return first, err
 }
 
 // filters builds a list query's conditions on ticket t. empty reports a

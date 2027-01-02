@@ -243,7 +243,7 @@ func TestDashboardReadsNoWorkspaceWhole(t *testing.T) {
 	since := regexp.MustCompile(`SEARCH e USING INDEX event_type \(workspace_id=\? AND type=\? AND seq>\?\)`)
 	want := map[string]*regexp.Regexp{
 		"acts":                regexp.MustCompile(`SEARCH e USING INDEX event_as_coordinator \(workspace_id=\? AND seq>\?\)`),
-		"replies":             regexp.MustCompile(`(?s)SEARCH t USING INDEX ticket_created_by \(created_by=\? AND workspace_id=\?\).*SEARCH e USING INDEX entry_ticket_seq \(workspace_id=\? AND ticket_id=\? AND created_seq>\?\)`),
+		"replies":             regexp.MustCompile(`(?s)SEARCH t USING INDEX ticket_created_by \(created_by=\? AND workspace_id=\?\).*SEARCH x USING INDEX entry_ticket_seq \(workspace_id=\? AND ticket_id=\? AND created_seq>\?\).*SEARCH e USING INDEX entry_ticket_seq \(workspace_id=\? AND ticket_id=\? AND created_seq=\?\)`),
 		"asked":               regexp.MustCompile(`SEARCH e USING INDEX entry_question_author \(author_id=\?`),
 		"hand-offs":           regexp.MustCompile(`SEARCH e USING INDEX entry_ticket_type_state \(workspace_id=\? AND ticket_id=\? AND type=\?\)`),
 		"open waits":          regexp.MustCompile(`SEARCH w USING INDEX wait_target_state \(workspace_id=\? AND kind=\? AND target=\? AND state=\?\)`),
@@ -315,7 +315,7 @@ func TestDashboardReadsNoWorkspaceWhole(t *testing.T) {
 				of = "approvals by review"
 			case strings.Contains(s, "FROM event e") && strings.Contains(s, "JOIN decision d"):
 				of = "decisions' events"
-			case strings.Contains(s, "FROM ticket t CROSS JOIN entry e\n\t\t\tJOIN workspace k"):
+			case strings.Contains(s, "FROM top CROSS JOIN entry e"):
 				of = "replies"
 			case strings.Contains(s, "e.closed_by <> e.author_id"):
 				of = "asked"

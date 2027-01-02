@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"net/http"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -78,16 +79,17 @@ func (w *world) notices(budget int) []string {
 // counted counts the statements read through it.
 type counted struct {
 	store.Queryer
-	n int
+	n     int
+	texts []string
 }
 
 func (c *counted) QueryContext(ctx context.Context, q string, a ...any) (*sql.Rows, error) {
-	c.n++
+	c.n, c.texts = c.n+1, append(c.texts, q)
 	return c.Queryer.QueryContext(ctx, q, a...)
 }
 
 func (c *counted) QueryRowContext(ctx context.Context, q string, a ...any) *sql.Row {
-	c.n++
+	c.n, c.texts = c.n+1, append(c.texts, q)
 	return c.Queryer.QueryRowContext(ctx, q, a...)
 }
 
@@ -118,6 +120,56 @@ func TestNoticeReadsFixed(t *testing.T) {
 		two := hold(2)
 		if six := hold(4); six != two {
 			t.Errorf("notice.For read %d statements for 2 held tickets and %d for 6; want the same", two, six)
+		}
+	})
+}
+
+// TestNoticeReadsWhatItHolds (BAT-338): every reply to an agent asks for its
+// notices, so they read what it holds once, its workspace's config once, and
+// of Not moved only the reasons that tickets in the states it holds them in
+// can have: in in-progress none of a ticket nobody has begun or of an
+// approved one, in in-review none of one in progress either.
+func TestNoticeReadsWhatItHolds(t *testing.T) {
+	testenv.ForEach(t, func(t *testing.T, engine store.Engine) {
+		w := newWorld(t, engine)
+		k := newTicket(t, w.World, 1)
+		w.take(k)
+		begun := []string{"AS holder", "'" + api.BehindUnheld + "'", "AS agent", "COALESCE(s.at, 0)"} // working, unheld, approved, claimed
+		for _, x := range []struct {
+			state       string
+			reads       int
+			asks, never []string
+		}{
+			{"in-progress", 15, []string{"i.closed_seq", "e.type = 'handoff' AND +", "'" + api.BehindDone + "'", "i.touched_seq"}, begun},
+			{"in-review", 13, []string{"i.closed_seq"}, append([]string{"e.type = 'handoff' AND +", "'" + api.BehindDone + "'", "i.touched_seq"}, begun...)},
+		} {
+			if x.state == "in-review" {
+				w.toReview(k)
+			}
+			w.notices(4096)
+			c := &counted{Queryer: w.Store().R}
+			if _, err := notice.For(context.Background(), c, identity.SessionRef{SessionID: w.agent.SessionID, ActorID: w.ActorID("impl-1")}, 4096); err != nil {
+				t.Fatal(err)
+			}
+			all := strings.Join(c.texts, "\n;\n")
+			for of, n := range map[string]int{"SELECT key, config": 1, "t.number FROM claim c": 1} {
+				if got := strings.Count(all, of); got != n {
+					t.Errorf("holding a ticket in %s: %q is read %d times; want %d", x.state, of, got, n)
+				}
+			}
+			for _, of := range x.asks {
+				if !strings.Contains(all, of) {
+					t.Errorf("holding a ticket in %s: %q is not read", x.state, of)
+				}
+			}
+			for _, of := range x.never {
+				if strings.Contains(all, of) {
+					t.Errorf("holding a ticket in %s: %q is read, of a reason that no ticket there has", x.state, of)
+				}
+			}
+			if c.n > x.reads {
+				t.Errorf("holding a ticket in %s: %d statements; want at most %d:\n%s", x.state, c.n, x.reads, all)
+			}
 		}
 	})
 }

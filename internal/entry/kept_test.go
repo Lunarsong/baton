@@ -382,3 +382,31 @@ func TestKeptEntriesTogether(t *testing.T) {
 		}
 	})
 }
+
+// TestEntryWriteNamesTicket (BAT-337): under test, a read of a ticket of any
+// length fails where an entry was moved with no event that names its ticket,
+// as a long ticket's readers would be told of the old one; with one it reads.
+func TestEntryWriteNamesTicket(t *testing.T) {
+	testenv.ForEach(t, func(t *testing.T, engine store.Engine) {
+		w := newWorld(t, engine)
+		key := w.ticket(w.lead, apitest.PA)
+		said := w.note(w.lead, key, "The total is the receipt's.")
+		read := func() error {
+			tx := w.readTx()
+			defer tx.Rollback()
+			_, err := entry.Page(context.Background(), tx, w.WS(apitest.PA), &api.EntryListIn{Key: key}, 40, w.Clock.NowMs())
+			return err
+		}
+		if err := read(); err != nil {
+			t.Fatal(err)
+		}
+		w.sql("UPDATE entry SET state = 'superseded' WHERE id = ?", said.ID)
+		if err := read(); err == nil || !strings.Contains(err.Error(), "no event since names it") {
+			t.Errorf("after a move without an event: %v", err)
+		}
+		w.note(w.lead, key, "It adds up.")
+		if err := read(); err != nil {
+			t.Errorf("after an event that names the ticket: %v", err)
+		}
+	})
+}

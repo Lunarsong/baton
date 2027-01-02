@@ -417,3 +417,7 @@ fail postgres entry_kept_in_read ./internal/entry TestKeptEntriesOfAWrite
 fail sqlite entry_kept_words ./internal/entry TestKeptEntriesHoldNoWords
 fail postgres entry_kept_words ./internal/entry TestKeptEntriesHoldNoWords
 fail none entry_kept_bound ./internal/entry TestKeptListsBound
+
+# BAT-338: the replies on a person's tickets bring one entry a ticket.
+fail sqlite reply_newest ./internal/entry TestRepliesReadsWhatItShows
+fail postgres reply_newest ./internal/entry TestRepliesReadsWhatItShows
