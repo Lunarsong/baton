@@ -162,4 +162,4 @@ fail sqlite approval_weigh_in_only ./internal/wait TestArcApprovalShare
 fail postgres approval_weigh_in_only ./internal/wait TestArcApprovalShare
 
 # BAT-338: the open waits are found without the closed ones.
-fail sqlite open_waits_unmet ./internal/wait TestOpenWaitsPlan
+fail none open_waits_unmet ./internal/wait TestOpenWaitsPlan
