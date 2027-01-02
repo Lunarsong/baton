@@ -23,6 +23,7 @@ import { api, ApiError, call } from '../api/client'
 import type { components } from '../api/schema'
 import { invalidate } from '../api/useApi'
 import { plural } from '../lib/format'
+import { guard } from '../lib/guard'
 import { useIdemKey, useSubmit } from '../lib/useSubmit'
 import { useMe } from '../session'
 import { Alert } from '../ui/Alert'
@@ -94,6 +95,7 @@ export function placeName({ object, field = '', ticket, rule }: { object: string
 }
 
 const heldObjects = new Set(['template', 'lint_rule', 'lint_allow'])
+const openSaid = guard('ui_redact_open_request', 'a request that still waits is offered without saying that it can then only be denied')
 
 /**
  * A redaction's other occurrence in words: a row, by its place; an event
@@ -102,7 +104,7 @@ const heldObjects = new Set(['template', 'lint_rule', 'lint_allow'])
  * first, by its object and field. A request still open says what becomes of it.
  */
 export function occurrenceName(o: Pick<Occurrence, 'object' | 'field' | 'ticket' | 'rule' | 'open' | 'seq'> & { edit_first?: readonly unknown[] | null }): string {
-  if (!o.seq) return `${placeName(o)}${o.open ? ', still open: once redacted it can only be denied' : ''}`
+  if (!o.seq) return `${placeName(o)}${o.open && !openSaid.off() ? ', still open: once redacted it can only be denied' : ''}`
   if (heldObjects.has(o.object) && !o.edit_first?.length) return `an event of ${placeName(o)}`
   if (o.object === 'proposal') return `an event of request ${o.ticket ?? ''}, ${fieldName(o.field)}`
   if (o.object === 'lint_allow' && o.rule) return `an event of an allowed text for the rule ${o.rule}, ${fieldName(o.field)}`

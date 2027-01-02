@@ -11,6 +11,7 @@ import { api, call } from '../api/client'
 import type { components } from '../api/schema'
 import { useApi } from '../api/useApi'
 import { dayClock, plural } from '../lib/format'
+import { guard } from '../lib/guard'
 import s from './RedactDialog.module.css'
 
 type Old = components['schemas']['RedactionOldText']
@@ -133,13 +134,15 @@ function allowNames(allow: readonly components['schemas']['RedactionAllow'][]): 
   })
 }
 
+const namedTogether = guard('ui_redact_named_together', 'the name followed from a redaction’s dialog, which closes, is the only one that Lint marks, so the others that still hold the words are lost')
+
 /**
  * Where a rule's or an allowed text's name leads: to its row on Lint, which
  * marks the others that the dialog names as well, as following one closes it.
  * The address holds rules' names and allowed texts' ids, never a pattern.
  */
 function lintPath(ws: string, { lint_rules, lint_allow }: LintKeeps, to: string): string {
-  const all = [...(lint_rules ?? []).map((r) => `rule-${r}`), ...(lint_allow ?? []).map((a) => `allow-${a.id}`)]
+  const all = namedTogether.off() ? [] : [...(lint_rules ?? []).map((r) => `rule-${r}`), ...(lint_allow ?? []).map((a) => `allow-${a.id}`)]
   return `/w/${ws}/admin/lint#${[to, ...all.filter((x) => x !== to)].join(',')}`
 }
 
