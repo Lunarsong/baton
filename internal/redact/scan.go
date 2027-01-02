@@ -3,7 +3,9 @@ package redact
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
+	"math"
 	"regexp"
 	"sort"
 	"strconv"
@@ -24,7 +26,8 @@ import (
 // the text. scope=rows reads every registered place's rows, scope=events
 // the payloads written under an older ruleset, and scope=attachments the
 // files, through the attachment scanner. A page holds at most limit hits
-// or 8 KB, continued with after.
+// or 8 KB, and ends by how much it read too, so it may hold none and a next;
+// it is continued with after.
 func scanLint(ctx context.Context, c *core.ReadCmd, in *api.LintScanIn) (*api.LintScanOut, error) {
 	limit := in.Limit
 	if limit <= 0 {
@@ -126,6 +129,17 @@ func (p placeKeys) of(ctx context.Context, q store.Queryer, ws int64, wsKey, obj
 	return key, nil
 }
 
+var guardScanPage = guard.Declare("scan_page",
+	"a page of lint.scan's rows reads the workspace's every text before it ends, which on a large one takes longer than a read may")
+
+const (
+	// scanPageRows and scanPageText are how many texts, and how many bytes of
+	// them, a page of the rows reads at most, and one text more: some tenths
+	// of a second of work, where a read has 5 seconds (BAT-339).
+	scanPageRows = 5_000
+	scanPageText = 2 << 20
+)
+
 // scanRows lints the registered places' rows in a fixed order: by column,
 // then by row id, after the cursor (column index:row id). A lint rule's
 // and an allow entry's rows are left out: their patterns are what the
@@ -148,6 +162,10 @@ func scanRows(ctx context.Context, q store.Queryer, ws int64, wsKey string, rule
 		}
 		startCol, startID = n, id
 	}
+	rowsLeft, textLeft := scanPageRows, scanPageText
+	if guardScanPage.Off() {
+		rowsLeft, textLeft = math.MaxInt32, math.MaxInt
+	}
 	for ci := startCol; ci < len(cols); ci++ {
 		c := cols[ci]
 		tb := tables[c.Object]
@@ -156,13 +174,13 @@ func scanRows(ctx context.Context, q store.Queryer, ws int64, wsKey string, rule
 			from = startID
 		}
 		rows, err := q.QueryContext(ctx, `SELECT `+tb.idCol+`, `+c.Column+` FROM `+c.Table+` WHERE workspace_id = ? AND `+tb.idCol+` > ?
-			AND `+c.Column+` IS NOT NULL`+onlyHeld(c.Object)+` ORDER BY `+tb.idCol, ws, from)
+			AND `+c.Column+` IS NOT NULL`+onlyHeld(c.Object)+` ORDER BY `+tb.idCol+` LIMIT ?`, ws, from, rowsLeft)
 		if err != nil {
 			return err
 		}
 		type rowText struct{ id, text string }
 		var all []rowText
-		for rows.Next() {
+		for textLeft > 0 && rows.Next() {
 			var id string
 			var v any
 			if err := rows.Scan(&id, &v); err != nil {
@@ -174,8 +192,9 @@ func scanRows(ctx context.Context, q store.Queryer, ws int64, wsKey string, rule
 				s = string(b)
 			}
 			all = append(all, rowText{id, s})
+			rowsLeft, textLeft = rowsLeft-1, textLeft-len(s)
 		}
-		if err := rows.Close(); err != nil {
+		if err := errors.Join(rows.Err(), rows.Close()); err != nil {
 			return err
 		}
 		prev := from
@@ -216,6 +235,10 @@ func scanRows(ctx context.Context, q store.Queryer, ws int64, wsKey string, rule
 				out.Next = fmt.Sprintf("%d:%s", ci, r.id)
 				return nil
 			}
+		}
+		if rowsLeft <= 0 || textLeft <= 0 { // the column may have more
+			out.Next = fmt.Sprintf("%d:%s", ci, prev)
+			return nil
 		}
 	}
 	return nil

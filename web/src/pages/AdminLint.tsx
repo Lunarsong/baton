@@ -15,7 +15,7 @@
 // - Baton's rules, always on and read only.
 //
 // One primary: Add a rule.
-import { useMemo, useState, type RefObject } from 'react'
+import { useEffect, useMemo, useRef, useState, type RefObject } from 'react'
 import { Link, useLocation, useParams } from 'react-router'
 import { api, ApiError, call } from '../api/client'
 import type { components } from '../api/schema'
@@ -538,7 +538,7 @@ export function AdminLintPage() {
       <MarksPanel ws={ws} />
       <AgentChecksPanel ws={ws} />
       <TryText ws={ws} names={ruleName} />
-      <ScanPanel ws={ws} names={ruleName} ruleset={ruleset} />
+      <ScanPanel key={ws} ws={ws} names={ruleName} ruleset={ruleset} />
 
       <Panel title="Baton’s rules, always on" count={defaults.length} testid="lint-defaults">
         <dl className={s.defaults}>
@@ -603,32 +603,67 @@ function TryText({ ws, names }: { ws: string; names: Map<string, string> }) {
   )
 }
 
-/** Scan: what is stored under an older ruleset, by place, never the text; each hit with Redact…. */
-function ScanPanel({ ws, names, ruleset }: { ws: string; names: Map<string, string>; ruleset?: number }) {
+const scanReadsOn = guard('ui_scan_reads_on', 'Scan stops after one page, which on a large workspace may hold no match and more to read')
+const scanCleanAtEnd = guard('ui_scan_clean_at_end', 'Scan says that nothing was found while there is more to read')
+/** Scan reads on by itself until it has this many more matches. */
+const SCAN_ENOUGH = 50
+
+/**
+ * Scan: what is stored under an older ruleset, by place, never the text; each
+ * hit with Redact…. One page of a large workspace's text is a small part of
+ * it, so a press reads page after page, to the end or to SCAN_ENOUGH matches,
+ * and says that nothing was found only at the end (BAT-339).
+ */
+export function ScanPanel({ ws, names, ruleset }: { ws: string; names: Map<string, string>; ruleset?: number }) {
   const [scope, setScope] = useState<ScanScope>('rows')
   const [hits, setHits] = useState<Hit[]>()
   const [next, setNext] = useState<string>()
   const [at, setAt] = useState<number>()
   const [redact, setRedact] = useState<Hit>()
-  const scan = useSubmit(async (after?: string) => {
-    const r = await call(() => api.GET('/v1/workspaces/{ws}/lint/scan', { params: { path: { ws }, query: { scope, after, limit: 50 } } }))
-    setHits((h) => (after ? [...(h ?? []), ...(r.hits ?? [])] : (r.hits ?? [])))
-    setNext(r.next || undefined)
-    setAt(Date.now())
+  const gone = useRef(false)
+  useEffect(() => {
+    gone.current = false
+    return () => {
+      gone.current = true
+    }
+  }, [])
+  const scan = useSubmit(async (from?: string) => {
+    let after = from
+    let found = 0
+    if (!from) {
+      setHits(undefined)
+      setNext(undefined)
+    }
+    do {
+      const r = await call(() => api.GET('/v1/workspaces/{ws}/lint/scan', { params: { path: { ws }, query: { scope, after, limit: 50 } } }))
+      const first = !after
+      setHits((h) => (first ? (r.hits ?? []) : [...(h ?? []), ...(r.hits ?? [])]))
+      found += r.hits?.length ?? 0
+      after = r.next || undefined
+      setNext(after)
+      setAt(Date.now())
+    } while (after && found < SCAN_ENOUGH && !gone.current && !scanReadsOn.off())
   })
+  const changeScope = (to: ScanScope) => {
+    setScope(to)
+    setHits(undefined) // and next: both are the other scope's
+    setNext(undefined)
+  }
   const places = new Set((hits ?? []).map((h) => `${h.object}:${h.id}`)).size
   return (
     <Panel title="Scan" count={hits?.length} testid="lint-scan">
       <div className={s.body}>
         <p className={s.lead}>Text written before a rule existed can still hold a match. Scan reads the workspace’s stored text{ruleset ? ` against ruleset ${ruleset}` : ''} and lists where each match is, never the text.</p>
         <div className={s.row}>
-          <Select label="What to scan" hideLabel value={scope} onChange={(e) => setScope(e.target.value as ScanScope)} options={SCOPES.map((x) => ({ value: x.value, label: x.label }))} data-testid="lint-scan-scope" />
+          <Select label="What to scan" hideLabel value={scope} disabled={scan.busy} onChange={(e) => changeScope(e.target.value as ScanScope)} options={SCOPES.map((x) => ({ value: x.value, label: x.label }))} data-testid="lint-scan-scope" />
           <Button size="sm" icon={<Scan size={14} />} busy={scan.busy} onClick={() => void scan.run()} data-testid="lint-scan-run">
             Scan
           </Button>
           {at !== undefined && hits && (
             <span className={cx(s.meta, s.end)} role="status">
-              Scanned {clock(at)} · {plural(hits.length, 'match', 'matches')} in {plural(places, 'place')}
+              {scan.busy ? 'Reading on · ' : next ? 'Not read to the end · ' : `Scanned ${clock(at)} · `}
+              {plural(hits.length, 'match', 'matches')} in {plural(places, 'place')}
+              {scan.busy || next ? ' so far' : ''}
             </span>
           )}
         </div>
@@ -672,16 +707,16 @@ function ScanPanel({ ws, names, ruleset }: { ws: string; names: Map<string, stri
           </tbody>
         </table>
       )}
-      {hits && hits.length === 0 && (
+      {hits && hits.length === 0 && ((!next && !scan.busy) || scanCleanAtEnd.off()) && (
         <div className={s.body}>
           <p className={s.clean} role="status" data-testid="lint-scan-clean">
             Nothing stored meets a rule it was not checked against.
           </p>
         </div>
       )}
-      {next && (
+      {next && !scan.busy && (
         <p className={s.more}>
-          <Button size="sm" busy={scan.busy} onClick={() => void scan.run(next)}>
+          <Button size="sm" onClick={() => void scan.run(next)}>
             Scan further
           </Button>
         </p>
