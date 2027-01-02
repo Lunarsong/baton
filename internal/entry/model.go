@@ -190,9 +190,15 @@ func loadDetails(ctx context.Context, q store.Queryer, ws int64, ids []string, w
 	for _, id := range ids {
 		args = append(args, id)
 	}
+	// The files it cites come first (CROSS JOIN): SQLite, which has no
+	// statistics, would read the workspace's every event for each entry.
+	files := "attachment_ref ar CROSS JOIN event f"
+	if guardDetailsFilesFirst.Off() {
+		files = "attachment_ref ar JOIN event f"
+	}
 	rows, err := q.QueryContext(ctx, `SELECT en.id, `+body+`, length(en.body), COALESCE(ev.actor, '{}'), COALESCE(p.handle, ''), COALESCE(ev.redacted, 0),
-		CASE WHEN EXISTS (SELECT 1 FROM attachment_ref ar JOIN event f ON f.workspace_id = ar.workspace_id AND f.object_id = ar.attachment_id
-			WHERE ar.workspace_id = en.workspace_id AND ar.object = '`+RefObject+`' AND ar.object_id = en.id AND f.redacted = 1) THEN 1 ELSE 0 END
+		CASE WHEN EXISTS (SELECT 1 FROM `+files+` WHERE f.workspace_id = ar.workspace_id AND f.object_id = ar.attachment_id
+			AND ar.workspace_id = en.workspace_id AND ar.object = '`+RefObject+`' AND ar.object_id = en.id AND f.redacted = 1) THEN 1 ELSE 0 END
 		FROM entry en LEFT JOIN event ev ON ev.workspace_id = en.workspace_id AND ev.seq = en.created_seq
 		LEFT JOIN actor p ON p.id = en.closed_by
 		WHERE en.workspace_id = ? AND en.id IN (`+placeholders(len(ids))+")", args...)

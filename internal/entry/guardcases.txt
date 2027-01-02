@@ -398,3 +398,7 @@ fail sqlite answer_as_read ./internal/needs TestAnswerRacesCorrection
 fail postgres answer_as_read ./internal/needs TestAnswerRacesCorrection
 fail sqlite answer_given_to ./internal/needs TestWarningsNameWords
 fail postgres answer_given_to ./internal/needs TestWarningsNameWords
+
+# BAT-332: a long ticket's reads.
+fail sqlite entry_details_files_first ./internal/entry TestLongTicketPlans
+fail sqlite entry_facts_open_types ./internal/entry TestLongTicketPlans

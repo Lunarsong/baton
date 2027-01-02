@@ -16,12 +16,18 @@ type source struct{}
 // Facts reads what a ticket's entries tell the workflow's guards: its open
 // findings, most severe first by the config's severities, then oldest
 // first; its open questions, oldest first; and whether a current hand-off
-// was appended after sinceSeq (requires_handoff, ruling 3).
+// was appended after sinceSeq (requires_handoff, ruling 3). The types named
+// are those that are open, and + 0 keeps SQLite, which has no statistics,
+// off the index that gives the ticket's every entry in order.
 func (source) Facts(ctx context.Context, q store.Queryer, ws int64, ticketID string, sinceSeq int64) (ticket.EntryFacts, error) {
 	var f ticket.EntryFacts
+	open := "en.state = 'open' AND en.type IN ('" + api.EntryFinding + "', '" + api.EntryQuestion + "') ORDER BY en.created_seq + 0"
+	if guardFactsOpenTypes.Off() {
+		open = "en.state = 'open' ORDER BY en.created_seq"
+	}
 	rows, err := q.QueryContext(ctx, "SELECT "+metaColumns+`, COALESCE(ev.actor, '{}') FROM entry en
 		LEFT JOIN event ev ON ev.workspace_id = en.workspace_id AND ev.seq = en.created_seq
-		WHERE en.workspace_id = ? AND en.ticket_id = ? AND en.state = 'open' ORDER BY en.created_seq`, ws, ticketID)
+		WHERE en.workspace_id = ? AND en.ticket_id = ? AND `+open, ws, ticketID)
 	if err != nil {
 		return f, err
 	}
