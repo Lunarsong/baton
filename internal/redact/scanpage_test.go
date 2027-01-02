@@ -187,3 +187,37 @@ func TestScanFilePagesMeet(t *testing.T) {
 		}
 	})
 }
+
+// TestScanPageEndsInEventsAndFiles (BAT-339): a page of the events, and one of
+// the files, ends by how much it read too, with no hit and a next; the last
+// page tells of the one hit. Guard scan_page for the events.
+func TestScanPageEndsInEventsAndFiles(t *testing.T) {
+	long := strings.Repeat(scanned+"\n", 400)
+	testenv.ForEach(t, func(t *testing.T, engine store.Engine) {
+		for _, scope := range []string{"events", "attachments"} {
+			w, key, _ := scanWorld(t, engine, nil)
+			if scope == "events" {
+				for i := range 220 {
+					w.Lead().Call("entry.append", apitest.P{"key": key}, body{"idempotency_key": fmt.Sprint("long:", i), "type": "note", "body": fmt.Sprint(i, " ", long)}).
+						WantStatus(t, http.StatusCreated)
+				}
+				w.Lead().Call("entry.append", apitest.P{"key": key}, body{"idempotency_key": "last", "type": "note", "body": "On a.corp.example.org."}).
+					WantStatus(t, http.StatusCreated)
+			} else {
+				impl := w.Agent("impl-1", "box-a", "implementer", apitest.WithScopes("read", "write", "attach"))
+				for i, text := range []string{"1 " + strings.Repeat(long, 110), "2 " + strings.Repeat(long, 110), "On a.corp.example.org."} {
+					impl.Upload(key, fmt.Sprintf("build-%d.log", i), []byte(text), apitest.UploadForm{IdempotencyKey: fmt.Sprint("u:", i), FileType: "text/plain"}).
+						WantStatus(t, http.StatusCreated)
+				}
+			}
+			var hits int
+			pages := scanPages(t, w, scope, "20")
+			for _, page := range pages {
+				hits += len(page.Hits)
+			}
+			if len(pages) != 2 || len(pages[0].Hits) != 0 || hits != 1 {
+				t.Errorf("%s: %d pages with %d hits, the first with %d; want 2 pages, the one hit in the second", scope, len(pages), hits, len(pages[0].Hits))
+			}
+		}
+	})
+}

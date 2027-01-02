@@ -132,12 +132,13 @@ func (p placeKeys) of(ctx context.Context, q store.Queryer, ws int64, wsKey, obj
 }
 
 var guardScanPage = guard.Declare("scan_page",
-	"a page of lint.scan's rows reads the workspace's every text before it ends, which on a large one takes longer than a read may")
+	"a page of lint.scan reads the workspace's every text, or 2,000 events however long, before it ends, which on a large one takes longer than a read may")
 
 const (
-	// scanPageRows and scanPageText are how many texts, and how many bytes of
-	// them, a page of the rows reads at most, and one text more: some tenths
-	// of a second of work, where a read has 5 seconds (BAT-339).
+	// scanPageRows and scanPageText are how many texts a page of the rows, and
+	// how many bytes of them a page of the rows or the events, reads at most,
+	// and one text more: some tenths of a second of work, where a read has 5
+	// seconds (BAT-339).
 	scanPageRows = 5_000
 	scanPageText = 2 << 20
 )
@@ -335,6 +336,10 @@ func scanEvents(ctx context.Context, q store.Queryer, ws int64, rules *lint.Rule
 	if guardScanVersion.Off() {
 		older = "="
 	}
+	textLeft := scanPageText
+	if guardScanPage.Off() {
+		textLeft = math.MaxInt
+	}
 	rows, err := q.QueryContext(ctx, `SELECT seq, object_type, object_id, payload, lint_ruleset_version FROM event WHERE workspace_id = ? AND seq > ?
 		AND redacted = 0 AND lint_ruleset_version `+older+` ? ORDER BY seq LIMIT 2000`, ws, from, rules.Version)
 	if err != nil {
@@ -345,15 +350,16 @@ func scanEvents(ctx context.Context, q store.Queryer, ws int64, rules *lint.Rule
 		object, id, body string
 	}
 	var evs []ev
-	for rows.Next() {
+	for textLeft > 0 && rows.Next() {
 		var e ev
 		if err := rows.Scan(&e.seq, &e.object, &e.id, &e.body, &e.version); err != nil {
 			rows.Close()
 			return err
 		}
 		evs = append(evs, e)
+		textLeft -= len(e.body)
 	}
-	if err := rows.Close(); err != nil {
+	if err := errors.Join(rows.Err(), rows.Close()); err != nil {
 		return err
 	}
 	prev := from
@@ -393,7 +399,7 @@ func scanEvents(ctx context.Context, q store.Queryer, ws int64, rules *lint.Rule
 			return nil
 		}
 	}
-	if len(evs) == 2000 {
+	if len(evs) == 2000 || textLeft <= 0 {
 		out.Next = strconv.FormatInt(evs[len(evs)-1].seq, 10)
 	}
 	return nil

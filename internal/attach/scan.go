@@ -16,8 +16,10 @@ import (
 	"baton/internal/store"
 )
 
-// scanBudget is the most decoded text one scan call reads (ruling 37).
-const scanBudget = 64 << 20
+// scanBudget is how much decoded text one scan call reads before it ends,
+// after the file that passes it: some tenths of a second of work, where a read
+// has 5 seconds (BAT-339), and within ruling 37's 64 MB.
+const scanBudget = 2 << 20
 
 // guardScan is the scan's reading of files.
 var guardScan = guard.Declare("scan_attachments", "lint.scan of attachments reads no file, so a rule added after a file was stored never finds it")
@@ -25,7 +27,7 @@ var guardScan = guard.Declare("scan_attachments", "lint.scan of attachments read
 // Scanner is lint.scan's reader of attachments (slice 4 plan, ruling 37):
 // the live text attachments, archive members and pictures' metadata
 // linted under an older ruleset than the workspace's, read outside the
-// lock, at most 64 MB of decoded text a call, continued with next. A hit
+// lock, some 2 MB of decoded text a call, continued with next. A hit
 // names the attachment and its line, the member and its line, or the
 // metadata field, never the text. It stores nothing. internal/app
 // registers it with textstore.UseScanner.
