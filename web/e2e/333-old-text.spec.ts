@@ -239,8 +239,8 @@ for (const theme of ['light', 'dark'] as const) {
     await expect(page.getByTestId('lint-allow').getByTestId('lint-marked')).toBeInViewport({ ratio: 1 })
     for (const row of [`[data-allow="${ids[0]}"]`, `[data-allow="${ids[1]}"]`, '[data-rule="customer"]']) await expect(page.locator(row)).toHaveAttribute('aria-current', 'true')
     await expect(page.locator('[data-testid="lint-page"] tr[aria-current="true"]')).toHaveCount(3)
-    await expect(page.getByTestId('lint-rules').getByTestId('lint-marked')).toHaveText('The marked row held some of the words that a redaction took out.')
-    await expect(page.getByTestId('lint-allow').getByTestId('lint-marked')).toHaveText('The 2 marked rows held some of the words that a redaction took out.')
+    await expect(page.getByTestId('lint-rules').getByTestId('lint-marked')).toHaveText('The marked row holds some of the words that a redaction took out, unless edited since. If they have to go here too, edit it: a removed one keeps its text.')
+    await expect(page.getByTestId('lint-allow').getByTestId('lint-marked')).toHaveText('The 2 marked rows hold some of the words that a redaction took out, unless edited since. If they have to go here too, edit them: a removed one keeps its text.')
     await look(page, `marked-${theme}-1`, '[data-testid="lint-page"]', '[data-testid="lint-rules"] h2')
   })
 }

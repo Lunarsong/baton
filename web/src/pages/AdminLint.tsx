@@ -81,7 +81,7 @@ export function hitPlace(h: Pick<Hit, 'object' | 'id' | 'ticket' | 'member' | 'm
     case 'decision_answer':
       return { text: `${t ?? 'a decision'} · an answer`, to: t?.includes('-D') ? `/d/${t}` : undefined }
     case 'proposal':
-      return { text: `${h.ticket ?? shortId(h.id)} · a proposal` }
+      return { text: `${h.ticket ?? shortId(h.id)} · an agent’s request` }
     case 'attachment': {
       const at = h.member ? `${h.member}${h.line ? `, line ${h.line}` : ''}` : h.metadata ? `its ${h.metadata}` : h.line ? `line ${h.line}` : 'a file'
       return { text: `${t} · a file, ${at}`, to: h.ticket ? `/t/${h.ticket}#attachments` : undefined }
@@ -334,7 +334,7 @@ function MarkedLine({ count }: { count: number }) {
   if (count === 0) return null
   return (
     <p className={s.foot} data-testid="lint-marked">
-      {count === 1 ? 'The marked row' : `The ${count} marked rows`} held some of the words that a redaction took out.
+      {count === 1 ? 'The marked row holds' : `The ${count} marked rows hold`} some of the words that a redaction took out, unless edited since. If they have to go here too, edit {count === 1 ? 'it: a removed one keeps its text' : 'them: a removed one keeps its text'}.
     </p>
   )
 }
