@@ -483,13 +483,11 @@ func releaseHeld(cmd *cobra.Command, g *Globals, d *configDir, replace bool, rea
 	}
 	for len(held.Before) > 0 && !guardRotateAll.Off() {
 		old := &held.Before[0]
-		if replace && len(held.waiting()) > 0 && held.fresh(time.Now()) {
-			// Whether it still holds them got no answer then, and may get
-			// none now.
-			err = replaceRefusal(d, old, held.waiting(), notDone)
-		}
-		if err == nil {
-			_, err = releaseOne(cmd, g, d, old, replace, reason, notDone)
+		// Whether it still holds these got no answer then, so unless it has
+		// ended it is not ended here, where its claims may not be read.
+		waits := replace && len(held.waiting()) > 0 && held.fresh(time.Now())
+		if _, err = releaseOne(cmd, g, d, old, replace && !waits, reason, notDone); err != nil && waits {
+			err = cmp.Or(replaceRefusal(d, old, held.waiting(), notDone), err)
 		}
 		if err != nil {
 			return "", fmt.Errorf("%w. A rotation left that session: %s takes what it still holds, and ends it", err, rotateCommand(g, held.Session.ActingRoles))

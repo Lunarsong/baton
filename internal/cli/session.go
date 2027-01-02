@@ -554,7 +554,8 @@ func heldFromServer(cmd *cobra.Command, g *Globals, d *configDir, st *sessionSta
 // local record. A held session the server has ended (its token gets
 // Baton's 401) is forgotten silently; a 401 that is not Baton's, Cloudflare
 // Access's sign-in, says nothing of the session, and is refused. With
-// replace, the held session is ended on the server first, and forgotten
+// replace, the held session is ended on the server first, once its claims
+// have been read and there is none, and forgotten
 // only when Baton's answer says so: one that does not decode is refused.
 // Without replace, one that may still be live is refused, with a fix that
 // names baton session end. A session.json that cannot be read is refused
@@ -570,15 +571,23 @@ func releaseOne(cmd *cobra.Command, g *Globals, d *configDir, held *sessionState
 	ctx, cancel := context.WithTimeout(cmd.Context(), requestTimeout)
 	defer cancel()
 	var res *client.Response
+	what := "checking whether it is still live"
 	if replace {
-		// Its claims, read under its own token; a session that cannot read
-		// them (ended, or its address changed) is ended as before.
-		if keys, kerr := heldKeys(ctx, c, held); kerr == nil {
+		// Its claims, read under its own token. A session that is refused
+		// them (it has ended, or its address changed) is ended all the same;
+		// any other answer than the list leaves it, since ending it could
+		// lose a claim unsaid.
+		what = "reading the claims it holds"
+		var keys []string
+		if keys, res, err = heldKeys(ctx, c, held); err == nil {
 			if err := replaceRefusal(d, held, keys, notDone); err != nil {
 				return "", err
 			}
 		}
-		_, res, err = c.EndSession(ctx, id, api.SessionEndBody{Reason: reason})
+		if err == nil || res != nil && !res.OK() && (callerRefused(res) || settled(res)) {
+			what = "ending it"
+			_, res, err = c.EndSession(ctx, id, api.SessionEndBody{Reason: reason})
+		}
 	} else {
 		// Any read the session's token may make: the server refuses the
 		// token of an ended, expired or revoked session with 401, and
@@ -592,10 +601,6 @@ func releaseOne(cmd *cobra.Command, g *Globals, d *configDir, held *sessionState
 	switch {
 	case res == nil || !res.OK() && !sessionEnded(res):
 		if res == nil || errors.Is(err, context.DeadlineExceeded) || errors.Is(err, context.Canceled) {
-			what := "checking whether it is still live"
-			if replace {
-				what = "ending it"
-			}
 			return "", fmt.Errorf("%w; run this again when the server answers, or remove %s if that server is gone for good; %s",
 				requestFailed(fmt.Sprintf("%s holds session %s: %s at %s", d.path, id, what, held.Server), requestTimeout, err),
 				d.file(d.sessionFile()), notDone)
@@ -605,6 +610,10 @@ func releaseOne(cmd *cobra.Command, g *Globals, d *configDir, held *sessionState
 			// may still be live.
 			ee := edgeError(res, d.path)
 			return "", Exit(ExitCode(ee), fmt.Errorf("%s holds session %s, which may still be live: %v; %s", d.path, id, ee, notDone))
+		}
+		if replace && what != "ending it" {
+			return "", Exit(exitCode(res), fmt.Errorf("%s holds session %s, and %s got %v: run this again, or end it with baton session end; %s",
+				d.path, id, what, err, notDone))
 		}
 		if replace {
 			return "", Exit(exitCode(res), fmt.Errorf("%s holds session %s, and ending it was refused (%v): have its human or an admin revoke it, then run this again; %s",

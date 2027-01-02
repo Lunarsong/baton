@@ -80,10 +80,14 @@ func isGone(res *client.Response, ws string) bool {
 }
 
 // heldKeys lists the tickets held's own session holds, read under its own
-// token, for --replace's refusal.
-func heldKeys(ctx context.Context, c *client.Client, held *sessionState) ([]string, error) {
-	var keys []string
-	err := claimedPages(ctx, c.Do, held.Session, func(rows []api.TicketRow, _ bool) error {
+// token, for --replace's refusal, with the last answer.
+func heldKeys(ctx context.Context, c *client.Client, held *sessionState) (keys []string, last *client.Response, err error) {
+	do := func(ctx context.Context, req client.Request) (*client.Response, error) {
+		res, err := c.Do(ctx, req)
+		last = res
+		return res, err
+	}
+	err = claimedPages(ctx, do, held.Session, func(rows []api.TicketRow, _ bool) error {
 		for _, row := range rows {
 			if row.Holder == api.RowHolderMe {
 				keys = append(keys, row.Key)
@@ -91,7 +95,7 @@ func heldKeys(ctx context.Context, c *client.Client, held *sessionState) ([]stri
 		}
 		return nil
 	})
-	return keys, err
+	return keys, last, err
 }
 
 // rotateHeld is --rotate's half before the new session starts: the held

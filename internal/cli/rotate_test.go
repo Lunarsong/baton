@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"maps"
 	"net/http"
 	"net/http/httptest"
 	"net/http/httputil"
@@ -558,6 +559,14 @@ func TestRotateAfterALeftClaim(t *testing.T) {
 				l.t.Errorf("session end: %s live %v, %s live %v, session.json %v", l.first, l.live(l.first), l.second, l.live(l.second), err)
 			}
 		},
+		// Nothing is left to lose, so --replace goes on.
+		"the session before has ended, and --replace": func(l left) {
+			revoke(l, l.first)
+			l.must("call", "claim.release", "key="+l.keys[0], "--body", "{}")
+			if r := l.run("session", "start", "--role", "PA=implementer", "--replace"); r.code != 0 || l.held() == l.second || l.live(l.second) {
+				l.t.Errorf("--replace: exit %d, want another session\n%s%s", r.code, r.stdout, r.stderr)
+			}
+		},
 		// The second waits for the first, and finishes what it left.
 		"two at once": func(l left) {
 			var wg sync.WaitGroup
@@ -819,6 +828,31 @@ func TestRotateNamesALostTicketWithoutAWorkspace(t *testing.T) {
 		w.Lead().Call("session.revoke", apitest.P{"id": first}, map[string]any{"reason": "A test."}).WantSuccess(t)
 		if r := tr.rotate(); r.code != 1 || !strings.Contains(r.stderr, key+" (its claim ended") {
 			t.Errorf("--rotate without PB: exit %d; want %s named as lost\n%s%s", r.code, key, r.stdout, r.stderr)
+		}
+	})
+}
+
+// TestReplaceWithoutTheClaims: --replace ends the held session only when it
+// has read that it holds no claim, or the server refuses that session
+// itself: an answer that says nothing of its claims leaves it live.
+func TestReplaceWithoutTheClaims(t *testing.T) {
+	cli.SetRotateWait(t, 1500*time.Millisecond)
+	cli.SetEdgeDelay(t, time.Millisecond)
+	testenv.ForEach(t, func(t *testing.T, eng store.Engine) {
+		lost := func(http.ResponseWriter, *http.Request) { panic(http.ErrAbortHandler) }
+		answers := map[string]http.HandlerFunc{"no answer": lost}
+		maps.Copy(answers, notOfTheClaim)
+		for name, answer := range answers {
+			t.Run(name, func(t *testing.T) {
+				tr := newTrain(t, eng, 1)
+				first, key := tr.held(), tr.keys[0]
+				tr.line.answers(answer, "GET /v1/workspaces/PA/tickets")
+				r := tr.run("session", "start", "--role", "PA=implementer", "--replace")
+				tr.line.answers(nil)
+				if r.code == 0 || tr.holder(key) != first || tr.held() != first || !strings.Contains(r.stderr, "session "+first) || !strings.Contains(r.stderr, "no session was started") {
+					t.Errorf("--replace, its claims not read: exit %d, %s held by %q; want session %s left alone\n%s%s", r.code, key, tr.holder(key), first, r.stdout, r.stderr)
+				}
+			})
 		}
 	})
 }
