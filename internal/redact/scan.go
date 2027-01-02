@@ -225,7 +225,11 @@ func scanRows(ctx context.Context, q store.Queryer, ws int64, wsKey string, rule
 					hits[i].Ticket = key
 				}
 			}
+			first := len(out.Hits) == 0
 			if !fits(out, hits) {
+				if first { // the row went, cut
+					prev = r.id
+				}
 				out.Next = fmt.Sprintf("%d:%s", ci, prev)
 				return nil
 			}
@@ -245,7 +249,8 @@ func scanRows(ctx context.Context, q store.Queryer, ws int64, wsKey string, rule
 }
 
 // fits reports whether a page with more hits stays within 8 KB; a page's
-// first row always goes, cut to what fits.
+// first row always goes, cut to what fits, and the page ends after it: what is
+// cut is more of a text that the page names.
 func fits(out *api.LintScanOut, more []api.LintScanHit) bool {
 	if len(more) == 0 {
 		return true
@@ -371,7 +376,11 @@ func scanEvents(ctx context.Context, q store.Queryer, ws int64, rules *lint.Rule
 			hits = append(hits, api.LintScanHit{Object: e.object, ID: e.id, Field: m.Field, Seq: e.seq, Start: m.Start, End: m.End,
 				Rule: m.Rule, Ruleset: int(e.version)})
 		}
+		first := len(out.Hits) == 0
 		if !fits(out, hits) {
+			if first { // the event went, cut
+				prev = e.seq
+			}
 			out.Next = strconv.FormatInt(prev, 10)
 			return nil
 		}
