@@ -1,6 +1,7 @@
 package entry_test
 
 import (
+	"context"
 	"fmt"
 	"net/http"
 	"net/url"
@@ -96,6 +97,11 @@ func TestQuestionsCloseWithTheTicket(t *testing.T) {
 			if out.Questions == nil || out.Questions.Count != 2 || len(out.Questions.IDs) > 2 ||
 				strings.Join(out.Questions.IDs, ",") != strings.Join(want[:len(out.Questions.IDs)], ",") {
 				t.Fatalf("round %d, the close's reply: questions %+v; want %s and %s", round, out.Questions, toLead.ID, toImpl.ID)
+			}
+			// They close oldest first, each by an event of its own.
+			var last string
+			if err := w.Store().R.QueryRowContext(context.Background(), "SELECT object_id FROM event WHERE type = 'entry.state_set' ORDER BY seq DESC LIMIT 1").Scan(&last); err != nil || last != toImpl.ID {
+				t.Errorf("round %d, the last question closed: %s, %v; want the newer, %s", round, last, err, toImpl.ID)
 			}
 			for _, id := range []string{toLead.ID, toImpl.ID} {
 				g := w.get(w.lead, key, id)

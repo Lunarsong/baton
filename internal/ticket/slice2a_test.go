@@ -555,6 +555,7 @@ func TestCurrentView(t *testing.T) {
 		}
 		minor := w.appendEntry(agent, key, body{"type": "finding", "body": "A typo.", "fields": body{"severity": "minor"}})
 		blocker := w.appendEntry(agent, key, body{"type": "finding", "body": "A blocker.", "fields": body{"severity": "blocker"}})
+		newer := w.appendEntry(agent, key, body{"type": "finding", "body": "Another typo.", "fields": body{"severity": "minor"}})
 		q := w.appendEntry(agent, key, body{"type": "question", "body": "Which first?", "fields": body{"addressee": "lead"}})
 		w.appendEntry(agent, key, body{"type": "evidence", "body": "Runs pass.", "fields": body{"evidence_key": "runs"}})
 		ev := w.appendEntry(agent, key, body{"type": "evidence", "body": "Runs pass again.", "fields": body{"evidence_key": "runs"}})
@@ -578,8 +579,8 @@ func TestCurrentView(t *testing.T) {
 		if strings.Contains(jsonOf(t, out), "A long body.") {
 			t.Errorf("the view carries the hand-off's body")
 		}
-		if got := ids2(cv.OpenFindings); !reflect.DeepEqual(got, []string{blocker.Entry.ID, minor.Entry.ID}) {
-			t.Errorf("open findings %v", got)
+		if got := ids2(cv.OpenFindings); !reflect.DeepEqual(got, []string{blocker.Entry.ID, minor.Entry.ID, newer.Entry.ID}) {
+			t.Errorf("open findings %v; want the blocker, then the older typo", got)
 		}
 		if got := ids2(cv.OpenQuestions); !reflect.DeepEqual(got, []string{q.Entry.ID}) {
 			t.Errorf("open questions %v", got)
@@ -587,7 +588,7 @@ func TestCurrentView(t *testing.T) {
 		if got := ids2(cv.LatestEvidence); !reflect.DeepEqual(got, []string{ev.Entry.ID}) {
 			t.Errorf("latest evidence %v", got)
 		}
-		if cv.Activity.Total != 7 || cv.Activity.Current != 5 || cv.Activity.Collapsed["superseded"] != 1 || cv.Activity.Collapsed["before_handoff"] != 1 {
+		if cv.Activity.Total != 8 || cv.Activity.Current != 6 || cv.Activity.Collapsed["superseded"] != 1 || cv.Activity.Collapsed["before_handoff"] != 1 {
 			t.Errorf("activity %+v", cv.Activity)
 		}
 		if cv.UsedBytes == 0 || cv.UsedBytes > ticket.ViewBudget {
