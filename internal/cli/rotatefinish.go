@@ -130,6 +130,18 @@ func answerLost(res *client.Response) bool {
 	return res == nil || res.Edge != nil || res.Status >= http.StatusInternalServerError
 }
 
+// answers decodes res, a success, into v, whose own says whether it then
+// holds what was asked for: a network's own page may be JSON too.
+func answers(res *client.Response, v any, own func() bool) error {
+	if err := json.Unmarshal(res.Body, v); err != nil {
+		return err
+	}
+	if !own() {
+		return errors.New("what answered is not Baton")
+	}
+	return nil
+}
+
 // callerRefused reports whether res refuses the session that asks, whatever
 // it asks for: it has ended, or its computer changed network, and the server
 // takes its token from the address it started from alone.
@@ -138,14 +150,14 @@ func callerRefused(res *client.Response) bool {
 }
 
 // settled reports whether res says what became of the claim asked for: done,
-// or refused. A refusal of the caller, or one that says to ask again later,
-// says nothing of the claim, which stays where it was.
+// or refused. A refusal of the caller, a rate limit's, or one that says to
+// ask again later, says nothing of the claim, which stays where it was.
 func settled(res *client.Response) bool {
 	if answerLost(res) || guardRotateNo.Off() {
 		return false
 	}
 	p := res.Problem
-	return p == nil || !callerRefused(res) && (!p.Retryable || res.Status == http.StatusConflict)
+	return p == nil || !callerRefused(res) && res.Status != http.StatusTooManyRequests && (!p.Retryable || res.Status == http.StatusConflict)
 }
 
 // ask makes one call for session s with a limit of its own, and once more
@@ -276,10 +288,11 @@ func (f *finishing) take(ctx context.Context, r *rotation, old map[string]bool, 
 	}
 	res, err := call("snapshot.get", nil)
 	var snap struct {
-		Claim api.SnapshotClaim `json:"claim"`
+		Ticket api.SnapshotTicket `json:"ticket"`
+		Claim  api.SnapshotClaim  `json:"claim"`
 	}
 	if err == nil {
-		if err = json.Unmarshal(res.Body, &snap); err != nil {
+		if err = answers(res, &snap, func() bool { return snap.Ticket.Key != "" }); err != nil {
 			res = nil // who holds it is not known
 		}
 	}
@@ -298,6 +311,12 @@ func (f *finishing) take(ctx context.Context, r *rotation, old map[string]bool, 
 		f.st.Left = append(f.st.Left, key)
 		res, err = call("claim.takeover", api.ClaimTakeoverBody{IdempotencyKey: "rotate:" + f.st.Session.ID + ":" + key,
 			ExpectedClaimID: a.ID, ExpectedClaimVersion: a.Version, Reason: rotateReason, Resume: true})
+		if err == nil {
+			var taken api.ClaimOut
+			if err = answers(res, &taken, func() bool { return taken.Claim != "" }); err != nil {
+				res = nil // whether it was taken is not known
+			}
+		}
 	}
 	switch {
 	case err == nil:
@@ -345,7 +364,10 @@ func (f *finishing) end(ctx context.Context, r *rotation) {
 	var live []sessionState
 	for _, s := range f.st.Before {
 		res, err := f.ask(ctx, &s, nil, func(ctx context.Context, c *client.Client) (*client.Response, error) {
-			_, res, err := c.EndSession(ctx, s.Session.ID, api.SessionEndBody{Reason: rotateReason})
+			out, res, err := c.EndSession(ctx, s.Session.ID, api.SessionEndBody{Reason: rotateReason})
+			if err == nil && out.Session.ID == "" {
+				err = errors.New("what answered is not Baton")
+			}
 			return res, err
 		})
 		if res != nil && (err == nil || sessionEnded(res)) {

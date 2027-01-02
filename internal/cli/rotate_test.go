@@ -46,6 +46,9 @@ type line struct {
 	lose func(call string) loss
 	// before, when set, is told of each call first.
 	before func(call string)
+	// instead, when set, may answer a call that does not reach the server:
+	// it gives nil for one that goes on.
+	instead func(call string) http.HandlerFunc
 }
 
 // newLine is a line to server that loses nothing yet.
@@ -66,8 +69,14 @@ func newLine(t *testing.T, server string) *line {
 		l.mu.Lock()
 		l.seen = append(l.seen, call)
 		l.auth[strings.TrimPrefix(r.Header.Get("Authorization"), "Bearer ")+" "+call] = true
-		lose := l.lose
+		lose, instead := l.lose, l.instead
 		l.mu.Unlock()
+		if instead != nil {
+			if answer := instead(call); answer != nil {
+				answer(w, r)
+				return
+			}
+		}
 		what := arrives
 		if l.before != nil {
 			l.before(call)
@@ -103,6 +112,19 @@ func (l *line) loses(f func(call string) loss) {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	l.lose, l.seen, l.auth = f, nil, map[string]bool{}
+}
+
+// answers makes the line answer each of calls with answer, in the server's
+// place, from now on; none ends it.
+func (l *line) answers(answer http.HandlerFunc, calls ...string) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	l.instead = func(call string) http.HandlerFunc {
+		if slices.Contains(calls, call) {
+			return answer
+		}
+		return nil
+	}
 }
 
 // calls is what the line has seen, in order, each ticket's calls by its key.
@@ -665,6 +687,73 @@ func TestRotateNamesWhatItDidNotComeTo(t *testing.T) {
 		for _, k := range tr.keys[2:] {
 			if r.code != 1 || !strings.Contains(r.stderr, k+" (") {
 				t.Errorf("the next --rotate: exit %d; want %s named as lost\n%s%s", r.code, k, r.stdout, r.stderr)
+			}
+		}
+	})
+}
+
+// notOfTheClaim are answers that say nothing of what was asked: a proxy's,
+// one that asks to wait, one that no program can read.
+var notOfTheClaim = map[string]http.HandlerFunc{
+	"a proxy's 502":         page(http.StatusBadGateway),
+	"a proxy's 530":         page(530),
+	"a sign-in page":        page(http.StatusOK),
+	"the server is busy":    refuses(http.StatusServiceUnavailable, "busy", true),
+	"too many requests":     refuses(http.StatusTooManyRequests, "rate_limited", true),
+	"too many for an hour":  refuses(http.StatusTooManyRequests, "rate_limited", false),
+	"half an answer":        answersJSON(`{"claim":`),
+	"another's JSON answer": answersJSON(`{"portal":"Accept the terms"}`),
+}
+
+func page(status int) http.HandlerFunc {
+	return func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Type", "text/html")
+		w.WriteHeader(status)
+		_, _ = io.WriteString(w, "<html><body>A page.</body></html>")
+	}
+}
+
+func refuses(status int, code string, retryable bool) http.HandlerFunc {
+	return func(w http.ResponseWriter, _ *http.Request) {
+		writeProblem(w, status, map[string]any{"code": code, "retryable": retryable, "retry_after_ms": 1})
+	}
+}
+
+func answersJSON(body string) http.HandlerFunc {
+	return func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = io.WriteString(w, body)
+	}
+}
+
+// TestRotateAnswersThatSayNothing: an answer that says nothing of what was
+// asked is none, whatever it is and whichever call it answers: the session
+// before stays in the directory, with the claim unless that was taken, and
+// the command that the message names does the rest (BAT-331).
+func TestRotateAnswersThatSayNothing(t *testing.T) {
+	cli.SetRotateWait(t, 1500*time.Millisecond)
+	testenv.ForEach(t, func(t *testing.T, eng store.Engine) {
+		for name, answer := range notOfTheClaim {
+			for _, to := range []string{"the list", "the snapshot", "the takeover", "the end"} {
+				t.Run(name+" to "+to, func(t *testing.T) {
+					tr := newTrain(t, eng, 1)
+					first, key := tr.held(), tr.keys[0]
+					tr.line.answers(answer, map[string]string{"the list": "GET /v1/workspaces/PA/tickets", "the snapshot": "GET /v1/tickets/" + key + "/snapshot",
+						"the takeover": takeover(key), "the end": "POST /v1/sessions/" + first + "/end"}[to])
+					r := tr.rotate()
+					tr.line.answers(nil)
+					holder := first
+					if to == "the end" {
+						holder = tr.held()
+					}
+					if r.code != 1 || !tr.live(first) || tr.holder(key) != holder || !strings.Contains(r.stderr, "session "+first+", held before, ") ||
+						!strings.Contains(r.stderr, " --role PA=implementer --rotate to ") {
+						t.Fatalf("--rotate: exit %d, %s live %v, %s held by %q; want the rest left there, and the command that does it\n%s%s",
+							r.code, first, tr.live(first), key, tr.holder(key), r.stdout, r.stderr)
+					}
+					tr.must("session", "start", "--role", "PA=implementer", "--rotate")
+					tr.holdsAll(first)
+				})
 			}
 		}
 	})

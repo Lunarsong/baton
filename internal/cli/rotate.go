@@ -2,7 +2,6 @@ package cli
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
 	"net/url"
 	"sort"
@@ -58,7 +57,7 @@ func claimedPages(ctx context.Context, do sender, s api.SessionView, each func(r
 				return fmt.Errorf("listing the tickets held in %s: %w", ws, err)
 			}
 			var page api.TicketListOut
-			if err := json.Unmarshal(res.Body, &page); err != nil {
+			if err := answers(res, &page, func() bool { return page.Tickets != nil }); err != nil {
 				return fmt.Errorf("listing the tickets held in %s: %w", ws, err)
 			}
 			if err := each(page.Tickets, page.NextCursor == "" && i == len(wss)-1); err != nil {
