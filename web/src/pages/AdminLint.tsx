@@ -81,7 +81,7 @@ export function hitPlace(h: Pick<Hit, 'object' | 'id' | 'ticket' | 'member' | 'm
     case 'decision_answer':
       return { text: `${t ?? 'a decision'} · an answer`, to: t?.includes('-D') ? `/d/${t}` : undefined }
     case 'proposal':
-      return { text: `${h.ticket ?? shortId(h.id)} · an agent’s request` }
+      return { text: `${h.ticket ?? shortId(h.id)} · a request` }
     case 'attachment': {
       const at = h.member ? `${h.member}${h.line ? `, line ${h.line}` : ''}` : h.metadata ? `its ${h.metadata}` : h.line ? `line ${h.line}` : 'a file'
       return { text: `${t} · a file, ${at}`, to: h.ticket ? `/t/${h.ticket}#attachments` : undefined }
