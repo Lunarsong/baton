@@ -343,8 +343,11 @@ export function sendProposal(p: ProposalView, draft: ProposalDraft, idem: string
 /** Whether an approval was refused because a redaction took words out of what it changes. */
 const stoppedByRedaction = (r?: Result) => !!r && !r.ok && saidRedacted(r.error)
 
+/** Whether an approval was refused as no longer what was proposed: its own words were redacted since the card was read. */
+const notAsProposed = (r?: Result) => !!r && !r.ok && r.error instanceof ApiError && r.error.code === 'proposal_mismatch'
+
 /** An approval a redaction stopped is no longer chosen: it goes with the next Send only when its approver chooses it again. */
-const unchosen = (c: BatchCard): BatchCard => (c.kind === 'proposal' && c.draft.choice === 'approve' && stoppedByRedaction(c.result) ? { ...c, draft: { ...c.draft, choice: '' } } : c)
+const unchosen = (c: BatchCard): BatchCard => (c.kind === 'proposal' && c.draft.choice === 'approve' && (stoppedByRedaction(c.result) || notAsProposed(c.result)) ? { ...c, draft: { ...c.draft, choice: '' } } : c)
 
 /** Batch mode: the items' cards stacked, one Send for every card with a choice, one undo window, each its own command. */
 export const APPROVE_BATCH = 'batch:approve'
@@ -378,11 +381,12 @@ function ApproveBatch({ items, now, onDone }: { items: ApproveItem[]; now: numbe
       setCards((cs) => cs.map((c) => (results.has(c.id) ? { ...c, result: results.get(c.id), ...decided(c, results.get(c.id)) } : c)).map(unchosen))
       const ok = [...results.values()].filter((r) => r.ok).length
       setSummary(`${plural(ok, 'item')} done${results.size > ok ? `; ${results.size - ok} refused, each saying why` : ''}`)
-      // A refused workspace is read again, as on its own page: its key may be used by now, or its admin gone.
+      // A refused workspace is read again, as on its own page: its key may be used by now, or its admin gone. So is a
+      // proposal whose words were redacted: its card would go on showing them.
       for (const c of cards) {
         const r = results.get(c.id)
         if (!r || r.ok) continue
-        if (c.kind === 'proposal' && c.p?.operation === 'workspace.create') void readAgain(c.id)
+        if (c.kind === 'proposal' && (c.p?.operation === 'workspace.create' || notAsProposed(r))) void readAgain(c.id)
         // So is a new agent's request: its name may be taken by now, or the month full (BAT-322).
         if (c.kind === 'request' && c.v && requestRefused(c.v, r.error))
           void getRequest(c.id).then(
