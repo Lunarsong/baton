@@ -23,15 +23,15 @@ func TestKeptListsBound(t *testing.T) {
 		}
 	}
 	for i := range 2 {
-		ks.put(key(i), 7, make([]*outline, 200))
+		ks.put(key(i), 7, "", make([]*outline, 200))
 	}
-	ks.put(key(1), 8, make([]*outline, 210))
+	ks.put(key(1), 8, "", make([]*outline, 210))
 	is("two tickets", 410, 0, 1)
 	ks.get(key(0))
-	ks.put(key(2), 9, make([]*outline, 200))
+	ks.put(key(2), 9, "", make([]*outline, 200))
 	is("a third", 400, 0, 2)
-	ks.put(key(3), 9, make([]*outline, 501))
+	ks.put(key(3), 9, "", make([]*outline, 501))
 	is("one over the bound", 400, 0, 2)
-	ks.put(key(2), 10, make([]*outline, 501))
+	ks.put(key(2), 10, "", make([]*outline, 501))
 	is("one that grew over it", 200, 0)
 }

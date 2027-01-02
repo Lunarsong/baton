@@ -31,6 +31,15 @@ func KeptAt(ws int64, ticketID string) int64 {
 	return 0
 }
 
+// KeptFirst is the newest outline kept of a ticket's entries, the same one
+// while what is kept holds.
+func KeptFirst(ws int64, ticketID string) any {
+	if l := kept.get(keptKey{ws, ticketID}); l != nil {
+		return l.list[0]
+	}
+	return nil
+}
+
 // KeptText is all that is kept of a ticket's entries, as text.
 func KeptText(ws int64, ticketID string) string {
 	var out strings.Builder

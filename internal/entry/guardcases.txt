@@ -408,6 +408,8 @@ fail sqlite entry_kept_fresh ./internal/entry TestKeptEntriesTogether
 fail postgres entry_kept_fresh ./internal/entry TestKeptEntriesTogether
 fail sqlite entry_kept_older ./internal/entry TestKeptEntriesOlderRead
 fail postgres entry_kept_older ./internal/entry TestKeptEntriesOlderRead
+fail sqlite entry_kept_history ./internal/entry TestKeptEntriesOfAnotherHistory
+fail postgres entry_kept_history ./internal/entry TestKeptEntriesOfAnotherHistory
 fail sqlite entry_kept_in_read ./internal/entry TestKeptEntriesOfAWrite
 fail postgres entry_kept_in_read ./internal/entry TestKeptEntriesOfAWrite
 fail sqlite entry_kept_words ./internal/entry TestKeptEntriesHoldNoWords

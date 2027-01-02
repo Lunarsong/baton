@@ -165,6 +165,28 @@ func TestKeptEntriesFresh(t *testing.T) {
 	})
 }
 
+// TestKeptEntriesNextPage (BAT-332): entries go on coming while a long
+// ticket is read page by page; the next page carries on from the first, as
+// of the same event and with the same total, the entry of that event counted.
+func TestKeptEntriesNextPage(t *testing.T) {
+	testenv.ForEach(t, func(t *testing.T, engine store.Engine) {
+		w := newWorld(t, engine)
+		key := w.ticket(w.lead, apitest.PA)
+		w.long(key)
+		w.note(w.lead, key, "Two cents off.")
+		want := ids(w.list(w.lead, key, query("limit", "4")).Entries)
+		first := w.list(w.lead, key, query("limit", "2"))
+		w.note(w.lead, key, "Three cents off.")
+		rest := w.list(w.lead, key, query("limit", "2", "cursor", first.NextCursor))
+		if got := append(ids(first.Entries), ids(rest.Entries)...); strings.Join(got, " ") != strings.Join(want, " ") {
+			t.Errorf("two pages: %v, want %v", got, want)
+		}
+		if rest.Total != first.Total || rest.AsOfSeq != first.AsOfSeq {
+			t.Errorf("the next page: %d as of %d, want %d as of %d", rest.Total, rest.AsOfSeq, first.Total, first.AsOfSeq)
+		}
+	})
+}
+
 // TestKeptEntriesOlderRead (BAT-332): a read that began before a note was
 // withdrawn sees it current, though a later read kept the ticket's entries
 // with it withdrawn, and does not put its own, older ones in their place.
@@ -188,6 +210,49 @@ func TestKeptEntriesOlderRead(t *testing.T) {
 			t.Errorf("after the older read the entries are kept as of %d, want %d", got, at)
 		}
 		w.same("after it", key)
+	})
+}
+
+// TestKeptEntriesOfAnotherHistory (BAT-332): while events of other tickets
+// come, what is kept of a ticket's entries is what a read uses; and once the
+// database is put back to before its last entry, a read neither sees that
+// entry nor keeps it, whether the events since reach its number or pass it.
+func TestKeptEntriesOfAnotherHistory(t *testing.T) {
+	testenv.ForEach(t, func(t *testing.T, engine store.Engine) {
+		w := newWorld(t, engine)
+		key, other := w.ticket(w.lead, apitest.PA), w.ticket(w.lead, apitest.PA)
+		w.long(key)
+		ctx, ws, db := context.Background(), w.WS(apitest.PA), w.Store().W
+		w.same("first", key)
+		first := entry.KeptFirst(ws, w.ticketID(key))
+		w.note(w.lead, other, "Not about it.")
+		w.same("another ticket's note", key)
+		if got := entry.KeptFirst(ws, w.ticketID(key)); got != first {
+			t.Error("after another ticket's note the entries were read again")
+		}
+		exec := func(s string, args ...any) {
+			t.Helper()
+			if _, err := db.ExecContext(ctx, s, args...); err != nil {
+				t.Fatal(err)
+			}
+		}
+		exec("DROP TRIGGER event_no_delete" + map[bool]string{true: " ON event"}[engine == store.Postgres])
+		for _, since := range []int{1, 2} {
+			var head int64
+			var hash string
+			if err := db.QueryRowContext(ctx, "SELECT event_seq, head_hash FROM workspace WHERE id = ?", ws).Scan(&head, &hash); err != nil {
+				t.Fatal(err)
+			}
+			lost := w.note(w.lead, key, "Lost with the commit.")
+			w.same("the note that is lost", key)
+			exec("DELETE FROM entry WHERE id = ?", lost.ID)
+			exec("DELETE FROM event WHERE workspace_id = ? AND seq > ?", ws, head)
+			exec("UPDATE workspace SET event_seq = ?, head_hash = ? WHERE id = ?", head, hash, ws)
+			for range since {
+				w.note(w.lead, other, "Not about it.")
+			}
+			w.same(fmt.Sprintf("the note lost, %d events later", since), key)
+		}
 	})
 }
 
