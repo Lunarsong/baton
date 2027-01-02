@@ -21100,6 +21100,10 @@
             ],
             "type": "string"
           },
+          "redacted": {
+            "description": "Its body was redacted after it was proposed, so it cannot be approved, though may_approve can be true; deny it",
+            "type": "boolean"
+          },
           "stale": {
             "description": "The object it changes has moved since it was proposed, so approving it applies nothing",
             "type": "boolean"
@@ -21266,6 +21270,10 @@
           "reason": {
             "description": "Plain text, as typed",
             "type": "string"
+          },
+          "redacted": {
+            "description": "Its body was redacted after it was proposed, so it cannot be approved, though may_approve can be true; deny it",
+            "type": "boolean"
           },
           "result_seq": {
             "description": "The approval's event, in the operation's stream",

@@ -11935,6 +11935,8 @@ export interface components {
              * @example Reviews need their own column.
              */
             reason?: string;
+            /** @description Its body was redacted after it was proposed, so it cannot be approved, though may_approve can be true; deny it */
+            redacted?: boolean;
             /** @description The object it changes has moved since it was proposed, so approving it applies nothing */
             stale?: boolean;
             /** @enum {string} */
@@ -12006,6 +12008,8 @@ export interface components {
             proposer_gone?: boolean;
             /** @description Plain text, as typed */
             reason: string;
+            /** @description Its body was redacted after it was proposed, so it cannot be approved, though may_approve can be true; deny it */
+            redacted?: boolean;
             /**
              * Format: int64
              * @description The approval's event, in the operation's stream

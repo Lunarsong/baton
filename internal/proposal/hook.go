@@ -22,6 +22,10 @@ var (
 		"an approval is applied whatever body it sends, not only the body proposed")
 	guardProposalRedacted = guard.Declare("proposal_redacted",
 		"an approval sent from a page opened before a redaction writes back the words that the redaction took out of the proposal")
+	guardProposalRedactedSaid = guard.Declare("proposal_redacted_said",
+		"a pending proposal whose body was redacted reads as one that can be approved, so its approver learns that it can only be denied from a refusal")
+	guardProposalRedactedHash = guard.Declare("proposal_redacted_hash",
+		"a proposal made with a redaction's marker already in its body, as of a config that holds one, is taken for one redacted since: it reads as redacted and can't be approved")
 	guardProposalOnce = guard.Declare("proposal_once",
 		"an approval consumes a proposal that is no longer open: approved, denied, withdrawn or expired")
 	guardProposalFloor = guard.Declare("proposal_floor",
@@ -316,7 +320,16 @@ func redactedSince(r *row) (bool, error) {
 		return false, nil
 	}
 	h, err := storedHash(r)
-	return hex.EncodeToString(h) != r.BodyHash, err
+	return hex.EncodeToString(h) != r.BodyHash || guardProposalRedactedHash.Off(), err
+}
+
+// saysRedacted is redactedSince as a pending proposal's row and view say it, so
+// that its approver reads that it can only be denied before sending anything.
+func saysRedacted(r *row) (bool, error) {
+	if guardProposalRedactedSaid.Off() {
+		return false, nil
+	}
+	return redactedSince(r)
 }
 
 // storedHash is core.ProposalHash of the operation as it is stored.

@@ -326,6 +326,9 @@ func rowOf(ctx context.Context, q store.Queryer, a *core.Actor, r *row, now int6
 		if out.ProposerGone, err = proposerGone(ctx, q, r, now); err != nil {
 			return api.ProposalRow{}, err
 		}
+		if out.Redacted, err = saysRedacted(r); err != nil {
+			return api.ProposalRow{}, err
+		}
 		if out.ApproverGone, err = approverGone(ctx, q, r); err != nil {
 			return api.ProposalRow{}, err
 		}
@@ -657,6 +660,9 @@ func viewOf(ctx context.Context, q store.Queryer, a *core.Actor, r *row, now int
 			return api.ProposalView{}, err
 		}
 		if v.ProposerGone, err = proposerGone(ctx, q, r, now); err != nil {
+			return api.ProposalView{}, err
+		}
+		if v.Redacted, err = saysRedacted(r); err != nil {
 			return api.ProposalView{}, err
 		}
 		if v.ApproverGone, err = approverGone(ctx, q, r); err != nil {

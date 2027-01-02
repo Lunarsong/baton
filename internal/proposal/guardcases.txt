@@ -130,6 +130,13 @@ fail sqlite proposer_gone ./internal/proposal TestProposerGone/disabled
 fail sqlite proposer_gone ./internal/proposal TestProposerGone/removed
 fail postgres proposer_gone ./internal/proposal TestProposerGone/connection_revoked
 
+# BAT-329: a pending proposal whose body was redacted says so before anybody
+# sends an approval, and one made with a marker's words in it doesn't.
+fail sqlite proposal_redacted_said ./internal/proposal TestRedactedRequestSaysSo
+fail postgres proposal_redacted_said ./internal/proposal TestRedactedRequestSaysSo
+fail sqlite proposal_redacted_hash ./internal/proposal TestRedactedRequestSaysSo
+fail postgres proposal_redacted_hash ./internal/proposal TestRedactedRequestSaysSo
+
 # Finding r-24: member.add proposals answer every handle alike.
 fail sqlite proposal_handles_alike ./internal/proposal TestMemberAddProposalHandles
 fail postgres proposal_handles_alike ./internal/proposal TestMemberAddProposalHandles
