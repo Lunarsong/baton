@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"testing"
 
+	"baton/internal/api"
 	"baton/internal/store"
 	"baton/internal/testenv"
 	"baton/internal/workflow"
@@ -12,8 +13,9 @@ import (
 
 // TestReadsWalkNoWorkspace (BAT-338): on SQLite, which keeps no statistics,
 // a claim's notes are found by the claim, and the open tickets whose items
-// are all settled by their states and then each one's items, not among the
-// workspace's every event and every item.
+// are all settled by their states and then each one's items, and what an
+// agent was warned of on a ticket it holds by the time it has stood there, not
+// among the workspace's every event, every item and every warning.
 func TestReadsWalkNoWorkspace(t *testing.T) {
 	ctx := context.Background()
 	st := testenv.Open(t, store.SQLite)
@@ -31,6 +33,14 @@ func TestReadsWalkNoWorkspace(t *testing.T) {
 			t.Fatal(err)
 		}
 		p.Want(`^SEARCH t USING INDEX ticket_state \(workspace_id=\? AND state=\?\)`, `^SCAN (i|t)\b|^SEARCH (i|t) .*\(workspace_id=\?\)`)
+	})
+	t.Run("warned", func(t *testing.T) {
+		p := &testenv.Planned{Queryer: st.R, T: t}
+		cfg := workflow.Normalise(workflow.Basic())
+		if _, err := flowMarks(api.BehindDone, false, NotReviewed...)(ctx, p, 1, &cfg, []string{"t_1", "t_2"}, 0); err != nil {
+			t.Fatal(err)
+		}
+		p.Want(`^SEARCH k USING INDEX agent_check_time \(workspace_id=\? AND created_at>\?\)`, `^SCAN (k|t|e)\b|^SEARCH k .*\(workspace_id=\?\)`)
 	})
 }
 

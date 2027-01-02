@@ -611,5 +611,6 @@ fail postgres progress_by_person ./internal/ticket TestProgressRows
 # BAT-338: no read walks the workspace for what it shows.
 fail none claim_notes_by_claim ./internal/ticket TestReadsWalkNoWorkspace
 fail none settled_by_ticket ./internal/ticket TestReadsWalkNoWorkspace
+fail none checks_since_state ./internal/ticket TestReadsWalkNoWorkspace
 fail sqlite changed_since_near ./internal/ticket TestFirstSince
 fail postgres changed_since_near ./internal/ticket TestFirstSince

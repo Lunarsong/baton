@@ -151,12 +151,16 @@ func DoneWord(words []string, text string) string {
 	return strings.ToLower(m)
 }
 
+var guardChecksSinceState = guard.Declare("checks_since_state",
+	"on SQLite, what an agent was warned of on the tickets it holds is looked for among the workspace's every warning, on each of its requests")
+
 // flowMarks reads a flow check's Not moved reason: the newest write since
 // ticket t entered its state that the check warned on, recorded as an
 // agent check of code, in the categories given. An entry's change is its
 // sequence number; a summary edit's is the summary's newest edit by the
-// same agent. unclaimed leaves out a write its agent claimed the ticket
-// after, and a ticket waiting on a person (as working_unmoved does).
+// same agent. unclaimed is working_unheld's: it leaves out a write its agent
+// claimed the ticket after, and a ticket waiting on a person (as
+// working_unmoved does), and it alone is kept of a summary edit.
 func flowMarks(code string, unclaimed bool, cats ...string) func(context.Context, store.Queryer, int64, *workflow.Config, []string, int64) (map[string]BehindMark, error) {
 	return func(ctx context.Context, q store.Queryer, ws int64, cfg *workflow.Config, only []string, _ int64) (map[string]BehindMark, error) {
 		cond, args := behindScope(ws, cfg, only, cats...)
@@ -167,15 +171,25 @@ func flowMarks(code string, unclaimed bool, cats ...string) func(context.Context
 			cond += " AND NOT " + waitsOnPerson + ` AND NOT EXISTS (SELECT 1 FROM claim c WHERE c.workspace_id = t.workspace_id
 				AND c.ticket_id = t.id AND c.actor_id = k.actor_id AND c.taken_at >= k.created_at)`
 		}
-		marks := map[string]BehindMark{}
-		err := newest(ctx, q, marks, `SELECT t.id, e.created_seq, e.created_at, e.author_id FROM ticket t
-			JOIN agent_check k ON k.workspace_id = t.workspace_id AND k.ticket_id = t.id
-			JOIN entry e ON e.workspace_id = k.workspace_id AND e.id = k.object_id
-			WHERE `+cond+` AND k.code = '`+code+`' AND k.object = 'entry' AND e.created_seq > t.state_entered_seq
-			UNION ALL SELECT t.id, m.edited_seq, m.edited_at, m.edited_by FROM ticket t
+		// The few tickets named come first on SQLite (CROSS JOIN), each with
+		// the checks kept since it entered its state, which a later write's
+		// is: an event's time never runs back in a workspace.
+		by, entries := ", ", cond
+		if len(only) > 0 && !guardChecksSinceState.Off() {
+			by, entries = " CROSS JOIN ", cond+" AND k.created_at >= t.state_entered_at"
+		}
+		query := `SELECT t.id, e.created_seq, e.created_at, e.author_id FROM ticket t` + by + `agent_check k` + by + `entry e
+			WHERE k.workspace_id = t.workspace_id AND k.ticket_id = t.id AND e.workspace_id = k.workspace_id AND e.id = k.object_id
+			AND ` + entries + ` AND k.code = '` + code + `' AND k.object = 'entry' AND e.created_seq > t.state_entered_seq`
+		if unclaimed {
+			query += ` UNION ALL SELECT t.id, m.edited_seq, m.edited_at, m.edited_by FROM ticket t
 			JOIN agent_check k ON k.workspace_id = t.workspace_id AND k.ticket_id = t.id
 			JOIN summary m ON m.workspace_id = t.workspace_id AND m.ticket_id = t.id AND m.edited_by = k.actor_id
-			WHERE `+cond+` AND k.code = '`+code+`' AND k.object = 'summary' AND m.edited_seq > t.state_entered_seq`, slices.Concat(args, args)...)
+			WHERE ` + cond + ` AND k.code = '` + code + `' AND k.object = 'summary' AND m.edited_seq > t.state_entered_seq`
+			args = slices.Concat(args, args)
+		}
+		marks := map[string]BehindMark{}
+		err := newest(ctx, q, marks, query, args...)
 		return marks, err
 	}
 }

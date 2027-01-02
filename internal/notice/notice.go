@@ -66,15 +66,10 @@ var (
 // Tickets is what notice reads of tickets through app, which may import
 // ticket and item where notice may not (R217, B3-G20).
 type Tickets struct {
-	// Behind reads R106's flag for the tickets of workspace ws named in
-	// ids: by id, the newest change that makes each behind. A ticket not
-	// behind is absent. now is the engine's time, in Unix milliseconds.
-	Behind func(ctx context.Context, q store.Queryer, ws int64, ids []string) (flags map[string]BehindMark, now int64, err error)
-	// InReview names, by id, the tickets of workspace ws in ids that are
-	// in a review state; again is how long after a hold there began its
-	// holder is told again, and now the engine's time, both in Unix
-	// milliseconds (R482).
-	InReview func(ctx context.Context, q store.Queryer, ws int64, ids []string) (in map[string]bool, again, now int64, err error)
+	// Held reads what the holder of the tickets of workspace ws named in
+	// ids is told of them while they stay as they are (HeldMarks). For asks
+	// it once a workspace and reply, and only when ids names one.
+	Held func(ctx context.Context, q store.Queryer, ws int64, ids []string) (*HeldMarks, error)
 	// Lost reads the tickets actorID held last and nobody has taken since
 	// its claim ran out or ended with its session; LostNow what became of
 	// one of them, nil when it is not lost (BAT-D121).
@@ -90,6 +85,17 @@ type Tickets struct {
 	Related func(ctx context.Context, q store.Queryer, actorID string) (string, error)
 }
 
+// HeldMarks are the marks of some held tickets of a workspace: Behind is
+// R106's flag, by id the newest change that makes each behind, a ticket not
+// behind being absent; InReview names, by id, those in a review state, and
+// Again is how long after a hold there began its holder is told again (R482).
+// Now is the engine's time. Times are in Unix milliseconds.
+type HeldMarks struct {
+	Behind     map[string]BehindMark
+	InReview   map[string]bool
+	Again, Now int64
+}
+
 // BehindMark is the newest change that makes a ticket behind: when it was
 // made, in Unix milliseconds, and its event's sequence number.
 type BehindMark struct{ At, Seq int64 }
@@ -99,11 +105,11 @@ var tickets atomic.Pointer[Tickets]
 // UseTickets sets what notice reads of tickets; nil removes it.
 func UseTickets(t *Tickets) { tickets.Store(t) }
 
-// TicketsSet reports whether UseTickets set the behind, related and lost
+// TicketsSet reports whether UseTickets set the held, related and lost
 // readers and the item events, which app checks before it starts.
 func TicketsSet() bool {
 	t := tickets.Load()
-	return t != nil && t.Behind != nil && t.Related != nil && t.Lost != nil && t.LostNow != nil && len(t.ItemEvents) > 0
+	return t != nil && t.Held != nil && t.Related != nil && t.Lost != nil && t.LostNow != nil && len(t.ItemEvents) > 0
 }
 
 // Marks reads and records a session's notice mark in a workspace: seen's
@@ -206,7 +212,7 @@ func For(ctx context.Context, q store.Queryer, s identity.SessionRef, budget int
 	}
 	// Every reply to an agent asks this: by claim_session_state and
 	// claim_parked, never the claims of a whole workspace.
-	rows, err := q.QueryContext(ctx, `SELECT w.id, w.key FROM workspace w
+	rows, err := q.QueryContext(ctx, `SELECT w.id, w.key, COALESCE((SELECT MAX(e.seq) FROM event e WHERE e.workspace_id = w.id), 0) FROM workspace w
 		WHERE (EXISTS (SELECT 1 FROM claim c WHERE c.workspace_id = w.id AND c.session_id = ?)
 			OR EXISTS (SELECT 1 FROM claim c WHERE c.workspace_id = w.id AND c.actor_id = ? AND c.end_reason = 'parked'))
 		AND `+core.LiveWorkspace("w")+` ORDER BY w.id`, s.SessionID, s.ActorID)
@@ -214,20 +220,28 @@ func For(ctx context.Context, q store.Queryer, s identity.SessionRef, budget int
 		return nil, err
 	}
 	type space struct {
-		id  int64
-		key string
+		id   int64
+		key  string
+		head int64
 	}
 	var spaces []space
+	var ids []int64
 	for rows.Next() {
 		var sp space
-		if err := rows.Scan(&sp.id, &sp.key); err != nil {
+		if err := rows.Scan(&sp.id, &sp.key, &sp.head); err != nil {
 			rows.Close()
 			return nil, err
 		}
-		spaces = append(spaces, sp)
+		spaces, ids = append(spaces, sp), append(ids, sp.id)
 	}
 	rows.Close()
 	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	// What it holds is read after the heads: an event up to a head tells it of
+	// what it held by then.
+	holds, err := heldTickets(ctx, q, s.SessionID, ids)
+	if err != nil {
 		return nil, err
 	}
 	var due []notice
@@ -238,31 +252,31 @@ func For(ctx context.Context, q store.Queryer, s identity.SessionRef, budget int
 		if err != nil {
 			return nil, err
 		}
-		b, err := mostBehind(ctx, q, s, sp.id, sp.key, since)
+		held := heldIn{tickets: holds[sp.id]}
+		if err := held.read(ctx, q, sp.id, sp.key); err != nil {
+			return nil, err
+		}
+		b, err := mostBehind(ctx, q, s, sp.id, held, since)
 		if err != nil {
 			return nil, err
 		}
 		if b != nil && (behind == nil || b.at < behind.at) {
 			behind = b
 		}
-		holds, err := reviewHolds(ctx, q, s, sp.id, sp.key, since)
+		kept, err := reviewHolds(ctx, q, s, sp.id, held, since)
 		if err != nil {
 			return nil, err
 		}
-		allHolds = append(allHolds, holds...)
-		var head int64
-		if err := q.QueryRowContext(ctx, "SELECT COALESCE(MAX(seq), 0) FROM event WHERE workspace_id = ?", sp.id).Scan(&head); err != nil {
-			return nil, err
-		}
-		if head <= since {
+		allHolds = append(allHolds, kept...)
+		if sp.head <= since {
 			continue
 		}
-		got, err := inWorkspace(ctx, q, s, started, ended, sp.id, sp.key, since, head, budget)
+		got, err := inWorkspace(ctx, q, s, started, ended, sp.id, held.keys, since, sp.head, budget)
 		if err != nil {
 			return nil, err
 		}
 		due = append(due, got...)
-		m.Saw(s.SessionID, sp.id, head)
+		m.Saw(s.SessionID, sp.id, sp.head)
 	}
 	due = append(due, capHolds(allHolds)...)
 	if tk := tickets.Load(); tk != nil && tk.Lost != nil && !guardLost.Off() {
@@ -416,27 +430,15 @@ const (
 // since): the move just happened, so it is not "not moved since". The
 // next reply carries it, as an event s made tells it nothing new; when the
 // mark that reply moved is lost before its flush, the reply after that.
-func mostBehind(ctx context.Context, q store.Queryer, s identity.SessionRef, ws int64, wsKey string, since int64) (*notice, error) {
-	tk := tickets.Load()
-	if tk == nil || tk.Behind == nil || guardBehind.Off() {
+func mostBehind(ctx context.Context, q store.Queryer, s identity.SessionRef, ws int64, in heldIn, since int64) (*notice, error) {
+	if in.marks == nil || len(in.marks.Behind) == 0 || guardBehind.Off() {
 		return nil, nil
 	}
-	held, err := heldTickets(ctx, q, s.SessionID, ws, wsKey)
-	if err != nil || len(held) == 0 {
-		return nil, err
-	}
-	ids := make([]string, 0, len(held))
-	for id := range held {
-		ids = append(ids, id)
-	}
-	slices.Sort(ids)
-	flags, now, err := tk.Behind(ctx, q, ws, ids)
-	if err != nil {
-		return nil, err
-	}
+	ids, held, now := in.ids, in.keys, in.marks.Now
+	flags := maps.Clone(in.marks.Behind)
 	// A claim whose lease has run out, not yet reaped, is told nothing:
 	// claim.release would refuse it, and its lapse notice tells of it.
-	if len(flags) > 0 && !guardBehindLapsed.Off() {
+	if !guardBehindLapsed.Off() {
 		lapsed, err := lapsedClaims(ctx, q, s.SessionID, ws, now)
 		if err != nil {
 			return nil, err
@@ -483,23 +485,14 @@ func mostBehind(ctx context.Context, q store.Queryer, s identity.SessionRef, ws 
 // its state; between the two it is left to finish. A claim whose lease has
 // run out is not told: claim.release would refuse it, and the reaper's
 // lapse notice tells of it.
-func reviewHolds(ctx context.Context, q store.Queryer, s identity.SessionRef, ws int64, wsKey string, since int64) ([]notice, error) {
-	tk := tickets.Load()
-	if tk == nil || tk.InReview == nil || guardReviewHold.Off() {
+func reviewHolds(ctx context.Context, q store.Queryer, s identity.SessionRef, ws int64, held heldIn, since int64) ([]notice, error) {
+	if held.marks == nil || len(held.marks.InReview) == 0 || guardReviewHold.Off() {
 		return nil, nil
 	}
-	held, err := heldTickets(ctx, q, s.SessionID, ws, wsKey)
-	if err != nil || len(held) == 0 {
-		return nil, err
-	}
-	ids := slices.Sorted(maps.Keys(held))
-	in, again, now, err := tk.InReview(ctx, q, ws, ids)
-	if err != nil || len(in) == 0 {
-		return nil, err
-	}
+	now, again := held.marks.Now, held.marks.Again
 	var args []any
-	for _, id := range ids {
-		if in[id] {
+	for _, id := range held.ids {
+		if held.marks.InReview[id] {
 			args = append(args, id)
 		}
 	}
@@ -525,7 +518,7 @@ func reviewHolds(ctx context.Context, q store.Queryer, s identity.SessionRef, ws
 		if !moved && now-at < again {
 			continue
 		}
-		key := held[id]
+		key := held.keys[id]
 		out = append(out, notice{rank: rankBehind, at: at, ws: ws, seq: entered,
 			text: "You still hold " + key + " in " + state + ": release it (baton call claim.release key=" + key + ")."})
 	}
@@ -608,12 +601,8 @@ func stateMoves(ctx context.Context, q store.Queryer, ids []any) (map[string]sta
 // inWorkspace reads workspace ws's notices for session s in (since, head].
 // An event the session made itself tells it nothing, and a ticket.unblocked
 // from before the session started is not told to it.
-func inWorkspace(ctx context.Context, q store.Queryer, s identity.SessionRef, started int64, ended bool, ws int64, wsKey string, since, head int64, budget int) ([]notice, error) {
+func inWorkspace(ctx context.Context, q store.Queryer, s identity.SessionRef, started int64, ended bool, ws int64, held map[string]string, since, head int64, budget int) ([]notice, error) {
 	sessionID := s.SessionID
-	held, err := heldTickets(ctx, q, sessionID, ws, wsKey)
-	if err != nil {
-		return nil, err
-	}
 	kinds := []any{evTakenOver, evBroken, evRevoked, evExpired, evReturned, evReleased, evUnblocked, evFocus, evSentBack}
 	itemEvents := map[string]bool{}
 	if len(held) > 0 {
@@ -821,23 +810,61 @@ func inWorkspace(ctx context.Context, q store.Queryer, s identity.SessionRef, st
 	return out, nil
 }
 
-// heldTickets maps the tickets session sessionID holds in ws, by id, to
-// their keys: its active claims, as the claim table records them.
-func heldTickets(ctx context.Context, q store.Queryer, sessionID string, ws int64, wsKey string) (map[string]string, error) {
-	rows, err := q.QueryContext(ctx, `SELECT t.id, t.number FROM claim c JOIN ticket t ON t.id = c.ticket_id
-		WHERE c.workspace_id = ? AND c.session_id = ? AND c.state = 'active'`, ws, sessionID)
+// heldIn is what a session holds in one workspace: the tickets, by id with
+// their keys, and their marks (HeldMarks), nil when it holds none.
+type heldIn struct {
+	tickets []heldTicket
+	ids     []string
+	keys    map[string]string
+	marks   *HeldMarks
+}
+
+// heldTicket is a held ticket's id and number.
+type heldTicket struct {
+	id     string
+	number int64
+}
+
+// read gives the tickets of workspace ws their keys and reads their marks.
+func (h *heldIn) read(ctx context.Context, q store.Queryer, ws int64, wsKey string) error {
+	h.keys = make(map[string]string, len(h.tickets))
+	for _, t := range h.tickets {
+		h.keys[t.id] = wsKey + "-" + strconv.FormatInt(t.number, 10)
+	}
+	h.ids = slices.Sorted(maps.Keys(h.keys))
+	tk := tickets.Load()
+	if len(h.ids) == 0 || tk == nil || tk.Held == nil {
+		return nil
+	}
+	var err error
+	h.marks, err = tk.Held(ctx, q, ws, h.ids)
+	return err
+}
+
+// heldTickets lists the tickets session sessionID holds in each of the
+// workspaces: its active claims, as the claim table records them.
+func heldTickets(ctx context.Context, q store.Queryer, sessionID string, workspaces []int64) (map[int64][]heldTicket, error) {
+	held := map[int64][]heldTicket{}
+	if len(workspaces) == 0 {
+		return held, nil
+	}
+	args := []any{sessionID}
+	for _, ws := range workspaces {
+		args = append(args, ws)
+	}
+	rows, err := q.QueryContext(ctx, `SELECT c.workspace_id, t.id, t.number FROM claim c JOIN ticket t ON t.id = c.ticket_id
+		WHERE c.session_id = ? AND c.state = 'active' AND c.workspace_id IN (`+marksFor(len(workspaces))+`)`, args...)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	held := map[string]string{}
 	for rows.Next() {
-		var id string
-		var n int64
-		if err := rows.Scan(&id, &n); err != nil {
+		var ws int64
+		var t heldTicket
+		if err := rows.Scan(&ws, &t.id, &t.number); err != nil {
 			return nil, err
 		}
-		held[id] = wsKey + "-" + strconv.FormatInt(n, 10)
+		held[ws] = append(held[ws], t)
 	}
 	return held, rows.Err()
 }
