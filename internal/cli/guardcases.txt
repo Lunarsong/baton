@@ -43,6 +43,25 @@ fail none client_ctx_error ./internal/cli TestCallCancelledWhileWaitingToRetry
 fail none cli_session_replace ./internal/cli TestSessionStartRefusesALiveHeldSession
 fail none cli_session_replace ./internal/cli TestEnrollRefusesALiveHeldSession
 
+# An agent that renews its session on a slow line keeps every ticket, or
+# finishes with the command that the message names (BAT-331).
+fail sqlite cli_rotate_again ./internal/cli TestRotateOnASlowLine/once_lost
+fail postgres cli_rotate_again ./internal/cli TestRotateOnASlowLine/once_lost
+fail sqlite cli_rotate_waits ./internal/cli TestRotateOnASlowLine/each_time_lost
+fail postgres cli_rotate_waits ./internal/cli TestRotateOnASlowLine/each_time_lost
+fail sqlite cli_rotate_kept ./internal/cli TestRotateOnASlowLine/each_time_lost
+fail postgres cli_rotate_kept ./internal/cli TestRotateOnASlowLine/each_time_lost
+fail sqlite cli_rotate_here ./internal/cli TestRotateOnASlowLine/each_time_lost
+fail postgres cli_rotate_here ./internal/cli TestRotateOnASlowLine/each_time_lost
+fail sqlite cli_rotate_own_limit ./internal/cli TestRotateOneSilentClaim/one
+fail postgres cli_rotate_own_limit ./internal/cli TestRotateOneSilentClaim/one
+fail sqlite cli_rotate_refusal ./internal/cli TestRotateRefusedClaim/in_the_backlog
+fail postgres cli_rotate_refusal ./internal/cli TestRotateRefusedClaim/in_the_backlog
+fail sqlite cli_rotate_says ./internal/cli TestRotateAfterALeftClaim
+fail postgres cli_rotate_says ./internal/cli TestRotateAfterALeftClaim
+fail sqlite cli_rotate_all ./internal/cli TestRotateAfterALeftClaim
+fail postgres cli_rotate_all ./internal/cli TestRotateAfterALeftClaim
+
 # Slice 1 ruling R14: an answer cut to its budget lists only the first
 # entries of a list, with a count; the client says how many it left out.
 fail none cli_and_more ./internal/cli TestDescribeCutSession

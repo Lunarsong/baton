@@ -143,6 +143,14 @@ type sessionState struct {
 	Credential   string          `json:"credential"`
 	Session      api.SessionView `json:"session"`
 	SessionToken string          `json:"session_token"`
+	// Before are the sessions that baton session start --rotate replaced
+	// with this one and that may still be live, each with its token, until
+	// it has ended; Left the tickets whose claims there got no answer; and
+	// RotatedAt when this session started, by this host's clock. A CLI that
+	// does not know them leaves them out of what it writes.
+	Before    []sessionState `json:"before,omitempty"`
+	Left      []string       `json:"left,omitempty"`
+	RotatedAt int64          `json:"rotated_at,omitempty"`
 }
 
 // configDir is the client's configuration directory, and the name of the

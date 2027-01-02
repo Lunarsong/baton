@@ -86,6 +86,10 @@ type sessionShown struct {
 	EndedSession string `json:"ended_session,omitempty"`
 	// Rotation is what --rotate did with the held session's claims.
 	Rotation *rotation `json:"rotation,omitempty"`
+	// Before are the ids of the sessions a rotation left, and Next the
+	// command that finishes it, for `session show`.
+	Before []string `json:"before,omitempty"`
+	Next   string   `json:"next,omitempty"`
 }
 
 // newSession is `baton session start|end|show`.
@@ -153,7 +157,15 @@ session holds claims, which ending it would leave to be revoked.
 new session and stores it, resumes each claim the held session holds with a
 resume: true takeover, then ends the held session. It needs a --role for each
 workspace the held session acts in, but for one that is no longer the agent's.
-A claim it cannot resume is named, and the command exits non-zero.`,
+A claim it cannot resume is named, and the command exits non-zero.
+
+On a slow line a claim may get no answer, though it is asked for twice. The
+held session then stays live with that claim, and its token stays in
+<config>/session.json: the command says what is left, exits non-zero and names
+the command that finishes it, the same --rotate again. That one takes the
+claims left and ends the session before in the session just started, and
+starts no other, unless that one has ended too or is 12 hours old, or other
+roles are asked for. Run it soon: a claim that nobody renews lapses.`,
 		Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			acting, err := parseRoles(roles)
@@ -242,7 +254,11 @@ A claim it cannot resume is named, and the command exits non-zero.`,
 			case rotate && personal:
 				return fmt.Errorf("--rotate resumes claims on this host's connection, so it starts an agent run with the connection token baton enroll stored, not with --token-file")
 			case rotate:
-				held, err = rotateHeld(cmd.Context(), g, d, srv, acting)
+				if held, err = rotateHeld(cmd.Context(), g, d, srv, acting); held != nil && held.finishable(acting, time.Now()) {
+					if done, err := finishHere(cmd, g, d, held, acting); done {
+						return err
+					}
+				}
 			default:
 				ended, err = releaseHeld(cmd, g, d, replace, "replaced by baton session start --replace", "no session was started")
 			}
@@ -270,41 +286,45 @@ A claim it cannot resume is named, and the command exits non-zero.`,
 			if out.SessionToken == "" || out.Session.ID == "" {
 				return fmt.Errorf("the server's answer holds no session or session token")
 			}
-			if err := d.writeJSON(d.sessionFile(), sessionState{Server: srv, CAFile: ca, Credential: kind, Session: out.Session, SessionToken: out.SessionToken}); err != nil {
+			st := sessionState{Server: srv, CAFile: ca, Credential: kind, Session: out.Session, SessionToken: out.SessionToken}
+			if held != nil {
+				// The held session's token stays beside the new one's until
+				// that session has ended.
+				st.Before, st.Left, st.RotatedAt = held.all(), held.Left, time.Now().UnixMilli()
+			}
+			if err := d.writeSession(&st); err != nil {
 				return endUnstored(cmd, g, d.path, srv, ca, out.Session.ID, out.SessionToken, err)
 			}
 			var rotated *rotation
-			var endErr error
 			if held != nil {
 				// A3's order: the new session is stored; resume the held
 				// session's claims, then end it.
-				rotated = &rotation{}
-				rotated.Resumed, rotated.NotResumed, ended, endErr = rotateTo(cmd.Context(), g, d, c.WithToken(out.SessionToken), out.Session.ID, held)
-				if endErr != nil {
-					rotated.NotEnded = held.Session.ID
-				}
+				f := &finishing{g: g, d: d, st: &st, c: c.WithToken(out.SessionToken), next: rotateCommand(g, acting)}
+				rotated = f.run(cmd.Context())
+				ended = rotated.endedSession()
 			}
+			failed := rotated.err("the new session is started and stored")
 			shown := sessionShown{Session: api.SessionDetail{SessionView: out.Session}, Server: srv, Credential: kind, ConfigDir: d.path, EventSeq: out.EventSeq, EndedSession: ended,
 				Digest: out.Digest, DigestOmitted: out.DigestOmitted, AgentRules: out.AgentRules, Coordinating: out.Coordinating, ArcGuide: out.ArcGuide, Rotation: rotated}
 			if g.JSON {
 				if err := printJSON(cmd.OutOrStdout(), shown); err != nil {
 					return err
 				}
-				return rotationErr(rotated, endErr)
+				return failed
 			}
-			if ended != "" {
+			if rotated != nil {
+				fmt.Fprint(cmd.OutOrStdout(), rotated.endedText())
+			} else if ended != "" {
 				fmt.Fprintf(cmd.OutOrStdout(), "Session %s, held before, ended.\n", ended)
 			}
 			fmt.Fprintf(cmd.OutOrStdout(), "Session %s started: %s.\nIts token is stored owner-only in %s; baton call uses it.\n",
 				out.Session.ID, describeSession(out.Session), d.file(d.sessionFile()))
-			if rotated != nil && len(rotated.Resumed) > 0 {
-				fmt.Fprintf(cmd.OutOrStdout(), "Resumed its claims on %s.\n", strings.Join(rotated.Resumed, ", "))
-			}
+			fmt.Fprint(cmd.OutOrStdout(), rotated.resumedText())
 			fmt.Fprint(cmd.OutOrStdout(), digestText(out.Digest, out.DigestOmitted))
 			fmt.Fprint(cmd.OutOrStdout(), agentRulesText(out.AgentRules))
 			fmt.Fprint(cmd.OutOrStdout(), coordinatingText(out.Coordinating))
 			fmt.Fprint(cmd.OutOrStdout(), arcGuideText(out.ArcGuide))
-			return rotationErr(rotated, endErr)
+			return failed
 		},
 	}
 	f := cmd.Flags()
@@ -374,6 +394,9 @@ func newSessionEnd(g *Globals) *cobra.Command {
 			}
 			if !found {
 				return fmt.Errorf("no session is held in %s", d.path)
+			}
+			if err := endBefore(cmd.Context(), g, d, st, api.SessionEndBody{Reason: reason, Abandon: abandon}); err != nil {
+				return err
 			}
 			c, err := newClient(g, d.path, client.Options{Server: st.Server, CAFile: st.CAFile, Name: clientName(), Token: st.SessionToken})
 			if err != nil {
@@ -457,6 +480,9 @@ func newSessionShow(g *Globals) *cobra.Command {
 			}
 			shown := sessionShown{Session: api.SessionDetail{SessionView: st.Session}, Server: st.Server, Credential: st.Credential, ConfigDir: d.path,
 				Expired: st.Session.ExpiresAt > 0 && time.Now().UnixMilli() >= st.Session.ExpiresAt}
+			for _, s := range st.Before {
+				shown.Before, shown.Next = append(shown.Before, s.Session.ID), rotateCommand(g, st.Session.ActingRoles)
+			}
 			if shown.FromFile, err = heldFromServer(cmd, g, d, st, &shown.Session); err != nil {
 				return err
 			}
@@ -484,6 +510,9 @@ func newSessionShow(g *Globals) *cobra.Command {
 			if shown.FromFile == "" && len(s.OtherWorkspaces) > 0 {
 				fmt.Fprintf(w, "Its connection also holds %s, where this session does not act; to act there too: baton session start --replace, with a --role WS=ROLE for each workspace.\n",
 					strings.Join(s.OtherWorkspaces, ", "))
+			}
+			if shown.Next != "" {
+				fmt.Fprintf(w, "Session %s, held before, may still be live and hold claims: run %s to take them and end it.\n", strings.Join(shown.Before, " and "), shown.Next)
 			}
 			return nil
 		},
@@ -519,8 +548,8 @@ func heldFromServer(cmd *cobra.Command, g *Globals, d *configDir, st *sessionSta
 	return fmt.Sprintf("%s answered %d %s without the session", st.Server, res.Status, http.StatusText(res.Status)), nil
 }
 
-// releaseHeld makes way for a new session or enrolment in a directory that
-// may hold a session, so that a session token is never left live with no
+// releaseOne makes way for a new session or enrolment in a directory that
+// holds session held (releaseHeld), so that a session token is never left live with no
 // local record. A held session the server has ended (its token gets
 // Baton's 401) is forgotten silently; a 401 that is not Baton's, Cloudflare
 // Access's sign-in, says nothing of the session, and is refused. With
@@ -530,18 +559,8 @@ func heldFromServer(cmd *cobra.Command, g *Globals, d *configDir, st *sessionSta
 // names baton session end. A session.json that cannot be read is refused
 // too, since it may hold a live token. notDone says what the command then
 // did not do, for the refusals: "no session was started". It returns the
-// id of the session it ended, if any, after removing session.json.
-func releaseHeld(cmd *cobra.Command, g *Globals, d *configDir, replace bool, reason, notDone string) (ended string, err error) {
-	if guardSessionReplace.Off() {
-		return "", nil
-	}
-	held, _, err := d.session()
-	if err != nil {
-		return "", fmt.Errorf("%w (an admin or its human can revoke a session it held that may still be live); %s", err, notDone)
-	}
-	if held == nil {
-		return "", nil
-	}
+// id of the session it ended, if any.
+func releaseOne(cmd *cobra.Command, g *Globals, d *configDir, held *sessionState, replace bool, reason, notDone string) (ended string, err error) {
 	id := held.Session.ID
 	c, err := newClient(g, d.path, client.Options{Server: held.Server, CAFile: held.CAFile, Name: clientName(), Token: held.SessionToken})
 	if err != nil {
@@ -608,10 +627,6 @@ func releaseHeld(cmd *cobra.Command, g *Globals, d *configDir, replace bool, rea
 			d.path, id, notDone))
 	case res.OK():
 		ended = id
-	}
-	// Ended now, or before (Baton's 401): the file holds nothing usable.
-	if err := d.remove(d.sessionFile()); err != nil {
-		return "", err
 	}
 	return ended, nil
 }
