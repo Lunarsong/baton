@@ -159,11 +159,16 @@ func ProposalHash(in ProposalInput) ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
-	params := shape.PathParams(in)
+	return StoredProposalHash(shape.PathParams(in), in.ProposalBody())
+}
+
+// StoredProposalHash is ProposalHash of an operation whose path parameters
+// and body are known apart, as a proposal stores them.
+func StoredProposalHash(params map[string]string, body any) ([]byte, error) {
 	if params == nil {
 		params = map[string]string{}
 	}
-	b, err := canon.Marshal(map[string]any{"params": params, "body": in.ProposalBody()})
+	b, err := canon.Marshal(map[string]any{"params": params, "body": body})
 	if err != nil {
 		return nil, fmt.Errorf("ProposalHash: %w", err)
 	}

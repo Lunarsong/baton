@@ -18,6 +18,9 @@ import (
 var guardPlanLint = guard.Declare("redact_plan_lint",
 	"redaction.plan says nothing of the lint rules and allow entries that hold the words, so an admin reads of them only after the redaction")
 
+var guardKeptOnce = guard.Declare("redact_kept_once",
+	"redaction.plan offers a removed rule or allow entry, or a request for one, twice when it holds a target's whole text too")
+
 // guardPlanSamePath is the plan's own: it lists every place the apply
 // changes, read through the same lookups (TestRedactionPlanMatchesApply).
 var guardPlanSamePath = guard.Declare("plan_same_path",
@@ -176,8 +179,9 @@ func planRedaction(ctx context.Context, c *core.ReadCmd, in *api.RedactionPlanIn
 			return err
 		}
 		// The lint rules and allow entries made of the targets' words: an
-		// active one is named, a removed one offered as another place, before
-		// texts that a page or a search finds: no page lists it.
+		// active one is named; a removed one, which no page lists, and then an
+		// agent's request for one, is offered as another place before texts
+		// that a page or a search finds.
 		if !guardPlanLint.Off() {
 			words := make([]string, len(texts))
 			for i, s := range texts {
@@ -198,7 +202,7 @@ func planRedaction(ctx context.Context, c *core.ReadCmd, in *api.RedactionPlanIn
 					removed = append(removed, r)
 				}
 				occ = slices.DeleteFunc(occ, func(o api.RedactionOccurrence) bool {
-					return o.Seq == 0 && o.Object == r.Object && o.ID == r.ID && o.Field == r.Field
+					return o.Seq == 0 && o.Object == r.Object && o.ID == r.ID && o.Field == r.Field && !guardKeptOnce.Off()
 				})
 			}
 			occ = append(removed, occ...)
@@ -232,6 +236,9 @@ func planRedaction(ctx context.Context, c *core.ReadCmd, in *api.RedactionPlanIn
 			if len(out.Occurrences) < api.RedactionPlacesMax {
 				out.Occurrences = append(out.Occurrences, o.occ)
 			}
+		}
+		if err := nameLint(ctx, q, c.WS, c.WSKey, c.Now, out.Occurrences); err != nil {
+			return err
 		}
 		for _, name := range Observers() {
 			if len(out.Observers) < api.RedactionObserversMax {
