@@ -81,12 +81,12 @@ func (source) Facts(ctx context.Context, q store.Queryer, ws int64, ticketID str
 func (source) Current(ctx context.Context, q store.Queryer, ws int64, ticketID string, now int64) (api.CurrentEntries, error) {
 	out := api.CurrentEntries{OpenFindings: []api.EntryRow{}, OpenQuestions: []api.EntryRow{}, LatestEvidence: []api.EntryRow{},
 		Activity: api.ActivityCounts{Collapsed: map[string]int{}}, EntryCounts: api.EntryCounts{ByType: map[string]int{}}}
-	all, err := loadTicketEntries(ctx, q, ws, ticketID, 0)
+	all, _, err := outlines(ctx, q, ws, ticketID)
 	if err != nil {
 		return out, err
 	}
 	v := newView(all, now)
-	var findings, questions, evidence []*entry
+	var findings, questions, evidence []*outline
 	whys := map[string]*api.CollapseWhy{}
 	for _, e := range all {
 		out.Activity.Total++
@@ -110,19 +110,12 @@ func (source) Current(ctx context.Context, q store.Queryer, ws int64, ticketID s
 			evidence = append(evidence, e)
 		}
 	}
-	if len(findings) > 0 {
-		cfg, err := loadConfig(ctx, q, ws)
-		if err != nil {
-			return out, err
-		}
-		sortFindings(findings, severityRank(cfg))
-	}
 	// all is newest first; questions are shown oldest first.
 	for i, j := 0, len(questions)-1; i < j; i, j = i+1, j-1 {
 		questions[i], questions[j] = questions[j], questions[i]
 	}
 	var ids []string
-	for _, list := range [][]*entry{findings, questions, evidence} {
+	for _, list := range [][]*outline{findings, questions, evidence} {
 		for _, e := range list {
 			ids = append(ids, e.ID)
 		}
@@ -139,25 +132,33 @@ func (source) Current(ctx context.Context, q store.Queryer, ws int64, ticketID s
 	if err != nil {
 		return out, err
 	}
-	for _, e := range findings {
-		out.OpenFindings = append(out.OpenFindings, makeRow(e, ds[e.ID], nil))
+	if len(findings) > 0 {
+		cfg, err := loadConfig(ctx, q, ws)
+		if err != nil {
+			return out, err
+		}
+		whole := make([]*entry, 0, len(findings))
+		for _, e := range findings {
+			whole = append(whole, ds[e.ID].entry)
+		}
+		sortFindings(whole, severityRank(cfg))
+		for _, e := range whole {
+			out.OpenFindings = append(out.OpenFindings, makeRow(e, ds[e.ID], nil))
+		}
 	}
 	for _, e := range questions {
-		r := makeRow(e, ds[e.ID], nil)
+		r := makeRow(ds[e.ID].entry, ds[e.ID], nil)
 		if x := v.correction(e); x != nil {
 			r.Correction = correctionOf(x, ds[x.ID])
 		}
 		out.OpenQuestions = append(out.OpenQuestions, r)
 	}
 	for _, e := range evidence {
-		out.LatestEvidence = append(out.LatestEvidence, makeRow(e, ds[e.ID], nil))
+		out.LatestEvidence = append(out.LatestEvidence, makeRow(ds[e.ID].entry, ds[e.ID], nil))
 	}
 	if h := v.lastHandoff; h != nil {
-		b := &api.HandoffBrief{ID: h.ID, CreatedAt: h.CreatedAt, HandoffFields: h.Fields.HandoffFields}
-		if d := ds[h.ID]; d != nil {
-			b.By = actorOf(d.actor)
-		}
-		out.LastHandoff = b
+		d := ds[h.ID]
+		out.LastHandoff = &api.HandoffBrief{ID: h.ID, By: actorOf(d.actor), CreatedAt: h.CreatedAt, HandoffFields: d.entry.Fields.HandoffFields}
 	}
 	return out, nil
 }

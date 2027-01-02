@@ -154,3 +154,6 @@ fail sqlite clear_meanwhile ./internal/redact TestRuleEditedDuringAKeptLog
 fail sqlite clear_by_hand ./internal/redact TestOldTextStates
 fail sqlite clear_hold ./internal/redact TestOldTextStates
 fail sqlite clear_wait ./internal/redact TestSavesBesideAClear
+# BAT-332: what is kept of a long ticket's entries ends with a redaction.
+fail sqlite entry_kept_redacted ./internal/redact TestRedactionReachesKeptEntries
+fail postgres entry_kept_redacted ./internal/redact TestRedactionReachesKeptEntries
