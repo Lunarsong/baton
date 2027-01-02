@@ -646,8 +646,9 @@ export function ScanPanel({ ws, names, ruleset }: { ws: string; names: Map<strin
   })
   const changeScope = (to: ScanScope) => {
     setScope(to)
-    setHits(undefined) // and next: both are the other scope's
+    setHits(undefined) // and next and the error: all are the other scope's
     setNext(undefined)
+    scan.setError(undefined)
   }
   const places = new Set((hits ?? []).map((h) => `${h.object}:${h.id}`)).size
   return (

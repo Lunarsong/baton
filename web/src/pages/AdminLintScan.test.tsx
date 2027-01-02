@@ -55,7 +55,13 @@ function mount() {
       b!.click()
       for (let i = 0; i < 40; i++) await Promise.resolve()
     })
-  return { el, find, scan: () => press(find('lint-scan-run')), further: () => press([...el.querySelectorAll('button')].find((b) => b.textContent === 'Scan further')) }
+  const scope = (to: string) =>
+    act(async () => {
+      const select = find('lint-scan-scope') as HTMLSelectElement
+      select.value = to
+      select.dispatchEvent(new Event('change', { bubbles: true }))
+    })
+  return { el, find, scope, scan: () => press(find('lint-scan-run')), further: () => press([...el.querySelectorAll('button')].find((b) => b.textContent === 'Scan further')) }
 }
 
 const hit = (n: number) => ({ object: 'entry', id: `e_${n}`, ticket: 'PA-7', field: 'body', start: 0, end: 4, rule: 'internal-host', ruleset: 1 })
@@ -80,6 +86,7 @@ describe('Scan (ui_scan_reads_on, ui_scan_clean_at_end)', () => {
     expect(w.find('lint-scan-clean')).toBeNull()
     expect(w.el.textContent).toContain('Reading on · 0 matches in 0 places so far')
     expect((w.find('lint-scan-scope') as HTMLSelectElement).disabled).toBe(true)
+    expect(w.el.textContent).not.toContain('Scan further') // a second reading beside this one
     await act(async () => give({ hits: [] }))
     expect(w.find('lint-scan-clean')).not.toBeNull()
   })
@@ -113,15 +120,25 @@ describe('Scan (ui_scan_reads_on, ui_scan_clean_at_end)', () => {
     expect(w.el.textContent).toMatch(/Scanned .* · 1 match in 1 place/)
   })
 
+  it('does not say that nothing was found when a read fails before the end, and drops the failure with the scope', async () => {
+    answer = async ({ after }) => {
+      if (after) throw new Error('The connection broke.')
+      return { hits: [], next: '4:e_1' }
+    }
+    const w = mount()
+    await w.scan()
+    expect(w.find('lint-scan-clean')).toBeNull()
+    expect(w.el.textContent).toContain('Not read to the end · 0 matches')
+    expect(w.el.textContent).toContain('The connection broke.')
+    await w.scope('events')
+    expect(w.el.textContent).not.toContain('The connection broke.')
+  })
+
   it('shows nothing of one scope under another', async () => {
     answer = async () => ({ hits: Array.from({ length: 50 }, (_, i) => hit(i)), next: '4:e_49' })
     const w = mount()
     await w.scan()
-    const scope = w.find('lint-scan-scope') as HTMLSelectElement
-    await act(async () => {
-      scope.value = 'events'
-      scope.dispatchEvent(new Event('change', { bubbles: true }))
-    })
+    await w.scope('events')
     expect(rows(w)).toBe(0)
     expect(w.el.textContent).not.toContain('Scan further')
   })
