@@ -235,7 +235,14 @@ func TestSuccessNotBatonsKeepsTheSession(t *testing.T) {
 				files[f] = b
 			}
 			srv.mu.Lock()
-			srv.answer = nb.answer
+			srv.answer = func(w http.ResponseWriter, r seen) {
+				// The list is Baton's: without it, --replace sends no end.
+				if strings.HasPrefix(heldList, r.Method+" "+r.Path+" ") {
+					writeJSON(w, 200, map[string]any{"tickets": []any{}})
+					return
+				}
+				nb.answer(w, r)
+			}
 			srv.mu.Unlock()
 			for _, c := range []struct {
 				name string

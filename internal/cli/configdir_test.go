@@ -537,8 +537,8 @@ func TestSessionStartRefusesALiveHeldSession(t *testing.T) {
 			!strings.Contains(r.stderr, "no session was started") {
 			t.Fatalf("%v on Access's 401: exit %d: %s", args, r.code, r.stderr)
 		}
-		if got := afterHeldList(sentSince(srv, n)); len(got) != 1 || strings.HasPrefix(got[0], "POST /v1/sessions (") {
-			t.Fatalf("%v on Access's 401 sent %v; want the check or the end alone", args, got)
+		if got := sentSince(srv, n); len(got) != 1 || strings.HasPrefix(got[0], "POST /v1/sessions (") {
+			t.Fatalf("%v on Access's 401 sent %v; want the check or the list alone", args, got)
 		}
 		if h := heldSession(t, cfg); h != third {
 			t.Fatalf("%v on Access's 401: the directory holds %q, not the session that may be live, %s", args, h, third)
@@ -639,8 +639,8 @@ func TestEnrollRefusesALiveHeldSession(t *testing.T) {
 			!strings.Contains(r.stderr, "code was not sent") {
 			t.Fatalf("%v on Access's 401: exit %d: %s", args, r.code, r.stderr)
 		}
-		if got := afterHeldList(sentSince(srv, n)); len(got) != 1 || strings.HasPrefix(got[0], "POST /v1/enroll") {
-			t.Fatalf("%v on Access's 401 sent %v; want the check or the end alone", args, got)
+		if got := sentSince(srv, n); len(got) != 1 || strings.HasPrefix(got[0], "POST /v1/enroll") {
+			t.Fatalf("%v on Access's 401 sent %v; want the check or the list alone", args, got)
 		}
 		if heldSession(t, cfg) != live {
 			t.Fatalf("%v on Access's 401: the directory holds %q, not %s", args, heldSession(t, cfg), live)

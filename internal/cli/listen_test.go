@@ -126,6 +126,15 @@ func (f *listenFake) serve(w http.ResponseWriter, r *http.Request) {
 		}
 		writeWaitJSON(w, http.StatusOK, map[string]any{"session": map[string]any{"id": "s_x", "kind": "agent_run", "actor": "impl-1"}})
 		return
+	case strings.HasPrefix(r.URL.Path, "/v1/workspaces/") && strings.HasSuffix(r.URL.Path, "/tickets"):
+		ended := idx == 0 || f.ended[idx]
+		f.mu.Unlock()
+		if ended {
+			problem401(w, "session_ended")
+			return
+		}
+		writeWaitJSON(w, http.StatusOK, map[string]any{"tickets": []any{}})
+		return
 	case r.URL.Path == "/v1/needs":
 		f.mu.Unlock()
 		if r.URL.Query().Get("section") == "answer" {

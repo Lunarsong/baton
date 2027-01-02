@@ -170,6 +170,8 @@ func (f *fakeServer) serve(w http.ResponseWriter, r *http.Request) {
 		}
 		f.endSession(id)
 		writeJSON(w, 200, api.SessionEndOut{Session: api.SessionEnded{ID: id, EndReason: "ended"}, EventSeq: int64(n)})
+	case r.Method == http.MethodGet && strings.HasPrefix(r.URL.Path, "/v1/workspaces/") && strings.HasSuffix(r.URL.Path, "/tickets"):
+		writeJSON(w, 200, api.TicketListOut{Tickets: []api.TicketRow{}})
 	default:
 		writeJSON(w, 200, map[string]any{"ok": true})
 	}

@@ -55,7 +55,9 @@ var guardDirLock = guard.Declare("cli_dir_lock",
 	"baton session start, session end and enroll take no lock on the configuration directory, so two starts at once each start a session and the token the other wrote over is left live unrecorded")
 
 // lockWait bounds how long a command waits for another one using the same
-// configuration directory: longer than the two requests a start makes.
+// configuration directory: longer than the two requests a start makes. A
+// rotation on a line that is down may take longer; the other command then
+// fails, and says so.
 var lockWait = 3 * requestTimeout
 
 // lockNote is the note of a holder that keeps the lock until a time: that
@@ -143,6 +145,16 @@ type sessionState struct {
 	Credential   string          `json:"credential"`
 	Session      api.SessionView `json:"session"`
 	SessionToken string          `json:"session_token"`
+	// Before are the sessions that baton session start --rotate replaced
+	// with this one and that may still be live, each with its token, until
+	// it has ended; Left the tickets whose claims there got no answer;
+	// Unread those that one of this agent's other sessions held, which one
+	// not read yet; and RotatedAt when this session started, by this host's
+	// clock. A CLI that does not know them leaves them out of what it writes.
+	Before    []sessionState `json:"before,omitempty"`
+	Left      []string       `json:"left,omitempty"`
+	Unread    []string       `json:"unread,omitempty"`
+	RotatedAt int64          `json:"rotated_at,omitempty"`
 }
 
 // configDir is the client's configuration directory, and the name of the

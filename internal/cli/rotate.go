@@ -2,7 +2,6 @@ package cli
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
 	"net/url"
 	"sort"
@@ -17,41 +16,37 @@ import (
 // appendix A3; slice 1 plan, "Left out on purpose", slice 3): start the new
 // session, resume the held session's own claims with resume: true
 // takeovers, then end the held session, holding both tokens until it has
-// ended. --replace, which ends the held session first, would leave its
-// claims to be revoked, so it refuses while the held session holds any.
+// ended. The held session's token is stored beside the new one
+// (sessionState.Before), so a rotation that got no answer, or was stopped,
+// is finished by the next --rotate. --replace, which ends the held session
+// first, would leave its claims to be revoked, so it refuses while the held
+// session holds any.
 
 var guardReplaceClaims = guard.Declare("cli_replace_claims",
 	"baton session start --replace and enroll --replace refuse to end a held session that holds claims, naming --rotate")
 
-// rotateReason is the reason each takeover and the held session's end record.
-const rotateReason = "rotated by baton session start --rotate"
-
-// heldClaim is a live claim of the held session, as its ticket's snapshot
-// reads it: the claim read that the takeover names.
-type heldClaim struct {
-	Key     string
-	ID      string
-	Version int64
-}
+// sender sends one request, as client.Client's Do does.
+type sender func(context.Context, client.Request) (*client.Response, error)
 
 // claimedPages lists, in each workspace the session acts in, the tickets
-// whose live claim c's actor holds (ticket.list claimed_by=me), calling
-// each with the row; rows say holder "me" when c's session holds it.
-func claimedPages(ctx context.Context, c *client.Client, s api.SessionView, each func(ws string, row api.TicketRow) error) error {
+// whose live claim the caller's actor holds (ticket.list claimed_by=me, sent
+// with do), calling each with a page's rows, and whether that is the last
+// page; rows say holder "me" when the caller's session holds it.
+func claimedPages(ctx context.Context, do sender, s api.SessionView, each func(rows []api.TicketRow, last bool) error) error {
 	spec, _ := operations().Spec("ticket.list")
 	wss := make([]string, 0, len(s.ActingRoles))
 	for ws := range s.ActingRoles {
 		wss = append(wss, ws)
 	}
 	sort.Strings(wss)
-	for _, ws := range wss {
+	for i, ws := range wss {
 		path, err := client.FillPath(spec.Path, map[string]string{"ws": ws})
 		if err != nil {
 			return err
 		}
 		q := url.Values{"claimed_by": {"me"}, "limit": {"200"}}
 		for {
-			res, err := c.Do(ctx, client.Request{Method: spec.Method, Path: path, Query: q})
+			res, err := do(ctx, client.Request{Method: spec.Method, Path: path, Query: q})
 			if err == nil && isGone(res, ws) {
 				break // a claim left there is out of its reach, and lapses
 			}
@@ -62,13 +57,11 @@ func claimedPages(ctx context.Context, c *client.Client, s api.SessionView, each
 				return fmt.Errorf("listing the tickets held in %s: %w", ws, err)
 			}
 			var page api.TicketListOut
-			if err := json.Unmarshal(res.Body, &page); err != nil {
+			if err := answers(res, &page, func() bool { return page.Tickets != nil }); err != nil {
 				return fmt.Errorf("listing the tickets held in %s: %w", ws, err)
 			}
-			for _, row := range page.Tickets {
-				if err := each(ws, row); err != nil {
-					return err
-				}
+			if err := each(page.Tickets, page.NextCursor == "" && i == len(wss)-1); err != nil {
+				return err
 			}
 			if page.NextCursor == "" {
 				break
@@ -87,63 +80,22 @@ func isGone(res *client.Response, ws string) bool {
 }
 
 // heldKeys lists the tickets held's own session holds, read under its own
-// token, for --replace's refusal.
-func heldKeys(ctx context.Context, c *client.Client, held *sessionState) ([]string, error) {
-	var keys []string
-	err := claimedPages(ctx, c, held.Session, func(_ string, row api.TicketRow) error {
-		if row.Holder == api.RowHolderMe {
-			keys = append(keys, row.Key)
-		}
-		return nil
-	})
-	return keys, err
-}
-
-// claimsOf lists the live claims of session old, read with c, a session of
-// the same actor: its actor's tickets in each workspace old acts in, each
-// kept where its snapshot's live claim is old's.
-func claimsOf(ctx context.Context, c *client.Client, old api.SessionView) ([]heldClaim, error) {
-	var out []heldClaim
-	err := claimedPages(ctx, c, old, func(_ string, row api.TicketRow) error {
-		res, err := c.Call(ctx, "snapshot.get", map[string]string{"key": row.Key}, nil)
-		if err == nil {
-			err = res.Err()
-		}
-		if err != nil {
-			return fmt.Errorf("reading %s's claim: %w", row.Key, err)
-		}
-		var snap struct {
-			Claim api.SnapshotClaim `json:"claim"`
-		}
-		if err := json.Unmarshal(res.Body, &snap); err != nil {
-			return fmt.Errorf("reading %s's claim: %w", row.Key, err)
-		}
-		if a := snap.Claim.Active; a != nil && a.Session == old.ID {
-			out = append(out, heldClaim{Key: row.Key, ID: a.ID, Version: a.Version})
-		}
-		return nil
-	})
-	return out, err
-}
-
-// resumeClaims takes over each claim of the held session in the session c
-// acts for, with resume: true; it returns the keys resumed, and each key
-// not resumed with why.
-func resumeClaims(ctx context.Context, c *client.Client, newID string, claims []heldClaim) (resumed, failed []string) {
-	for _, h := range claims {
-		res, err := c.Call(ctx, "claim.takeover", map[string]string{"key": h.Key}, api.ClaimTakeoverBody{
-			IdempotencyKey: "rotate:" + newID + ":" + h.Key, ExpectedClaimID: h.ID, ExpectedClaimVersion: h.Version,
-			Reason: rotateReason, Resume: true})
-		if err == nil {
-			err = res.Err()
-		}
-		if err != nil {
-			failed = append(failed, fmt.Sprintf("%s (%v)", h.Key, err))
-			continue
-		}
-		resumed = append(resumed, h.Key)
+// token, for --replace's refusal, with the last answer.
+func heldKeys(ctx context.Context, c *client.Client, held *sessionState) (keys []string, last *client.Response, err error) {
+	do := func(ctx context.Context, req client.Request) (*client.Response, error) {
+		res, err := c.Do(ctx, req)
+		last = res
+		return res, err
 	}
-	return resumed, failed
+	err = claimedPages(ctx, do, held.Session, func(rows []api.TicketRow, _ bool) error {
+		for _, row := range rows {
+			if row.Holder == api.RowHolderMe {
+				keys = append(keys, row.Key)
+			}
+		}
+		return nil
+	})
+	return keys, last, err
 }
 
 // rotateHeld is --rotate's half before the new session starts: the held
@@ -187,66 +139,6 @@ func rotateHeld(ctx context.Context, g *Globals, d *configDir, srv string, actin
 			held.Session.ID, strings.Join(missing, ", "))
 	}
 	return held, nil
-}
-
-// rotateTo is --rotate's half after the new session started with c and was
-// stored: it resumes the held session's claims, then ends the held session
-// with its own token whatever the takeovers answered, so that no token is
-// left live unrecorded; a claim not resumed is then revoked with it. ended
-// is the held session's id once it ended; endErr says why it did not.
-func rotateTo(ctx context.Context, g *Globals, d *configDir, c *client.Client, newID string, held *sessionState) (resumed, failed []string, ended string, endErr error) {
-	rctx, cancel := context.WithTimeout(ctx, 2*requestTimeout)
-	defer cancel()
-	claims, err := claimsOf(rctx, c, held.Session)
-	if err != nil {
-		failed = append(failed, "reading the held session's claims: "+err.Error())
-	} else {
-		resumed, failed = resumeClaims(rctx, c, newID, claims)
-	}
-	old, err := newClient(g, d.path, client.Options{Server: held.Server, CAFile: held.CAFile, Name: clientName(), Token: held.SessionToken})
-	if err != nil {
-		return resumed, failed, "", err
-	}
-	ectx, ecancel := context.WithTimeout(ctx, requestTimeout)
-	defer ecancel()
-	_, res, err := old.EndSession(ectx, held.Session.ID, api.SessionEndBody{Reason: rotateReason})
-	switch {
-	case res == nil:
-		return resumed, failed, "", err
-	case res.OK() && err == nil, sessionEnded(res):
-		return resumed, failed, held.Session.ID, nil
-	case err == nil:
-		err = res.Err()
-	}
-	return resumed, failed, "", err
-}
-
-// rotation is what --rotate did, as session start prints it: the claims
-// resumed, those not resumed with why, and the held session if it could
-// not be ended.
-type rotation struct {
-	Resumed    []string `json:"resumed,omitempty"`
-	NotResumed []string `json:"not_resumed,omitempty"`
-	NotEnded   string   `json:"not_ended,omitempty"`
-}
-
-// rotationErr fails a rotation that left a claim not resumed or the held
-// session not ended, after the new session is stored and printed.
-func rotationErr(r *rotation, endErr error) error {
-	if r == nil {
-		return nil
-	}
-	var parts []string
-	if len(r.NotResumed) > 0 {
-		parts = append(parts, "these claims were not resumed: "+strings.Join(r.NotResumed, "; "))
-	}
-	if r.NotEnded != "" {
-		parts = append(parts, fmt.Sprintf("session %s, held before, was not ended (%v): have its human or an admin revoke it", r.NotEnded, endErr))
-	}
-	if len(parts) == 0 {
-		return nil
-	}
-	return Exit(ExitFailure, fmt.Errorf("the new session is started and stored, but %s", strings.Join(parts, "; ")))
 }
 
 // replaceRefusal is --replace's refusal while the held session holds the
