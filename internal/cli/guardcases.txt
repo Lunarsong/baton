@@ -53,6 +53,8 @@ fail sqlite cli_rotate_kept ./internal/cli TestRotateOnASlowLine/each_time_lost
 fail postgres cli_rotate_kept ./internal/cli TestRotateOnASlowLine/each_time_lost
 fail sqlite cli_rotate_here ./internal/cli TestRotateOnASlowLine/each_time_lost
 fail postgres cli_rotate_here ./internal/cli TestRotateOnASlowLine/each_time_lost
+fail sqlite cli_rotate_gone ./internal/cli TestRotateAfterALeftClaim
+fail postgres cli_rotate_gone ./internal/cli TestRotateAfterALeftClaim
 fail sqlite cli_rotate_own_limit ./internal/cli TestRotateOneSilentClaim/one
 fail postgres cli_rotate_own_limit ./internal/cli TestRotateOneSilentClaim/one
 fail sqlite cli_rotate_refusal ./internal/cli TestRotateRefusedClaim/in_the_backlog

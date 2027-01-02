@@ -26,6 +26,7 @@ var (
 	guardRotateWaits = guard.Declare("cli_rotate_waits", "baton session start --rotate ends the session before though a claim there got no answer, so its ticket goes back to Ready while the agent believes that it holds it")
 	guardRotateKept  = guard.Declare("cli_rotate_kept", "baton session start --rotate writes the new session without the token of the one before, so nobody can take what is left there or end it")
 	guardRotateHere  = guard.Declare("cli_rotate_here", "baton session start --rotate, run again to finish a rotation, starts another session")
+	guardRotateGone  = guard.Declare("cli_rotate_gone", "baton session start --rotate finishes a rotation in the session it started though the server no longer takes that one, so a change of network in between leaves the agent cut off")
 	guardRotateSays  = guard.Declare("cli_rotate_says", "baton session start --rotate says nothing of a claim that got no answer and ended before it was asked for again")
 	guardRotateAll   = guard.Declare("cli_rotate_all", "baton session end, start and enroll forget the sessions that a rotation left, so their tokens stay live with no record here")
 )
@@ -109,7 +110,7 @@ type finishing struct {
 	st     *sessionState
 	c      *client.Client // acts for st
 	next   string         // the command that finishes the rest
-	gone   bool           // st has ended itself
+	gone   bool           // st can take nothing: callerRefused
 	silent int            // claims in a row without an answer
 }
 
@@ -128,16 +129,22 @@ func answerLost(res *client.Response) bool {
 	return res == nil || res.Edge != nil || res.Status >= http.StatusInternalServerError
 }
 
+// callerRefused reports whether res refuses the session that asks, whatever
+// it asks for: it has ended, or its computer changed network, and the server
+// takes its token from the address it started from alone.
+func callerRefused(res *client.Response) bool {
+	return res != nil && (sessionEnded(res) || res.Problem != nil && res.Problem.Code == "connection_mismatch")
+}
+
 // settled reports whether res says what became of the claim asked for: done,
-// or refused. A refusal of the caller (its session has ended, or its
-// computer changed network) or one that says to ask again later says
-// nothing of the claim, which stays where it was.
+// or refused. A refusal of the caller, or one that says to ask again later,
+// says nothing of the claim, which stays where it was.
 func settled(res *client.Response) bool {
 	if answerLost(res) || guardRotateNo.Off() {
 		return false
 	}
 	p := res.Problem
-	return p == nil || res.Status != http.StatusUnauthorized && p.Code != "connection_mismatch" && (!p.Retryable || res.Status == http.StatusConflict)
+	return p == nil || !callerRefused(res) && (!p.Retryable || res.Status == http.StatusConflict)
 }
 
 // ask makes one call for session s with a limit of its own, and once more
@@ -189,7 +196,7 @@ func (f *finishing) run(ctx context.Context) *rotation {
 	var why error
 	do := func(ctx context.Context, req client.Request) (*client.Response, error) {
 		res, err := f.ask(ctx, f.st, f.c, func(ctx context.Context, c *client.Client) (*client.Response, error) { return c.Do(ctx, req) })
-		f.gone = f.gone || res != nil && sessionEnded(res)
+		f.gone = f.gone || callerRefused(res)
 		return res, err
 	}
 	err := claimedPages(ctx, do, of, func(_ string, row api.TicketRow) error {
@@ -229,11 +236,11 @@ func (f *finishing) run(ctx context.Context) *rotation {
 		if len(r.Left) > 0 {
 			holds = strings.Join(r.Left, ", ")
 			if err != nil {
-				holds += " and more"
+				holds += " and perhaps others"
 			}
 		}
 		r.NotEnded, r.Next = f.st.Before[len(f.st.Before)-1].Session.ID, f.next
-		r.undid = append(r.undid, fmt.Sprintf("session %s, held before, may still hold %s, for want of an answer (%v): run %s to take what is left and end it", before, holds, why, f.next))
+		r.undid = append(r.undid, fmt.Sprintf("session %s, held before, may still hold %s, for want of an answer (%v): run %s to take what is left before it lapses, and end that session", before, holds, why, f.next))
 	} else {
 		f.end(ctx, r)
 	}
@@ -250,7 +257,7 @@ func (f *finishing) take(ctx context.Context, r *rotation, old map[string]bool, 
 		res, err := f.ask(ctx, f.st, f.c, func(ctx context.Context, c *client.Client) (*client.Response, error) {
 			return c.Call(ctx, op, map[string]string{"key": key}, body)
 		})
-		f.gone = f.gone || res != nil && sessionEnded(res)
+		f.gone = f.gone || callerRefused(res)
 		if err == nil {
 			err = res.Err()
 		}
@@ -378,15 +385,15 @@ func (s *sessionState) fresh(now time.Time) bool {
 }
 
 // finishHere finishes in st, the session that d holds, what the last
-// rotation left, and prints what it did; done is false when st has ended
-// itself, so that another session is to take the rest.
+// rotation left, and prints what it did; done is false when st can take
+// nothing itself (callerRefused), so that another session is to take the rest.
 func finishHere(cmd *cobra.Command, g *Globals, d *configDir, st *sessionState, acting map[string]string) (done bool, err error) {
 	f := &finishing{g: g, d: d, st: st, next: rotateCommand(g, acting)}
 	if f.c, err = f.client(st); err != nil {
 		return true, err
 	}
 	r := f.run(cmd.Context())
-	if f.gone {
+	if f.gone && !guardRotateGone.Off() {
 		return false, nil
 	}
 	w, failed := cmd.OutOrStdout(), r.err("session "+st.Session.ID+" goes on")

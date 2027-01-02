@@ -164,8 +164,9 @@ held session then stays live with that claim, and its token stays in
 <config>/session.json: the command says what is left, exits non-zero and names
 the command that finishes it, the same --rotate again. That one takes the
 claims left and ends the session before in the session just started, and
-starts no other, unless that one has ended too or is 12 hours old, or other
-roles are asked for. Run it soon: a claim that nobody renews lapses.`,
+starts no other, unless the server no longer takes that one from here, it is
+12 hours old, or other roles are asked for. Run it soon: a claim that nobody
+renews lapses.`,
 		Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			acting, err := parseRoles(roles)

@@ -33,6 +33,7 @@ const (
 	lost            // the request never reaches the server
 	answerLost      // the server does what was asked, and its answer is lost
 	silent          // no answer comes, and the connection stays
+	elsewhere       // the server refuses it, as from another network
 )
 
 // line stands between the command line and a server, as a train's network
@@ -43,6 +44,8 @@ type line struct {
 	seen []string
 	auth map[string]bool // each call's token, as "TOKEN METHOD PATH"
 	lose func(call string) loss
+	// before, when set, is told of each call first.
+	before func(call string)
 }
 
 // newLine is a line to server that loses nothing yet.
@@ -62,12 +65,18 @@ func newLine(t *testing.T, server string) *line {
 		lose := l.lose
 		l.mu.Unlock()
 		what := arrives
+		if l.before != nil {
+			l.before(call)
+		}
 		if lose != nil {
 			what = lose(call)
 		}
 		switch what {
 		case arrives:
 			proxy.ServeHTTP(w, r)
+			return
+		case elsewhere:
+			writeProblem(w, 403, map[string]any{"code": "connection_mismatch"})
 			return
 		case answerLost:
 			proxy.ServeHTTP(httptest.NewRecorder(), r)
@@ -352,14 +361,12 @@ func TestRotateOnAGoodLine(t *testing.T) {
 // without an answer end the command, and the rest waits for the next one
 // (BAT-331).
 func TestRotateOneSilentClaim(t *testing.T) {
-	cli.SetRotateWait(t, 700*time.Millisecond)
+	cli.SetRotateWait(t, 1500*time.Millisecond)
 	testenv.ForEach(t, func(t *testing.T, eng store.Engine) {
-		rotate := func(tr *train, limit time.Duration, quiet ...string) result {
-			ctx, cancel := context.WithTimeout(t.Context(), limit)
-			defer cancel()
+		rotate := func(tr *train, ctx context.Context, how loss, quiet ...string) result {
 			tr.line.loses(func(call string) loss {
 				if slices.ContainsFunc(quiet, func(k string) bool { return call == takeover(k) }) {
-					return silent
+					return how
 				}
 				return arrives
 			})
@@ -369,7 +376,10 @@ func TestRotateOneSilentClaim(t *testing.T) {
 		t.Run("one", func(t *testing.T) {
 			tr := newTrain(t, eng, 3)
 			first := tr.held()
-			r := rotate(tr, 20*time.Second, tr.keys[1])
+			// Without a limit of its own the claim takes all there is.
+			ctx, cancel := context.WithTimeout(t.Context(), 20*time.Second)
+			defer cancel()
+			r := rotate(tr, ctx, silent, tr.keys[1])
 			if r.code != 1 || tr.holder(tr.keys[0]) != tr.held() || tr.holder(tr.keys[1]) != first || tr.holder(tr.keys[2]) != tr.held() {
 				t.Fatalf("--rotate: exit %d; want %s alone left with session %s\n%s%s", r.code, tr.keys[1], first, r.stdout, r.stderr)
 			}
@@ -379,20 +389,37 @@ func TestRotateOneSilentClaim(t *testing.T) {
 		t.Run("all", func(t *testing.T) {
 			tr := newTrain(t, eng, 3)
 			first := tr.held()
-			r := rotate(tr, 20*time.Second, tr.keys...)
+			r := rotate(tr, t.Context(), lost, tr.keys...)
 			calls := tr.line.calls()
-			if r.code != 1 || !strings.Contains(r.stderr, " and more, for want of an answer") || len(calls) > 7 {
+			if r.code != 1 || !strings.Contains(r.stderr, " and perhaps others, for want of an answer") || len(calls) > 7 {
 				t.Fatalf("--rotate: exit %d after %q; want it to stop after two claims\n%s%s", r.code, calls, r.stdout, r.stderr)
 			}
 			tr.must("session", "start", "--role", "PA=implementer", "--rotate")
 			tr.holdsAll(first)
 		})
 		t.Run("stopped", func(t *testing.T) {
-			tr := newTrain(t, eng, 2)
+			// What the directory holds when the command is killed, which
+			// stores nothing more: as the second ask comes in.
+			tr, asked, killed := newTrain(t, eng, 2), 0, []byte(nil)
+			p := filepath.Join(tr.cfg, "session.json")
+			ctx, stop := context.WithCancel(t.Context())
+			defer stop()
+			tr.line.before = func(call string) {
+				if call == takeover(tr.keys[1]) {
+					if asked++; asked == 2 {
+						killed, _ = os.ReadFile(p)
+						stop()
+					}
+				}
+			}
 			first := tr.held()
-			if r := rotate(tr, 1100*time.Millisecond, tr.keys[1]); r.code == 0 {
+			if r := rotate(tr, ctx, silent, tr.keys[1]); r.code == 0 || !strings.Contains(r.stderr, "If this is stopped, baton session start ") {
 				t.Fatalf("--rotate, stopped while it waits: exit %d\n%s%s", r.code, r.stdout, r.stderr)
 			}
+			if !strings.Contains(string(killed), first) || !strings.Contains(string(killed), `"`+tr.keys[1]+`"`) {
+				t.Fatalf("while it waits, session.json lacks session %s or %s", first, tr.keys[1])
+			}
+			writePrivate(t, p, string(killed))
 			tr.must("session", "start", "--role", "PA=implementer", "--rotate")
 			tr.holdsAll(first)
 		})
@@ -457,10 +484,33 @@ func TestRotateAfterALeftClaim(t *testing.T) {
 				l.t.Errorf("--rotate: exit %d, %s held by %q\n%s%s", r.code, l.key, l.holder(l.key), r.stdout, r.stderr)
 			}
 		},
+		// So does one started on the network that the computer is on now.
+		"the network changes": func(l left) {
+			token := l.token()
+			l.line.loses(func(call string) loss {
+				if l.held() == l.second && call != "POST /v1/sessions" {
+					return elsewhere
+				}
+				return arrives
+			})
+			if r := l.rotate(); r.code != 0 || l.held() == l.second || l.live(l.second) || strings.Contains(r.stdout+r.stderr, token) {
+				l.t.Errorf("--rotate: exit %d; want a new session\n%s%s", r.code, r.stdout, r.stderr)
+			}
+			l.holdsAll(l.first)
+		},
 		"half a day passes": func(l left) {
 			edit(l, func(m map[string]any) { m["rotated_at"] = time.Now().Add(-12*time.Hour - time.Minute).UnixMilli() })
 			if r := l.rotate(); r.code != 0 || l.held() == l.second || l.live(l.second) {
 				l.t.Errorf("--rotate: exit %d; want a new session\n%s%s", r.code, r.stdout, r.stderr)
+			}
+			l.holdsAll(l.first)
+		},
+		"other roles": func(l left) {
+			edit(l, func(m map[string]any) {
+				m["session"].(map[string]any)["acting_roles"] = map[string]any{"PA": "reviewer"}
+			})
+			if r := l.rotate(); r.code != 0 || l.held() == l.second || l.live(l.second) {
+				l.t.Errorf("--rotate: exit %d; want a session in the roles asked for\n%s%s", r.code, r.stdout, r.stderr)
 			}
 			l.holdsAll(l.first)
 		},
@@ -545,6 +595,44 @@ func TestRotateRefusedClaim(t *testing.T) {
 					tr.holdsAll(first)
 				}
 			})
+		}
+	})
+}
+
+// TestRotateNamedSession: a session kept under a name leaves its rest in
+// its own file, and the command that finishes it names it; the directory's
+// first session is untouched (BAT-331).
+func TestRotateNamedSession(t *testing.T) {
+	testenv.ForEach(t, func(t *testing.T, eng store.Engine) {
+		tr := newTrain(t, eng, 1)
+		first, key := tr.held(), tr.keys[0]
+		named := func() string {
+			b, err := os.ReadFile(filepath.Join(tr.cfg, "session-review.json"))
+			if err != nil {
+				t.Fatal(err)
+			}
+			return string(b)
+		}
+		tr.must("call", "claim.release", "key="+key, "--body", "{}")
+		tr.must("session", "start", "--name", "review", "--role", "PA=implementer")
+		tr.must("--session", "review", "call", "claim.take", "key="+key, "--body", "{}")
+		held := tr.holder(key)
+		tr.line.loses(func(call string) loss {
+			if call == takeover(key) {
+				return lost
+			}
+			return arrives
+		})
+		r := tr.rotate("--name", "review")
+		tr.line.loses(nil)
+		_, cmd, _ := strings.Cut(r.stderr, "run baton ")
+		cmd, _, _ = strings.Cut(cmd, " to take ")
+		if r.code != 1 || !strings.Contains(cmd, " --name review ") || !strings.Contains(named(), held) {
+			t.Fatalf("--rotate --name review: exit %d, names %q\n%s%s", r.code, cmd, r.stdout, r.stderr)
+		}
+		mustRun(t, strings.Fields(cmd)...)
+		if now := tr.holder(key); now == held || !strings.Contains(named(), now) || strings.Contains(named(), held) || tr.live(held) || tr.held() != first || !tr.live(first) {
+			t.Errorf("baton %s: %s held by %q, session %s live %v, the first session %s live %v", cmd, key, now, held, tr.live(held), first, tr.live(first))
 		}
 	})
 }
