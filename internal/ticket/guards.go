@@ -22,6 +22,8 @@ var (
 		"the built-in label question is refused where the workspace config does not declare it")
 	guardScanPin = guard.Declare("scan_pin",
 		"a changed_since_seq scan does not pin as_of_seq, so a ticket changed during the scan repeats in it")
+	guardSinceNear = guard.Declare("changed_since_near",
+		"the first event since a time is looked for from the workspace's first event on")
 	guardChangedSinceTime = guard.Declare("changed_since_time",
 		"changed_since lists the tickets changed after its resolved sequence, so a ticket changed at the time given is left out")
 	guardChangedSinceFuture = guard.Declare("changed_since_future",

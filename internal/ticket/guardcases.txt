@@ -607,3 +607,7 @@ fail sqlite progress_result_pictures ./internal/ticket TestProgressPictures
 fail postgres progress_result_pictures ./internal/ticket TestProgressPictures
 fail sqlite progress_by_person ./internal/ticket TestProgressRows
 fail postgres progress_by_person ./internal/ticket TestProgressRows
+
+# BAT-338: no read walks the workspace for what it shows.
+fail sqlite changed_since_near ./internal/ticket TestFirstSince
+fail postgres changed_since_near ./internal/ticket TestFirstSince
