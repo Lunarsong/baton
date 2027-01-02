@@ -171,3 +171,8 @@ fail sqlite clear_wait ./internal/redact TestSavesBesideAClear
 # BAT-332: what is kept of a long ticket's entries ends with a redaction.
 fail sqlite entry_kept_redacted ./internal/redact TestRedactionReachesKeptEntries
 fail postgres entry_kept_redacted ./internal/redact TestRedactionReachesKeptEntries
+# BAT-339: a page of the scan ends by how much it read.
+fail sqlite scan_page ./internal/redact TestScanPageEnds
+fail postgres scan_page ./internal/redact TestScanPageEnds
+fail sqlite scan_page ./internal/redact TestScanPageEndsInEventsAndFiles
+fail postgres scan_page ./internal/redact TestScanPageEndsInEventsAndFiles

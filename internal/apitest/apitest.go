@@ -277,8 +277,12 @@ func (w *World) close() {
 	w.server.Close()
 	if w.App != nil {
 		internal, _, msgs := w.App.Deps.Core.Stats.Failures()
-		if internal > 0 && !w.allowInt && !w.T.Failed() {
-			w.T.Errorf("apitest: the server answered %d requests with 500 internal: %v", internal, msgs)
+		if internal > 0 && !w.allowInt {
+			say := w.T.Errorf
+			if w.T.Failed() {
+				say = w.T.Logf // why, where the test told only of the 500
+			}
+			say("apitest: the server answered %d requests with 500 internal: %v", internal, msgs)
 		}
 		w.App.Close()
 	}

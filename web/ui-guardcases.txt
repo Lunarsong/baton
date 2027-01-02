@@ -573,6 +573,8 @@ fail ui_one_of_no_empty_set src/lib/workflowDraft.test.ts setOneOf (ui_one_of_no
 fail ui_md_host_mark src/lib/hostMarks.test.ts renderMarkdown host marks
 fail ui_host_mark_step src/components/MarkdownHostPaths.test.tsx HostMarkStep > offers the refused path
 fail ui_lint_no_effect src/lib/hostMarks.test.ts allowEffect
+fail ui_scan_reads_on src/pages/AdminLintScan.test.tsx Scan (ui_scan_reads_on, ui_scan_clean_at_end) > reads on through pages without a match to the one in the last
+fail ui_scan_clean_at_end src/pages/AdminLintScan.test.tsx Scan (ui_scan_reads_on, ui_scan_clean_at_end) > says that nothing was found only once the last page is read
 fail ui_add_agent_changed_separate src/lib/addAgent.test.ts joinWay
 # R223.2: an attachment id written bare that the read lists is its chip.
 fail ui_md_bare_chip src/components/MarkdownBare.test.tsx renderMarkdown bare ids (ui_md_bare_chip)

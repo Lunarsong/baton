@@ -3,7 +3,9 @@ package redact
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
+	"math"
 	"regexp"
 	"sort"
 	"strconv"
@@ -24,7 +26,8 @@ import (
 // the text. scope=rows reads every registered place's rows, scope=events
 // the payloads written under an older ruleset, and scope=attachments the
 // files, through the attachment scanner. A page holds at most limit hits
-// or 8 KB, continued with after.
+// or 8 KB, and ends by how much it read too, so it may hold none and a next;
+// it is continued with after.
 func scanLint(ctx context.Context, c *core.ReadCmd, in *api.LintScanIn) (*api.LintScanOut, error) {
 	limit := in.Limit
 	if limit <= 0 {
@@ -53,8 +56,10 @@ func scanLint(ctx context.Context, c *core.ReadCmd, in *api.LintScanIn) (*api.Li
 				return err
 			}
 			out.Hits, out.Next = hits, next
-			fitScan(out)
-			return nil
+			if fitScan(out); len(out.Hits) < len(hits) { // the next is then after the last that went
+				_, out.Next, err = s.Scan(ctx, q, c.WS, rules, in.After, len(out.Hits))
+			}
+			return err
 		}
 		return scanRows(ctx, q, c.WS, c.WSKey, rules, in.After, limit, out)
 	})
@@ -126,6 +131,18 @@ func (p placeKeys) of(ctx context.Context, q store.Queryer, ws int64, wsKey, obj
 	return key, nil
 }
 
+var guardScanPage = guard.Declare("scan_page",
+	"a page of lint.scan reads the workspace's every text, or 2,000 events however long, before it ends, which on a large one takes longer than a read may")
+
+const (
+	// scanPageRows and scanPageText are how many texts a page of the rows, and
+	// how many bytes of them a page of the rows or the events, reads at most,
+	// and one text more: some tenths of a second of work, where a read has 5
+	// seconds (BAT-339).
+	scanPageRows = 5_000
+	scanPageText = 2 << 20
+)
+
 // scanRows lints the registered places' rows in a fixed order: by column,
 // then by row id, after the cursor (column index:row id). A lint rule's
 // and an allow entry's rows are left out: their patterns are what the
@@ -148,6 +165,10 @@ func scanRows(ctx context.Context, q store.Queryer, ws int64, wsKey string, rule
 		}
 		startCol, startID = n, id
 	}
+	rowsLeft, textLeft := scanPageRows, scanPageText
+	if guardScanPage.Off() {
+		rowsLeft, textLeft = math.MaxInt32, math.MaxInt
+	}
 	for ci := startCol; ci < len(cols); ci++ {
 		c := cols[ci]
 		tb := tables[c.Object]
@@ -156,13 +177,13 @@ func scanRows(ctx context.Context, q store.Queryer, ws int64, wsKey string, rule
 			from = startID
 		}
 		rows, err := q.QueryContext(ctx, `SELECT `+tb.idCol+`, `+c.Column+` FROM `+c.Table+` WHERE workspace_id = ? AND `+tb.idCol+` > ?
-			AND `+c.Column+` IS NOT NULL`+onlyHeld(c.Object)+` ORDER BY `+tb.idCol, ws, from)
+			AND `+c.Column+` IS NOT NULL`+onlyHeld(c.Object)+` ORDER BY `+tb.idCol+` LIMIT ?`, ws, from, rowsLeft)
 		if err != nil {
 			return err
 		}
 		type rowText struct{ id, text string }
 		var all []rowText
-		for rows.Next() {
+		for textLeft > 0 && rows.Next() {
 			var id string
 			var v any
 			if err := rows.Scan(&id, &v); err != nil {
@@ -174,8 +195,9 @@ func scanRows(ctx context.Context, q store.Queryer, ws int64, wsKey string, rule
 				s = string(b)
 			}
 			all = append(all, rowText{id, s})
+			rowsLeft, textLeft = rowsLeft-1, textLeft-len(s)
 		}
-		if err := rows.Close(); err != nil {
+		if err := errors.Join(rows.Err(), rows.Close()); err != nil {
 			return err
 		}
 		prev := from
@@ -206,7 +228,11 @@ func scanRows(ctx context.Context, q store.Queryer, ws int64, wsKey string, rule
 					hits[i].Ticket = key
 				}
 			}
+			first := len(out.Hits) == 0
 			if !fits(out, hits) {
+				if first { // the row went, cut
+					prev = r.id
+				}
 				out.Next = fmt.Sprintf("%d:%s", ci, prev)
 				return nil
 			}
@@ -217,12 +243,17 @@ func scanRows(ctx context.Context, q store.Queryer, ws int64, wsKey string, rule
 				return nil
 			}
 		}
+		if rowsLeft <= 0 || textLeft <= 0 { // the column may have more
+			out.Next = fmt.Sprintf("%d:%s", ci, prev)
+			return nil
+		}
 	}
 	return nil
 }
 
 // fits reports whether a page with more hits stays within 8 KB; a page's
-// first row always goes, cut to what fits.
+// first row always goes, cut to what fits, and the page ends after it: what is
+// cut is more of a text that the page names.
 func fits(out *api.LintScanOut, more []api.LintScanHit) bool {
 	if len(more) == 0 {
 		return true
@@ -305,6 +336,10 @@ func scanEvents(ctx context.Context, q store.Queryer, ws int64, rules *lint.Rule
 	if guardScanVersion.Off() {
 		older = "="
 	}
+	textLeft := scanPageText
+	if guardScanPage.Off() {
+		textLeft = math.MaxInt
+	}
 	rows, err := q.QueryContext(ctx, `SELECT seq, object_type, object_id, payload, lint_ruleset_version FROM event WHERE workspace_id = ? AND seq > ?
 		AND redacted = 0 AND lint_ruleset_version `+older+` ? ORDER BY seq LIMIT 2000`, ws, from, rules.Version)
 	if err != nil {
@@ -315,15 +350,16 @@ func scanEvents(ctx context.Context, q store.Queryer, ws int64, rules *lint.Rule
 		object, id, body string
 	}
 	var evs []ev
-	for rows.Next() {
+	for textLeft > 0 && rows.Next() {
 		var e ev
 		if err := rows.Scan(&e.seq, &e.object, &e.id, &e.body, &e.version); err != nil {
 			rows.Close()
 			return err
 		}
 		evs = append(evs, e)
+		textLeft -= len(e.body)
 	}
-	if err := rows.Close(); err != nil {
+	if err := errors.Join(rows.Err(), rows.Close()); err != nil {
 		return err
 	}
 	prev := from
@@ -348,7 +384,11 @@ func scanEvents(ctx context.Context, q store.Queryer, ws int64, rules *lint.Rule
 			hits = append(hits, api.LintScanHit{Object: e.object, ID: e.id, Field: m.Field, Seq: e.seq, Start: m.Start, End: m.End,
 				Rule: m.Rule, Ruleset: int(e.version)})
 		}
+		first := len(out.Hits) == 0
 		if !fits(out, hits) {
+			if first { // the event went, cut
+				prev = e.seq
+			}
 			out.Next = strconv.FormatInt(prev, 10)
 			return nil
 		}
@@ -359,7 +399,7 @@ func scanEvents(ctx context.Context, q store.Queryer, ws int64, rules *lint.Rule
 			return nil
 		}
 	}
-	if len(evs) == 2000 {
+	if len(evs) == 2000 || textLeft <= 0 {
 		out.Next = strconv.FormatInt(evs[len(evs)-1].seq, 10)
 	}
 	return nil
@@ -404,11 +444,13 @@ func fieldsOf(name, value string, isJSON bool) []lint.Field {
 	return out
 }
 
-// fitScan keeps a page within 8 KB, its last hits left for the next call.
+// fitScan keeps a page within 8 KB with the cursor it then carries, its last
+// hits left for the next call.
 func fitScan(out *api.LintScanOut) {
 	n := core.FitPage(len(out.Hits), core.PageBudget, func(k int) int {
 		p := *out
 		p.Hits = out.Hits[:k]
+		p.Next = "0000000000:at_00000000000000000000000000:000000"
 		return core.EncodedLen(&p)
 	})
 	out.Hits = out.Hits[:n]
