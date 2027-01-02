@@ -190,3 +190,8 @@ fail postgres feed_newest ./internal/feed TestReadNewestFirst
 # BAT-316: a correction's wake says what it corrects.
 fail sqlite corrected_why ./internal/needs TestCorrected
 fail postgres corrected_why ./internal/needs TestCorrected
+
+# BAT-338: a page of a decision, of some types or of a ticket walks no event it does not need.
+fail sqlite feed_found_by_index ./internal/feed TestFoundByIndex
+fail sqlite feed_ticket_from ./internal/feed TestFoundByIndex
+fail postgres feed_ticket_from ./internal/feed TestFoundByIndex

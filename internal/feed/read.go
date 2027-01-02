@@ -54,6 +54,8 @@ type query struct {
 	// ticketKey names the ticket filter (PA-7); ticketID is its row's id,
 	// found once the scope is checked.
 	ticketKey, ticketID string
+	// ticketFrom is a seq that the ticket's every event comes after.
+	ticketFrom int64
 	// started is set once the first page has checked the scope and found
 	// the ticket and the decision.
 	started bool
@@ -87,20 +89,36 @@ func (q *query) start(ctx context.Context, db store.Queryer, c *core.ReadCmd) er
 	if err := checkScope(ctx, db, c); err != nil {
 		return err
 	}
-	if q.ticketKey != "" {
-		_, n, _ := core.SplitTicketKey(q.ticketKey)
-		err := db.QueryRowContext(ctx, "SELECT id FROM ticket WHERE workspace_id = ? AND number = ?", c.WS, n).Scan(&q.ticketID)
-		if store.IsNoRows(err) {
-			return problem.NotFound("Ticket " + q.ticketKey)
-		}
-		if err != nil {
-			return err
-		}
+	if err := q.findTicket(ctx, db, c.WS); err != nil {
+		return err
 	}
 	if err := q.findDecision(ctx, db, c.WS); err != nil {
 		return err
 	}
 	q.started = true
+	return nil
+}
+
+// findTicket finds the ticket that the page's events name, and where in
+// workspace ws they start: no event names a ticket before it is made.
+func (q *query) findTicket(ctx context.Context, db store.Queryer, ws int64) error {
+	if q.ticketKey == "" {
+		return nil
+	}
+	_, n, _ := core.SplitTicketKey(q.ticketKey)
+	var made int64
+	err := db.QueryRowContext(ctx, "SELECT id, created_at FROM ticket WHERE workspace_id = ? AND number = ?", ws, n).Scan(&q.ticketID, &made)
+	if store.IsNoRows(err) {
+		return problem.NotFound("Ticket " + q.ticketKey)
+	}
+	if err != nil {
+		return err
+	}
+	if !feedTicketFrom.Off() {
+		if q.ticketFrom, err = store.SeqBefore(ctx, db, ws, made); err != nil {
+			return err
+		}
+	}
 	return nil
 }
 
@@ -402,11 +420,45 @@ func (q *query) sql(ws, after, head int64, self string, to addressees) (string, 
 			head = min(head, q.before-1)
 		}
 	}
+	if q.ticketID != "" {
+		after = max(after, q.ticketFrom)
+	}
 	cond, cargs := q.where(ws, after, head, q.ticketID, q.ticketKey, self, to)
-	args := append([]any{ws, after, head}, cargs...)
-	args = append(args, int64(q.limit+1))
-	return eventColumns + ` FROM event WHERE workspace_id = ? AND seq > ? AND seq <= ?` + cond + order, args
+	place, args := " AND seq > ? AND seq <= ?", []any{ws, after, head}
+	if in, iargs := q.found(ws, after, head, order); in != "" {
+		place, args = " AND seq IN ("+in+")", append([]any{ws}, iargs...)
+	}
+	args = append(append(args, cargs...), int64(q.limit+1))
+	return eventColumns + ` FROM event WHERE workspace_id = ?` + place + cond + order, args
 }
+
+// found is a statement, and its arguments, that gives the seqs of the events
+// after seq after and no later than head that the page takes its rows from,
+// where an index holds them: a decision's events, by event_object, and, for
+// a read that filters by whole types alone, the first of each type in order,
+// as many as a page holds, by event_type. Without it SQLite walks every event
+// between the two for the few that pass. It is "" for every other read.
+func (q *query) found(ws, after, head int64, order string) (string, []any) {
+	if feedFound.Off() {
+		return "", nil
+	}
+	if q.decisionKey != "" && !feedFilters.Off() {
+		return "SELECT seq FROM event WHERE workspace_id = ? AND object_id = ? AND seq > ? AND seq <= ?", []any{ws, q.decisionIDIn(ws), after, head}
+	}
+	if len(q.types) == 0 || len(q.types) > foundTypes || len(q.prefixes) > 0 || q.ticketID != "" || q.actorKind != "" || q.self != "" || q.addressed {
+		return "", nil
+	}
+	var of []string
+	var args []any
+	for _, t := range q.types {
+		of = append(of, "SELECT seq FROM (SELECT seq FROM event WHERE workspace_id = ? AND type = ? AND seq > ? AND seq <= ?"+order+") x")
+		args = append(args, ws, t, after, head, int64(q.limit+1))
+	}
+	return strings.Join(of, " UNION ALL "), args
+}
+
+// foundTypes is how many types found looks up one by one.
+const foundTypes = 20
 
 // eventColumns are the columns a page reads of each event, as row holds
 // them.
