@@ -236,7 +236,7 @@ func (hook) Consume(c *core.Cmd, spec *registry.Spec, key string, bodyHash []byt
 		return nil, err
 	}
 	if redacted {
-		p := problem.ProposalMismatch(fmt.Sprintf("%s's body was redacted after it was proposed, so no request matches what it proposed: deny it.", key), key)
+		p := problem.ProposalMismatch(fmt.Sprintf("%s's text was redacted after it was proposed, so it can no longer be approved.", key), key)
 		p.Fix = fmt.Sprintf("Deny %s; its proposer can propose it again without the redacted words.", key)
 		return nil, c.Refuse(p)
 	}

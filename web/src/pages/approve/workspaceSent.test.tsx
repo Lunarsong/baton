@@ -199,7 +199,7 @@ it('together, an approval refused as its words were redacted meanwhile shows the
   reads = { 'PA-P1': text('rosa.quill@customer.example'), 'PA-P2': proposal({ key: 'PA-P2' }) }
   post = async () => {
     reads['PA-P1'] = text('redacted by lead, 2 Jan: an address')
-    return { error: refusal(422, 'proposal_mismatch', 'PA-P1 was redacted after it was proposed, so it can no longer be approved.').problem, response: new Response(null, { status: 422 }) }
+    return { error: refusal(422, 'proposal_mismatch', 'PA-P1’s text was redacted after it was proposed, so it can no longer be approved.').problem, response: new Response(null, { status: 422 }) }
   }
   const items = [{ kind: 'proposal', id: 'PA-P1' }, { kind: 'proposal', id: 'PA-P2' }]
   const m = await mount(() => <ApproveTab {...({ queue: { items: [] }, source: { loading: false } } as object as Parameters<typeof ApproveTab>[0])} now={2} batch={items as never} onBatchDone={() => {}} />)
