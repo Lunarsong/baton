@@ -11935,6 +11935,8 @@ export interface components {
              * @example Reviews need their own column.
              */
             reason?: string;
+            /** @description Its body was redacted after it was proposed, so it cannot be approved, though may_approve can be true; deny it */
+            redacted?: boolean;
             /** @description The object it changes has moved since it was proposed, so approving it applies nothing */
             stale?: boolean;
             /** @enum {string} */
@@ -12006,6 +12008,8 @@ export interface components {
             proposer_gone?: boolean;
             /** @description Plain text, as typed */
             reason: string;
+            /** @description Its body was redacted after it was proposed, so it cannot be approved, though may_approve can be true; deny it */
+            redacted?: boolean;
             /**
              * Format: int64
              * @description The approval's event, in the operation's stream
@@ -12453,6 +12457,13 @@ export interface components {
              * @example entry
              */
             object: string;
+            /** @description For an agent's request (object proposal): it still waits to be decided, and once its body is redacted it can only be denied */
+            open?: boolean;
+            /**
+             * @description For a place of a lint rule, its name; for one of an allow entry, or of an agent's request for one (object proposal), the rule it lets its text pass
+             * @example email
+             */
+            rule?: string;
             /**
              * Format: int64
              * @description An event's sequence number, for text in an event's payload: send it in the apply's events
@@ -12547,7 +12558,7 @@ export interface components {
             lint_rules_count?: number;
             /** @description At most 5 lines, from what keeps copies outside Baton */
             observers: string[] | null;
-            /** @description At most 20 other places: first the items made of a target entry, then the removed lint rules and allow entries whose pattern holds words of a target's text, then those holding 16 or more of the same characters */
+            /** @description At most 20 other places: first the items made of a target entry, then the removed lint rules and allow entries, and the agents' requests for an allow entry, decided or not, whose pattern holds words of a target's text, then those holding 16 or more of the same characters */
             occurrences: components["schemas"]["RedactionOccurrence"][] | null;
             /** Format: int64 */
             occurrences_count: number;

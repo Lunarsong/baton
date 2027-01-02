@@ -419,3 +419,40 @@ func TestSeqBefore(t *testing.T) {
 		}
 	})
 }
+
+// TestInRead (BAT-332): only a reader's transaction that sees one moment
+// says so: not a write's, not the pool itself, and not PostgreSQL's read
+// committed, whose every statement sees a later moment.
+func TestInRead(t *testing.T) {
+	testenv.ForEach(t, func(t *testing.T, eng store.Engine) {
+		s := testenv.Open(t, eng)
+		for _, x := range []struct {
+			what  string
+			db    *store.DB
+			level sql.IsolationLevel
+			want  bool
+		}{
+			{"a read", s.R, sql.LevelRepeatableRead, true},
+			{"a read at the default level", s.R, sql.LevelDefault, eng == store.SQLite},
+			{"a write", s.W, sql.LevelDefault, false},
+		} {
+			var opts *sql.TxOptions
+			if x.level != sql.LevelDefault && eng == store.Postgres {
+				opts = &sql.TxOptions{Isolation: x.level, ReadOnly: true}
+			}
+			tx, err := x.db.BeginTx(context.Background(), opts)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got := store.InRead(tx); got != x.want {
+				t.Errorf("%s: in a read %v, want %v", x.what, got, x.want)
+			}
+			if err := tx.Rollback(); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if store.InRead(s.R) {
+			t.Error("the pool itself is in a read")
+		}
+	})
+}

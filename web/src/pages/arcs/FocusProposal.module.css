@@ -37,10 +37,14 @@
 .foot2 { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 12px -16px -16px; padding: 12px 16px; border-top: 1px solid var(--border); }
 .sendText { display: grid; flex: 1 1 140px; font-size: 13px; color: var(--text-muted); }
 .sendText b { color: var(--text); font-size: 15px; }
+/* Redacted, its answer is all that the panel holds. */
+.first .foot2 { margin-top: -16px; border-top: 0; }
+.first .sendText { font-size: 14px; color: var(--text); }
 
 @media (max-width: 899px) {
   .layout { grid-template-columns: minmax(0, 1fr); }
   .side { position: static; }
+  .first { order: -1; }
   .details { grid-template-columns: minmax(0, 1fr); gap: 2px; }
   .details dd { margin-bottom: 10px; }
   .fdiff { grid-template-columns: 32px minmax(56px, max-content) minmax(0, 1fr); }

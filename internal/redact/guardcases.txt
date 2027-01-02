@@ -145,6 +145,20 @@ fail sqlite redact_plan_lint ./internal/redact TestWordsALintRuleKeeps
 fail postgres redact_plan_lint ./internal/redact TestWordsALintRuleKeeps
 fail sqlite redact_kept_removed ./internal/redact TestRemovedLintOfferedToRedact
 fail postgres redact_kept_removed ./internal/redact TestRemovedLintOfferedToRedact
+# BAT-329: an agent's request for an allow entry keeps the words as well, and
+# once they are out of an open one it can only be denied.
+fail sqlite redact_kept_asked ./internal/redact TestRequestedAllowOfferedToRedact
+fail postgres redact_kept_asked ./internal/redact TestRequestedAllowOfferedToRedact
+fail sqlite redact_kept_named ./internal/redact TestRequestedAllowOfferedToRedact
+fail postgres redact_kept_named ./internal/redact TestRequestedAllowOfferedToRedact
+fail sqlite redact_asked_open ./internal/redact TestRequestedAllowOfferedToRedact
+fail postgres redact_asked_open ./internal/redact TestRequestedAllowOfferedToRedact
+fail sqlite redact_kept_once ./internal/redact TestRequestedAllowOfferedOnce
+fail postgres redact_kept_once ./internal/redact TestRequestedAllowOfferedOnce
+fail sqlite redact_kept_once ./internal/redact TestRemovedLintOfferedAmongMany
+fail postgres redact_kept_once ./internal/redact TestRemovedLintOfferedAmongMany
+fail sqlite proposal_redacted ./internal/redact TestRequestedAllowOfferedToRedact
+fail postgres proposal_redacted ./internal/redact TestRequestedAllowOfferedToRedact
 # BAT-324: so does the old pattern of a lint rule that held them.
 fail sqlite rule_edit_owed ./internal/redact TestEditedRulesOldPatternLeavesTheFiles
 fail sqlite rule_edit_owed ./internal/redact TestWhichRuleEditsOweAClear
@@ -154,3 +168,6 @@ fail sqlite clear_meanwhile ./internal/redact TestRuleEditedDuringAKeptLog
 fail sqlite clear_by_hand ./internal/redact TestOldTextStates
 fail sqlite clear_hold ./internal/redact TestOldTextStates
 fail sqlite clear_wait ./internal/redact TestSavesBesideAClear
+# BAT-332: what is kept of a long ticket's entries ends with a redaction.
+fail sqlite entry_kept_redacted ./internal/redact TestRedactionReachesKeptEntries
+fail postgres entry_kept_redacted ./internal/redact TestRedactionReachesKeptEntries

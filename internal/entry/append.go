@@ -63,6 +63,7 @@ func given(f *api.EntryFields, filled bool) []string {
 	add("next", len(f.Next) > 0)
 	add("work", f.Work != nil)
 	add("target", text(f.Target))
+	add("as_read", !guardAsReadField.Off() && text(f.AsRead))
 	add("addressee", text(f.Addressee))
 	add("assign", text(f.Assign))
 	add("block", f.Block)

@@ -32,6 +32,7 @@ const approverAuthority = guard('ui_approver_authority', 'the request card lets 
 const proposalApprover = guard('ui_proposal_approver', 'the proposal page offers Approve whatever the proposal\'s may_approve says, so a viewer the approval refuses (an operator outside the workspace, on an arcs level) learns it only from the server, after the 10-second undo')
 const powerConfirmed = guard('ui_approve_power_confirm', 'approving grants decide, propose or provision without sending its confirmation, so the server refuses the approval with confirmation_required after the 10-second undo')
 const connectionConfirmSent = guard('ui_connection_confirm_sent', 'adding a connection, changing its permissions, or approving a proposal of either sends no confirm, so the server refuses each power it adds with confirmation_required')
+const redactedSaid = guard('ui_proposal_redacted', 'a request whose text was redacted while it waited is offered for approval like any other, and only the refusal says that it can only be denied')
 const overRedacted = guard('ui_approve_over_redacted', 'an approval refused because of a redaction is refused each time it is sent again')
 const cascadeTicked = guard('ui_revoke_cascade', 'revoking a grant leaves what it made in place unless the admin ticks "also revoke what it made"')
 
@@ -1071,15 +1072,21 @@ export function lost(d: { added: readonly string[]; removed: readonly string[] }
   return d.removed.filter((s) => !isArcScope(s) || !d.added.some((a) => rank(a) > rank(s)))
 }
 
+/** What a pending proposal says once a redaction took words out of it, or "": nobody can approve it, whatever its may_approve (BAT-329). */
+export function redactedStop(p: Partial<Pick<ProposalView, 'redacted'>>): string {
+  return p.redacted && !redactedSaid.off() ? 'Its text was redacted after it was proposed, so it can only be denied.' : ''
+}
+
 /**
  * Why the viewer may not approve a proposal, or "" (R281): the proposal's
  * may_approve, which the server computes for its caller by the rule the
  * approval runs (canApprove, arcsAdmin and the rest); absent means false.
  * The page judges nothing from scopes, roles or words. Anyone who may read
  * it may deny it. A proposed workspace says whose it is to approve, or that
- * no one can.
+ * no one can; so does one whose text was redacted.
  */
-export function proposalApproveProblem(p: Pick<ProposalView, 'may_approve'> & Partial<Pick<ProposalView, 'key' | 'operation' | 'body' | 'proposed' | 'approver_gone'>>): string {
+export function proposalApproveProblem(p: Pick<ProposalView, 'may_approve'> & Partial<Pick<ProposalView, 'key' | 'operation' | 'body' | 'proposed' | 'approver_gone' | 'redacted'>>): string {
+  if (redactedStop(p)) return redactedStop(p)
   if (proposalApprover.off() || p.may_approve === true) return ''
   if (p.approver_gone) return workspaceStop(p)
   return workspaceOthers(p) || 'You can’t approve it; you can deny it.'

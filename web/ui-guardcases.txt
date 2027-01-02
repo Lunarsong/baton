@@ -287,6 +287,9 @@ fail ui_approver_authority src/lib/approvals.test.ts approverProblem: the approv
 # Ruling R281: the web offers Approve on a proposal only when its
 # may_approve, the server's whole rule for the caller, is true.
 fail ui_proposal_approver src/lib/approvals.test.ts proposalApproveProblem (R281)
+# BAT-329: nor one whose text was redacted since, which can only be denied.
+fail ui_proposal_redacted src/lib/approvals.test.ts a request whose text was redacted while it waited (ui_proposal_redacted)
+fail ui_proposal_redacted src/pages/approve/redactedRequest.test.tsx turns to Deny as its page hears of the redaction, and moves nobody's cursor
 
 # Ruling R109e (the proposals review's PS-24): Team names an outside agent's
 # workspaces only where the viewer shares them, and counts the rest.
@@ -685,6 +688,13 @@ fail ui_redacted_editor src/lib/redacted.test.ts an editor that is open as its t
 fail ui_over_redacted src/lib/redacted.test.ts a save over a text shown as redacted (ui_over_redacted) > says so once its editor holds the marker, and nothing while it holds the words
 fail ui_redaction_once src/lib/redacted.test.ts a redaction told of twice is read for once (ui_redaction_once) > whichever of the feed and the counts tells first
 fail ui_redaction_few src/lib/redacted.test.ts what is read again goes four at a time (ui_redaction_few)
+# The redaction's dialog says what becomes of an agent's request that still
+# waits, and the name followed from it takes the others along, for Lint to mark.
+fail ui_redact_open_request src/components/RedactDialog.test.tsx held places in words (R167-G3) > tells a removed rule, a removed allowed text and a request for one by the rule, and what becomes of an open request
+fail ui_redact_scan src/components/RedactDialog.test.tsx RedactDialog, where the old text may still be (BAT-32) > says before and after which allowed texts hold the words, never what they say: one
+fail ui_redact_scan src/components/RedactDialog.test.tsx RedactDialog, where the old text may still be (BAT-32) > sends to Scan once it named a removed allowed text or a request for one, and for no other place
+fail ui_redact_named_together src/components/RedactDialog.test.tsx RedactDialog, where the old text may still be (BAT-32) > says before and after which allowed texts hold the words, never what they say: several
+fail ui_redact_named_together src/components/RedactDialog.test.tsx RedactDialog, where the old text may still be (BAT-32) > names the lint rules made of the words, and leads to each
 fail ui_approve_over_redacted src/lib/approvals.test.ts an approval refused because of a redaction (ui_approve_over_redacted) > says so when its approver, told, approves it again
 fail ui_move_form_redacted src/components/MoveFlow.conflict.test.tsx a move whose summary is redacted as its form is open (ui_move_form_redacted) > a field nobody typed over reads as redacted, a typed one stays, and the move says its writer has seen it
 fail ui_move_form_redacted src/components/MoveFlow.conflict.test.tsx a move whose summary is redacted as its form is open (ui_move_form_redacted) > refused before the page heard of it, the form stays with what was typed and says so; the next press moves it

@@ -282,3 +282,51 @@ func TestRedactionNamesFewTickets(t *testing.T) {
 		w.Check(t)
 	})
 }
+
+// TestRedactionReachesKeptEntries (BAT-332): a long ticket's entries are
+// kept in memory between reads, and a list read after a redaction shows
+// what it left, also when its event names none of the tickets it reached.
+// Guard entry_kept_redacted.
+func TestRedactionReachesKeptEntries(t *testing.T) {
+	redact.NameTickets(t, 0)
+	testenv.ForEach(t, func(t *testing.T, engine store.Engine) {
+		w := apitest.New(t, engine)
+		lead, pa := w.Lead(), apitest.P{"ws": apitest.PA}
+		var tk api.TicketCreateOut
+		lead.Call("ticket.create", pa, body{"idempotency_key": "t:1", "title": "Mistvale"}).WantStatus(t, http.StatusCreated).JSON(t, &tk)
+		key := apitest.P{"key": tk.Ticket.Key}
+		add := func(k, typ string, fields body) string {
+			var e api.EntryAppendOut
+			lead.Call("entry.append", key, body{"idempotency_key": k, "type": typ, "body": "The refund.", "fields": fields}).WantStatus(t, http.StatusCreated).JSON(t, &e)
+			return e.Entry.ID
+		}
+		found := add("e:1", "finding", body{"severity": "major"})
+		lead.Call("entry.set_state", apitest.P{"key": tk.Ticket.Key, "id": found}, body{"expected_version": 1, "state": "resolved",
+			"resolution": body{"entry": add("e:2", "note", nil)}}).WantStatus(t, http.StatusOK)
+		for i := range 200 {
+			if _, err := w.Store().W.ExecContext(context.Background(), `INSERT INTO entry (id, workspace_id, ticket_id, type, state, created_seq, author_id, author_kind, created_at, created_by, updated_at, updated_by)
+				SELECT id || CAST(? AS TEXT), workspace_id, ticket_id, 'note', 'current', created_seq, author_id, author_kind, created_at, created_by, updated_at, updated_by FROM entry WHERE id = ?`, fmt.Sprint(i), found); err != nil {
+				t.Fatal(err)
+			}
+		}
+		by := func() string {
+			t.Helper()
+			var l api.EntryListOut
+			lead.CallQuery("entry.list", key, url.Values{"state": {"resolved"}}, nil).WantStatus(t, http.StatusOK).JSON(t, &l)
+			if len(l.Entries) != 1 || l.Entries[0].Why == nil {
+				t.Fatalf("the resolved entries: %+v", l.Entries)
+			}
+			return l.Entries[0].Why.By
+		}
+		if got := by(); !strings.HasPrefix(got, "e_") {
+			t.Fatalf("resolved by %q, want the note", got)
+		}
+		targets := []any{body{"object": "entry", "id": found, "field": "resolution.entry"}}
+		var plan api.RedactionPlanOut
+		lead.Call("redaction.plan", pa, body{"targets": targets}).WantStatus(t, http.StatusOK).JSON(t, &plan)
+		lead.Call("redaction.apply", pa, body{"targets": targets, "reason": "a name", "as_of_seq": plan.AsOfSeq, "idempotency_key": "x:1"}).WantStatus(t, http.StatusCreated)
+		if got := by(); !strings.HasPrefix(got, "redacted by ") {
+			t.Errorf("after the redaction the list says resolved by %q", got)
+		}
+	})
+}

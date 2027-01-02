@@ -240,7 +240,7 @@ func openSQLite(o Options) (*Store, error) {
 	}
 	r.SetMaxOpenConns(o.ReadConns)
 	r.SetMaxIdleConns(o.ReadConns)
-	s.R = &DB{raw: r}
+	s.R = &DB{raw: r, reads: true}
 	if !writerFIFO.Off() {
 		s.gate = make(chan struct{}, 1)
 	}
@@ -274,6 +274,7 @@ func openPostgres(o Options) (*Store, error) {
 	}
 	if o.ReadOnly {
 		s.R = pool(o.ReadConns)
+		s.R.reads = true
 		return s, nil
 	}
 	if readPool.Off() { // one pool for both
@@ -282,6 +283,7 @@ func openPostgres(o Options) (*Store, error) {
 		return s, nil
 	}
 	s.W, s.R = pool(o.WriteConns), pool(o.ReadConns)
+	s.R.reads = true
 	return s, nil
 }
 

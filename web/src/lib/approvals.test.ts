@@ -545,6 +545,14 @@ describe('proposalApproveProblem (R281)', () => {
   })
 })
 
+describe('a request whose text was redacted while it waited (ui_proposal_redacted)', () => {
+  it('can only be denied, whatever its may_approve and its operation, and says so first', () => {
+    for (const operation of ['lint_allow.add', 'config.change', 'doc.save', 'focus.change', 'workspace.create'])
+      for (const may_approve of [true, false]) expect(proposalApproveProblem({ operation, may_approve, redacted: true })).toBe('Its text was redacted after it was proposed, so it can only be denied.')
+    expect(proposalApproveProblem({ operation: 'lint_allow.add', may_approve: true, redacted: false })).toBe('')
+  })
+})
+
 describe('focusFields', () => {
   it('names a focus change’s projects by place, never its JSON', () => {
     expect(focusFields({ expected_version: 2, now: [{ arc: 'PA-1', at_least: 1 }, { arc: 'PA-4' }], next: [], paused: null })).toEqual([

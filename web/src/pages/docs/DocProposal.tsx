@@ -36,6 +36,7 @@ import { hasMarks, mergeWhole, type Base } from '../../lib/docEdit'
 import { docHref, readWhole, type DocWhole } from '../../lib/docs'
 import { projectWords } from '../../lib/problem'
 import { useDraft, useShellAsks } from '../../lib/drafts'
+import { redactedStop } from '../../lib/approvals'
 import { ago } from '../../lib/format'
 import { useNow, usePhone } from '../../lib/hooks'
 import { useSubmit } from '../../lib/useSubmit'
@@ -202,7 +203,7 @@ function Review({ ws, docKey, p, setP, whole, since, draft, setDraft, head, agai
   // Deny… moves focus to its reason; the button it pressed becomes Cancel.
   const reasonId = useId()
   const toReason = useRef(false)
-  const send = useProposalSend({ p, setP: (v) => setP(typeof v === 'function' ? v(p) : v), draft, onActed: () => setActed(true), now, edit: edit && { text: edit.text, version: edit.on.head.version }, page: edit })
+  const send = useProposalSend({ p, setP: (v) => setP(typeof v === 'function' ? v(p) : v), draft, onActed: () => setActed(true), now, edit: edit && { text: edit.text, version: edit.on.head.version }, page: edit, setDraft: edit ? undefined : setDraft })
 
   const body = (p.body ?? {}) as ProposedSave
   const current = whole.head.version
@@ -316,6 +317,11 @@ function Review({ ws, docKey, p, setP, whole, since, draft, setDraft, head, agai
       }
     >
       {pending && !send.cannotApprove && <ApprovalWhy p={p} saves={savesN} testid="doc-proposal-why" />}
+      {pending && redactedStop(p) && (
+        <Alert tone="neutral" role="none" testid="proposal-redacted" className={s.notice}>
+          {redactedStop(p)}
+        </Alert>
+      )}
       {p.reason && (
         <p className={s.why}>
           <b>{proposer}’s reason:</b> <KeyText text={p.reason} />
@@ -331,7 +337,7 @@ function Review({ ws, docKey, p, setP, whole, since, draft, setDraft, head, agai
           <b>The document changed after this was proposed:</b> {saved}. The changes below are against version {current}.
         </Alert>
       )}
-      {pending && stops && (
+      {pending && stops && !redactedStop(p) && (
         // Approving would be refused: who changed which section since, then the server's fix, word for word.
         <Alert tone="danger" testid="doc-proposal-stale" className={s.notice}>
           {blocked.length > 0 ? (

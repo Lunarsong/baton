@@ -60,6 +60,10 @@ var (
 		"entry.list ignores its author_kind and confidence filters")
 	guardEntryRowFit = guard.Declare("entry_row_fit",
 		"entry.list rows and the current-state view's entry rows are sent whole, whatever their size")
+	guardDetailsFilesFirst = guard.Declare("entry_details_files_first",
+		"on SQLite a page of entry.list reads its workspace's every event for each of its rows, to see whether a file the entry cites was redacted")
+	guardFactsOpenTypes = guard.Declare("entry_facts_open_types",
+		"the read of a ticket's open findings and questions walks its every entry")
 	guardBodyLimit = guard.Declare("entry_body_limit",
 		"an entry body over 16,384 bytes is stored")
 	guardMarkHost = guard.Declare("entry_mark_host",

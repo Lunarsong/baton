@@ -273,3 +273,12 @@ func SetLook(t testing.TB, d time.Duration) {
 	lookEvery = d
 	t.Cleanup(func() { lookEvery = old })
 }
+
+// SetRotateWait replaces the limit of each request of a rotation, until the
+// test ends.
+func SetRotateWait(t testing.TB, d time.Duration) {
+	t.Helper()
+	old := rotateWait
+	rotateWait = d
+	t.Cleanup(func() { rotateWait = old })
+}

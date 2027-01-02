@@ -69,7 +69,7 @@ func renewHeld(g *Globals) {
 			_ = hookNoticesFor(d).keep(got)
 		}
 	}()
-	keys, err := heldKeys(ctx, c, s)
+	keys, _, err := heldKeys(ctx, c, s)
 	if err != nil {
 		return
 	}

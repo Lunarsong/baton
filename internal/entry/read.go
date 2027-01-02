@@ -72,9 +72,10 @@ func queryPrint(key string, in *api.EntryListIn) string {
 
 // matches reports whether an entry passes entry.list's filters: its type,
 // its state (current, the default, for what has not collapsed; collapsed;
-// all; or one stored state), its author's kind, its confidence, its
-// evidence key and the entry it replies to.
-func matches(in *api.EntryListIn, e *entry, why *api.CollapseWhy) bool {
+// all; or one stored state), its author's kind, its confidence, and the
+// entry it replies to; and, when only is not nil, whether it is one of
+// those (ofWords).
+func matches(in *api.EntryListIn, e *outline, why *api.CollapseWhy, only map[string]bool) bool {
 	if len(in.Type) > 0 && !contains(in.Type, e.Type) {
 		return false
 	}
@@ -101,13 +102,42 @@ func matches(in *api.EntryListIn, e *entry, why *api.CollapseWhy) bool {
 			return false
 		}
 	}
-	if in.EvidenceKey != "" && e.EvidenceKey != in.EvidenceKey {
-		return false
-	}
 	if in.RepliesTo != "" && !(e.answersTo() && e.Target == in.RepliesTo) {
 		return false
 	}
-	return !in.SortSteps || e.Fields.SortSteps
+	return only == nil || only[e.ID]
+}
+
+// ofWords are the ids of a ticket's entries that pass the filters an
+// outline does not answer, the evidence key and sort_steps; nil when the
+// query has neither.
+func ofWords(ctx context.Context, q store.Queryer, ws int64, ticketID string, in *api.EntryListIn) (map[string]bool, error) {
+	if in.EvidenceKey == "" && !in.SortSteps {
+		return nil, nil
+	}
+	query, args := "SELECT id FROM entry WHERE workspace_id = ? AND ticket_id = ?", []any{ws, ticketID}
+	if in.EvidenceKey != "" {
+		query, args = query+" AND evidence_key = ?", append(args, in.EvidenceKey)
+	}
+	if in.SortSteps {
+		// Only a question's fields have it, and they are canonical JSON, in
+		// whose texts a quote is escaped.
+		query += " AND type = '" + api.EntryQuestion + `' AND fields LIKE '%"sort_steps":true%'`
+	}
+	rows, err := q.QueryContext(ctx, query, args...)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	only := map[string]bool{}
+	for rows.Next() {
+		var id string
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		only[id] = true
+	}
+	return only, rows.Err()
 }
 
 // listEntries is entry.list: a ticket's entries, newest first, current ones
@@ -147,15 +177,15 @@ func listPage(ctx context.Context, q store.Queryer, ws, now int64, in *api.Entry
 	if err != nil {
 		return nil, err
 	}
-	var head int64
-	if err := q.QueryRowContext(ctx, "SELECT event_seq FROM workspace WHERE id = ?", ws).Scan(&head); err != nil {
+	all, asOf, err := outlines(ctx, q, ws, ref.ID)
+	if err != nil {
 		return nil, err
 	}
-	asOf := head
 	if cu != nil {
 		asOf = cu.AsOf
+		all = through(all, asOf)
 	}
-	all, err := loadTicketEntries(ctx, q, ws, ref.ID, asOf)
+	only, err := ofWords(ctx, q, ws, ref.ID, in)
 	if err != nil {
 		return nil, err
 	}
@@ -176,14 +206,14 @@ func listPage(ctx context.Context, q store.Queryer, ws, now int64, in *api.Entry
 	if in.RepliesTo != "" && v.byID[in.RepliesTo] == nil {
 		return nil, problem.Validation("replies_to", "replies_to names "+in.RepliesTo+", which is no entry of "+ref.Key+"; name one of its entries, or send no replies_to.")
 	}
-	var hits []*entry
+	var hits []*outline
 	whys := map[string]*api.CollapseWhy{}
 	for _, e := range all {
 		if e.CreatedSeq <= floor {
 			continue
 		}
 		w := v.why(e)
-		if matches(in, e, w) {
+		if matches(in, e, w, only) {
 			hits = append(hits, e)
 			whys[e.ID] = w
 		}
@@ -206,7 +236,7 @@ func listPage(ctx context.Context, q store.Queryer, ws, now int64, in *api.Entry
 	}
 	// The lines' words are read with the rows', in one statement.
 	words := ids
-	fixed, given := map[string]*entry{}, map[string]*entry{}
+	fixed, given := map[string]*outline{}, map[string]*outline{}
 	for _, e := range page {
 		if x := v.correction(e); x != nil {
 			fixed[e.ID] = x
@@ -233,7 +263,7 @@ func listPage(ctx context.Context, q store.Queryer, ws, now int64, in *api.Entry
 	}
 	rows := make([]api.EntryRow, 0, len(page))
 	for _, e := range page {
-		r := makeRow(e, ds[e.ID], whys[e.ID])
+		r := makeRow(ds[e.ID].entry, ds[e.ID], whys[e.ID])
 		if x := fixed[e.ID]; x != nil {
 			r.Correction = correctionOf(x, ds[x.ID])
 		}
@@ -309,29 +339,25 @@ func getEntry(ctx context.Context, c *core.ReadCmd, in *api.EntryGetIn) (*api.En
 		if err != nil {
 			return err
 		}
-		var head int64
-		if err := q.QueryRowContext(ctx, "SELECT event_seq FROM workspace WHERE id = ?", c.WS).Scan(&head); err != nil {
-			return err
-		}
-		all, err := loadTicketEntries(ctx, q, c.WS, ref.ID, 0)
+		all, head, err := outlines(ctx, q, c.WS, ref.ID)
 		if err != nil {
 			return err
 		}
 		v := newView(all, c.Now)
-		e := v.byID[in.ID]
-		if e == nil {
+		o := v.byID[in.ID]
+		if o == nil {
 			return problem.NotFound("Entry " + in.ID + " of " + in.Key)
 		}
 		cfg, err := loadConfig(ctx, q, c.WS)
 		if err != nil {
 			return err
 		}
-		whole := []string{e.ID}
-		fix := v.correction(e)
+		whole := []string{o.ID}
+		fix := v.correction(o)
 		if fix != nil {
 			whole = append(whole, fix.ID)
 		}
-		given := v.givenTo(e)
+		given := v.givenTo(o)
 		if given != nil {
 			whole = append(whole, given.ID)
 		}
@@ -339,10 +365,8 @@ func getEntry(ctx context.Context, c *core.ReadCmd, in *api.EntryGetIn) (*api.En
 		if err != nil {
 			return err
 		}
-		d := ds[e.ID]
-		if d == nil {
-			d = &details{actor: "{}"}
-		}
+		d := ds[o.ID]
+		e := d.entry
 		ev := api.EntryView{ID: e.ID, Ticket: ref.Key, Type: e.Type, State: e.State, Version: e.Version, Body: d.body,
 			Confidence: e.Confidence, Evidence: e.Evidence, Fields: e.Fields, Number: e.number(), Resolution: e.Resolution,
 			Reason: e.Reason, SupersededBy: e.SupersededBy, Corrections: []string{}, Answers: []string{}, Replies: []string{}, Moves: []api.EntryMove{},
@@ -368,7 +392,7 @@ func getEntry(ctx context.Context, c *core.ReadCmd, in *api.EntryGetIn) (*api.En
 		if !e.open() {
 			ev.Closed = &api.Changed{At: e.ClosedAt, By: api.Actor{Handle: d.closedBy}}
 		}
-		if w := v.why(e); w != nil {
+		if w := v.why(o); w != nil {
 			if !e.open() {
 				w.Actor = d.closedBy
 			}

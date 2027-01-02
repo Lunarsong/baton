@@ -20,6 +20,12 @@ import (
 var (
 	guardProposalMismatch = guard.Declare("proposal_mismatch",
 		"an approval is applied whatever body it sends, not only the body proposed")
+	guardProposalRedacted = guard.Declare("proposal_redacted",
+		"an approval sent from a page opened before a redaction writes back the words that the redaction took out of the proposal")
+	guardProposalRedactedSaid = guard.Declare("proposal_redacted_said",
+		"a pending proposal whose body was redacted reads as one that can be approved, so its approver learns that it can only be denied from a refusal")
+	guardProposalRedactedHash = guard.Declare("proposal_redacted_hash",
+		"a proposal made with a redaction's marker already in its body, as of a config that holds one, is taken for one redacted since: it reads as redacted and can't be approved")
 	guardProposalOnce = guard.Declare("proposal_once",
 		"an approval consumes a proposal that is no longer open: approved, denied, withdrawn or expired")
 	guardProposalFloor = guard.Declare("proposal_floor",
@@ -226,12 +232,19 @@ func (hook) Consume(c *core.Cmd, spec *registry.Spec, key string, bodyHash []byt
 		return nil, c.Refuse(p)
 	}
 	var edited bool
+	// A redaction made some of its body the marker: no request is the
+	// operation it proposed any more. That one sent from a page opened
+	// before would write the words back.
+	redacted, err := redactedSince(r)
+	if err != nil {
+		return nil, err
+	}
+	if redacted {
+		p := problem.ProposalMismatch(fmt.Sprintf("%s's text was redacted after it was proposed, so it can no longer be approved.", key), key)
+		p.Fix = fmt.Sprintf("Deny %s; its proposer can propose it again without the redacted words.", key)
+		return nil, c.Refuse(p)
+	}
 	if hex.EncodeToString(bodyHash) != r.BodyHash && !guardProposalMismatch.Off() {
-		// A redaction made some of its body the marker: no request is the
-		// operation it proposed any more.
-		if strings.Contains(r.Body, `"redacted by `) {
-			return nil, c.Refuse(problem.ProposalMismatch(fmt.Sprintf("%s's body was redacted after it was proposed, so no request matches what it proposed: deny it.", key), key))
-		}
 		// A person's edit of a document's proposed edit (Edit before
 		// approving; design-docs plan, ruling 10; R330) is the one body
 		// that need not be the one proposed. An agent's approval is exact.
@@ -297,6 +310,37 @@ func (hook) Consume(c *core.Cmd, spec *registry.Spec, key string, bodyHash []byt
 		return nil, err
 	}
 	return &core.ProposalRef{Key: key, Proposer: proposer, ProposedBy: r.ProposedBy, Connection: r.ProposedConnection, WS: ws, Edited: edited}, nil
+}
+
+// redactedSince reports whether a redaction changed r's body: it holds a
+// marker and is no longer what its hash was made of. One that was proposed with
+// a marker in it, as of a config that holds one, still is.
+func redactedSince(r *row) (bool, error) {
+	if !strings.Contains(r.Body, `"redacted by `) || guardProposalRedacted.Off() {
+		return false, nil
+	}
+	h, err := storedHash(r)
+	return hex.EncodeToString(h) != r.BodyHash || guardProposalRedactedHash.Off(), err
+}
+
+// saysRedacted is redactedSince as a pending proposal's row and view say it, so
+// that its approver reads that it can only be denied before sending anything.
+func saysRedacted(r *row) (bool, error) {
+	if guardProposalRedactedSaid.Off() {
+		return false, nil
+	}
+	return redactedSince(r)
+}
+
+// storedHash is core.ProposalHash of the operation as it is stored.
+func storedHash(r *row) ([]byte, error) {
+	d := json.NewDecoder(strings.NewReader(r.Body))
+	d.UseNumber()
+	var body any
+	if err := d.Decode(&body); err != nil {
+		return nil, fmt.Errorf("proposal %s: %w", r.ID, err)
+	}
+	return core.StoredProposalHash(r.Params, body)
 }
 
 // editedSave reports whether bodyHash is a doc.save approval of r sent

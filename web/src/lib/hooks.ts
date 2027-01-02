@@ -13,7 +13,7 @@ const queryFromAddress = guard(
  * away, and again when a link to it is followed; a later read moves
  * nothing, nor one that makes it ready a second time.
  */
-export function useNamedSection(id: string, ready = true) {
+export function useNamedSection(id: string, ready = true, block: ScrollLogicalPosition = 'start') {
   const ref = useRef<HTMLElement>(null)
   const { hash, key } = useLocation()
   const shown = useRef<string>(undefined)
@@ -21,9 +21,9 @@ export function useNamedSection(id: string, ready = true) {
     if (hash !== `#${id}`) shown.current = undefined
     else if (ready && shown.current !== key) {
       shown.current = key
-      ref.current?.scrollIntoView({ block: 'start' })
+      ref.current?.scrollIntoView({ block })
     }
-  }, [hash, key, id, ready])
+  }, [hash, key, id, ready, block])
   return ref
 }
 

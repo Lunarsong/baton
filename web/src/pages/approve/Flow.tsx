@@ -10,7 +10,7 @@ import { ApiError } from '../../api/client'
 import { usePeople } from '../../api/queries'
 import type { EnrolmentRequestView, ProposalView } from '../../api/types'
 import { ProblemNotice } from '../../components/ProblemNotice'
-import { approveBody, approveStop, blockedText, initialGrant, isArcScope, levelOf, onlyDenyText, powerName, proposalApproveProblem, proposalAsks, requestLine, requestState, sortScopes, warnings, type ApprovalEdit, type Approver } from '../../lib/approvals'
+import { approveBody, approveStop, blockedText, initialGrant, isArcScope, levelOf, onlyDenyText, powerName, proposalApproveProblem, proposalAsks, redactedStop, requestLine, requestState, sortScopes, warnings, type ApprovalEdit, type Approver } from '../../lib/approvals'
 import { actorShort, clock, clockSeconds, plural } from '../../lib/format'
 import { proposalRefused, requestRefused, runners } from '../../lib/newAgent'
 import { newKey } from '../../lib/useSubmit'
@@ -304,7 +304,7 @@ export interface ProposalFlowProps {
  * proposal (slice 2d plan, section 6) send through it. page is what the
  * page opened on it next needs back; as tells two answers on one page apart.
  */
-export function useProposalSend({ p, setP, draft, onActed, now, edit, page, as }: Omit<ProposalFlowProps, 'setDraft'> & { edit?: ApprovalEdit; page?: unknown; as?: string }) {
+export function useProposalSend({ p, setP, draft, onActed, now, edit, page, as, setDraft }: Omit<ProposalFlowProps, 'setDraft'> & Partial<Pick<ProposalFlowProps, 'setDraft'>> & { edit?: ApprovalEdit; page?: unknown; as?: string }) {
   const id = proposalId(p.key, as)
   const toast = useToast()
   const [error, setError] = useState<unknown>(() => heldDraft(id)?.error)
@@ -336,6 +336,13 @@ export function useProposalSend({ p, setP, draft, onActed, now, edit, page, as }
   // operation as its own access requires (R88): the server says whether
   // this viewer may, by the rule the approval runs (R281).
   const cannotApprove = proposalApproveProblem(p)
+  // Redacted while its page was open: an approval chosen before, unless it is on its way, becomes the denial that is left.
+  const turns = !!setDraft && !!redactedStop(p) && draft.choice === 'approve' && !undo.waiting && !busy
+  useEffect(() => {
+    if (turns) setDraft?.(chooseFor(p, draft, 'deny'))
+    // Once, as it turns.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [turns])
   const state = proposalState(p, now)
   const problem = draft.choice === 'approve' && cannotApprove ? cannotApprove : proposalProblem(p, draft, now)
 
@@ -377,7 +384,7 @@ export function useProposalSend({ p, setP, draft, onActed, now, edit, page, as }
 
 /** A proposal's card and its Send bar, at the card's foot. */
 export function ProposalFlow({ p, setP, draft, setDraft, onActed, now }: ProposalFlowProps) {
-  const { cannotApprove, state, problem, send, undo, busy, error } = useProposalSend({ p, setP, draft, onActed, now })
+  const { cannotApprove, state, problem, send, undo, busy, error } = useProposalSend({ p, setP, draft, setDraft, onActed, now })
 
   return (
     <ProposalCard
