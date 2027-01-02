@@ -404,10 +404,8 @@ func (f *Feed) listPage(ctx context.Context, c *core.ReadCmd, q *listQuery) (*ap
 					return err
 				}
 			}
-			cond, cargs := q.where(s.id, s.after.Seq, head, "", "", actorID(c.Actor), to)
-			args := append([]any{s.id, s.after.Seq, head}, cargs...)
-			args = append(args, int64(q.limit+1))
-			rs, err := db.QueryContext(ctx, eventColumns+" FROM event WHERE workspace_id = ? AND seq > ? AND seq <= ?"+cond+" ORDER BY seq LIMIT ?", args...)
+			text, args := q.sql(s.id, s.after.Seq, head, actorID(c.Actor), to)
+			rs, err := db.QueryContext(ctx, text, args...)
 			if err != nil {
 				return err
 			}
@@ -465,6 +463,14 @@ func (f *Feed) listPage(ctx context.Context, c *core.ReadCmd, q *listQuery) (*ap
 		s.after = cursors[s.key]
 	}
 	return out, nil
+}
+
+// sql is the page's event query in workspace ws, as a query's is event.read's.
+func (q *listQuery) sql(ws, after, head int64, self string, to addressees) (string, []any) {
+	const order = " ORDER BY seq LIMIT ?"
+	cond, cargs := q.where(ws, after, head, "", "", self, to)
+	from, args := q.from(ws, after, head, q.limit, order, false)
+	return from + cond + order, append(append(args, cargs...), int64(q.limit+1))
 }
 
 // listEvents turns a list page's rows into events, as events does for one

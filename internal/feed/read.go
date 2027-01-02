@@ -424,12 +424,20 @@ func (q *query) sql(ws, after, head int64, self string, to addressees) (string, 
 		after = max(after, q.ticketFrom)
 	}
 	cond, cargs := q.where(ws, after, head, q.ticketID, q.ticketKey, self, to)
-	place, args := " AND seq > ? AND seq <= ?", []any{ws, after, head}
-	if in, iargs := q.found(ws, after, head, order); in != "" {
-		place, args = " AND seq IN ("+in+")", append([]any{ws}, iargs...)
+	from, args := q.from(ws, after, head, q.limit, order, q.ticketID != "")
+	return from + cond + order, append(append(args, cargs...), int64(q.limit+1))
+}
+
+// from is the statement, without the filters' conditions and the order, and
+// its arguments, that reads the events of workspace ws after seq after and no
+// later than head: the found ones where found finds them. ticket says that
+// the page is one ticket's.
+func (fl *filter) from(ws, after, head int64, limit int, order string, ticket bool) (string, []any) {
+	const all = eventColumns + " FROM event WHERE workspace_id = ?"
+	if in, args := fl.found(ws, after, head, limit, order, ticket); in != "" {
+		return all + " AND seq IN (" + in + ")", append([]any{ws}, args...)
 	}
-	args = append(append(args, cargs...), int64(q.limit+1))
-	return eventColumns + ` FROM event WHERE workspace_id = ?` + place + cond + order, args
+	return all + " AND seq > ? AND seq <= ?", []any{ws, after, head}
 }
 
 // found is a statement, and its arguments, that gives the seqs of the events
@@ -438,21 +446,21 @@ func (q *query) sql(ws, after, head int64, self string, to addressees) (string, 
 // a read that filters by whole types alone, the first of each type in order,
 // as many as a page holds, by event_type. Without it SQLite walks every event
 // between the two for the few that pass. It is "" for every other read.
-func (q *query) found(ws, after, head int64, order string) (string, []any) {
+func (fl *filter) found(ws, after, head int64, limit int, order string, ticket bool) (string, []any) {
 	if feedFound.Off() {
 		return "", nil
 	}
-	if q.decisionKey != "" && !feedFilters.Off() {
-		return "SELECT seq FROM event WHERE workspace_id = ? AND object_id = ? AND seq > ? AND seq <= ?", []any{ws, q.decisionIDIn(ws), after, head}
+	if fl.decisionKey != "" && !feedFilters.Off() {
+		return "SELECT seq FROM event WHERE workspace_id = ? AND object_id = ? AND seq > ? AND seq <= ?", []any{ws, fl.decisionIDIn(ws), after, head}
 	}
-	if len(q.types) == 0 || len(q.types) > foundTypes || len(q.prefixes) > 0 || q.ticketID != "" || q.actorKind != "" || q.self != "" || q.addressed {
+	if len(fl.types) == 0 || len(fl.types) > foundTypes || len(fl.prefixes) > 0 || ticket || fl.actorKind != "" || fl.self != "" || fl.addressed {
 		return "", nil
 	}
 	var of []string
 	var args []any
-	for _, t := range q.types {
+	for _, t := range fl.types {
 		of = append(of, "SELECT seq FROM (SELECT seq FROM event WHERE workspace_id = ? AND type = ? AND seq > ? AND seq <= ?"+order+") x")
-		args = append(args, ws, t, after, head, int64(q.limit+1))
+		args = append(args, ws, t, after, head, int64(limit+1))
 	}
 	return strings.Join(of, " UNION ALL "), args
 }

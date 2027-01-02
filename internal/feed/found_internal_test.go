@@ -11,7 +11,7 @@ import (
 )
 
 // TestFoundByIndex (BAT-338): a page of a decision's events, or of some
-// types alone, holds the events a walk of the workspace would find, in
+// types alone, of event.read and event.list, holds the events a walk of the workspace would find, in
 // either order and within the same bounds; and on SQLite, which keeps no
 // statistics, it finds them by event_object and event_type and walks no
 // other events. A page of a ticket's events starts where the ticket was made.
@@ -44,9 +44,8 @@ func TestFoundByIndex(t *testing.T) {
 			ex(`INSERT INTO event (workspace_id, seq, at, actor_id, actor_kind, actor, type, object_type, object_id, version_after, payload, payload_hash, prev_hash, hash)
 				VALUES (1, ?, ?, 'a', 'agent', '{}', ?, ?, ?, 1, '{}', '', '', '')`, e.seq, e.seq*hour, e.typ, kind, e.id)
 		}
-		page := func(r store.Queryer, q *query, after, head int64) (got []int64) {
+		page := func(r store.Queryer, text string, args []any) (got []int64) {
 			t.Helper()
-			text, args := q.sql(1, after, head, "", addressees{})
 			rows, err := r.QueryContext(ctx, text, args...)
 			if err != nil {
 				t.Fatal(err)
@@ -87,16 +86,25 @@ func TestFoundByIndex(t *testing.T) {
 							slices.Reverse(want)
 						}
 						want = want[:min(len(want), limit+1)]
-						r := store.Queryer(st.R)
-						p := &testenv.Planned{Queryer: st.R, T: t}
-						if eng == store.SQLite {
-							r = p
-						}
-						if got := page(r, q, b[0], b[1]); !slices.Equal(got, want) {
-							t.Errorf("%s, newest %v, limit %d, after %d to %d: %v; want %v", name, newest, limit, b[0], b[1], got, want)
-						}
-						if eng == store.SQLite {
-							p.Want(`USING COVERING INDEX `+x.index+` `, `^SCAN event\b|INDEX sqlite_autoindex_event_1 \(workspace_id=\?( AND seq[<>]\?)*\)`)
+						for _, op := range []string{"event.read", "event.list"} {
+							text, args := q.sql(1, b[0], b[1], "", addressees{})
+							if op == "event.list" {
+								if newest {
+									continue // event.list reads on, never back.
+								}
+								text, args = (&listQuery{filter: x.fl, limit: limit}).sql(1, b[0], b[1], "", addressees{})
+							}
+							r := store.Queryer(st.R)
+							p := &testenv.Planned{Queryer: st.R, T: t}
+							if eng == store.SQLite {
+								r = p
+							}
+							if got := page(r, text, args); !slices.Equal(got, want) {
+								t.Errorf("%s: %s, newest %v, limit %d, after %d to %d: %v; want %v", op, name, newest, limit, b[0], b[1], got, want)
+							}
+							if eng == store.SQLite {
+								p.Want(`USING COVERING INDEX `+x.index+` `, `^SCAN event\b|INDEX sqlite_autoindex_event_1 \(workspace_id=\?( AND seq[<>]\?)*\)`)
+							}
 						}
 					}
 				}
