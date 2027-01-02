@@ -23,6 +23,7 @@ type State = Schemas['RedactionOldText']['state']
 const shots = process.env.SHOTS_OLD_TEXT
 const phase = process.env.SHOTS_PHASE ?? 'after'
 const SECRET = ['partner', 'staging', '7'].join('-')
+const SCAN = 'Longer texts that hold the words, such as a request’s reason: Scan on Lint lists where they are, once no allowed text lets them through.'
 const COPIES = 'Backups and other copies made before this: change a password or key that leaked, and have old backups deleted.'
 
 /** A note that a scan finds, for the dialog. */
@@ -147,6 +148,7 @@ for (const theme of ['light', 'dark'] as const) {
     const line = dialog(page).getByTestId('redact-allow')
     await expect.soft(dialog(page).getByTestId('redact-still').getByRole('listitem')).toHaveText([
       'An allowed text for the rule email: it holds some words of the text you redacted, and members of PA can still read it. If they have to go too, edit it: a removed one keeps its text.',
+      SCAN,
       /^Baton’s database file|^PostgreSQL’s own files/,
       COPIES.replace('before this:', 'before this, or before you edit the allowed text:'),
     ])
@@ -206,7 +208,7 @@ for (const theme of ['light', 'dark'] as const) {
     for (const box of await also.all()) await box.check()
     await redact(page)
     const scan = dialog(page).getByTestId('redact-scan')
-    await expect(scan).toHaveText('Longer texts that hold the words, such as a request’s reason: Scan on Lint lists where they are, once no allowed text lets them through.')
+    await expect(scan).toHaveText(SCAN)
     await look(page, `asked-${theme}-done`, '[data-testid="redact-dialog"]', '[data-testid="redact-scan"]')
     await scan.getByRole('link', { name: 'Lint' }).click()
     await expect(dialog(page)).toHaveCount(0)
