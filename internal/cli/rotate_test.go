@@ -559,6 +559,37 @@ func TestRotateAfterALeftClaim(t *testing.T) {
 				l.t.Errorf("session end: %s live %v, %s live %v, session.json %v", l.first, l.live(l.first), l.second, l.live(l.second), err)
 			}
 		},
+		// From another network the old token reads no claim, so --replace
+		// knows of this one from the directory alone.
+		"the network changes, and --replace": func(l left) {
+			l.line.loses(func(call string) loss {
+				if strings.HasPrefix(call, "GET ") {
+					return elsewhere
+				}
+				return arrives
+			})
+			refused(l, l.key, "session", "start", "--role", "PA=implementer", "--replace")
+		},
+		// It is not forgotten while it may be live.
+		"session end, and no answer": func(l left) {
+			l.line.answers(page(http.StatusBadGateway), "POST /v1/sessions/"+l.first+"/end")
+			refused(l, "session "+l.first+", held before, was not ended", "session", "end")
+			l.line.answers(nil)
+			l.must("session", "start", "--role", "PA=implementer", "--rotate")
+			l.holdsAll(l.first)
+		},
+		// Another session of the agent's keeps what it holds.
+		"another session holds one": func(l left) {
+			key := l.keys[0]
+			l.must("call", "claim.release", "key="+key, "--body", "{}")
+			l.must("session", "start", "--name", "review", "--role", "PA=implementer")
+			l.must("--session", "review", "call", "claim.take", "key="+key, "--body", "{}")
+			review := l.holder(key)
+			l.must("session", "start", "--role", "PA=implementer", "--rotate")
+			if l.holder(key) != review || l.holder(l.key) != l.second || l.live(l.first) {
+				l.t.Errorf("--rotate: %s held by %q, want %s; %s by %q", key, l.holder(key), review, l.key, l.holder(l.key))
+			}
+		},
 		// Nothing is left to lose, so --replace goes on.
 		"the session before has ended, and --replace": func(l left) {
 			revoke(l, l.first)

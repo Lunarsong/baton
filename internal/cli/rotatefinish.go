@@ -150,14 +150,14 @@ func callerRefused(res *client.Response) bool {
 }
 
 // settled reports whether res says what became of the claim asked for: done,
-// or refused. A refusal of the caller, a rate limit's, or one that says to
-// ask again later, says nothing of the claim, which stays where it was.
+// or refused. A refusal of the caller, or a rate limit's, says nothing of
+// the claim, which stays where it was.
 func settled(res *client.Response) bool {
 	if answerLost(res) || guardRotateNo.Off() {
 		return false
 	}
 	p := res.Problem
-	return p == nil || !callerRefused(res) && res.Status != http.StatusTooManyRequests && (!p.Retryable || res.Status == http.StatusConflict)
+	return p == nil || !callerRefused(res) && res.Status != http.StatusTooManyRequests
 }
 
 // ask makes one call for session s with a limit of its own, and once more
