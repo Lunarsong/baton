@@ -181,29 +181,12 @@ test('a line’s words end at a word at every width, and once the font lands @we
   const f = await note(impl.session, t, 'Which day does a refund count on, the day the shopper asked or the day the money went back to the card that paid?')
   for (const body of ['Reproduced with order 1048: the export keeps one refund for each order, and I will write one row for each refund instead.', 'Good catch.', 'The refund test passes with the change, and order 1048 is right; an order refunded three times still has no test of its own.']) words[await note(lead.web, t, body, f)] = body
   const cuts = () => page.locator('[data-cut-words]').evaluateAll((es) => es.map((e) => ({ id: e.closest('[data-reply]')?.getAttribute('data-reply') ?? '', says: e.textContent!, over: e.scrollWidth - e.clientWidth })))
-
-  // The first load gets its fonts only once the page is drawn.
-  let land = () => {}
-  const held = new Promise<void>((ok) => (land = ok))
-  await page.route('**/*.woff2', async (route) => (await held, route.continue()))
-  await page.goto(`/t/${t}`, { waitUntil: 'commit' })
-  await expect(page.getByTestId('reply-line')).toHaveCount(3)
-  const before = await cuts()
-  land()
-  await expect.poll(() => page.evaluate(() => document.fonts.status === 'loaded' && Array.from(document.fonts as unknown as Iterable<FontFace>).some((f) => f.status === 'loaded'))).toBe(true)
-  await page.waitForTimeout(200)
-  const after = await cuts()
-  await page.unrouteAll({ behavior: 'wait' })
-  await openTicket(page, t)
-  await page.evaluate(() => document.fonts.ready)
-  await expect.poll(cuts, 'cut as a page whose fonts were there').toEqual(after)
-  if (!onPhone()) expect(after, 'the late font changed where they are cut').not.toEqual(before)
-
-  for (const width of onPhone() ? [430, 390, 320] : [1440, 1280, 1000, 720, 390]) {
-    await page.setViewportSize({ width, height: 800 })
-    // The page takes the new width in its own time, and draws its lines anew
-    // on the way: what is judged is one look at six lines that two looks a
-    // frame apart found the same.
+  /**
+   * One look at the six lines, once each fits its box and the look before it
+   * found the same: as the page takes a width or reads its entries again, its
+   * lines go, come back, and stand whole for a moment before they are cut.
+   */
+  const settled = async (when: string) => {
     let cs: Awaited<ReturnType<typeof cuts>> = []
     await expect
       .poll(
@@ -213,11 +196,33 @@ test('a line’s words end at a word at every width, and once the font lands @we
           cs = await cuts()
           return { lines: cs.length, over: cs.filter((c) => c.over > 0).map((c) => c.says), still: JSON.stringify(cs) === was }
         },
-        { message: `${width}: every line fits` },
+        { message: `${when}: every line fits` },
       )
       .toEqual({ lines: 6, over: [], still: true })
+    return cs
+  }
+
+  // The first load gets its fonts only once the page is drawn.
+  let land = () => {}
+  const held = new Promise<void>((ok) => (land = ok))
+  await page.route('**/*.woff2', async (route) => (await held, route.continue()))
+  await page.goto(`/t/${t}`, { waitUntil: 'commit' })
+  await expect(page.getByTestId('reply-line')).toHaveCount(3)
+  const before = await settled('before the font')
+  land()
+  await expect.poll(() => page.evaluate(() => document.fonts.status === 'loaded' && Array.from(document.fonts as unknown as Iterable<FontFace>).some((f) => f.status === 'loaded'))).toBe(true)
+  await page.waitForTimeout(200)
+  const after = await settled('once the font lands')
+  await page.unrouteAll({ behavior: 'wait' })
+  await openTicket(page, t)
+  await page.evaluate(() => document.fonts.ready)
+  await expect.poll(cuts, 'cut as a page whose fonts were there').toEqual(after)
+  if (!onPhone()) expect(after, 'the late font changed where they are cut').not.toEqual(before)
+
+  for (const width of onPhone() ? [430, 390, 320] : [1440, 1280, 1000, 720, 390]) {
+    await page.setViewportSize({ width, height: 800 })
+    const cs = await settled(`${width}`)
     for (const c of cs) {
-      expect(c.over, `${width}: “${c.says}” fits`).toBeLessThanOrEqual(0)
       const all = words[c.id]
       if (!all) continue
       const said = c.says.replace(/…$/, '')
