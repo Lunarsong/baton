@@ -183,8 +183,6 @@ func (f *finishing) ask(ctx context.Context, s *sessionState, c *client.Client, 
 		if again || !answerLost(res) || ctx.Err() != nil || guardRotateAgain.Off() {
 			return res, err
 		}
-		// Whoever stops the command while it waits finds the rest here.
-		_ = f.store()
 		if f.d.stderr != nil {
 			fmt.Fprintf(f.d.stderr, "No answer yet (%v): asking once more. If this is stopped, %s finishes it.\n", cmp.Or(err, errSilent), f.next)
 		}
@@ -232,6 +230,10 @@ func (f *finishing) run(ctx context.Context) *rotation {
 				f.settle(row.Key)
 			}
 		}
+		if len(ask) > 0 {
+			// Whoever stops the command from here on finds the rest there.
+			_ = f.store()
+		}
 		for _, key := range ask {
 			w, err := f.take(ctx, r, old, key)
 			if why = cmp.Or(w, why); err != nil {
@@ -240,6 +242,7 @@ func (f *finishing) run(ctx context.Context) *rotation {
 		}
 		return nil
 	})
+	all = all || err == nil // the last workspace may be gone
 	if all {
 		for _, key := range f.st.waiting() {
 			if !met[key] {

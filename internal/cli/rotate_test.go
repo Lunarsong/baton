@@ -152,14 +152,19 @@ type train struct {
 func newTrain(t *testing.T, eng store.Engine, n int) *train {
 	t.Helper()
 	w := apitest.New(t, eng)
-	a := w.Agent("impl-1", "box-a", "implementer", apitest.WithBinding("off"))
+	return newTrainOf(t, w, w.Agent("impl-1", "box-a", "implementer", apitest.WithBinding("off")), n)
+}
+
+// newTrainOf is newTrain for agent a of w, whose session also takes roles.
+func newTrainOf(t *testing.T, w *apitest.World, a *apitest.Client, n int, roles ...string) *train {
+	t.Helper()
 	tr := &train{t: t, w: w, a: a, line: newLine(t, w.URL), cfg: enrolledAs(t, w, a)}
 	creds, err := os.ReadFile(filepath.Join(tr.cfg, "credentials.json"))
 	if err != nil {
 		t.Fatal(err)
 	}
 	writePrivate(t, filepath.Join(tr.cfg, "credentials.json"), strings.ReplaceAll(string(creds), w.URL, tr.line.URL))
-	tr.must("session", "start", "--role", "PA=implementer")
+	tr.must(append([]string{"session", "start", "--role", "PA=implementer"}, roles...)...)
 	for i := range n {
 		var made api.TicketCreateOut
 		w.Lead().Call("ticket.create", apitest.P{"ws": apitest.PA}, map[string]any{"idempotency_key": fmt.Sprintf("train-%d", i),
@@ -755,6 +760,65 @@ func TestRotateAnswersThatSayNothing(t *testing.T) {
 					tr.holdsAll(first)
 				})
 			}
+		}
+	})
+}
+
+// TestRotateKilledAtItsFirstClaim: a command killed while it waits for its
+// first claim's answer has left the tickets in the directory, so the next
+// one, which comes after the session before has ended with their claims,
+// names each as lost (BAT-331).
+func TestRotateKilledAtItsFirstClaim(t *testing.T) {
+	testenv.ForEach(t, func(t *testing.T, eng store.Engine) {
+		tr := newTrain(t, eng, 2)
+		first, p, killed := tr.held(), filepath.Join(tr.cfg, "session.json"), []byte(nil)
+		ctx, stop := context.WithCancel(t.Context())
+		defer stop()
+		tr.line.before = func(call string) {
+			if call == takeover(tr.keys[0]) && killed == nil {
+				killed, _ = os.ReadFile(p)
+				stop()
+			}
+		}
+		tr.line.loses(func(call string) loss {
+			if call == takeover(tr.keys[0]) {
+				return lost
+			}
+			return arrives
+		})
+		runCtx(t, ctx, nil, "--config-dir", tr.cfg, "session", "start", "--role", "PA=implementer", "--rotate")
+		tr.line.loses(nil)
+		writePrivate(t, p, string(killed))
+		tr.w.Lead().Call("session.revoke", apitest.P{"id": first}, map[string]any{"reason": "A test."}).WantSuccess(t)
+		r := tr.rotate()
+		for _, k := range tr.keys {
+			if r.code != 1 || !strings.Contains(r.stderr, k+" (") {
+				t.Errorf("the next --rotate: exit %d; want %s named as lost\n%s%s", r.code, k, r.stdout, r.stderr)
+			}
+		}
+	})
+}
+
+// TestRotateNamesALostTicketWithoutAWorkspace: an agent whose session acts
+// in PA and PB leaves a claim in PA, loses PB, and the claim ends. The next
+// --rotate, with a role in PA alone, names the ticket as lost (BAT-331).
+func TestRotateNamesALostTicketWithoutAWorkspace(t *testing.T) {
+	cli.SetRotateWait(t, 1500*time.Millisecond)
+	testenv.ForEach(t, func(t *testing.T, eng store.Engine) {
+		w := apitest.New(t, eng)
+		a := w.Agent("impl-1", "box-a", "implementer", apitest.WithBinding("off"), apitest.OnWorkspaces(apitest.PA, apitest.PB))
+		tr := newTrainOf(t, w, a, 1, "--role", "PB=implementer")
+		first, key := tr.held(), tr.keys[0]
+		tr.line.answers(page(http.StatusBadGateway), takeover(key))
+		r := tr.rotate("--role", "PB=implementer")
+		tr.line.answers(nil)
+		if r.code != 1 || tr.holder(key) != first {
+			t.Fatalf("--rotate: exit %d, %s held by %q\n%s%s", r.code, key, tr.holder(key), r.stdout, r.stderr)
+		}
+		loseWorkspace["taken out"](t, w, a)
+		w.Lead().Call("session.revoke", apitest.P{"id": first}, map[string]any{"reason": "A test."}).WantSuccess(t)
+		if r := tr.rotate(); r.code != 1 || !strings.Contains(r.stderr, key+" (its claim ended") {
+			t.Errorf("--rotate without PB: exit %d; want %s named as lost\n%s%s", r.code, key, r.stdout, r.stderr)
 		}
 	})
 }
