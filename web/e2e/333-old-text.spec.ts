@@ -215,6 +215,36 @@ for (const theme of ['light', 'dark'] as const) {
   })
 }
 
+// Following one name closes the dialog, so Lint marks all that it named.
+for (const theme of ['light', 'dark'] as const) {
+  test(`Lint marks every rule and allowed text that the redaction named, whichever was followed, in ${theme} @desktop`, async ({ leadPage: page, lead }) => {
+    test.setTimeout(120_000)
+    const allow = async (pattern: string, reason: string) =>
+      want(await lead.web.call('POST', '/v1/workspaces/PA/lint/allow', { rule: 'email', kind: 'literal', pattern, reason, idempotency_key: `e2e:allow:${pattern.length}:${Date.now()}` }), 201, 'lint_allow.add').allow.id as string
+    const ids = [await allow(ADDRESS, 'The customer who tests receipts'), await allow(ADDRESS.slice(5), 'The customer’s short address')]
+    await allow('help@shop.example', 'Our own desk')
+    await append(lead.web, await newTicket(lead.web, 'Send the receipts again', { goal: 'Sent.' }), { type: 'note', body: `Send the receipts to ${ADDRESS} again.` })
+    want(await lead.web.call('POST', '/v1/workspaces/PA/lint/rules', { rule: 'customer', kind: 'literal', pattern: 'rosa.quill', reason: 'A customer’s name', idempotency_key: `e2e:rule:${Date.now()}` }), 201, 'lint_rule.add')
+    await setLook(lead, theme, { page, path: '/w/PA/admin/lint' })
+    await page.reload()
+    await expect(page.getByTestId('lint-marked')).toHaveCount(0)
+    await openDialog(page)
+    await redact(page)
+    const followed = dialog(page).getByTestId('redact-allow').getByRole('link').last()
+    const id = (await followed.getAttribute('href'))!.match(/#allow-(la_\w+)/)![1]
+    await followed.click()
+    await expect(dialog(page)).toHaveCount(0)
+    expect(decodeURIComponent(page.url())).not.toContain('quill')
+    await expect(page.locator(`[data-allow="${id}"]`)).toBeInViewport()
+    await expect(page.getByTestId('lint-allow').getByTestId('lint-marked')).toBeInViewport({ ratio: 1 })
+    for (const row of [`[data-allow="${ids[0]}"]`, `[data-allow="${ids[1]}"]`, '[data-rule="customer"]']) await expect(page.locator(row)).toHaveAttribute('aria-current', 'true')
+    await expect(page.locator('[data-testid="lint-page"] tr[aria-current="true"]')).toHaveCount(3)
+    await expect(page.getByTestId('lint-rules').getByTestId('lint-marked')).toHaveText('The marked row held some of the words that a redaction took out.')
+    await expect(page.getByTestId('lint-allow').getByTestId('lint-marked')).toHaveText('The 2 marked rows held some of the words that a redaction took out.')
+    await look(page, `marked-${theme}-1`, '[data-testid="lint-page"]', '[data-testid="lint-rules"] h2')
+  })
+}
+
 // Lint's list cuts a long row to fit. An edit starts from the whole text, so a
 // save of another reason keeps every word that the list leaves out.
 test('a long rule or allowed text is edited whole, and Remove says that a rule keeps its pattern @desktop', async ({ leadPage: page, lead }) => {

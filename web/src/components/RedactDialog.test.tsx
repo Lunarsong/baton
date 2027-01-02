@@ -426,7 +426,7 @@ describe('RedactDialog, where the old text may still be (BAT-32)', () => {
     await act(async () => document.querySelector<HTMLButtonElement>('[data-testid="redact-apply"]')!.click())
     const line = document.querySelector('[data-testid="redact-rules"]')!
     expect(line.textContent).toBe(want)
-    expect([...line.querySelectorAll('a')].map((a) => a.getAttribute('href'))).toEqual(rules.map((r) => `/w/PA/admin/lint#rule-${r}`))
+    expect([...line.querySelectorAll('a')].map((a) => a.getAttribute('href'))).toEqual(rules.map((r) => `/w/PA/admin/lint#${[r, ...rules.filter((x) => x !== r)].map((x) => `rule-${x}`).join(',')}`))
     expect(document.querySelector('[data-testid="redact-still"]')!.lastElementChild!.textContent).toMatch(count === 1 ? /^Backups and other copies made before this, or before you edit the rule: / : /^Backups and other copies made before this, or before you edit the rules: /)
     // Opened on Lint itself, the dialog would hide the rule it leads to.
     await act(async () => line.querySelector('a')!.click())
@@ -488,7 +488,11 @@ describe('RedactDialog, where the old text may still be (BAT-32)', () => {
     await act(async () => document.querySelector<HTMLButtonElement>('[data-testid="redact-apply"]')!.click())
     const line = document.querySelector('[data-testid="redact-allow"]')
     expect(line?.textContent ?? null).toBe(after)
-    expect([...(line?.querySelectorAll('a') ?? [])].map((a) => a.getAttribute('href'))).toEqual(ids.map((id) => `/w/PA/admin/lint#allow-${id}`))
+    // Each leads to its own row, and names the others for Lint to mark.
+    const all = [...((plan as { lint_rules?: string[] }).lint_rules ?? []).map((r) => `rule-${r}`), ...ids.map((id) => `allow-${id}`)]
+    expect([...(line?.querySelectorAll('a') ?? [])].map((a) => a.getAttribute('href'))).toEqual(
+      ids.map((id) => `/w/PA/admin/lint#${[`allow-${id}`, ...all.filter((x) => x !== `allow-${id}`)].join(',')}`),
+    )
     expect(document.querySelector('[data-testid="redact-still"]')!.lastElementChild!.textContent).toBe(COPIES.replace('before this', `before this${copies}`))
     if (!line) return
     await act(async () => line.querySelector('a')!.click())

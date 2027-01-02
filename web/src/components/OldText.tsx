@@ -133,9 +133,20 @@ function allowNames(allow: readonly components['schemas']['RedactionAllow'][]): 
   })
 }
 
+/**
+ * Where a rule's or an allowed text's name leads: to its row on Lint, which
+ * marks the others that the dialog names as well, as following one closes it.
+ * The address holds rules' names and allowed texts' ids, never a pattern.
+ */
+function lintPath(ws: string, { lint_rules, lint_allow }: LintKeeps, to: string): string {
+  const all = [...(lint_rules ?? []).map((r) => `rule-${r}`), ...(lint_allow ?? []).map((a) => `allow-${a.id}`)]
+  return `/w/${ws}/admin/lint#${[to, ...all.filter((x) => x !== to)].join(',')}`
+}
+
 /** After it: the allowed texts that hold the words, in one line, each leading to its own on Lint. */
-function AllowedStill({ ws, allow, count, onLeave }: { ws: string; allow: readonly components['schemas']['RedactionAllow'][]; count: number; onLeave: () => void }) {
-  const to = (id: string) => `/w/${ws}/admin/lint#allow-${id}`
+function AllowedStill({ ws, keeps, count, onLeave }: { ws: string; keeps: LintKeeps; count: number; onLeave: () => void }) {
+  const allow = keeps.lint_allow ?? []
+  const to = (id: string) => lintPath(ws, keeps, `allow-${id}`)
   const more = count - allow.length
   const names = allowNames(allow)
   return (
@@ -196,7 +207,7 @@ export function StillHeld({ ws, left, keeps, old, runsServer, onLeave }: { ws: s
               {rules.map((r, i) => (
                 <Fragment key={r}>
                   {i > 0 && (i === rules.length - 1 && more === 0 ? ' and ' : ', ')}
-                  <Link to={`/w/${ws}/admin/lint#rule-${r}`} onClick={onLeave}>
+                  <Link to={lintPath(ws, keeps, `rule-${r}`)} onClick={onLeave}>
                     {r}
                   </Link>
                 </Fragment>
@@ -206,7 +217,7 @@ export function StillHeld({ ws, left, keeps, old, runsServer, onLeave }: { ws: s
             </span>
           </li>
         )}
-        {allowCount > 0 && <AllowedStill ws={ws} allow={keeps.lint_allow ?? []} count={allowCount} onLeave={onLeave} />}
+        {allowCount > 0 && <AllowedStill ws={ws} keeps={keeps} count={allowCount} onLeave={onLeave} />}
         <li>
           <span className={s.w}>
             <b>{old.state === 'server' ? 'PostgreSQL’s own files' : 'Baton’s database file'}</b>
