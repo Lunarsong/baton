@@ -540,6 +540,30 @@ func TestRedactEntryChecks(t *testing.T) {
 	})
 }
 
+// TestRedactNamesAnUnsetField: a finding nobody resolved has no resolution:
+// the column has no value. A redaction that names a text in it is told that
+// there is none, by the plan and by the apply, and changes nothing.
+func TestRedactNamesAnUnsetField(t *testing.T) {
+	testenv.ForEach(t, func(t *testing.T, engine store.Engine) {
+		w := apitest.New(t, engine)
+		lead := w.Lead()
+		var tk api.TicketCreateOut
+		lead.Call("ticket.create", apitest.P{"ws": apitest.PA}, body{"idempotency_key": "unset:t", "title": "Checkout totals"}).
+			WantStatus(t, http.StatusCreated).JSON(t, &tk)
+		var finding api.EntryAppendOut
+		w.Agent("impl-1", "box-a", "implementer").Call("entry.append", apitest.P{"key": tk.Ticket.Key}, body{"idempotency_key": "unset:f", "type": "finding",
+			"body": "The export leaves out refunds.", "fields": body{"severity": "minor", "at": "export.go:8"}}).WantStatus(t, http.StatusCreated).JSON(t, &finding)
+		sent := body{"targets": []any{body{"object": "entry", "id": finding.Entry.ID, "field": "resolution.entry"}}}
+		p := lead.Call("redaction.plan", apitest.P{"ws": apitest.PA}, sent).WantProblem(t, http.StatusUnprocessableEntity, "invalid_reference")
+		if p.Field != "targets" || !strings.Contains(p.Detail, "resolution.entry holds no text") {
+			t.Errorf("the plan says %q about %q", p.Detail, p.Field)
+		}
+		sent["reason"], sent["as_of_seq"], sent["idempotency_key"] = "a name", 1, "unset:r"
+		lead.Call("redaction.apply", apitest.P{"ws": apitest.PA}, sent).WantProblem(t, http.StatusUnprocessableEntity, "invalid_reference")
+		w.Check(t)
+	})
+}
+
 // TestRedactTemplateHint: a word in a template version's section hint, a
 // field's doc and a checklist item's done_when is redacted through
 // redaction.plan and .apply (R157; D6): each becomes the marker in the
