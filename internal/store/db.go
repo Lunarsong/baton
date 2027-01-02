@@ -50,7 +50,9 @@ func (d *DB) BeginTx(ctx context.Context, opts *sql.TxOptions) (*Tx, error) {
 	if err != nil {
 		return nil, err
 	}
-	return &Tx{raw: tx, pg: d.pg, reads: d.reads}, nil
+	// PostgreSQL holds one moment from repeatable read up, SQLite always.
+	still := !d.pg || opts != nil && opts.Isolation >= sql.LevelRepeatableRead
+	return &Tx{raw: tx, pg: d.pg, reads: d.reads && still}, nil
 }
 
 // Conn takes one connection from the pool, waiting until ctx ends.
@@ -108,13 +110,13 @@ func (c *Conn) Close() error { return c.raw.Close() }
 type Tx struct {
 	raw *sql.Tx
 	pg  bool
-	// reads says that it began on a store's reader pool.
+	// reads says that it began on a store's reader pool and holds one moment.
 	reads bool
 }
 
-// InRead reports whether q is a transaction of a store's reader pool: what
-// it reads is committed, and as of one moment when its isolation holds one.
-// A write's own transaction reads what it may yet roll back.
+// InRead reports whether q is a transaction of a store's reader pool that
+// holds one moment: all that it reads is committed, and as of that moment. A
+// write's own transaction reads what it may yet roll back.
 func InRead(q Queryer) bool {
 	tx, ok := q.(*Tx)
 	return ok && tx.reads
